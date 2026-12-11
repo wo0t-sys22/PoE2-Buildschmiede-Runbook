@@ -114,6 +114,8 @@ Das Standalone-Paket startet das Runbook. Die Buildschmiede-Website ist der Eins
 
 Für OBS verwende `http://127.0.0.1:8765/race-overlay.html` als Browserquelle. Die OBS-Rennansicht zeigt Gebiet, Level, XP, Zeit, Tode, Spielmodus, HC-SSF-Status und nächste Aktion. Die vollständige OBS-Ansicht mit Reitern ist unter `/overlay.html` erreichbar. Falls beim Start ein anderer Port gewählt wurde, setze den unter **Optionen** angezeigten Port ein.
 
+Für eine **Fensteraufnahme** wählst du in OBS das Fenster „Buildschmiede Runbook – Kampagne“ (installiert: `[PoE2-Companion.exe]`), für den Speedrun-Timer „Speedrun Timer – Buildschmiede Runbook“. Beide stehen in der Fensterliste von OBS, aber nicht in Taskleiste und Alt+Tab. Im Zweitmonitor-Modus heißt das HUD-Fenster „Buildschmiede Runbook“. Zeigt OBS die durchsichtigen Stellen des HUD schwarz, blendet der Filter **Farbschlüssel** (Color Key) mit der benutzerdefinierten Farbe `#010101` sie aus.
+
 Das Checklisten-Signet in der Runbook-Leiste schaltet die Abhakfelder um. Strukturierte Guides haben ihre Aufgaben direkt in den jeweiligen Abschnitten. Die Einträge werden mit dem aktiven Run gespeichert. Unter **Optionen → Checkliste → Neue Run-Checkliste** beginnst du einen neuen Run.
 
 **Strg+Umschalt+Alt+K** im fokussierten Runbook-Fenster öffnet den lokalen Datenaustausch. Wähle Kampagne, Bosse, Begriffe, Lexikon, Währungen oder deutsche Spieldaten. Lade die aktive JSON-Datei herunter oder wähle einen Import und bestätige die Vorschau. Das Runbook übernimmt importierte Daten beim nächsten Start. In WordPress verwendest du dieselbe Datei in den Buildschmiede-Werkzeugen.

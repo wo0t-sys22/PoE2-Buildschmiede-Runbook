@@ -160,7 +160,10 @@ class WindowsOverlay:
         self.set_style = _bind(user, "SetWindowLongW", w.LONG, w.HWND, c.c_int, w.LONG)
         set_window_long = "SetWindowLongPtrW" if c.sizeof(c.c_void_p) == 8 else "SetWindowLongW"
         self.set_window_long_ptr = _bind(user, set_window_long, c.c_ssize_t, w.HWND, c.c_int, c.c_ssize_t)
-        self.set_layered = _bind(user, "SetLayeredWindowAttributes", w.BOOL, w.HWND, w.COLORREF, w.BYTE, w.DWORD)
+        self.get_window = _bind(user, "GetWindow", w.HWND, w.HWND, w.UINT)
+        self.create_window = _bind(user, "CreateWindowExW", w.HWND, w.DWORD, w.LPCWSTR, w.LPCWSTR, w.DWORD,
+                                   c.c_int, c.c_int, c.c_int, c.c_int, w.HWND, w.HMENU, w.HINSTANCE, w.LPVOID)
+        self.set_layered =_bind(user, "SetLayeredWindowAttributes", w.BOOL, w.HWND, w.COLORREF, w.BYTE, w.DWORD)
         self.register = _bind(user, "RegisterHotKey", w.BOOL, w.HWND, c.c_int, w.UINT, w.UINT)
         self.unregister = _bind(user, "UnregisterHotKey", w.BOOL, w.HWND, c.c_int)
         self.keyboard_layout = _bind(user, "GetKeyboardLayout", w.HANDLE, w.DWORD)
@@ -207,6 +210,7 @@ class WindowsOverlay:
             ident for name in ("PNG", "image/png", "JPEG", "JFIF", "image/jpeg")
             if (ident := register_format(name)))
         self.event = None
+        self.capture_owner = None  # hidden owner of the windows OBS may capture, see set_click_mode
         self.commands = None  # commands a second start hands over, see plattform.windows_shell
         self.tray = None
         self.worker = None
@@ -645,16 +649,39 @@ class WindowsOverlay:
         if not self.set_style(hwnd, -20, style) and c.get_last_error():
             raise c.WinError(c.get_last_error())
 
-    def set_click_mode(self, window, enabled, *, no_activate=False, alpha=255, owner=None):
+    def _capture_owner(self):
+        """The hidden owner of capturable windows, created once on the Tk thread that owns them.
+
+        Its title stays empty: a WM_CLOSE meant for a guide window would destroy it and every window it owns.
+        """
+        if not self.capture_owner:
+            c.set_last_error(0)
+            owner = self.create_window(0, "Static", "", 0x80000000, 0, 0, 0, 0,  # WS_POPUP, never shown
+                                       None, None, self.module_handle(None), None)
+            if not owner:
+                raise c.WinError(c.get_last_error())
+            self.capture_owner = owner
+        return self.capture_owner
+
+    def _set_owner(self, hwnd, owner):
+        c.set_last_error(0)
+        if not self.set_window_long_ptr(hwnd, -8, owner or 0) and c.get_last_error():  # GWLP_HWNDPARENT
+            raise c.WinError(c.get_last_error())
+
+    def set_click_mode(self, window, enabled, *, no_activate=False, alpha=255, owner=None, capture=False):
+        """capture: OBS's window capture lists the window. OBS skips tool windows, so a hidden owner keeps the
+        window off the taskbar and out of Alt+Tab instead of the tool window style."""
         hwnd = self.hwnd(window)
         if owner is not None:
             # An owned window stays above its guide even if Tk raises the guide
             # while returning focus from a dialog. This does not make it a child.
-            c.set_last_error(0)
-            if not self.set_window_long_ptr(hwnd, -8, self.hwnd(owner)) and c.get_last_error():  # GWLP_HWNDPARENT
-                raise c.WinError(c.get_last_error())
+            self._set_owner(hwnd, self.hwnd(owner))
+        elif capture:
+            self._set_owner(hwnd, self._capture_owner())
         original = self._style(hwnd)
         desired = (original | self.LAYERED | self.TOOL_WINDOW) & ~(self.PASS_THROUGH | self.APP_WINDOW)
+        if capture:
+            desired &= ~self.TOOL_WINDOW
         if enabled:
             desired |= self.PASS_THROUGH
         elif no_activate:
@@ -676,6 +703,9 @@ class WindowsOverlay:
 
     def set_desktop_mode(self, window):
         hwnd = self.hwnd(window)
+        if self.capture_owner and self.get_window(hwnd, 4) == self.capture_owner:  # GW_OWNER
+            # The desktop window has its own taskbar button and must minimise on its own.
+            self._set_owner(hwnd, None)
         original = self._style(hwnd)
         desired = (original | self.APP_WINDOW) & ~(self.LAYERED | self.TOOL_WINDOW | self.PASS_THROUGH)
         was_topmost = bool(original & self.TOPMOST)

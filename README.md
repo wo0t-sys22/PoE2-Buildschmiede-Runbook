@@ -4,7 +4,7 @@ Das **Buildschmiede Runbook** ist ein Overlay für Path of Exile 2. Es erkennt d
 
 Du entscheidest, was du sehen willst. Reiter, Schnellzugriffe und viele Guide-Elemente lassen sich einzeln ein- und ausblenden. Dazu kommen Themes, einstellbare Größe und Transparenz sowie kompakte und ausführliche Ansichten. Die Guides gibt es auf Deutsch, auf Englisch und im Hybridmodus mit deutschen Erklärungen und englischen Spielbegriffen.
 
-Die aktuelle Version **v.1.0.1** nutzt die Spieldaten aus dem Spielclient von **PoE 2 1.0**, mit Akt 5 und 6, dem Passivbaum 1.0 und allen Aufstiegsklassen. Mit **Strg+D** prüfst du im Spiel den Preis eines Items.
+Die aktuelle Version **v.1.0.2** nutzt die Spieldaten aus dem Spielclient von **PoE 2 1.0**, mit Akt 5 und 6, dem Passivbaum 1.0 und allen Aufstiegsklassen. Mit **Strg+D** prüfst du im Spiel den Preis eines Items. HUD und Speedrun-Timer lassen sich per **OBS-Fensteraufnahme** aufnehmen.
 
 [Online-Guides auf buildschmiede.de](https://buildschmiede.de/)
 

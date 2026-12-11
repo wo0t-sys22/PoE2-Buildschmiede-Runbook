@@ -1433,7 +1433,7 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
             self._draw_header()
             return
         if self.app.native:
-            self.app.native.set_click_mode(self.window, enabled, alpha=self.app.overlay_alpha())
+            self.app.native.set_click_mode(self.window, enabled, alpha=self.app.overlay_alpha(), capture=True)
         if not enabled or self.app.locked_mouse_passthrough:
             self._clear_wheel_target()
         self.header.configure(cursor="arrow" if enabled else "fleur")
@@ -1441,7 +1441,7 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
             self._sync_click_mode()
         except (OSError, tk.TclError):
             self.click_targets.hide()
-            self.app.native.set_click_mode(self.window, False)
+            self.app.native.set_click_mode(self.window, False, capture=True)
             self.header.configure(cursor="fleur")
             raise
         if self.app.locked_mouse_passthrough and self.notes_open:

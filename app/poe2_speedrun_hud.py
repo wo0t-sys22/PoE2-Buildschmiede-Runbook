@@ -6,6 +6,7 @@ import tkinter as tk
 
 from poe2_overlay_controls import ClickTargets, InputRegion
 from poe2_overlay_theme_art import status_color
+from poe2_overlay_version import APP_NAME
 
 
 SEGMENT_LABELS = {
@@ -99,6 +100,7 @@ class SpeedrunHUD:
         self.hud_bg = app.current.hud_bg
         self.window = tk.Toplevel(app.root, bg=self.hud_bg)
         self.window.withdraw()
+        self.window.title(f"Speedrun Timer – {APP_NAME}")  # how OBS's window capture finds it again
         self.window.overrideredirect(True)
         self.window.attributes("-topmost", True)
         self.window.protocol("WM_DELETE_WINDOW", lambda: app.set_speedrun_details(False))
@@ -211,7 +213,7 @@ class SpeedrunHUD:
             if self.app.color_key:
                 # On Windows the picture is click-through; the masked input window
                 # handles only interactive controls while the HUD is locked.
-                self.app.native.set_click_mode(self.window, True, alpha=self.app.overlay_alpha())
+                self.app.native.set_click_mode(self.window, True, alpha=self.app.overlay_alpha(), capture=True)
                 if self.app.locked_mouse_passthrough:
                     self.click_targets.hide()
                     return

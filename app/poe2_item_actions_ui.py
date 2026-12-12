@@ -18,7 +18,8 @@ from poe2_build_import_interface_workspace import plan_palette
 from poe2_build_interchange import _pob_item
 from poe2_build_items import RARITY_HEADER, _display_line, item_card, rarity_color, render_item_card
 from poe2_hud_icons import hud_icon
-from poe2_item_actions import (AFFIX_LIMITS, TradeFilter, TradeOfferError, fetch_trade_offers, item_clipboard_text,
+from poe2_item_actions import (AFFIX_LIMITS, TradeFilter, TradeOfferError, crafter_url, fetch_trade_offers,
+                               item_clipboard_text,
                                market_affix_choices, market_affix_details, market_search_payload,
                                market_trade_bases, market_trade_bounds, market_trade_filters, market_trade_unmatched,
                                market_level_bounds, market_trade_url,
@@ -81,7 +82,7 @@ class _LeagueMenu(PlanMenu):
 
 
 def open_trade_dialog(parent, theme, language, px, app=None, *, listing=None, card=None, existing=None,
-                      item_text=None):
+                      item_text=None, gear=None):
     guide = getattr(app, "current", None)
     if getattr(guide, "window", None) is not parent.winfo_toplevel():
         guide = None
@@ -92,7 +93,7 @@ def open_trade_dialog(parent, theme, language, px, app=None, *, listing=None, ca
         if item_text and (dialog := getattr(active, "trade_dialog", None)):
             dialog.load_item_text(item_text)
         return active
-    dialog = TradeDialog(parent, listing, theme, language, px, app, card, guide=guide)
+    dialog = TradeDialog(parent, listing, theme, language, px, app, card, guide=guide, gear=gear)
     if item_text:
         dialog.load_item_text(item_text)
     return dialog.window
@@ -159,7 +160,7 @@ def render_item_actions(parent, gear, theme, language, px, app=None, *, card=Non
     if listing:
         def open_dialog():
             actions.trade_dialog = open_trade_dialog(parent, theme, language, px, app, listing=listing, card=card,
-                                                     existing=getattr(actions, "trade_dialog", None))
+                                                     existing=getattr(actions, "trade_dialog", None), gear=gear)
 
         button(text("Handel …", "Trade …"), open_dialog, "trade")
     actions.reflow()
@@ -219,8 +220,10 @@ class TradeDialog:
     # Tier column for rows the affix database does not rank.
     TIERS = {"implicit": ("Impl.", "Impl."), "corrupted": ("Verd.", "Corr."), "sanctified": ("Heil.", "Sanct.")}
 
-    def __init__(self, parent, listing, theme, language, px, app, card, *, guide=None):
+    def __init__(self, parent, listing, theme, language, px, app, card, *, guide=None, gear=None):
         self.listing, self.card = listing, card
+        # The item as imported; the website's crafting workbench takes its text.
+        self.gear = gear
         self.theme, self.language, self.px, self.app = theme, language, px, app
         # The Blueprint planner's look: its palette, rounded controls and the theme's font.
         self.colors = colors = plan_palette(_plan_theme(theme))
@@ -235,6 +238,7 @@ class TradeDialog:
         self.league_job = None
         self.request_job = None
         self.fit_job = None
+        self.centered_at = None
         self.generation = 0
         self.league_touched = False
         self.next_cursor = None
@@ -292,7 +296,7 @@ class TradeDialog:
         self.body = tk.Frame(self.canvas, bg=colors.shell, padx=px(12), pady=px(12))
         self.contents = self.canvas.create_window(0, 0, window=self.body, anchor="nw")
         self.body.bind("<Configure>", self._body_configured)
-        self.canvas.bind("<Configure>", lambda event: self.canvas.itemconfigure(self.contents, width=event.width))
+        self.canvas.bind("<Configure>", self._canvas_configured)
         window.bind("<MouseWheel>", lambda e: self._scroll(e, -1 if e.delta > 0 else 1))
         window.bind("<Button-4>", lambda e: self._scroll(e, -1))
         window.bind("<Button-5>", lambda e: self._scroll(e, 1))
@@ -304,6 +308,7 @@ class TradeDialog:
         self.form.pack(fill="x")
         # Dragging or resizing with the mouse lays the content out once on release.
         self.steady = SteadyLayout(window, content, getattr(app, "native", None))
+        window.bind("<Configure>", self._moved_by_hand, add="+")
         if listing:
             self._render_item()
             focus = self.search_button
@@ -582,7 +587,7 @@ class TradeDialog:
             self.import_message.configure(text=self.text("Itemtext nicht erkannt. Kopiere das vollständige Item im Spiel.",
                                                            "Item text not recognized. Copy the full item in game."))
             return
-        self.listing = listing
+        self.listing, self.gear = listing, gear
         self.card = item_card(gear, self.language)
         if league := trade_league_name(listing.league):
             self.league.set(league)
@@ -1313,6 +1318,12 @@ class TradeDialog:
             self.search_button.configure(state="disabled")
         ttk.Button(footer, text=self.text("PoE2 Trade öffnen ↗", "Open PoE2 Trade ↗"), command=self._open_trade,
                    style="Outline.Trade.TButton", cursor="hand2", padding=padding).pack(side="right", padx=(0, px(8)))
+        self.crafter_button = None
+        if self.gear and crafter_url(self.gear, self.language):
+            self.crafter_button = ttk.Button(footer, text=self.text("Im Crafter öffnen ↗", "Open in crafter ↗"),
+                                             command=self._open_crafter, style="Outline.Trade.TButton", cursor="hand2",
+                                             padding=padding)
+            self.crafter_button.pack(side="right", padx=(0, px(8)))
         self.count = self._label(footer, color=self.colors.muted)
         self.count.pack(side="left")
 
@@ -1394,6 +1405,11 @@ class TradeDialog:
                 self._status(self.text("Die Liga konnte nicht gespeichert werden.", "Could not save the league."))
             else:
                 self.previous_league, self.previous_season = league, season
+
+    def _open_crafter(self):
+        """The item in the crafting workbench on buildschmiede.de, as pasted there."""
+        if uri := crafter_url(self.gear or {}, self.language):
+            self._open_browser(uri)
 
     def _open_browser(self, uri):
         try:
@@ -1592,8 +1608,19 @@ class TradeDialog:
         self.canvas.yview_scroll(direction, "units")
         return "break"
 
+    def _canvas_configured(self, event):
+        self.canvas.itemconfigure(self.contents, width=event.width)
+        self._update_region()
+
+    def _update_region(self):
+        """The scroll region is never shorter than the view. A shorter one lets Tk scroll the content down and
+        leaves an empty band above it."""
+        canvas = self.canvas
+        bottom = (canvas.bbox(self.contents) or (0, 0, 0, 0))[3]
+        canvas.configure(scrollregion=(0, 0, max(1, canvas.winfo_width()), max(bottom, canvas.winfo_height(), 1)))
+
     def _body_configured(self, _):
-        self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+        self._update_region()
         if self.fit_job is None and self.window.winfo_ismapped():
             self.fit_job = self.window.after_idle(self._fit_height)
 
@@ -1608,8 +1635,22 @@ class TradeDialog:
         _, top, _, bottom = self._work_area(window)
         fitted = min(height + extra, bottom - top - px(52))
         if fitted > height:
-            y = max(top, min(y, bottom - fitted - px(40)))
+            if self.centered_at is not None:
+                # A window the player has not moved stays in the middle of the screen as it grows.
+                x, y = self.centered_at[0], self._centered_top(top, bottom, fitted)
+                self.centered_at = (x, y)
+            else:
+                y = max(top, min(y, bottom - fitted - px(40)))
             window.geometry(f"{width}x{fitted}+{x}+{y}")
+
+    def _centered_top(self, top, bottom, height):
+        # Centred, but never closer to the bottom than the actions need to stay clear of the taskbar.
+        return max(top, min(top + (bottom - top - height) // 2, bottom - height - self.px(40)))
+
+    def _moved_by_hand(self, event):
+        # Moving or resizing happens with a mouse button held; from then on the window stays where it was put.
+        if event.widget is self.window and self.centered_at is not None and self.steady.held():
+            self.centered_at = None
 
     def _on_destroy(self, event):
         if event.widget is not self.window:
@@ -1627,8 +1668,6 @@ class TradeDialog:
 
     def _show(self, owner):
         window, px = self.window, self.px
-        x, y = owner.winfo_rootx(), owner.winfo_rooty()
-        w, h = owner.winfo_width(), owner.winfo_height()
         left, top, right, bottom = self._work_area(owner)
         width = min(px(self.WIDTH), max(1, right - left - px(20)))
         self.canvas.itemconfigure(self.contents, width=max(1, width - 2))
@@ -1637,8 +1676,10 @@ class TradeDialog:
         window.update_idletasks()
         # The content is placed, so the window takes its height from it rather than from Tk's request.
         height = min(self.content.winfo_reqheight(), max(1, bottom - top - px(52)))
-        x = min(max(left, x + (w - width) // 2), max(left, right - width - px(8)))
-        y = min(max(top, y + (h - height) // 2), max(top, bottom - height - px(40)))
+        # Always in the middle of the screen the HUD is on, wherever the HUD itself sits.
+        x = left + max(0, right - left - width) // 2
+        y = self._centered_top(top, bottom, height)
+        self.centered_at = (x, y)
         window.geometry(f"{width}x{height}+{x}+{y}")
         window.minsize(min(px(420), width), min(px(305), height))
         window.deiconify()

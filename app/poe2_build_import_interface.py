@@ -141,7 +141,7 @@ def import_plans(path):
     if raw.removeprefix(b"\xef\xbb\xbf").lstrip().startswith(b"BSBP"):
         return import_code(raw.decode("utf-8-sig", "replace"))
     if suffix == ".zip" or raw.startswith(b"PK\x03\x04"):
-        return [validate_editor_export(editor_file(plan)) for plan in game_archive(raw)]
+        return [validate_editor_export(editor_file(plan)) for plan in game_archive(raw, path.stem)]
     if suffix == ".xml" or prefix == b"<":
         return [validate_editor_export(editor_file(pob_plan(raw, path.stem)))]
     if suffix in (".txt", ".pob", ".pob2") and prefix not in (b"{", b"["):

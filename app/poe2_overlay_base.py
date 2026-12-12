@@ -517,3 +517,8 @@ HUD_LAYOUTS = {
     "top_bar": ("Vertikale Symbolleisten", "Vertical icon bars"),
 }
 TOP_BAR_EDGES = {"top": ("Oben", "Top"), "bottom": ("Unten", "Bottom")}
+# Pages of the vertical HUD open compact; "Ausklappen" shows them at the full height used before.
+VERTICAL_PAGE_HEIGHTS = {
+    "compact": ("Kompakt (mehr per Ausklappen)", "Compact (more via Expand)"),
+    "expanded": ("Ausgeklappt", "Expanded"),
+}

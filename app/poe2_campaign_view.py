@@ -680,6 +680,9 @@ class CampaignViewMixin:
         redraw = switching_mode or (self.vertical_hud and switching_edge) or (
             self.vertical_hud and bool(self.objective_bar.winfo_manager()) != (show and not self.content_hidden))
         redraw |= bool(self.vertical_reader_close.winfo_manager()) != self.showing_vertical_reader_close
+        if not self.showing_vertical_reader_close:
+            # A page expanded with the header button opens compact again next time.
+            self.reader_expanded = self.app.vertical_page_height == "expanded"
         if switching_edge:
             layout.set_top_bar_edge(self.app.top_bar_edge)
         if layout.has_geometry and switching_mode:
@@ -691,8 +694,8 @@ class CampaignViewMixin:
         if switching_mode or switching_edge:
             self._place_hud_rows()
         if show:
-            for widget in (self.atlas_controls, self.endgame):
-                widget.pack_forget()
+            self._hide_atlas_controls()
+            self.endgame.pack_forget()
             if not self.notes_open and self.objective_details:
                 if not self.route.winfo_manager():
                     self.route.pack(fill="x")
@@ -915,7 +918,7 @@ class CampaignViewMixin:
         actions_height = self.objective_actions.winfo_reqheight() if self.showing_objective_bar and not self.content_hidden else 0
         layout = self.layout
         padding = 2 * px(VERTICAL_SHELL_PADDING)
-        search_height = self.lookup_bar.winfo_reqheight() + px(3) if self.lookup_bar.winfo_manager() else 0
+        search_height = self.lookup_bar.winfo_reqheight() + px(3) if self.lookup_bar.winfo_manager() == "grid" else 0
         book_height = self._campaign_book_height()
         lower_metrics = (self.telemetry.winfo_reqheight()
                          if self.vertical_hud_at_bottom and self.telemetry.winfo_manager() else 0)
@@ -976,7 +979,9 @@ class CampaignViewMixin:
         title_height = self.area_title.winfo_reqheight()
         if self.speedrun_clock.winfo_manager() == "place":
             title_height += self.speedrun_clock.winfo_reqheight() + self.layout.px(2)
-        return max(rail_height, title_height)
+        bar = self.header_bar
+        bar_height = bar.winfo_reqheight() + self.layout.px(4) if bar is not None and bar.winfo_manager() == "place" else 0
+        return max(rail_height, title_height, bar_height)
 
     def _toggle_tracker_section(self, heading):
         closed = self.live_tracker_section == heading

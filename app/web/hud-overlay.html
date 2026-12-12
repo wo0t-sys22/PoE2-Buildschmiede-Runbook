@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Buildschmiede Runbook · HUD für OBS</title>
+  <!--
+    OBS-Browserquelle für das HUD, mit echter Transparenz.
+    Breite und Höhe der Quelle wie die Auflösung des Monitors, auf dem das Spiel läuft.
+    Die Quelle liegt über der Spielaufnahme und wird wie sie skaliert.
+  -->
+  <style>
+    html, body { margin: 0; background: transparent; overflow: hidden; }
+    canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+  </style>
+</head>
+<body>
+  <canvas id="hud" width="1920" height="1080"></canvas>
+  <script>
+    const canvas = document.getElementById("hud");
+    const context = canvas.getContext("2d");
+    let shown = -1;
+
+    function numbers(text) {
+      return (text || "").split(",").map(Number);
+    }
+
+    async function draw(info) {
+      if (!info.visible) {
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        shown = info.id;
+        return;
+      }
+      const reply = await fetch(`/api/hud-frame.png?id=${info.id}`, {cache: "no-store"});
+      if (reply.status !== 200) {
+        return;
+      }
+      const [x, y] = numbers(reply.headers.get("X-Hud-Rect"));
+      const [width, height] = numbers(reply.headers.get("X-Hud-Screen"));
+      const picture = await createImageBitmap(await reply.blob());
+      if (width > 0 && height > 0 && (canvas.width !== width || canvas.height !== height)) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(picture, x, y);
+      picture.close();
+      shown = Number(reply.headers.get("X-Frame-Id"));
+    }
+
+    async function tick() {
+      try {
+        const info = await (await fetch("/api/hud-frame", {cache: "no-store"})).json();
+        if (info.id !== shown) {
+          await draw(info);
+        }
+      } catch (error) {
+        // Runbook closed or restarting: keep asking.
+      }
+      setTimeout(tick, 100);
+    }
+
+    tick();
+  </script>
+</body>
+</html>

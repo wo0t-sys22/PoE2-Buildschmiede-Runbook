@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 
+import poe2_hud_stream as hud_stream
 import poe2_speedrun as speedrun
 from poe2_experience import DEFAULT_GUIDE_MODE
 from poe2_overlay_version import APP_NAME, BUILD, BUILD_LABEL, SERVER_NAME
@@ -905,6 +906,25 @@ class RaceHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_hud_picture(self):
+        """The HUD for the OBS browser source /hud-overlay.html, with its place on the monitor."""
+        picture = hud_stream.STREAM.picture()
+        if picture is None:
+            self.send_response(204)
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return
+        ident, data, placement, screen = picture
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Id", str(ident))
+        self.send_header("X-Hud-Rect", ",".join(map(str, placement)))
+        self.send_header("X-Hud-Screen", ",".join(map(str, screen)))
+        self.end_headers()
+        self.wfile.write(data)
+
     def do_GET(self):
         path = urlparse(self.path).path or "/"
         if path == "/api/build":
@@ -940,6 +960,12 @@ class RaceHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/guide-mode":
             self.send_json({"mode": load_guide_mode()})
+            return
+        if path == "/api/hud-frame":
+            self.send_json(hud_stream.STREAM.info())
+            return
+        if path == "/api/hud-frame.png":
+            self.send_hud_picture()
             return
 
         relative = path.lstrip("/")

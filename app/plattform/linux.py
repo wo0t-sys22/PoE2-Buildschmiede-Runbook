@@ -37,8 +37,8 @@ from urllib.request import url2pathname
 
 from plattform import (CLIPBOARD_IMAGE_MAX_BYTES, clipboard_image_files, clipboard_image_png, game_boss_header_region,
                         game_panel_header_height, is_poe2_window, is_poe_executable, panel_bitmap)
-from poe2_hotkeys import (HIDEOUT_ACTION, HIDEOUT_COMMAND, ITEM_CHECK_ACTION, ITEM_COPY_ACTION, HideoutHotkey,
-                         HotkeyRegistrationError, HotkeyUpdates, KEYPAD_ENTER, SYMBOL_KEY)
+from poe2_hotkeys import (HIDEOUT_ACTION, HIDEOUT_COMMAND, ITEM_CHECK_ACTION, ITEM_COPY_ACTION, ITEM_COPY_WAIT,
+                         HideoutHotkey, HotkeyRegistrationError, HotkeyUpdates, KEYPAD_ENTER, SYMBOL_KEY)
 from poe2_overlay_version import BUILD, BUILD_LABEL, running_guide_build
 
 IMAGE_MIME_TYPES = ("image/png", "image/jpeg", "image/jpg")
@@ -516,6 +516,7 @@ class LinuxOverlay:
         self.queue = None
         self.extra_hotkeys = {}
         self.item_copy_ready = Event()
+        self.item_copy_state = False
         self.hotkey_updates = HotkeyUpdates()
         self.wheel_target = None
         self.lock = None
@@ -730,6 +731,10 @@ class LinuxOverlay:
         rect = (x, y, x + max(1, window.winfo_width()), y + max(1, window.winfo_height()))
         return monitor_for(self._monitors(), rect=rect)
 
+    def window_pixels(self, window):
+        """The HUD's OBS browser source reads window pixels only on Windows so far."""
+        return None
+
     def positioned_at(self, hwnd):
         hwnd.update_idletasks()
         return hwnd.winfo_rootx(), hwnd.winfo_rooty(), hwnd.winfo_width(), hwnd.winfo_height()
@@ -821,6 +826,9 @@ class LinuxOverlay:
 
     def clipboard_sequence(self):
         return None  # X11 has no copy counter: the guide compares the copied text instead
+
+    def item_copy_busy(self):
+        return self.item_copy_state
 
     def _copy_game_item(self, target, display, root, grabbed):
         control = self.x.keysym_to_keycode(display, 0xFFE3)  # Control_L
@@ -1349,7 +1357,7 @@ class LinuxOverlay:
                                lambda target: self._send_hideout(target, display, root, grabbed))
         item_copy = HideoutHotkey(self._focused_game_chat, self._chat_keys_released,
                                   lambda target: self._copy_game_item(target, display, root, grabbed),
-                                  self.item_copy_ready)
+                                  self.item_copy_ready, ITEM_COPY_WAIT)
         event = XEvent()
         try:
             while not self.stop.is_set():
@@ -1381,6 +1389,7 @@ class LinuxOverlay:
                     item_copy.poll()
                 else:
                     item_copy.pending = None
+                self.item_copy_state = item_copy.pending is not None
                 self.stop.wait(.02)
         finally:
             self._ungrab(display, root, grabbed)

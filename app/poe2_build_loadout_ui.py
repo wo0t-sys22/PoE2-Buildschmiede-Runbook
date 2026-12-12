@@ -30,8 +30,18 @@ NARROW_GEAR_DOLL = {
     "body": (2, 2, 3, 2), "gloves": (4, 0, 2, 2), "belt": (5, 2, 1, 2), "boots": (4, 4, 2, 2),
     "ring1": (6, 0, 1, 2), "amulet": (6, 2, 1, 2), "ring2": (6, 4, 1, 2),
 }
+# The vertical HUD is wide and low, so its doll lies on its side: one strip four half slots high.
+FLAT_GEAR_DOLL = {
+    "main": (0, 0, 4, 2), "helm": (0, 2, 2, 2), "gloves": (2, 2, 2, 2), "body": (0, 4, 3, 2), "belt": (3, 4, 1, 2),
+    "boots": (0, 6, 2, 2), "amulet": (2, 6.5, 1, 1), "ring1": (3, 6, 1, 1), "ring2": (3, 7, 1, 1),
+    "off": (0, 8, 4, 2),
+}
+FLAT_FLASK_COLUMN = 10.5
 NARROW_GEAR_WIDTH = 360  # points at 100 % text size; narrower content uses the narrow doll
+FLAT_GEAR_WIDTH = 600  # points at 100 % text size; a vertical HUD at least this wide lays the doll flat
 GEAR_CELL_LIMIT = 58  # points per half slot, so wide desktop windows keep a compact doll
+FLAT_GEAR_CELL_LIMIT = 44
+FLAT_GEAR_SHARE = .62  # of the width; the slot caption and the item details take the rest beside the doll
 GEAR_POSITIONS = {"life": ("flask1", "lifeFlask"), "mana": ("flask2", "manaFlask")}
 GEAR_SILHOUETTES = {"main": "weapon", "off": "shield", "helm": "helmet", "body": "body_armour", "gloves": "gloves",
                     "amulet": "amulet", "belt": "belt", "boots": "boots", "ring1": "ring_left", "ring2": "ring_right"}
@@ -273,13 +283,17 @@ def _gear_record(slot):
     return gear
 
 
-def gear_layout(narrow, charms):
-    """Cells of every equipment position and the grid size for a HUD width and the charm slots in use."""
-    layout = dict(NARROW_GEAR_DOLL if narrow else GEAR_DOLL)
-    top = 7 if narrow else 6
+def gear_layout(narrow, charms, flat=False):
+    """Cells of every equipment position and the grid size for a HUD width and the charm slots in use.
+    A flat doll puts the flasks beside the off hand instead of below the gear."""
     second_row = charms > 3
-    flask_rows = 2 if second_row or not narrow else 1
-    life = 0 if narrow else 1
+    if flat:
+        layout, top, flask_rows, life = dict(FLAT_GEAR_DOLL), 1, 2, FLAT_FLASK_COLUMN
+    else:
+        layout = dict(NARROW_GEAR_DOLL if narrow else GEAR_DOLL)
+        top = 7 if narrow else 6
+        flask_rows = 2 if second_row or not narrow else 1
+        life = 0 if narrow else 1
     layout["life"] = (top, life, flask_rows, 1)
     layout["mana"] = (top, life + 5, flask_rows, 1)
     # Up to six charm slots sit between the flasks, three per row.
@@ -287,6 +301,8 @@ def gear_layout(narrow, charms):
     for index in range(CHARM_SLOTS if second_row else 3):
         row, column = divmod(index, 3)
         layout[f"charm{index + 1}"] = (first + row, life + 4 / 3 + column * 7 / 6, 1, 1)
+    if flat:
+        return layout, int(life + 6.5), 4
     return layout, 6 if narrow else 8, top + flask_rows
 
 
@@ -330,7 +346,7 @@ class GearDoll:
         self.muted = mix_color(theme.text, surface, .45)
         self.name_font = window.ui_font(8, "bold")
         self.tiles, self.tabs, self.places = {}, [], {}
-        self.narrow = False
+        self.narrow = self.flat = False
         self.width, self.widths = 0, []
         self.frame = tk.Frame(parent, bg=surface)
         self.frame.pack(fill="x", pady=(0, px(4)))
@@ -376,9 +392,19 @@ class GearDoll:
         self.tabs.clear()
         self.places.clear()
         zoom = getattr(window.layout, "scale", 100) / 100
-        self.narrow = width < px(round(NARROW_GEAR_WIDTH * zoom))
-        layout, columns, rows = gear_layout(self.narrow, self.charms)
-        cell = min(width / columns, px(round(GEAR_CELL_LIMIT * zoom)))
+        self.flat = bool(getattr(window.layout, "top_bar", False)) and width >= px(round(FLAT_GEAR_WIDTH * zoom))
+        self.narrow = not self.flat and width < px(round(NARROW_GEAR_WIDTH * zoom))
+        layout, columns, rows = gear_layout(self.narrow, self.charms, self.flat)
+        if self.flat:
+            cell = min(width * FLAT_GEAR_SHARE / columns, px(round(FLAT_GEAR_CELL_LIMIT * zoom)))
+        else:
+            cell = min(width / columns, px(round(GEAR_CELL_LIMIT * zoom)))
+        # A flat doll keeps its caption and details beside it, an upright one below it.
+        beside = px(8) if self.flat else 0
+        self.board.pack_configure(side="left" if self.flat else "top", anchor="n" if self.flat else "center")
+        self.caption.pack_configure(padx=(beside, 0), pady=(0 if self.flat else px(4), 0))
+        if self.details.winfo_manager() == "pack":
+            self.details.pack_configure(padx=(beside, 0))
         gap = px(2)
         top = 0
         if self.second_set:
@@ -509,7 +535,8 @@ class GearDoll:
             child.destroy()
         if self.selected in self.by_key:
             _render_item_details(self.window, self.details, self.by_key[self.selected], self.window.app.language)
-            self.details.pack(fill="x", pady=(self.window.layout.px(4), 0))
+            self.details.pack(fill="x", pady=(self.window.layout.px(4), 0),
+                              padx=(self.window.layout.px(8) if self.flat else 0, 0))
         else:
             self.details.pack_forget()
 

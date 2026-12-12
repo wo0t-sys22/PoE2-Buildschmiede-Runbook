@@ -20,7 +20,7 @@ from poe2_overlay_base import (
     BUTTON_BG, CAMPAIGN_CONTEXT_TIPS_LABEL, CARD_ACCENTS, CARD_BACKGROUNDS, ERROR_LOG, FONT_STYLES, GUIDE_SECTIONS,
     HUD_HEIGHT_LIMIT, HUD_LAYOUTS, HUD_QUICK, HUD_TABS, MENU_BACKGROUNDS, MENU_LAYOUT_SETTLE_MS, MODE_LABELS,
     PANEL_EDGE, PANEL_VISIBILITY_MODES, PREVIEW_BG, ROUTE_STAGE_LIMIT_MS, ROUTE_STAGE_POLL_MS, SEARCH_BAR_SECTIONS,
-    SETTINGS_TABS, THEMES, TOP_BAR_EDGES, theme_label,
+    SETTINGS_TABS, THEMES, TOP_BAR_EDGES, VERTICAL_PAGE_HEIGHTS, theme_label,
 )
 from poe2_overlay_controls import AutoHideScrollbar, BrassSlider, FlowRow, SettingsSearch, SettingsSwitch, bind_wheel
 from poe2_overlay_layout import HUD_MIN_SIZE
@@ -751,11 +751,20 @@ class SettingsDialogMixin:
             lambda _: "Icon bar position" if self.language == "en" else "Position der Symbolleisten")).pack(fill="x")
         edge_box = settings_dropdown(edge_controls, width=24)
         edge_box.pack(fill="x")
+        tk.Label(edge_controls, anchor="w", textvariable=caption(
+            lambda _: "Page height" if self.language == "en" else "Höhe der Seiten")).pack(fill="x", pady=(row_gap, 0))
+        page_height_box = settings_dropdown(edge_controls, width=24)
+        page_height_box.pack(fill="x")
 
         def select_top_bar_edge(_event):
             index = edge_box.current()
             if index >= 0:
                 self.set_top_bar_edge(tuple(TOP_BAR_EDGES)[index])
+
+        def select_page_height(_event):
+            index = page_height_box.current()
+            if index >= 0:
+                self.set_vertical_page_height(tuple(VERTICAL_PAGE_HEIGHTS)[index])
 
         def sync_hud_layout():
             english = self.language == "en"
@@ -765,6 +774,8 @@ class SettingsDialogMixin:
             arrangement_box.configure(state=state)
             edge_box.configure(values=[labels[english] for labels in TOP_BAR_EDGES.values()], state=state)
             edge_box.current(tuple(TOP_BAR_EDGES).index(self.top_bar_edge))
+            page_height_box.configure(values=[labels[english] for labels in VERTICAL_PAGE_HEIGHTS.values()], state=state)
+            page_height_box.current(tuple(VERTICAL_PAGE_HEIGHTS).index(self.vertical_page_height))
             if self.hud_layout == "top_bar":
                 edge_controls.pack(after=arrangement_box, fill="x", pady=(row_gap, 0))
             else:
@@ -780,6 +791,7 @@ class SettingsDialogMixin:
         dialog.sync_hud_layout = sync_hud_layout
         arrangement_box.bind("<<ComboboxSelected>>", select_hud_layout)
         edge_box.bind("<<ComboboxSelected>>", select_top_bar_edge)
+        page_height_box.bind("<<ComboboxSelected>>", select_page_height)
         hud_controls = detail_group(lambda _: "In-game tabs" if self.language == "en" else "Reiter der Spielansicht",
                                     not first_steps)
         search_controls = detail_group(lambda _: "Search bar by page" if self.language == "en" else "Suchleiste pro Seite",

@@ -110,6 +110,7 @@ class LookupViewMixin:
         section = self.search_bar_section
         if self.welcome_sample or self.content_hidden or not self.app.search_bar_visible(section):
             bar.grid_remove()
+            self._undock_header_bar(bar)
             return
         lookup = section == "lookup"
         show_back = self._search_back_action() is not None
@@ -123,7 +124,9 @@ class LookupViewMixin:
             labels = SEARCH_BAR_SECTIONS.get(target, ("Boss-Guide", "Boss guide"))
             home_labels = f"{labels[0]} wieder öffnen", f"Return to {labels[1]}"
         can_hide = self.experience_level != "first_steps"
-        style = (section, show_back, show_filters, can_hide, self.desktop_mode, self.lookup_query, home_labels,
+        # The vertical HUD shows the bar in the header's free middle, like the campaign's objective.
+        in_header = self.showing_vertical_reader_close and not show_filters
+        style = (section, show_back, show_filters, can_hide, self.desktop_mode, in_header, self.lookup_query, home_labels,
                  english, self.app.font_style, theme, self.hud_bg, self.layout.dpi, self.layout.scale, self.layout.content_scale)
         if self.lookup_favorite is not None:
             if lookup:
@@ -134,8 +137,12 @@ class LookupViewMixin:
         if style == self.lookup_bar_style and bar.winfo_manager():
             return
         self.lookup_bar_style = style
-        bar.grid(row=3, column=0, sticky="ew", pady=(0, px(3)))
-        self._fit_lookup_bar_width()
+        if in_header:
+            self._dock_header_bar(bar)
+        else:
+            self._undock_header_bar(bar)
+            bar.grid(row=3, column=0, sticky="ew", pady=(0, px(3)))
+            self._fit_lookup_bar_width()
         bar.configure(bg=self.hud_bg)
         if lookup or not can_hide:
             self.lookup_hide.grid_remove()
@@ -1406,6 +1413,8 @@ class LookupViewMixin:
         grid = tk.Frame(parent, bg=self.hud_bg, width=1)
         grid.pack(fill="x", pady=(0, px(3) if grouped or roomy else 0))
         wide = self.guide_section == "lookup" and self.desktop_mode
+        # The vertical HUD is wide and low, so its tiles take as many columns as their labels allow.
+        flowing = wide or self.vertical_hud
         wrap = 0 if grouped else px(220 if roomy or wide else 106)
         cells = []
         minimum_width = 0 if market_shortcuts else self.layout.content_px(144 * self.layout.scale / 100)
@@ -1448,7 +1457,7 @@ class LookupViewMixin:
                 limit = None if wide else wrap
             self._fit_lookup_label(button, padding[0], limit, class_points=points if has_portrait else None)
             cells.append(cell)
-            if wide or market_shortcuts:
+            if flowing or market_shortcuts:
                 text_width = self.ui_font(points, "bold").measure(tile[0])
                 if limit:
                     text_width = min(text_width, limit)
@@ -1482,8 +1491,8 @@ class LookupViewMixin:
                                       minsize=row_minimum if enabled else 0)
                 rows = row_count
 
-        if (wide or market_shortcuts) and len(cells) > 2:
-            max_columns = 3 if grouped and not build_actions else 4
+        if (flowing or market_shortcuts) and len(cells) > 2:
+            max_columns = 6 if self.vertical_hud else 3 if grouped and not build_actions else 4
 
             def fit(event):
                 count = min(max_columns, len(cells), (event.width + gap) // (minimum_width + 2 * gap))

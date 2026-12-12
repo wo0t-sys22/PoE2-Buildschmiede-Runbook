@@ -979,6 +979,41 @@ def _market_league(value):
     return name
 
 
+# The website's crafting workbench takes the copied item from the fragment (modules/crafting/editor.js, openRunbookItem).
+CRAFTER_PAGE = "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/"
+CRAFTER_ITEM = "BSIT1."
+CRAFTER_LIMIT = 8000
+
+
+def crafter_language(language):
+    return language if language in ("en", "hybrid") else "de"
+
+
+def crafter_page(language="de"):
+    """The website's crafting workbench without an item."""
+    return f"{CRAFTER_PAGE}?{urlencode({'sprache': crafter_language(language)})}#crafting-helfer"
+
+
+def crafter_url(gear, language="de"):
+    """The website's crafting workbench with this item, or "" without a known base or item text.
+
+    The item text travels gzip-packed in the fragment, so it stays in the browser and the cached page serves.
+    bs_item, basis and ilvl start a workbench without that import at least on the base and item level."""
+    raw = _raw_item(gear)
+    text = raw if RARITY_HEADER.search(raw) and not gear.get("editedImport") and not gear.get("socketed") else (
+        item_clipboard_text(gear))
+    card = item_card(gear, "en")
+    base = game_base(card.base or card.title)
+    if not text or not base:
+        return ""
+    query = {"sprache": crafter_language(language), "bs_item": "1", "basis": base}
+    if level := item_levels(gear)[0]:
+        query["ilvl"] = str(level)
+    packed = base64.urlsafe_b64encode(gzip.compress(text.encode("utf-8"), mtime=0)).decode("ascii").rstrip("=")
+    fragment = f"crafting-helfer&item={CRAFTER_ITEM}{packed}" if len(packed) <= CRAFTER_LIMIT else "crafting-helfer"
+    return f"{CRAFTER_PAGE}?{urlencode(query)}#{fragment}"
+
+
 def market_trade_url(league, payload):
     query = urlencode({"q": json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":"))})
     return f"{TRADE_SITE}/{quote(_market_league(league), safe='')}?{query}"

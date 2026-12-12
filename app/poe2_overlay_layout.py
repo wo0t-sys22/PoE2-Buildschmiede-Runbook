@@ -15,6 +15,8 @@ from poe2_files import replace_file
 HUD_SIZE = (432, 368)
 HUD_MIN_SIZE = (340, 275)
 VERTICAL_HUD_MIN_HEIGHT = 54
+# Share of the monitor height a compact vertical HUD page may cover, header included.
+VERTICAL_COMPACT_SHARE = .28
 SECOND_MONITOR_DEFAULT_SIZE = (680, 520)
 SECOND_MONITOR_CONTENT_SCALE = 1.15
 ABSOLUTE_WINDOW_GEOMETRY = re.compile(r"\d+x\d+\+(-?\d+)\+(-?\d+)")
@@ -342,6 +344,12 @@ class OverlayLayout:
         display = self.native.work_area(rect=rect, full_monitor=True) if self.native else None
         _, top, _, bottom = display or self._screen()
         return max(1, round((bottom - top) * 1500 / 2160))
+
+    def compact_height_limit(self, rect):
+        """Height of a compact vertical HUD page, a share of the monitor it sits on."""
+        display = self.native.work_area(rect=rect, full_monitor=True) if self.native else None
+        _, top, _, bottom = display or self._screen()
+        return max(1, round((bottom - top) * VERTICAL_COMPACT_SHARE))
 
     def place(self, x, y, width, height, *, monitor_geometry=None):
         if self.second_monitor:

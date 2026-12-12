@@ -17,6 +17,7 @@ from threading import Lock, Thread
 from urllib.parse import quote
 from weakref import WeakSet
 
+import poe2_hud_stream as hud_stream
 import server
 from poe2_affix_ui import AffixBrowser
 from poe2_crafting_helper import CraftingHelperState
@@ -58,7 +59,8 @@ from poe2_r18_features import PALETTE, hud_check_id, hub_kind
 from poe2_r18_features import ITEM_COLORS, TERM_CATALOG, term_aliases, term_key, term_matches
 from poe2_language import LANGUAGES, CATALOG, ui_text, boss_text, display_label, guide_edit, guide_edit_roles
 from poe2_r18_panel import show_checklist
-from poe2_hotkeys import (HIDEOUT_ACTION, HUD_HOTKEYS, ITEM_CHECK_ACTION, ITEM_COPY_ACTION, SEARCH_FOCUS_ACTION,
+from poe2_hotkeys import (HIDEOUT_ACTION, HUD_HOTKEYS, ITEM_CHECK_ACTION, ITEM_CHECK_OLD_DEFAULT, ITEM_COPY_ACTION,
+                          ITEM_COPY_WAIT, SEARCH_FOCUS_ACTION, hotkey_binding,
                          HotkeyRegistrationError, display_hotkey, timer_bindings)
 from poe2_website_content import WebsiteContent, merge_builds
 from poe2_term_tooltip import TermTooltips
@@ -85,7 +87,7 @@ from poe2_overlay_base import (
     ROUTE_WHEEL_LATCH_S, SEARCH_BAR_SECTIONS, SEARCH_FOCUS_CHECK_MS, SEARCH_FOCUS_GRACE_S, SEARCH_WARMUP_DELAY_MS,
     SECTION_PALETTES, SUCCESS, TEXT, THEMES, THEME_APPEARANCE, TITLE, TOP_BAR_EDGES, TRACKER_TOPICS, TRANSPARENT,
     VERTICAL_ICON_ROW, VERTICAL_ICON_WIDTH, VERTICAL_NAV_COLUMNS, VERTICAL_NAV_ROW, VERTICAL_NAV_TILE,
-    VERTICAL_SHELL_PADDING, WHEEL_SETTLE_MS, area_clues, campaign_focus_xp_tip, campaign_index, campaign_layout_id,
+    VERTICAL_PAGE_HEIGHTS, VERTICAL_SHELL_PADDING, WHEEL_SETTLE_MS, area_clues, campaign_focus_xp_tip, campaign_index, campaign_layout_id,
     format_time, next_objective, without_late_acts, zone_key,
 )
 
@@ -181,6 +183,10 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
         self.notes_previous_scroll = 0.0
         self.content_hidden = False
         self.expanded_height = None
+        # Vertical HUD pages: shown at full height, cut by the compact limit, and the bar in the header.
+        self.reader_expanded = app.vertical_page_height == "expanded"
+        self.reader_clipped = False
+        self.header_bar = None
         self.lookup_choice = None
         self.lookup_category = "all"
         self.lookup_subcategory = ""
@@ -251,7 +257,8 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
     def _create_click_targets(self):
         targets = ClickTargets if self.app.color_key else InputRegion
         self.click_targets = targets(self, locked_controls=(self.lock_button, self.options_button, self.eye_button,
-                                                             self.vertical_reader_close))
+                                                             self.vertical_reader_close,
+                                                             self.vertical_reader_expand))
 
     def _window_background(self):
         if self.desktop_mode:
@@ -730,6 +737,7 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
         self.eye_button = self.small_button(visibility, "Runbook einklappen", self.toggle_content)
         self.quick_buttons = (self.options_button, self.eye_button, self.lock_button)
         self.vertical_reader_close = self.small_button(self.header, "", self._collapse_vertical_reader)
+        self.vertical_reader_expand = self.small_button(self.header, "", self._toggle_reader_height)
 
         self.navigation = tk.Frame(self.shell, bg=self.theme.edge)
         self.navigation.grid(row=2, column=0, sticky="ew", pady=(0, self.layout.px(5)))
@@ -823,7 +831,10 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
         self.route_canvas.bind("<Configure>", self._refit_route)
         self.route_links.bind("<Configure>", self._refit_route)
         self.route_rows.bind("<Configure>", self._refit_route)
-        self.atlas_controls = FlowRow(self.body, bg=self.hud_bg)
+        # A child of the shell, so that the vertical header can hold it as well as the body.
+        self.atlas_controls = FlowRow(self.shell, bg=self.hud_bg)
+        # Controls a page hands to the vertical header, such as the build guide's phase picker.
+        self.page_controls = tk.Frame(self.shell, bg=self.hud_bg)
         self.atlas_back = self.small_button(self.atlas_controls, "", self._back_from_endgame)
         self.atlas_home = self.small_button(self.atlas_controls, "", self._open_endgame_home)
         self.atlas_favorite = None
@@ -843,6 +854,7 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
             allow_experimental=lambda: self.allows("experimental"),
             make_card=self.card_shell, card_fill=self._card_surface, set_card_colors=self.set_card_shell,
         )
+        self.endgame.flat_tiles = lambda: self.vertical_hud
         self._style_endgame()
         self.notes_text = GuideNotesText(self.body, wrap="word", undo=True, width=1, height=1, relief="flat", bd=0)
         self.note_images = NoteImages(self.notes_text, self.notes_store, on_open=self._open_note_image)
@@ -970,7 +982,8 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
             (self.options_button, ("Runbook-Optionen öffnen", "Open Runbook settings")[english]),
             (self.eye_button, visibility[english]),
             (self.lock_button, ("Spielansicht sperren", "Lock in-game view")[english]),
-            (self.vertical_reader_close, ("Ansicht einklappen", "Collapse view")[english]),
+            (self.vertical_reader_close, ("Ansicht schließen", "Close view")[english]),
+            (self.vertical_reader_expand, self._reader_height_hint()[english]),
             (self.speedrun_clock, ("Timer-Details ein- oder ausblenden", "Toggle timer details")[english]),
             *((button, button.cget("text")) for button in
               (self.lookup_search, self.lookup_hide, self.lookup_home, self.lookup_back)),
@@ -1862,29 +1875,45 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
         if self.vertical_hud:
             controls_width, right_width, _ = self._style_quick_icons(width)
             show_objective = not self.content_hidden and self.showing_objective_bar
+            reader = self.showing_vertical_reader_close
+            # Like the campaign's objective, a page's own control row uses the free middle of the header.
+            page_bar = self.header_bar if reader else None
+            if page_bar is None and self.header_bar is not None and self.header_bar.winfo_manager() == "place":
+                self.header_bar.place_forget()
+            compact_title = show_objective or page_bar is not None
             gap = size(5)
             start = controls_width + gap
             nav_width = int(self.navigation.place_info()["width"]) if self.navigation.winfo_manager() == "place" else 0
             menu_span = end = width - nav_width
-            if self.showing_vertical_reader_close:
-                close_font = self.ui_font(9, "bold")
+            if reader:
+                button_font = self.ui_font(9, "bold")
                 english = self.display_language == "en"
-                label = "Collapse view" if english else "Ansicht einklappen"
+                buttons = [(self.vertical_reader_close, ("Close view", "Close") if english
+                            else ("Ansicht schließen", "Schließen"))]
+                if self.reader_clipped:
+                    buttons.append((self.vertical_reader_expand, self._reader_height_labels(english)))
+                else:
+                    self.vertical_reader_expand.place_forget()
                 available = max(1, (end - start) // 2)
-                if close_font.measure(label) + size(12) > available:
-                    label = "Collapse" if english else "Einklappen"
-                close_width = min(available, close_font.measure(label) + size(12))
-                self.vertical_reader_close.configure(text=label, font=close_font, padx=size(3), pady=0,
-                                                     **self._button_colors())
-                close_x = end - close_width - gap
-                self.vertical_reader_close.place(x=close_x, rely=.5, anchor="w", width=close_width,
-                                                 height=max(size(VERTICAL_ICON_ROW), close_font.metrics("linespace") + size(4)))
-                end = close_x - gap
+                labels = [full for _, (full, _) in buttons]
+                if sum(button_font.measure(label) + size(12) + gap for label in labels) > available:
+                    labels = [short for _, (_, short) in buttons]
+                button_height = max(size(VERTICAL_ICON_ROW), button_font.metrics("linespace") + size(4))
+                for (button, _), label in zip(buttons, labels):
+                    button_width = min(available, button_font.measure(label) + size(12))
+                    button.configure(text=label, font=button_font, padx=size(3), pady=0, **self._button_colors())
+                    end -= button_width + gap
+                    button.place(x=end, rely=.5, anchor="w", width=button_width, height=button_height)
+                end -= gap
             else:
                 self.vertical_reader_close.place_forget()
+                self.vertical_reader_expand.place_forget()
             points = 12 if width >= size(600) else min(10, round(1100 / self.layout.scale))
             font = self.title_font(points, "bold")
-            title_limit = min(font.measure("MMMMMMMM"), (end - start) // 4) if show_objective else end - start
+            title_limit = min(font.measure("MMMMMMMM"), (end - start) // 4) if compact_title else end - start
+            if page_bar is not None and not show_objective:
+                # Next to a page's controls the area name may wrap between words, never inside one.
+                title_limit = max(title_limit, max(map(font.measure, title.split() or [""])))
             clock = self.speedrun_clock
             show_clock = (not self.content_hidden and self.app.timer_visible and self.allows("timers")
                           and bool(clock.cget("text")))
@@ -1893,10 +1922,10 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
                 # Reserve the same width for the running and paused markers and changing digits.
                 clock_font = self.ui_font(min(9, round(900 / self.layout.scale)), "bold")
                 clock.configure(bg=self.menu_surface, activebackground=self.menu_surface, font=clock_font,
-                                anchor="w" if show_objective else "center", padx=size(2), pady=0)
+                                anchor="w" if compact_title else "center", padx=size(2), pady=0)
                 clock_width = max(clock_font.measure("▶ 88:88:88") + size(5), clock.winfo_reqwidth())
                 title_width = max(1, min(end - start, max(title_width, clock_width)))
-            menu_end = start + title_width if show_objective else menu_span
+            menu_end = start + title_width if compact_title else menu_span
             self.header.configure(bg=self.hud_bg)
             self.header.delete("all")
             self.header_menu.configure(bg=self.menu_surface)
@@ -1910,7 +1939,7 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
             self.area_title.configure(text=title, font=font, fg=theme.accent, bg=self.menu_surface,
                                       wraplength=max(1, title_width - gap), justify="left", anchor="w",
                                       activeforeground=theme.text, activebackground=self.menu_surface)
-            title_x = start if show_objective else start + max(0, end - start - title_width) // 2
+            title_x = start if compact_title else start + max(0, end - start - title_width) // 2
             self.area_title.place(x=title_x, rely=0, anchor="w", width=title_width, height="")
             if show_clock:
                 if clock.winfo_manager() == "grid":
@@ -1926,10 +1955,16 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
                 bar_y = self.objective_actions.winfo_reqheight() if self.vertical_hud_at_bottom else 0
                 self.objective_bar.place(x=objective_start, y=bar_y, rely=0, anchor="nw", width=objective_width)
                 self.objective_actions.place(x=objective_start, anchor="nw", width=objective_width)
+            if page_bar is not None:
+                bar_x = menu_end + gap
+                page_bar.place(in_=self.header, x=bar_x, rely=.5, anchor="w", width=max(1, end - bar_x))
             self._draw_vertical_ornaments()
             self._fit_objective_bar()
             return
         self.vertical_reader_close.place_forget()
+        self.vertical_reader_expand.place_forget()
+        if self.header_bar is not None and self.header_bar.winfo_manager() == "place":
+            self.header_bar.place_forget()
         if self.speedrun_clock.winfo_manager() == "place":
             self.speedrun_clock.place_forget()
         self.header_menu.place_forget()
@@ -2751,10 +2786,14 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
         layout = self.layout
         return layout.height_limit((layout.x, layout.y, layout.x+layout.width, layout.y+layout.height))
 
+    def compact_height_limit(self):
+        layout = self.layout
+        return layout.compact_height_limit((layout.x, layout.y, layout.x+layout.width, layout.y+layout.height))
+
     def _fit_atlas_height(self, content_height):
         if self.vertical_hud_at_bottom:
             above = self.layout.px(VERTICAL_SHELL_PADDING)
-            if self.atlas_controls.winfo_manager():
+            if self.atlas_controls.winfo_manager() == "pack":
                 above += self.atlas_controls.winfo_reqheight()
         else:
             above = self.endgame.winfo_rooty() - self.window.winfo_rooty()
@@ -2770,7 +2809,14 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
         if layout.top_bar:
             if not self.notes_open and (self.objective_details or not self.showing_objective_bar):
                 minimum = layout.top_bar_height + self._objective_detail_space()
-                height = min(layout.top_bar_available_height(), max(minimum, min(self.height_limit(), int(wanted))))
+                limit = self.height_limit()
+                if self.showing_vertical_reader_close:
+                    # Pages stay compact unless expanded in the header or in Options.
+                    compact = self.compact_height_limit()
+                    self._set_reader_clipped(int(wanted) > compact)
+                    if not self.reader_expanded:
+                        limit = min(limit, compact)
+                height = min(layout.top_bar_available_height(), max(minimum, min(limit, int(wanted))))
                 if layout.height != height:
                     layout.place(layout.x, layout.y, layout.width, height)
             return
@@ -2947,6 +2993,68 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
         if self.objective_details and self.guide_section != "quest":
             self.objective_details = False
         self.select_guide_section("quest")
+
+    def _reader_height_labels(self, english):
+        grow, shrink = ("▴", "▾") if self.vertical_hud_at_bottom else ("▾", "▴")
+        if self.reader_expanded:
+            return (f"{shrink} Collapse" if english else f"{shrink} Einklappen"), shrink
+        return (f"{grow} Expand" if english else f"{grow} Ausklappen"), grow
+
+    def _reader_height_hint(self):
+        if self.reader_expanded:
+            return "Seite wieder kompakt zeigen", "Show the page compact again"
+        return "Seite in voller Höhe zeigen", "Show the page at full height"
+
+    def _toggle_reader_height(self):
+        self.set_reader_expanded(not self.reader_expanded)
+
+    def set_reader_expanded(self, expanded):
+        if expanded == self.reader_expanded:
+            return
+        self.reader_expanded = expanded
+        self._draw_header()
+        if self.showing_atlas:
+            self.endgame._fit()
+        else:
+            self._refit_route()
+
+    def _set_reader_clipped(self, clipped):
+        if clipped != self.reader_clipped:
+            self.reader_clipped = clipped
+            self._draw_header()
+
+    def _dock_header_bar(self, bar):
+        """Show a page's control row inside the vertical header instead of below it."""
+        manager = bar.winfo_manager()
+        if manager == "grid":
+            bar.grid_remove()
+        elif manager == "pack":
+            bar.pack_forget()
+        if self.header_bar is not bar:
+            if self.header_bar is not None and self.header_bar.winfo_manager() == "place":
+                self.header_bar.place_forget()
+            self.header_bar = bar
+        self._draw_header()
+
+    def _undock_header_bar(self, bar):
+        if bar.winfo_manager() == "place":
+            bar.place_forget()
+        if self.header_bar is bar:
+            self.header_bar = None
+
+    def _clear_page_controls(self):
+        """The header row of the page drawn last goes; the next page brings its own if it has one."""
+        docked = self.header_bar is self.page_controls
+        self._undock_header_bar(self.page_controls)
+        for child in self.page_controls.winfo_children():
+            child.destroy()
+        self.page_controls.configure(bg=self.hud_bg)
+        if docked:
+            self._draw_header()
+
+    def _hide_atlas_controls(self):
+        self._undock_header_bar(self.atlas_controls)
+        self.atlas_controls.pack_forget()
 
     def _collapse_vertical_reader(self):
         if self.showing_vertical_reader_close:
@@ -3163,6 +3271,9 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
                 self.lookup_choice = act, area
             zone = index[act][area]
         if self.showing_atlas:
+            # The Atlas is no route page, so another page's header controls go before it shows.
+            if self.header_bar is self.page_controls:
+                self._clear_page_controls()
             if not self.endgame.winfo_manager():
                 self.route_scroll.pack_forget()
                 self.route.pack_forget()
@@ -3172,19 +3283,23 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
                 self.wheel_remainder = 0
             # Below the search bar the Atlas tabs keep the block gap that separates everything under them.
             lead = (max(0, self.endgame.block_gap - self.layout.px(3))
-                    if self.lookup_bar.winfo_manager() and self.endgame.embedded_navigation else 0)
+                    if self.lookup_bar.winfo_manager() == "grid" and self.endgame.embedded_navigation else 0)
             if getattr(self.endgame, "lead_gap", None) != lead:
                 self.endgame.lead_gap = lead
                 self.endgame.pack_configure(pady=(lead, 0))
             if not self.lookup_bar.winfo_manager() or self.atlas_favorite is not None:
-                if not self.atlas_controls.winfo_manager():
-                    self.atlas_controls.pack(fill="x", padx=self.layout.px(6), before=self.endgame)
+                if self.showing_vertical_reader_close and self.header_bar in (None, self.atlas_controls):
+                    if self.atlas_controls.winfo_manager() != "place":
+                        self._dock_header_bar(self.atlas_controls)
+                elif self.atlas_controls.winfo_manager() != "pack":
+                    self._undock_header_bar(self.atlas_controls)
+                    self.atlas_controls.pack(in_=self.body, fill="x", padx=self.layout.px(6), before=self.endgame)
                 self.atlas_back.configure(text="← Back" if self.app.language == "en" else "← Zurück",
                                           **self._button_colors())
                 self._style_home_button(self.atlas_home)
                 self.atlas_controls.reflow()
             else:
-                self.atlas_controls.pack_forget()
+                self._hide_atlas_controls()
             encounter = state.get("bossEncounter") or {}
             self.endgame.set_encounter(encounter if encounter.get("phase") == "endgame" else None)
             checks = self.app.checklist if self.app.checklist_enabled else None
@@ -3199,7 +3314,7 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
             self._schedule_targets()
             return
         if self.endgame.winfo_manager():
-            self.atlas_controls.pack_forget()
+            self._hide_atlas_controls()
             self.endgame.pack_forget()
             self.route.pack(fill="x")
             self.wheel_remainder = 0
@@ -3279,7 +3394,9 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
                               self.allows("campaign_tools"), self.app.second_monitor_mode,
                               self.desktop_mode and self.allows("endgame"),
                               # The Blueprint planner's tile shows from this level on.
-                              self.allows("experimental"))
+                              self.allows("experimental"),
+                              # The vertical HUD lays its tiles out in more columns.
+                              self.vertical_hud)
             reuse_home = home and cached_home is not None and cached_home[0] == home_style
             if reuse_home:
                 self.route_rows = cached_home[1]
@@ -3291,6 +3408,7 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
             self.objective_return = None
             # Individual tools can replace Back for their own subpages while rendering.
             self.lookup_back.configure(command=self._search_back)
+            self._clear_page_controls()
             if section == "welcome":
                 self._render_welcome_sample()
             elif section in {"boss", "build"}:
@@ -3897,6 +4015,7 @@ class GuideWindow(CampaignViewMixin, LookupViewMixin, MarketViewMixin):
             self.objective_actions.place_forget()
             self.body.grid_remove()
             self.lookup_bar.grid_remove()
+            self._undock_header_bar(self.lookup_bar)
             self.telemetry.grid_remove()
             self.feedback.grid_remove()
             self.shell.grid_rowconfigure(self._hud_row(6), weight=0)
@@ -4029,10 +4148,16 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         except ValueError:
             self.keys = {action: default for action, (_, default) in HUD_HOTKEYS.items()}
             bindings = timer_bindings(self.keys)
-        if saved_keys and self.prefs.get("item_check_key_default") is None:
-            # Ctrl+D opens "Item prüfen" since 1.0.1. Profiles that saved their keys before still hold the old
-            # empty field; they get the key once, unless another action already uses it.
-            if not self.keys[ITEM_CHECK_ACTION]:
+        if saved_keys and None in (self.prefs.get("item_check_key_default"), self.prefs.get("item_check_key_alt")):
+            # "Item prüfen" has had a key since 1.0.1: Ctrl+D up to 1.0.2, Alt+E since. Profiles that saved their
+            # keys before still hold the empty field or Ctrl+D; they get Alt+E once, unless another action
+            # already uses it, and see the price check note again with the new key.
+            current = self.keys[ITEM_CHECK_ACTION]
+            empty = self.prefs.get("item_check_key_default") is None and not current
+            old = (self.prefs.get("item_check_key_alt") is None and current
+                   and hotkey_binding(current) == hotkey_binding(ITEM_CHECK_OLD_DEFAULT))
+            changes = {}
+            if empty or old:
                 proposal = self.keys | {ITEM_CHECK_ACTION: HUD_HOTKEYS[ITEM_CHECK_ACTION][1]}
                 try:
                     bindings = timer_bindings(proposal)
@@ -4040,8 +4165,10 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
                     pass
                 else:
                     self.keys = proposal
+                    if old and self.prefs.get("item_check_intro_seen") is True:
+                        changes["item_check_intro_seen"] = False
             self.save_preferences(hotkeys={str(action): key for action, key in self.keys.items()},
-                                  item_check_key_default=True)
+                                  item_check_key_default=True, item_check_key_alt=True, **changes)
         self.website = WebsiteContent(directory)
         self.market = MarketStore(directory)
         self.build_import_store = BuildImportStore(directory)
@@ -4069,6 +4196,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self.hotkey_job = self.root.after(35, self.poll_hotkeys)
         self.update_job = self.root.after(500, self.update)
         self.panel_job = self.root.after(PANEL_POLL_MS, self.poll_game_panels)
+        self.stream_job = self.root.after(hud_stream.IDLE_MS, self._stream_hud)
 
     @property
     def website_enabled(self):
@@ -4133,6 +4261,10 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         return "bottom" if self.prefs.get("top_bar_edge") == "bottom" else "top"
 
     @property
+    def vertical_page_height(self):
+        return "expanded" if self.prefs.get("vertical_page_height") == "expanded" else "compact"
+
+    @property
     def second_monitor_mode(self):
         return self.prefs.get("second_monitor_mode") is True
 
@@ -4190,6 +4322,14 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         guide = self.current
         guide.refresh_guide()
         guide.layout.save()
+        if self.settings_open():
+            self.settings.sync_hud_layout()
+
+    def set_vertical_page_height(self, height):
+        if height not in VERTICAL_PAGE_HEIGHTS or height == self.vertical_page_height:
+            return
+        self.save_preferences(vertical_page_height=height)
+        self.current.set_reader_expanded(height == "expanded")
         if self.settings_open():
             self.settings.sync_hud_layout()
 
@@ -5629,6 +5769,42 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             if not self.closed:
                 self.panel_job = self.root.after(PANEL_POLL_MS, self.poll_game_panels)
 
+    def _stream_hud(self):
+        """Hand the HUD's picture to the OBS browser source /hud-overlay.html while the page asks for it."""
+        self.stream_job = None
+        if self.closed:
+            return
+        delay = hud_stream.IDLE_MS
+        if hud_stream.STREAM.wanted():
+            delay = hud_stream.FRAME_MS
+            try:
+                hud_stream.STREAM.publish(*self._stream_frame())
+            except (OSError, tk.TclError):
+                logging.debug("HUD-Bild für OBS nicht lesbar", exc_info=True)
+                hud_stream.STREAM.publish(None, None, ())
+        self.stream_job = self.root.after(delay, self._stream_hud)
+
+    def _stream_frame(self):
+        """(rect, monitor, layers) of the visible HUD: translucent backdrops first, then the HUD window."""
+        guide, native = self.current, self.native
+        capture = getattr(native, "window_pixels", None)
+        if guide is None or capture is None or guide.window.state() == "withdrawn" or not guide.window.winfo_viewable():
+            return None, None, ()
+        layers = []
+        # Both backdrops lie directly below the HUD, the card backdrop above the menu backdrop.
+        for name in ("menu", "cards"):
+            state, backdrop = guide.backdrop_states.get(name), guide.backdrops.get(name)
+            if state and backdrop and backdrop[0].winfo_viewable():
+                shot = capture(backdrop[0])
+                if shot:
+                    layers.append((*shot, state[1]))
+        shot = capture(guide.window)
+        if not shot:
+            return None, None, ()
+        alpha = self.overlay_alpha() if self.color_key and not guide.desktop_mode else 255
+        layers.append((*shot, alpha))
+        return shot[:4], native.display_bounds(guide.window), layers
+
     def poll_hotkeys(self):
         self.hotkey_job = None
         try:
@@ -5708,7 +5884,9 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
     def check_hovered_item(self):
         """Let the game copy the item under the mouse and open it in "Item prüfen"."""
         if self.item_copy_job is not None:
-            return
+            # Pressed again while waiting: the new press starts over, its copy must not wait in vain.
+            self.root.after_cancel(self.item_copy_job)
+            self.item_copy_job = None
         # The clipboard stays untouched: its copy counter (or its text) tells the fresh copy apart.
         sequence = self.native.clipboard_sequence()
         previous = self._clipboard_text()
@@ -5724,7 +5902,10 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
     def _await_copied_item(self, sequence, previous, deadline):
         self.item_copy_job = None
         copied = self._clipboard_text()
-        waiting = time.monotonic() < deadline
+        now = time.monotonic()
+        # Past the first second the wait goes on while the keys are still held or the copy is tried again.
+        busy = getattr(self.native, "item_copy_busy", None)
+        waiting = now < deadline or (now < deadline + ITEM_COPY_WAIT and callable(busy) and busy() is True)
         if sequence is not None:
             fresh = self.native.clipboard_sequence() != sequence
         else:
@@ -6198,6 +6379,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self.set_second_monitor_mode(False)
         self.set_hud_layout("standard")
         self.set_top_bar_edge("top")
+        self.set_vertical_page_height("compact")
         background, accents, intensity = THEME_APPEARANCE[DEFAULT_THEME]
         self.keys = {action: default for action, (_, default) in HUD_HOTKEYS.items()}
         self.prefs.pop(HUD_HEIGHT_LIMIT, None)
@@ -6254,8 +6436,8 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             if self.native:
                 self.native.configure_hotkeys(bindings, strict=True)
             try:
-                # Saved keys are the player's choice: the Ctrl+D migration of older profiles never runs again.
-                self.save_preferences(hotkeys=keys, item_check_key_default=True)
+                # Saved keys are the player's choice: the key migration of older profiles never runs again.
+                self.save_preferences(hotkeys=keys, item_check_key_default=True, item_check_key_alt=True)
             except OSError:
                 if self.native:
                     self.native.configure_hotkeys(self._active_bindings(timer_bindings(self.keys)))
@@ -6314,7 +6496,8 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         if self.appearance_save:
             self.root.after_cancel(self.appearance_save)
             self.flush_appearance()
-        for job in (self.hotkey_job, self.update_job, self.panel_job, self.item_copy_job, self.search_focus_job):
+        for job in (self.hotkey_job, self.update_job, self.panel_job, self.item_copy_job, self.search_focus_job,
+                    self.stream_job):
             if job:
                 self.root.after_cancel(job)
         self.current.close()

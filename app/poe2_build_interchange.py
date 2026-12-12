@@ -12,7 +12,7 @@ import zlib
 
 from poe2_build_items import RARITIES, RARITY_HEADER, copied_item_base
 from poe2_build_import_interface import FILE_LIMIT, new_plan
-from poe2_game_build import game_plan, gem_id, interchange_ids
+from poe2_game_build import game_plan, gem_id, guide_plan, interchange_ids
 from poe2_lexicon import catalogue
 from poe2_website_content import ContentError
 
@@ -23,14 +23,15 @@ POB_SLOTS = {"Weapon 1": "main1", "Weapon 2": "off1", "Weapon 1 Swap": "main2", 
              for kind, count in (("Ring", 3), ("Flask", 2), ("Charm", 3)) for i in range(1, count + 1)}}
 
 
-def game_archive(raw):
+def game_archive(raw, name=""):
+    """Plans of a .build archive. The variants of one guide (a shared link, as Mobalytics exports them) form one plan."""
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             entries = [entry for entry in archive.infolist() if not entry.is_dir()
                        and entry.filename.lower().endswith(".build") and "__MACOSX/" not in entry.filename]
             if not entries or len(entries) > 100 or sum(e.file_size for e in entries) > FILE_LIMIT:
                 raise ContentError("ZIP: 1 bis 100 .build-Dateien mit zusammen höchstens 8 MB erwartet.")
-            plans, expanded, converted = [], 0, 0
+            plans, variants, expanded, converted = [], [], 0, 0
             for entry in entries:
                 if entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
                     raise ContentError("ZIP: Nicht unterstützte Kompression.")
@@ -40,13 +41,17 @@ def game_archive(raw):
                 if expanded > FILE_LIMIT:
                     raise ContentError("ZIP: Die enthaltenen Daten überschreiten 8 MB.")
                 try:
-                    plan = game_plan(json.loads(content))
+                    variants.append(json.loads(content))
+                    plan = game_plan(variants[-1])
                     converted += len(json.dumps(plan, ensure_ascii=False).encode())
                     if converted > FILE_LIMIT * 4:
                         raise ContentError("Die aufbereiteten Varianten überschreiten zusammen 32 MB.")
                     plans.append(plan)
                 except (ValueError, RecursionError) as error:
                     raise ContentError(f"{entry.filename}: {error}") from error
+            links = {data.get("link") for data in variants}
+            if len(variants) > 1 and len(links) == 1 and isinstance(link := links.pop(), str) and link:
+                return [guide_plan(variants, name)]
             return plans
     except (zipfile.BadZipFile, EOFError, RuntimeError, zlib.error) as error:
         raise ContentError("Das ZIP-Archiv ist beschädigt oder verschlüsselt.") from error

@@ -2,8 +2,10 @@
 
 from dataclasses import dataclass
 from functools import lru_cache
+import logging
 import re
 import tkinter as tk
+import webbrowser
 
 from poe2_lexicon import catalogue, display_stats
 from poe2_overlay_controls import FlowRow
@@ -51,10 +53,6 @@ STAT_LABELS = {
     "to chaos resistance": ("Chaoswiderstand", "Chaos Resistance"),
 }
 PER_PAGE = 7
-GOLD = "#edc36b"
-BLUE = "#8eb6ff"
-GREEN = "#a0ee7d"
-VIOLET = "#c4a9f5"
 
 
 @lru_cache(maxsize=1)
@@ -203,7 +201,7 @@ class _CraftingView:
     def message(self, value, **style):
         self.window.pack_message(self.parent, value, **style)
 
-    def button(self, label, action, *, icon, tone=GOLD, selected=False, prominent=False):
+    def button(self, label, action, *, icon, tone=None, selected=False, prominent=False):
         padding = self.px(7), self.px(5 if prominent else 3)
         wrap = self.px(250)
         button = self.window._lookup_tile(
@@ -228,6 +226,8 @@ class _CraftingView:
             # The full workbench with weights, materials and suggestions opens in its own window.
             self.button(self.text("Crafting-Werkbank öffnen", "Open crafting workbench"), opener, icon="tools",
                         prominent=True)
+        self.button(self.text("Crafting-Werkbank auf der Website ↗", "Crafting workbench on the website ↗"),
+                    self.open_website, icon="external", prominent=True)
         groups = item_types()
         if not groups:
             self.message(self.text("Die Mod-Daten sind nicht verfügbar.", "Modifier data is unavailable."))
@@ -247,12 +247,12 @@ class _CraftingView:
         variants = [(key, profiles[key][label_index]) for key in bases]
         rarity_choices = [(key, self.text(*label)) for key, label in RARITIES.items()]
         target_title = self.text("Gewünschter Wert", "Target modifier")
-        item_type_field = ("item_type", self.text("Gegenstandsart", "Item type"), types, "inventory", BLUE)
-        base_field = ("base", self.text("Basis", "Base"), variants, "build", BLUE)
-        rarity_field = ("rarity", self.text("Zustand des Gegenstands", "Item state"), rarity_choices, "modifier", VIOLET)
+        item_type_field = ("item_type", self.text("Gegenstandsart", "Item type"), types, "inventory", None)
+        base_field = ("base", self.text("Basis", "Base"), variants, "build", None)
+        rarity_field = ("rarity", self.text("Zustand des Gegenstands", "Item state"), rarity_choices, "modifier", None)
         if state.picker == "target":
             goals = [(item.key, f"{item.label(self.language)} · {self.text(*SIDES[item.side])}") for item in targets]
-            self.draw_picker(target_title, goals, "modifier", GOLD,
+            self.draw_picker(target_title, goals, "modifier", None,
                              keywords={item.key: item.keywords() for item in targets})
             return
         for field, title, choices, icon, tone in (item_type_field, base_field, rarity_field):
@@ -267,7 +267,7 @@ class _CraftingView:
             self.field_tile(*item_type_field),
             self.field_tile(*base_field),
             (self.text("Gegenstandsstufe", "Item level") + f" · {state.level}",
-             "atlas_progression", GREEN, self.edit_level),
+             "atlas_progression", None, self.edit_level),
             self.field_tile(*rarity_field),
         ))
         self.draw_checks()
@@ -276,7 +276,7 @@ class _CraftingView:
         expanded = self.state.show_example
         title = self.text("Praxisbeispiel · Bewegungsgeschwindigkeit", "Example · Movement Speed")
         self.button(f"{'▾' if expanded else '▸'} {title}", lambda: self.update(show_example=not expanded),
-                    icon="learn", tone=BLUE)
+                    icon="learn")
         if not expanded:
             return
         if self.language == "hybrid":
@@ -297,7 +297,7 @@ class _CraftingView:
         expanded = self.state.show_checks
         title = CRAFTING_TIPS["title"][self.language]
         self.button(f"{'▾' if expanded else '▸'} {title}", lambda: self.update(show_checks=not expanded),
-                    icon="checklist", tone=BLUE)
+                    icon="checklist")
         if not expanded:
             return
         variant = "compact" if self.window.guide_mode == "veteran" else "detail"
@@ -391,7 +391,7 @@ class _CraftingView:
                                  tone="muted", points=9)
         indicator = "▾" if state.details else "▸"
         self.button(f"{indicator} {self.text('Ziel-Mod und Roll prüfen', 'Inspect target roll')}",
-                    lambda: self.update(details=not state.details), icon="modifier", tone=BLUE)
+                    lambda: self.update(details=not state.details), icon="modifier")
         if state.details:
             for line in target.stats(self.language):
                 self.message(line)
@@ -399,10 +399,18 @@ class _CraftingView:
             level = self.text("Gegenstandsstufe", "Item level")
             self.message(f"{slot} · T{target.tier} · {level} {target.level}", tone="muted", points=10)
             self.button(self.text("In der Affix-Datenbank öffnen", "Open in the affix database"),
-                        lambda: self.open_affix(target), icon="external", tone=GREEN)
+                        lambda: self.open_affix(target), icon="external")
             if result := target_regex(state.item_type, target, self.language):
                 self.button(self.text("Regex für den Ziel-Mod kopieren", "Copy regex for target modifier"),
-                            lambda: copy_regex(self.window, result, self.language), icon="lookup", tone=GREEN)
+                            lambda: copy_regex(self.window, result, self.language), icon="lookup")
+
+    def open_website(self):
+        from poe2_item_actions import crafter_page
+
+        try:
+            webbrowser.open(crafter_page(self.language))
+        except (OSError, webbrowser.Error):
+            logging.exception("Crafting-Werkbank der Website konnte nicht geöffnet werden.")
 
     def open_affix(self, target):
         names = target.names_de if self.language == "de" and target.names_de else target.names_en

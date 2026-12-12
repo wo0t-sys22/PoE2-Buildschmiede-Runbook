@@ -15,8 +15,12 @@ from time import monotonic
 HIDEOUT_ACTION = 19
 HIDEOUT_COMMAND = "/hideout"
 ITEM_CHECK_ACTION = 13
+# The key "Item prüfen" had in 1.0.1 and 1.0.2; profiles still holding it move to Alt+E once.
+ITEM_CHECK_OLD_DEFAULT = "Strg+D"
 # Internal: "Item prüfen" was pressed in game, which copies the item under the mouse (Ctrl+C) along.
 ITEM_COPY_ACTION = 20
+# How long the item check in game waits for the player to let go of its keys before it copies.
+ITEM_COPY_WAIT = 2.0
 # Opens the search and lets the player type right away, even while the HUD is locked.
 SEARCH_FOCUS_ACTION = 21
 HUD_HOTKEYS = {1: ("HUD anzeigen / verbergen", "F8"), 2: ("HUD bearbeiten", "F9"),
@@ -27,7 +31,7 @@ HUD_HOTKEYS = {1: ("HUD anzeigen / verbergen", "F8"), 2: ("HUD bearbeiten", "F9"
                SEARCH_FOCUS_ACTION: ("In die Suche springen", "Strg+Umschalt+F"),
                11: ("Kompakt / Ausführlich umschalten", ""),
                12: ("Maus bei gesperrtem HUD durchlassen", ""),
-               ITEM_CHECK_ACTION: ("Item prüfen öffnen", "Strg+D"), 14: ("Marktpreise öffnen", ""),
+               ITEM_CHECK_ACTION: ("Item prüfen öffnen", "Alt+E"), 14: ("Marktpreise öffnen", ""),
                15: ("Atlas öffnen", ""), 16: ("Build-Guide öffnen", ""),
                17: ("Zurück im Runbook", ""), 18: ("Zweitmonitor-Modus umschalten", ""),
                HIDEOUT_ACTION: ("Zum Versteck reisen (/hideout)", "")}
@@ -195,18 +199,19 @@ class HideoutHotkey:
     With ``ready`` (a threading.Event) the keys also wait until the guide is prepared for what the game answers.
     """
 
-    def __init__(self, active_window, released, send, ready=None):
+    def __init__(self, active_window, released, send, ready=None, wait=1.0):
         self.active_window = active_window
         self.released = released
         self.send = send
         self.ready = ready
+        self.wait = wait
         self.pending = None
 
     def press(self, key):
         if target := self.active_window():
             if self.ready is not None:
                 self.ready.clear()
-            self.pending = target, key, monotonic() + 1
+            self.pending = target, key, monotonic() + self.wait
             return True
         return False
 
@@ -245,6 +250,14 @@ def _key_code(name):
             named = "NUM" + named[len(prefix):]
             break
     return KEY_ALIASES.get(named)
+
+
+def hotkey_binding(text):
+    """(modifiers, key) of one key text in German or English, or None if it is empty or unknown."""
+    try:
+        return timer_bindings({ITEM_CHECK_ACTION: text}).get(ITEM_CHECK_ACTION)
+    except ValueError:
+        return None
 
 
 def timer_bindings(values, translate=str):

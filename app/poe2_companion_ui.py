@@ -954,8 +954,11 @@ class CompanionPanel:
         modes = {"auto": ("Auto", "Auto"), "preview": ("Vorschau", "Preview"), "manual": ("Phase wählen", "Select phase")}
         auto_caption = f"{modes[selection_mode][language == 'en']} · {self._phase_caption(automatic, language)}"
         active = stages.index(selected)
-        row = tk.Frame(parent, name="build_phase_picker", bg=window.hud_bg, width=1)
-        row.pack(fill="x", pady=(0, px(9)))
+        # The vertical HUD shows the picker in its header, beside the area name, to keep the page low.
+        holder = getattr(window, "page_controls", None)
+        in_header = holder is not None and window.showing_vertical_reader_close
+        row = tk.Frame(holder if in_header else parent, name="build_phase_picker", bg=window.hud_bg, width=1)
+        row.pack(fill="x", pady=(0, 0 if in_header else px(9)))
         row.columnconfigure(1, weight=1)
         caption = self._phase_caption(selected, language) if self.stage_id else auto_caption
         selector = window.build_guide_button(row, f"{caption}  {'▴' if self.build_phases_expanded else '▾'}",
@@ -989,6 +992,8 @@ class CompanionPanel:
                     for event in WHEEL_EVENTS:
                         button.bind(event, window.scroll_guide)
                         button.guide_surface.bind(event, window.scroll_guide)
+        if in_header:
+            window._dock_header_bar(holder)
 
         if self.build_phases_expanded:
             choices = tk.Frame(parent, name="build_phase_choices", bg=window.hud_bg, width=1)

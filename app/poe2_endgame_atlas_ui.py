@@ -309,6 +309,8 @@ class EndgamePanel(tk.Frame):
         self.color_headings = True
         self.tint_sections = True
         self.roomy = False
+        # The vertical HUD is low: tabs and tier cards there keep their icon and caption beside the label.
+        self.flat_tiles = lambda: False
         self.card_border = 0
         self.fit_job = None
         self.layout_delay = layout_delay or (lambda: 0)
@@ -584,7 +586,7 @@ class EndgamePanel(tk.Frame):
 
     def _render_tabs(self):
         language = self.get_language()
-        layout = (self.tab, language, self.ui_font, self.px(100))
+        layout = (self.tab, language, self.ui_font, self.px(100), self.flat_tiles())
         if self.tab_layout == layout:
             return
         self.tab_layout = layout
@@ -639,7 +641,7 @@ class EndgamePanel(tk.Frame):
                 width = max(self.winfo_width(), self.master.winfo_width(), self.px(270))
             # Keep tab captions on one line. The selected caption is bold, so fit it
             # as well rather than assuming it occupies the same width as its neighbors.
-            limit = max(self.px(16), width // count - self.px(14))
+            limit = max(self.px(16), width // count - self.px(14) - (self.px(22) if self.flat_tiles() else 0))
             for size, prefer_short in ((9, False), (8, False), (9, True), (8, True), (7, True)):
                 captions = [(short if prefer_short and long[1] > limit else long, font)
                             for long, short, font in variants[size]]
@@ -711,17 +713,18 @@ class EndgamePanel(tk.Frame):
                                  radius=self.px(4), inset=self.px(2))
         align = "center" if nav or centered else "w"
         ink = color if color_label else p["text"]
-        padding_y = 9 if roomy else 4 if nav else 5
+        flat = nav and self.flat_tiles()
+        padding_y = 9 if roomy else 3 if flat else 4 if nav else 5
         button = tk.Button(surface.body, text=label, command=command, width=1,
                            font=self.make_font(self.ui_font, 9 if nav else 10,
                                                "bold" if (selected if bold is None else bold) else "normal"),
                            anchor=align, justify="center" if nav or centered else "left",
-                           compound="top" if nav else "left", padx=self.px(3 if nav else 7),
+                           compound="top" if nav and not flat else "left", padx=self.px(3 if nav else 7),
                            pady=self.px(padding_y), fg=ink, bg=surface.fill,
                            activeforeground=ink, bd=0, cursor="hand2", highlightthickness=0,
                            highlightbackground=border, highlightcolor=p["gold"],
                            activebackground=self.card_fill(mix_color(background, p["text"], .07)))
-        size = self.px(30 if roomy else 22 if nav else 24)
+        size = self.px(30 if roomy else 18 if flat else 22 if nav else 24)
         icon_ink = color if self.color_headings else p["text"]
         icon = build_icon(button, art, size) or (hud_icon(button, fallback, size, icon_ink) if fallback else None)
         if icon:
@@ -1563,6 +1566,7 @@ class EndgamePanel(tk.Frame):
         """Tier path: the tier in its colour, the goal of the stage in a smaller line below."""
         p, px = self.palette, self.px
         columns = len(stages)
+        flat = self.flat_tiles()
         frame = tk.Frame(self.selectors, bg=p["bg"])
         frame.columnconfigure(tuple(range(columns)), weight=1, uniform="atlas-choices")
         frame.pack(fill="x", pady=(0, self.block_gap))
@@ -1582,12 +1586,19 @@ class EndgamePanel(tk.Frame):
                               padx=px(3), pady=0, fg=tone, bg=surface.fill, activeforeground=tone,
                               activebackground=hover, bd=0, cursor="hand2", highlightthickness=0,
                               highlightcolor=p["gold"])
-            title.pack(fill="x", pady=(px(5), 0))
             goal = STAGE_GOALS.get(stage["id"])
             caption = tk.Label(surface.body, text=display_label(goal, language) if goal else "", justify="center",
                                font=self.make_font(self.ui_font, 8), fg=p["text"] if selected else p["muted"],
                                bg=surface.fill, padx=px(3), cursor="hand2")
-            caption.pack(fill="x", pady=(px(1), px(5)))
+            if flat:
+                # One line: the tier, then its goal.
+                title.configure(width=0)
+                title.pack(side="left", padx=(px(4), 0), pady=px(4))
+                caption.configure(justify="left", anchor="w")
+                caption.pack(side="left", fill="x", expand=True, pady=px(4))
+            else:
+                title.pack(fill="x", pady=(px(5), 0))
+                caption.pack(fill="x", pady=(px(1), px(5)))
             caption.bind("<ButtonRelease-1>", lambda _event, button=title: button.invoke())
             surface.activate(title)
             surface.grid(row=0, column=column, sticky="nsew", padx=self._column_gap(column, columns))
@@ -1596,8 +1607,8 @@ class EndgamePanel(tk.Frame):
             captions.append(caption)
 
         def wrap(event):
-            limit = max(px(30), event.width // columns - px(14))
-            for caption in captions:
+            for title, caption in zip(buttons, captions):
+                limit = max(px(30), event.width // columns - px(14) - (title.winfo_reqwidth() if flat else 0))
                 if caption.winfo_pixels(caption["wraplength"]) != limit:
                     caption.configure(wraplength=limit)
 

@@ -1,5 +1,6 @@
 """Convert GGG's public PoE2 .build contract into editable, offline planner setups."""
 
+from copy import deepcopy
 from functools import lru_cache
 import gzip
 import hashlib
@@ -15,6 +16,9 @@ from poe2_website_content import ContentError, source_url
 GAME_SLOTS = {"Weapon1": "main1", "Weapon2": "main2", "Offhand1": "off1", "Offhand2": "off2",
               "BodyArmour1": "body", "Helm1": "helm", "Boots1": "boots", "Gloves1": "gloves",
               "Amulet1": "amulet", "Ring1": "ring1", "Ring2": "ring2", "Ring3": "ring3", "Belt1": "belt"}
+# Mobalytics names each variant "<variant> - <guide name>" and cuts the whole name after 40 characters.
+VARIANT_LEVELS = re.compile(r"\bLevel\s*(\d{1,3})(?:\s*[-–]\s*(\d{1,3})|\s*(\+))?", re.I)
+VARIANT_ACT = re.compile(r"\bAct\s*([1-6])(?!\d)", re.I)
 MARKUP = re.compile(r"<(?:[rbiusml]|red|orange|yellow|green|blue|indigo|violet|black|white|grey|bronze|silver|gold|unique|rgb\([\d, ]+\))>\{|[{}]", re.I)
 
 
@@ -136,13 +140,42 @@ def _item(row):
     return gear
 
 
-def game_setup(data, level=100):
+def class_hint(nodes, name=""):
+    """Class and ascendancy of a .build without its ascendancy: the start its tree leaves from, then the guide name."""
+    geometry = catalogue()["plannerTree"]
+    graph = geometry["nodes"]
+    chosen = set(nodes)
+    starts = [cls for cls, row in geometry["classes"].items() if (root := row.get("root"))
+              and (chosen & set(graph.get(root, {}).get("links", ()))
+                   or any(root in graph.get(node, {}).get("links", ()) for node in chosen))]
+    candidates = starts or list(geometry["classes"])
+
+    def named(word):
+        return re.search(rf"(?<![\w']){re.escape(word)}(?![\w'])", name or "", re.I)
+
+    pairs = {(cls, asc) for cls in candidates for asc in geometry["classes"][cls].get("ascendancies", ()) if named(asc)}
+    if len(pairs) == 1:
+        return pairs.pop()
+    classes = candidates if len(candidates) == 1 else [cls for cls in candidates if named(cls)]
+    return (classes[0], "") if len(classes) == 1 else ("", "")
+
+
+def _class_nodes(data):
+    ids = interchange_ids()["passives"]
+    return [ids[row["id"]] for row in _rows(data, "passives", 1200) if row["id"] in ids]
+
+
+def game_setup(data, level=100, hint=None):
     setup = blank_setup()
     asc = data.get("ascendancy", "")
     if not isinstance(asc, str):
         raise ContentError("ascendancy: Spiel-ID erwartet.")
     ids = interchange_ids()
     setup["className"], setup["ascendancy"] = ids["ascendancies"].get(asc, ("", asc))
+    if not asc:
+        # Mobalytics leaves the ascendancy out of its exports since 1.0.
+        name = data.get("name") if isinstance(data.get("name"), str) else ""
+        setup["className"], setup["ascendancy"] = hint or class_hint(_class_nodes(data), name)
     geometry = catalogue()["plannerTree"]
     roots = {c.get("root") for c in geometry["classes"].values()} | set(geometry["ascRoots"].values())
     for row in _rows(data, "passives", 1200, level):
@@ -218,4 +251,58 @@ def game_plan(data, name=None):
             end = levels[index + 1] - 1 if index + 1 < len(levels) else 100
             build["phases"].append({"id": f"level-{level}", "name": f"Level {level}" if level == end else f"Level {level}–{end}",
                                     "min_level": level, "setup": setup})
+    return build
+
+
+def _variant_label(name, guide):
+    for match in re.finditer(r"\s+-\s+", name):
+        rest = name[match.end():].strip()
+        if rest and guide.casefold().startswith(rest.casefold()):
+            return name[:match.start()].strip()
+    return name
+
+
+def guide_plan(variants, name=""):
+    """All build variants of one guide, as Mobalytics exports them, as one plan with a phase per variant."""
+    guide = re.sub(r"\s*\(\d+\)$", "", name or "").strip()
+    raw = json.dumps(variants, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+    titles = []
+    for data in variants:
+        if not isinstance(data, dict) or not isinstance(data.get("name"), str) or not data["name"].strip():
+            raise ContentError(".build: Build-Name fehlt.")
+        titles.append(data["name"].strip())
+    hint = class_hint([node for data in variants for node in _class_nodes(data)], " ".join([guide, *titles]))
+    phases, used, size = [], set(), len(raw)
+    for order, (data, title) in enumerate(zip(variants, titles)):
+        label = _variant_label(title, guide)
+        levels = VARIANT_LEVELS.search(label)
+        low, high = (int(levels[1]), int(levels[2] or 100)) if levels else (0, 100)
+        if not 1 <= low <= high <= 100:
+            low, high = 0, 100
+        base = ident = re.sub(r"[^a-z0-9]+", "-", label.casefold()).strip("-")[:60] or "variante"
+        while ident in used:
+            ident = f"{base}-{len(used)}"
+        used.add(ident)
+        setup = game_setup(data, high, hint if not data.get("ascendancy") else None)
+        size += len(json.dumps(setup, ensure_ascii=False).encode())
+        if size > FILE_LIMIT:
+            raise ContentError("Die aufbereiteten Varianten überschreiten 8 MB.")
+        # The range carries the levels, the name keeps the rest ("Level 15-28 Act 2" -> "Act 2" · "Level 15–28").
+        short = (label[:levels.start()] + label[levels.end():]).strip(" -·:") if levels and low else ""
+        phase = {"id": ident, "name": short or label, "setup": setup, "sourceGameBuild": data}
+        if low:
+            phase.update(min_level=low, range=f"Level {low}–{high}" if high < 100 else f"Level {low}+")
+        if act := VARIANT_ACT.search(label):
+            phase["guideSection"] = f"act{act[1]}"
+        phases.append((low == 0, low, high, order, phase))
+    phases = [row[-1] for row in sorted(phases, key=lambda row: row[:4])]
+    build = new_plan(guide or phases[0]["name"])
+    build.update(id="game-" + hashlib.sha256(raw).hexdigest()[:24], **deepcopy(phases[0]["setup"]))
+    first = variants[0]
+    if isinstance(first.get("author"), str):
+        build["author"] = first["author"]
+    if link := first.get("link"):
+        source_url(link, "link")
+        build.update(sources=["original"], overlaySources={"original": {"url": link, "label": guide or titles[0]}})
+    build["phases"] = phases
     return build

@@ -1,6 +1,6 @@
 """Item clipboard interoperability and official Path of Exile 2 trade searches."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from contextlib import closing
 from copy import deepcopy
 from dataclasses import dataclass, replace
@@ -9,10 +9,12 @@ from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_FLOOR, ROUND
 from functools import lru_cache
 import base64
 import gzip
+import hashlib
 from http.client import HTTPSConnection, HTTPException
 import json
 import logging
 from math import ceil, isfinite
+import os
 from pathlib import Path
 import re
 import tempfile
@@ -72,6 +74,13 @@ RANKED_WHOLE = 2 * OFFER_PAGE_SIZE
 # lock: a third of all checks spent two searches (Fabi, 21.12.2026). Without it a check reads its second page
 # instead, one fetch.
 EXACT_SEARCHES_PREF = "item_check_exact_searches"
+# "Alle Mods auswählen" (Fabi, 24.12.2026): the hotkey's check takes every modifier of the item. It searches only once
+# the mouse rests on the search button or clicks it: so many searches by themselves ran into GGG's trade limit.
+ALL_MODIFIERS_PREF = "item_check_all_mods"
+
+
+def takes_every_modifier(prefs):
+    return (prefs or {}).get(ALL_MODIFIERS_PREF, False) is True
 # Search IDs are base64 text since 1.0 (H4sI…), listing IDs 64 hex digits.
 TRADE_SEARCH_ID = re.compile(r"[A-Za-z0-9+/=_-]{1,2048}")
 TRADE_LISTED = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z")
@@ -112,6 +121,8 @@ OFFLINE_TRADE_LEAGUES = ("Conquerors of Wraeclast", "HC Conquerors of Wraeclast"
 TRADE_STATS = Path(__file__).with_name("poe2_trade_stats.json.gz")
 # GGG's German Trade texts under the same ids (tools/import_trade_stats.py --language de).
 TRADE_STATS_DE = Path(__file__).with_name("poe2_trade_stats_de.json.gz")
+# Every wording the client has for these stats, English and German (tools/import_trade_stat_texts.py).
+TRADE_STAT_TEXTS = Path(__file__).with_name("poe2_trade_stat_texts.json.gz")
 RARITIES = {"normal": "Normal", "magic": "Magic", "rare": "Rare", "unique": "Unique", "relic": "Relic"}
 # Advanced item text marks a modifier the game does not scale (ClientStrings DescriptionLabelFixedValueStat): "86(50-100)%
 # increased effect of Socketed Augment Items — Unscalable Value" on Darkness Enthroned (Fabi, 18.12.2026). GGG's
@@ -121,7 +132,9 @@ GAME_TAG = re.compile(r" (?P<tag>\((?:implicit|enchant|rune|fractured|crafted|de
 NUMERIC = re.compile(r"[+-]?\d+(?:\.\d+)?")
 LOCAL_NUMBER = re.compile(r"[+-]?\d+(?:[.,]\d+)?")
 DECIMAL_COMMA = re.compile(r"\d,\d")
-ADVANCED_ROLL = re.compile(r"(?<=\d)" + RANGE.pattern)
+# The range behind a roll, "+3.05(2.11-3.7)%"; a German copy writes both with a comma.
+ADVANCED_ROLL = re.compile(r"(?<=\d)" + RANGE.pattern.replace(r"\.\d", r"[.,]\d"))
+BETWEEN_DIGITS = re.compile(r"(?<=\d),(?=\d)")
 # A modifier raised by catalyst quality may carry the game's "(augmented)", as a property does: the value it shows is
 # the raised one, the one GGG's listings show as well (night runs of 19./20.12.2026: "Quality (Fire Modifiers)" rings
 # with their implicit above its range); the mark itself is no part of the stat (Fabi, 20.12.2026: catalysts).
@@ -142,6 +155,7 @@ TRADE_CATEGORY = {
 # Endgame items by the kind of their base record (poe2_build_items.ENDGAME_BASES and the catalogue). Keys, coins and
 # fragments keep no category: their Trade search goes by the exact base.
 ENDGAME_CATEGORY = {"tablet": "map.tablet", "waystone": "map.waystone", "relic": "sanctum.relic", "barya": "map.barya"}
+COIN_BASE = "Prospero's Coin"
 # Categories whose search starts on the item's own base rather than on every base of its class.
 OWN_BASE_FIRST = frozenset({"map.tablet", "map.waystone", "map.barya"})
 # Normal and magic items sell by their base and item level (Fabi, 17.12.2026: a normal Greatsword read 1 Regal Orb
@@ -199,6 +213,19 @@ def trade_league_name(value):
     return name if len(name) <= 100 and name.isprintable() else ""
 
 
+# SSF mode (poe2_ssf.apply_ssf): while closed, no search, fetch or league list goes to GGG's Trade, whoever asks.
+_trade_closed = False
+
+
+def set_trade_closed(closed):
+    global _trade_closed
+    _trade_closed = bool(closed)
+
+
+def trade_closed():
+    return _trade_closed
+
+
 def _download_trade_leagues():
     """Read public trade league IDs in the order shown by the PoE2 trade site."""
     limit = 64 * 1024
@@ -235,7 +262,7 @@ class TradeLeagues:
 
     def snapshot(self, *, refresh=False):
         with self._lock:
-            start = refresh and not self._pending and monotonic() >= self._refresh_at
+            start = refresh and not _trade_closed and not self._pending and monotonic() >= self._refresh_at
             self._pending = self._pending or start
             result = self._leagues, self._pending
         if start:
@@ -285,7 +312,9 @@ def _known_english_stat(line, patterns):
     template = patterns.get(_comparison_text(LOCAL_NUMBER.sub("#", line)))
     rolls = LOCAL_NUMBER.findall(line)
     if not template or template.count("#") != len(rolls):
-        return line
+        # The patterns take no decimal comma beside a "+": "+0,35 Meter zur Ausweichrollen-Distanz".
+        dotted = BETWEEN_DIGITS.sub(".", line)
+        return known if dotted != line and (known := _known_english_stat(dotted, patterns)) != dotted else line
     values = iter(rolls)
 
     def substitute(match):
@@ -293,6 +322,18 @@ def _known_english_stat(line, patterns):
         return "+" + value if match[0].startswith("+") and value[0] not in "+-" else value
 
     return re.sub(r"\+?#", substitute, template)
+
+
+def _halved_stats(lines, patterns):
+    """The lines of a stat of two lines of which only one reads alone. "10 Nutzungen übrig" is also the line of a
+    unique tablet; translated alone, it left "Fügt einer Karte … hinzu" above it without its other half."""
+    found = set()
+    for pair in zip(lines, lines[1:]):
+        whole = "\n".join(pair)
+        if _known_english_stat(whole, patterns) != whole and any(
+                _known_english_stat(line, patterns) == line for line in pair):
+            found.update(pair)
+    return found
 
 
 def _flavour_lines(raw, card):
@@ -361,7 +402,11 @@ def _english_sections(gear, card, base):
     if german:
         patterns = _english_stat_patterns()
         for key in ("explicit", "desecrated", "implicit", "rune", "enchant"):
+            halved = _halved_stats(groups[key], patterns)
             for line in groups[key]:
+                if line in halved:
+                    verified[(key, line)] = line
+                    continue
                 # Lines the affix import did not see go through the roll patterns. A recognised affix can come
                 # back in German with a decimal comma ("+3,05% zu kritischer Trefferchance"); the patterns
                 # translate it too. Other recognised German lines, such as tablet mods, keep their text and find
@@ -497,6 +542,13 @@ def _trade_matcher(template):
     return re.compile(re.escape(_comparison_text(template)).replace(r"\#", NUMERIC.pattern))
 
 
+def _unsigned_template(text):
+    """The template of a stat text that prints its minus itself, "-# seconds to base Energy Shield Recharge delay", as
+    an item's line gives it: there the minus belongs to the number."""
+    template = _stat_template(text)
+    return template[1:] if template.startswith("-#") else template
+
+
 @lru_cache(maxsize=1)
 def _trade_stats():
     index = defaultdict(dict)
@@ -506,7 +558,7 @@ def _trade_stats():
     except (OSError, ValueError, KeyError):
         return index
     for ident, name in stats:
-        entries = index[_stat_template(name)]
+        entries = index[_unsigned_template(name)]
         group = ident.split(".", 1)[0]
         entries[group] = (*entries.get(group, ()), (ident, name))
     return index
@@ -526,6 +578,18 @@ def trade_stat_name(ident):
     return _trade_stat_names().get(ident.partition("|")[0], "")
 
 
+# Behind the filter id of a Well of Souls offer whose stat the item shows already: the item's own line and the offer are
+# two filters of one stat (market_search_payload takes the mark off again).
+WELL_MARK = "#well"
+
+
+def summed_stat(ident):
+    """The stat of an explicit, fractured or desecrated filter id, else "". "explicit." searches the sum of these lines:
+    gloves with 129 and a desecrated 33 Life come up from 161 Life on, fractured ones alike (GGG's Trade, 26.12.2026)."""
+    group, _, stat = ident.removesuffix(WELL_MARK).partition(".")
+    return stat if group in ("explicit", "fractured", "desecrated") else ""
+
+
 @dataclass(frozen=True)
 class TradeFilter:
     id: str
@@ -537,8 +601,14 @@ class TradeFilter:
     inverted: bool = False
     # The printed lines a row sums when several modifiers give the same stat (rarity as prefix and suffix).
     sources: tuple[str, ...] = ()
+    # Printed lines that turn the same stat the other way, "15% reduced Attack Speed" beside "23% increased": the row
+    # shows them and searches without them.
+    against: tuple[str, ...] = ()
     # Search only a minimum: on tablets, waystones and relics more is always better (AT_LEAST_CATEGORIES).
     at_least: bool = False
+    # An offer of the Well of Souls: the side of the hidden modifier it would turn into ("prefix"). Only one of a
+    # side's offers can come true (market_search_payload).
+    well: str = ""
 
 
 @dataclass(frozen=True)
@@ -584,13 +654,14 @@ class SocketedRune:
 
 
 def _header_traits(kind):
-    """Side, modifier group and corruption named by an advanced modifier header."""
+    """Side, modifier group and corruption named by an advanced modifier header. A "Vaal Unique Modifier" is a
+    corruption's work as well: it stands in place of one of the unique's own."""
     text = kind.casefold()
     side = "Prefix" if "präfix" in text or "prefix" in text else "Suffix" if "suffix" in text else ""
     group = ("implicit" if "implizit" in text or "implicit" in text else
              "enchant" if any(word in text for word in ("verstärkung", "enhancement", "verzauber", "enchant")) else
              "rune" if "rune" in text else "explicit")
-    return side, group, "verderb" in text or "corrupt" in text
+    return side, group, any(word in text for word in ("verderb", "corrupt", "vaal"))
 
 
 def market_item_states(text):
@@ -638,6 +709,10 @@ def _trade_category(base):
     kind = base_record.get("type") or _gear_data()["bases"].get(base, {}).get("type")
     if kind == "Staff" and base_record.get("subType") == "Warstaff":
         kind = "Warstaff"
+    elif kind == "Shield" and _gear_data()["bases"].get(base, {}).get("type") == "Buckler":
+        kind = "Buckler"  # the item record files bucklers under shields, Trade does not
+    elif kind == "Flask":
+        kind = f"{base_record.get('subType')} Flask"  # the item record files both kinds as "Flask", Trade does not
     return TRADE_CATEGORY.get(kind, "") or ENDGAME_CATEGORY.get(record.get("kind"), "")
 
 
@@ -719,6 +794,21 @@ def _gem_item(gear, card):
                      gem_level=int(level[1]) if level else None)
 
 
+# The game's copy of a flask or charm writes what it does as bare sentences above the item level ("Consumes 10 of 75
+# Charges on use", a charm's "Cannot be Stunned") and closes with a description; neither is a modifier.
+FLASK_ITEM_LEVEL = re.compile(r"^(?:Item Level|Gegenstandsstufe): \d+", re.I | re.M)
+
+
+def _without_flask_properties(gear):
+    """The gear of a copied flask or charm with only its header, labelled properties and modifiers in the text."""
+    raw = _raw_item(gear)
+    if not raw or not (level := FLASK_ITEM_LEVEL.search(raw)):
+        return gear
+    head, separator, properties = raw[:level.start()].partition("--------")
+    kept = [line for line in properties.splitlines() if not line.strip() or ":" in line or line.startswith("--")]
+    return {**gear, "sourceText": head + separator + "\n".join(kept) + "\n" + raw[level.start():]}
+
+
 def trade_item(gear):
     card = item_card(gear, "en")
     base = game_base(card.base or card.title)
@@ -728,7 +818,7 @@ def trade_item(gear):
     unique = card.title if card.rarity in ("unique", "relic") else ""
     if unique and card.title not in _gear_data()["uniques"] and _items().get(card.title, {}).get("kind") != "unique":
         unique = ""
-    groups = _english_sections(gear, card, base)
+    groups = _english_sections(_without_flask_properties(gear) if category.startswith("flask.") else gear, card, base)
     filters = []
     seen = set()
     # Armour, evasion and the like of equipment; a rune's "Armour: 20% increased Armour …" is no such property.
@@ -766,14 +856,21 @@ def trade_item(gear):
             pseudo = PSEUDO_PATTERNS.get(key)
             if pseudo and value and group in ("explicit", "implicit", "desecrated", "crafted", "fractured", "mutated"):
                 pseudo_totals[pseudo] += Decimal(value) * (3 if key == "#% to all elemental resistances" else 1)
+            both = ()
+            if len(ids) > 1 and (stat := LISTED_STATS.get(key)):
+                if category == "weapon.sceptre" and key.startswith("#%"):
+                    both = tuple(sorted(ids))  # sceptres are listed under either
+                ids = set(both[:1]) or {ident for ident in ids if ident.partition(".")[2] == stat}
             if len(ids) != 1:
                 unmatched += 1
                 continue
             ident = ids.pop()
             if ident not in seen:
-                matched.append((TradeFilter(ident, line, value), pseudo))
+                matched.append((TradeFilter(ident, line, value, alternatives=both), pseudo))
                 seen.add(ident)
 
+    if card.rarity == "magic":
+        pseudo_totals.clear()  # searched by its own modifiers (market_offered_totals)
     pseudo_enabled = set()
     for name, value in pseudo_totals.items():
         ids = [ident for ident, template in defined.get(_stat_template(name), {}).get("pseudo", ())
@@ -786,7 +883,7 @@ def trade_item(gear):
     for row, pseudo in matched:
         # Prefer aggregate targets where available, with a few distinct modifiers as defaults.
         selected = not unique and pseudo not in pseudo_enabled and sum(f.selected for f in filters) < 8
-        filters.append(TradeFilter(row.id, row.text, row.value, selected=selected))
+        filters.append(replace(row, selected=selected))
 
     raw = _raw_item(gear)
     league = re.search(r"^League: ([^\r\n]+)", raw, re.M)
@@ -888,9 +985,10 @@ def minimum_roll(value, percentage):
     return int(minimum) if precision == 1 else float(minimum)
 
 
-def trade_url(item, league, selected, percentage=80, *, exact_base=None):
+def trade_url(item, league, selected, percentage=80, *, exact_base=None, minimums=None):
     """Build the percent-encoded search URL used by the official website. `exact_base` None searches the bases the
-    price check starts on (market_trade_bases), True the item's own base, False every base of its archetype."""
+    price check starts on (market_trade_bases), True the item's own base, False every base of its archetype.
+    `minimums` names the lowest value of single filters by their id instead of the percentage."""
     league = trade_league_name(league)
     if not league:
         raise ValueError("invalid_league")
@@ -913,9 +1011,12 @@ def trade_url(item, league, selected, percentage=80, *, exact_base=None):
     for row in item.filters:
         if row.id not in selected:
             continue
-        minimum = minimum_roll(row.value, percentage)
+        minimum = (minimums or {}).get(row.id, minimum_roll(row.value, percentage))
         limit = {"min": minimum} if minimum is not None else {}
-        if row.group == "equipment":
+        if row.alternatives:
+            query["stats"].append({"type": "count", "value": {"min": 1}, "filters": [
+                _alternative_filter(alternative, limit) for alternative in row.alternatives]})
+        elif row.group == "equipment":
             if limit:
                 equipment[row.id] = limit
         else:
@@ -1092,12 +1193,16 @@ def market_base_pair(item, language):
 
 @lru_cache(maxsize=1)
 def _market_stat_patterns():
-    index = defaultdict(list)
+    index, (client, lowered) = defaultdict(list), _client_stat_texts()
     for row in _gear_data().get("marketStatPatterns", ()):
         english, german, references, option, inverted = row
+        stats = lowered.intersection(ident.partition(".")[2] for ident in references.values())
         for spelling in dict.fromkeys((english, german)):
             if spelling:
-                index[_stat_template(spelling)].append((spelling, references, option, bool(inverted)))
+                # The catalogue turns every "reduced", also of a stat GGG lists as "reduced".
+                known = {turned for _, stat, turned in client.get(_stat_template(spelling), ()) if stat in stats}
+                index[_stat_template(spelling)].append(
+                    (spelling, references, option, known.pop() if len(known) == 1 else bool(inverted)))
     return index
 
 
@@ -1108,7 +1213,7 @@ LISTED_STATS = {"# to spirit": "stat_3981240776", "# zu wille": "stat_3981240776
 
 
 def _market_roll_text(line):
-    return ADVANCED_ROLL.sub("", AUGMENTED_MARK.sub("", line.replace("−", "-")))
+    return BETWEEN_DIGITS.sub(".", ADVANCED_ROLL.sub("", AUGMENTED_MARK.sub("", line.replace("−", "-"))))
 
 
 # GGG lists many endgame lines in their form for one: "Map contains an additional Rare Chest" for a tablet's "Map
@@ -1150,6 +1255,14 @@ ITEM_DESCRIPTIONS = frozenset(_comparison_text(text) for text in (
     "Erforderlich zur Enthüllung des Kerns des Nichts auf dem Atlas.",
     "Consumed via the Atlas at a Logbook Expedition node.",
     "Wird über den Atlas bei einem Knotenpunkt einer Logbuch-Expedition verbraucht.",
+    # Flasks and charms (ClientStrings 1.0.1.1, ItemDescriptionFlask and ItemDescriptionFlaskUtility1).
+    "Right click to drink. Can only hold charges while in belt. Refill at Wells or by killing monsters.",
+    "Used automatically when condition is met. Can only hold charges while in belt. Refill at Wells or by killing "
+    "monsters.",
+    "Trinke mit Rechtsklick. Kann nur Füllungen haben, während es sich im Gürtel befindet. Füllt sich auf, wenn du "
+    "Monster tötest oder Brunnen benutzt.",
+    "Wird automatisch benutzt, wenn die Bedingung erfüllt ist. Kann nur Füllungen haben, während es sich im Gürtel "
+    "befindet. Füllt sich auf, wenn du Monster tötest oder Brunnen benutzt.",
 ))
 # Endgame lines GGG words otherwise, by the line's template: {template: stat}, checked against live listings.
 ENDGAME_STAT_ALIASES = {
@@ -1218,8 +1331,9 @@ def _german_trade_stats():
 
 
 def warm_trade_tables():
-    """The trade tables only some items read (waystones and tablets go by loose and by GGG's German texts), loaded
-    ahead of the first such item. Touches no widget."""
+    """The trade tables only some items read (waystones and tablets go by loose and by GGG's German texts, lines the
+    catalogue lacks by the client's), loaded ahead of the first such item. Touches no widget."""
+    _trade_stat_texts()
     _german_trade_stats()
     _loose_trade_stats()
 
@@ -1282,6 +1396,78 @@ def _local_id(ident, category):
     return f"{group}.{local}{bar}{option}"
 
 
+@lru_cache(maxsize=1)
+def _client_stat_texts():
+    """({line's template: [(client text, stat, whether it prints the roll the other way round than Trade), ...]},
+    stats GGG itself lists by their lowered wording)."""
+    index = defaultdict(list)
+    try:
+        with gzip.open(TRADE_STAT_TEXTS, "rt", encoding="utf-8") as file:
+            texts = json.load(file)["texts"]
+    except (OSError, ValueError, KeyError):
+        return index, frozenset()
+    minus = _minus_stats()
+    for text, stat, turned in texts:
+        if stat in minus:
+            index[_unsigned_template(text)].append((text, stat, True))
+        else:
+            index[_stat_template(text)].append((text, stat, bool(turned)))
+    # "#% reduced Flask Charges used" is counted that way round on Trade, unlike in the client: belts with 10 to 30
+    # were 10000 listings of "reduced", with -30 to -10 none (23.12.2026).
+    names = defaultdict(set)
+    for ident, name in _trade_stat_names().items():
+        names[ident.partition(".")[2]].add(_stat_template(name))
+    lowered = frozenset(stat for template, rows in index.items() for _, stat, turned in rows
+                        if turned and template in names[stat])
+    return defaultdict(list, {template: [(text, stat, turned != (stat in lowered)) for text, stat, turned in rows]
+                              for template, rows in index.items()}), lowered
+
+
+@lru_cache(maxsize=1)
+def _minus_stats():
+    """Stats GGG lists with the minus in their text ("-# second to base Energy Shield Recharge delay"): the number
+    behind it counts, an item's -0.3 is 0.3."""
+    return frozenset(ident.partition(".")[2] for ident, name in _trade_stat_names().items() if name.startswith("-#"))
+
+
+def _trade_stat_texts():
+    return _client_stat_texts()[0]
+
+
+def _client_turned(ident, line):
+    """Whether the client prints the line's roll the other way round than Trade counts the stat behind the filter.
+    One rule for both languages: the English line searched 90 to 110, the German one -110 to -90 (23.12.2026)."""
+    stat, text = ident.partition(".")[2], _comparison_text(line)
+    return stat in _minus_stats() or any(turned and own == stat and _trade_matcher(wording).fullmatch(text)
+               for wording, own, turned in _trade_stat_texts().get(_stat_template(line), ()))
+
+
+def _client_modifier(group, printed, line, category):
+    """The filter of a line GGG's list and the catalogue word otherwise, by the client's own texts: GGG lists "Dazes on
+    Hit", the item says "18% chance to Daze on Hit"; it lists "#% increased Attack Speed (Local)", the item says "15%
+    reduced". Such a line searches the negative value, as GGG files it (listings of 23.12.2026). None if the client
+    gives the line no stat of the group."""
+    text, names = _comparison_text(line), _trade_stat_names()
+    found = {stat: turned for wording, stat, turned in _trade_stat_texts().get(_stat_template(line), ())
+             if f"{group}.{stat}" in names and _trade_matcher(wording).fullmatch(text)}
+    for stat in tuple(found):
+        # Of a stat with a local twin the global one, as for GGG's own texts: _local_id chooses by the item.
+        found.pop(LOCAL_STATS.get(stat, ("",))[0], None)
+    if len(found) > 1 and category.startswith("flask."):
+        kind = "(Charm)" if category == "flask.charm" else "(Flask)"
+        found = {stat: turned for stat, turned in found.items() if names[f"{group}.{stat}"].endswith(kind)} or found
+    if not found or len(set(found.values())) > 1:
+        return None
+    ids = tuple(sorted(f"{group}.{stat}" for stat in found))
+    inverted = next(iter(found.values()))
+    key = _stat_template(line)
+    if ((listed := f"{group}.{LISTED_STATS.get(key)}") in ids
+            and not (category == "weapon.sceptre" and key.startswith("#%"))):
+        # "+20 zu Wille" is the text of two stats, only one of them stands on listings.
+        ids = (listed,)
+    return TradeFilter(ids[0], printed, selected=True, alternatives=ids if len(ids) > 1 else (), inverted=inverted)
+
+
 def _market_modifier(group, printed, category):
     if not (row := _market_modifier_text(group, printed, category)):
         return None
@@ -1332,17 +1518,39 @@ def _market_modifier_text(group, printed, category):
         ident = next(iter(direct))
         curated = {row for row in curated if row[0] == ident}
         if not curated:
-            return TradeFilter(ident, printed, selected=True)
+            return TradeFilter(ident, printed, selected=True, inverted=_client_turned(ident, line))
     if len(curated) > 1 and not any(inverted for _, _, inverted in curated):
         # A keystone stands as its own stat and as an option of "Allocates #" (Zealot's Oath)
         ids = tuple(sorted({f"{ident}|{option}" if option is not None else ident for ident, option, _ in curated},
                            key=lambda ident: ("|" in ident, ident)))
         return TradeFilter(ids[0], printed, selected=True, alternatives=ids)
     if len(curated) != 1:
-        return None
+        return _client_modifier(group, printed, line, category)
     ident, option, inverted = next(iter(curated))
+    if (not direct and option is None and (client := _client_modifier(group, printed, line, category))
+            and ident not in (client.id, *client.alternatives)):
+        # The catalogue names another stat than the client for the wording ("+1 Charm Slot" on a belt as "Has # Charm
+        # Slot"; "Chance, bei Treffer Bluten zu verursachen"): the client knows its own lines.
+        return client
     key = f"{ident}|{option}" if option is not None else ident
-    return TradeFilter(key, printed, selected=True, inverted=inverted)
+    # A number printed with its sign ("+20% to Fire Resistance while on Low Life") is the stat's own: nothing to turn.
+    roll = NUMERIC.search(line)
+    turned = (inverted or _client_turned(ident, line)) and not (roll and roll[0][0] in "+-")
+    return TradeFilter(key, printed, selected=True, inverted=turned)
+
+
+# Stats of the item or its wearer that only gain by rising. Others are sought lowered: "25% reduced Duration of Ignite on
+# You", "Rerolling Favours … costs 23% reduced Tribute".
+RISING = re.compile(r"#% increased (?:(?:Attack|Cast|Skill|Movement) Speed|(?:Physical |Spell |Attack )?Damage|"
+                    r"Critical Hit Chance|Armour|Evasion Rating|Spirit|(?:maximum )?(?:Life|Mana|Energy Shield))"
+                    r"(?: \(Local\))?", re.I)
+
+
+def market_row_name(row):
+    """GGG's English text of a row's stat, by which poe2_trade_interest weighs it; "" for a line that lowers what
+    buyers want raised: "15% reduced Attack Speed" is no Attack Speed they look for."""
+    name = trade_stat_name(row.id) or row.text
+    return "" if row.inverted and RISING.fullmatch(name) else name
 
 
 @lru_cache(maxsize=128)
@@ -1364,7 +1572,10 @@ def _market_trade_rows(item):
         row, taken = (row, 1) if row else _joined_modifier(modifiers, index, item.category)
         index += taken
         if row:
-            filters.setdefault(row.id, replace(row, selected=False) if item.unique else row)
+            row = replace(row, selected=False) if item.unique else row
+            if row.id not in filters or filters[row.id].inverted and not row.inverted:
+                # "15% reduced Attack Speed" beside "20% increased": the line that gives the stat stands for it.
+                filters[row.id] = row
             lines[row.id].append((row.text, row.inverted))
     return tuple(_summed_row(row, lines[row.id]) if len(lines[row.id]) > 1 else row for row in filters.values())
 
@@ -1384,9 +1595,12 @@ def _joined_modifier(modifiers, index, category):
 def _summed_row(row, lines):
     """One row for several lines of one stat, summed as the game and GGG's index sum them: "12% increased Rarity of
     Items found" as prefix and "15%" as suffix search 27% (live listings, 13.12.2026). Lines whose numbers do not pair
-    up or that mix increased and reduced keep the first line alone."""
-    rolls = [NUMERIC.findall(_market_roll_text(line)) for line, _ in lines]
-    if not rolls[0] or any(len(numbers) != len(rolls[0]) for numbers in rolls) or len({flag for _, flag in lines}) > 1:
+    up keep the first line alone. Lines that turn the stat the other way stand beside the row (against)."""
+    if against := tuple(line for line, inverted in lines if inverted != row.inverted):
+        row = replace(row, against=against)
+    lines = [line for line, inverted in lines if inverted == row.inverted]
+    rolls = [NUMERIC.findall(_market_roll_text(line)) for line in lines]
+    if len(lines) < 2 or not rolls[0] or any(len(numbers) != len(rolls[0]) for numbers in rolls):
         return row
     sums = iter(sum(map(Decimal, column)) for column in zip(*rolls))
 
@@ -1394,8 +1608,8 @@ def _summed_row(row, lines):
         value = next(sums)
         return ("+" if match[0].startswith("+") and value >= 0 else "") + format(value, "f")
 
-    text = NUMERIC.sub(summed, _market_roll_text(lines[0][0]))
-    return replace(row, text=text, sources=tuple(line for line, _ in lines))
+    text = NUMERIC.sub(summed, _market_roll_text(lines[0]))
+    return replace(row, text=text, sources=tuple(lines))
 
 
 @lru_cache(maxsize=64)
@@ -1467,7 +1681,14 @@ def _affix_sides(base):
 
 def market_affix_side(item, line):
     """"Prefix" or "Suffix" for an explicit modifier line of the item's base, or "" if the database cannot tell."""
-    return _affix_sides(item.base).get(_affix_template(line), "")
+    side = _affix_sides(item.base).get(_affix_template(line), "")
+    if side or item.category or not item.affixes:
+        return side
+    # An item without affixes in the database (Prospero's Coin): the headers of the advanced copy name the sides.
+    lines = [text for group, text in item.market_modifiers or () if group == "explicit"]
+    if line not in lines or len(set(item.affixes)) > 1 and len(lines) != len(item.affixes):
+        return ""
+    return item.affixes[lines.index(line)] if len(lines) == len(item.affixes) else item.affixes[0]
 
 
 def _affix_tier(base, line, side="", name=""):
@@ -1574,15 +1795,15 @@ def market_summed_parts(item):
     named = defaultdict(list)
     for group, side, name, corrupted, line in item.headers:
         if row := _market_modifier(group, line, item.category):
-            named[row.id].append((side, name, corrupted))
+            named[row.id, row.inverted].append((side, name, corrupted))
     parts = {}
     for row in market_trade_filters(item):
         if not row.sources:
             continue
         group = row.id.partition(".")[0]
-        entries = []
+        entries, known = [], named[row.id, row.inverted]
         for index, line in enumerate(row.sources):
-            side, name, corrupted = named[row.id][index] if index < len(named[row.id]) else ("", "", False)
+            side, name, corrupted = known[index] if index < len(known) else ("", "", False)
             if group in EXPLICIT_GROUPS:
                 side = side or market_affix_side(item, line)
                 tier = _affix_tier(item.base, line, side, name) if side else None
@@ -1593,6 +1814,30 @@ def market_summed_parts(item):
                                 "", _market_roll_text(line)))
         parts[row.id] = tuple(entries)
     return parts
+
+
+MORE_AFFIXES = re.compile(r"\+1 (Pr[eä]fix|Suffix)\b", re.IGNORECASE)
+
+
+def market_affix_limits(item, rarity):
+    """{"Prefix": most, "Suffix": most} modifiers the item holds at a rarity. Three a side is only the rule of rare
+    gear: a jewel and a Tablet hold two, a flask or charm is never rare, a Dusk Ring holds four and two. The window
+    offered free slots on a full jewel or Tablet (feedback 25.12.2026)."""
+    import poe2_crafting_engine as engine
+    from poe2_tablets import SIDE_LIMIT
+
+    if item.category == "map.tablet":
+        return dict.fromkeys(("Prefix", "Suffix"), SIDE_LIMIT.get(rarity, 0 if rarity == "normal" else SIDE_LIMIT["rare"]))
+    rarity = rarity if rarity in AFFIX_LIMITS else "rare"
+    known, db = {"base": item.base, "rarity": rarity, "mods": []}, engine.bench()
+    found = engine.limits(known, db, rarity) or engine.limits(known, db, "magic") or [AFFIX_LIMITS[rarity]] * 2
+    limits = dict(zip(("Prefix", "Suffix"), found))
+    if item.category == "jewel" and rarity == "rare":
+        # The modifier of a liquid emotion: "+1 Suffix Modifier allowed", its slot is worth one on the other side.
+        for _, line in item.market_modifiers or ():
+            if more := MORE_AFFIXES.match(line):
+                limits["Suffix" if more.group(1).casefold() == "suffix" else "Prefix"] += 1
+    return limits
 
 
 def market_affix_slots(item, side):
@@ -1619,15 +1864,17 @@ def market_affix_details(item):
     headers, lines = {}, {}
     for group, side, name, corrupted, line in item.headers:
         lines.setdefault(line, (side, name, corrupted, line))
-        if row := _market_modifier(group, line, item.category):
-            headers.setdefault(row.id, (side, name, corrupted, line))
+        row = _market_modifier(group, line, item.category)
+        if row and (row.id not in headers or headers[row.id][4] and not row.inverted):
+            # The line that gives the stat names the affix, not the "15% reduced Attack Speed" of another one.
+            headers[row.id] = (side, name, corrupted, line, row.inverted)
     details = {}
     summed = market_summed_parts(item)
     for row in market_trade_filters(item):
         group = row.id.partition(".")[0]
         # A stat of several lines stands under the header of its first line.
         first = row.text.split("\n")[0]
-        side, name, corrupted, line = headers.get(row.id) or lines.get(first) or ("", "", False, first)
+        side, name, corrupted, line = headers.get(row.id, ())[:4] or lines.get(first) or ("", "", False, first)
         if parts := summed.get(row.id):
             # A summed row stands with its first line and counts as good as its best tier.
             tiers = sorted(tier for _, tier, _ in parts if type(tier) is int)
@@ -1848,7 +2095,9 @@ def market_default_filters(item):
     if item.unique or item.market_modifiers is None:
         return rows
     details = market_affix_details(item)
-    chosen = preselected(item.category, ((row.id, trade_stat_name(row.id) or row.text, row.id.partition(".")[0],
+    # A coin has no Trade category; its suffix makes the price (poe2_trade_interest.preselected).
+    kind = "coin" if item.base == COIN_BASE else item.category
+    chosen = preselected(kind, ((row.id, market_row_name(row), row.id.partition(".")[0],
                                           *details.get(row.id, ("other", None))) for row in rows))
     # Three or more different resistances: each line in place of total elemental resistance; a very high one alone.
     chosen = {*chosen, *market_separate_resistances(item), *market_alone_resistances(item)}
@@ -1947,6 +2196,14 @@ WEAPON_DPS_KEYS = frozenset(key for key, _, _ in WEAPON_FILTERS)
 # dagger of nearly 500 DPS, almost all of it physical, compared by total DPS with daggers of mixed damage, came out
 # "reliable" at a fraction of its worth; by physical DPS it came to 10-11 Divine Orbs, as he listed it).
 DPS_SHARE = .8
+# From this share on, the total alone is still too cheap: that kind's DPS is searched as well, from its usual lower end
+# up (Fabi, 22.12.2026: a dagger of 414 total DPS, 314 of it physical, came to 3-10 Chaos, with its physical DPS to
+# 1-2 Divine Orbs). Of the night runs' 101 listings with 70 to 80 % physical damage the total priced 75 % within the
+# half, both together 90 %; below 70 % the second filter changed nothing or priced too high. The classic views, which
+# search the total within ±10 %, take elemental damage's from 65 % on (night of 23.12.2026, listings with 65 to 70 %,
+# priced without those of the same search: 53 % within the half by both, 40 % by the total). The verdict does not: in
+# its narrower span both came to 32 % against 38 %, and only 34 instead of 78 of 87 listings got a price.
+DPS_BESIDE_SHARE, ELEMENTAL_BESIDE_SHARE = .7, .65
 # Weapon lines that total DPS counts (added damage, increased physical damage, attack speed); chaos damage it does not.
 DPS_LINES = re.compile(r"Adds # to # (?:Physical|Fire|Cold|Lightning) Damage|#% increased (?:Physical Damage|Attack Speed)")
 
@@ -2009,26 +2266,49 @@ def market_pseudo_totals(item):
     return tuple(totals)
 
 
+def market_by_modifiers(item):
+    """True for a magic item: it is searched by its own modifiers, never by a pseudo total (Fabi, 24.12.2026). It sells
+    for the one or two modifiers it has: a ring with 30 % Cold Resistance is no ring with 30 % of anything. Its DPS and
+    defences stay beside them as a lower end and stand in for none of its lines."""
+    return item.rarity == "magic"
+
+
+def market_offered_totals(item):
+    """The pseudo totals a search for the item offers: none for a magic one (market_by_modifiers)."""
+    return () if market_by_modifiers(item) else market_pseudo_totals(item)
+
+
 def market_weapon_filters(item):
     """The weapon's DPS as Trade filters of GGG's equipment filters."""
-    values = dict(item.dps)
-    return tuple(TradeFilter(key, f"{english}: {values[key]}", group="weapon")
+    values, beside = dict(item.dps), market_dps_beside(item)
+    # The kind beside the total only from below: the total already ends the search upwards. On a magic weapon the
+    # modifiers do.
+    below = market_by_modifiers(item)
+    return tuple(TradeFilter(key, f"{english}: {values[key]}", group="weapon", at_least=below or key == beside)
                  for key, english, _ in WEAPON_FILTERS if key in values)
 
 
 def market_defence_filters(item):
     """The armour piece's Armour, Evasion and Energy Shield as Trade filters of GGG's equipment filters: the defence
-    the item has in total, whichever modifiers give it. Unchecked at first."""
+    the item has in total, whichever modifiers give it. Unchecked at first but for PRESELECTED_DEFENCES."""
     values = {row.id: row.value for row in item.filters if row.group == "equipment"}
     return tuple(TradeFilter(key, f"{english}: {values[key]}", group="defence", at_least=True)
                  for key, english, _ in DEFENCE_FILTERS if values.get(key))
+
+
+# Defence totals of a rare checked from the start in place of the lines they count, by class (L91): the total finds a
+# price more often and about as near. Of the night runs' listings up to 23.12.2026, searched as the classic views do,
+# 95 instead of 64 of 248 helmets get one and 106 instead of 62 of 230 foci, within the half of the asked price 71 %
+# instead of 67 % and 70 % instead of 63 % (without listings of the same search 51 % for 41 % and 48 % for 50 %). Body
+# armour gets worse by it, gloves no better; of Armour and Evasion the runs know too little.
+PRESELECTED_DEFENCES = {"armour.helmet": ("es",), "armour.focus": ("es",)}
 
 
 def market_defence_covers(item, key):
     """Filter ids of the item's own lines that the defence total `key` already counts; checked, the total stands in
     for them, as total DPS does on a weapon."""
     pattern = DEFENCE_LINES.get(key)
-    if pattern is None:
+    if pattern is None or market_by_modifiers(item):
         return ()
     return tuple(row.id for row in market_trade_filters(item)
                  if pattern.fullmatch(trade_stat_name(row.id) or "") and row.id.partition(".")[0] != "implicit")
@@ -2042,15 +2322,17 @@ def market_map_filters(item):
 
 
 def market_preselected_totals(item):
-    """Ids of the DPS and pseudo filters checked from the start. A unique keeps its search by name. Total elemental
+    """Ids of the DPS, defence and pseudo filters checked from the start. A unique keeps its search by name. Total elemental
     resistance not where the item's resistances are searched each by its line (market_separate_resistances)."""
     if item.unique or item.market_modifiers is None:
         return frozenset()
-    chosen = market_dps_choice(item)
+    chosen = {market_dps_choice(item), market_dps_beside(item)}
+    if item.rarity == "rare":
+        chosen.update(PRESELECTED_DEFENCES.get(item.category, ()))
     alone = market_alone_resistances(item)
     without = market_without_elemental_total(item)
     return frozenset(row.id for row in (*market_total_filters(item), *market_map_filters(item))
-                     if row.id == chosen or row.id in alone or row.id in PRESELECTED_TOTALS
+                     if row.id in chosen or row.id in alone or row.id in PRESELECTED_TOTALS
                      and row.id not in WEAPON_DPS_KEYS and not (without and row.id == ELEMENTAL_TOTAL))
 
 
@@ -2113,8 +2395,8 @@ class HighResistance:
 
 @lru_cache(maxsize=128)
 def market_high_resistances(item):
-    """The item's resistances of HIGH_RESISTANCE[0] and more, the highest first; () for uniques."""
-    if item is None or item.unique or item.market_modifiers is None:
+    """The item's resistances of HIGH_RESISTANCE[0] and more, the highest first; () for uniques and magic items."""
+    if item is None or item.unique or item.market_modifiers is None or market_by_modifiers(item):
         return ()
     totals = {}
     for _, printed in item.market_modifiers:
@@ -2177,9 +2459,18 @@ def market_dps_choice(item):
     return "dps"
 
 
+def market_dps_beside(item, elemental_share=ELEMENTAL_BESIDE_SHARE):
+    """The DPS filter searched beside the total: that of the kind most of the damage is of (DPS_BESIDE_SHARE, elemental
+    from `elemental_share` on), None where the weapon already compares by one kind or its damage is mixed."""
+    if market_dps_choice(item) != "dps":
+        return None
+    physical, elemental = market_dps_shares(item)
+    return "pdps" if physical >= DPS_BESIDE_SHARE else "edps" if elemental >= elemental_share else None
+
+
 def market_dps_covers(item):
     """Filter ids of the weapon's lines that its total DPS already counts; checked, the DPS stands in for them."""
-    if not item.dps:
+    if not item.dps or market_by_modifiers(item):
         return ()
     return tuple(row.id for row in market_trade_filters(item)
                  if DPS_LINES.match(trade_stat_name(row.id) or "") and row.id.partition(".")[0] != "implicit")
@@ -2188,7 +2479,7 @@ def market_dps_covers(item):
 def market_total_filters(item):
     """Weapon DPS and pseudo totals: filters computed from the item rather than read from one of its lines."""
     return (*market_weapon_filters(item), *market_defence_filters(item),
-            *(total.row for total in market_pseudo_totals(item)))
+            *(total.row for total in market_offered_totals(item)))
 
 
 def market_total_label(row, language):
@@ -2206,8 +2497,10 @@ def market_affix_choices(item, side, language):
         if row_side == side:
             lines.setdefault(_stat_template(english), (english, german))
     choices = {}
-    for english, german in lines.values():
-        row = _market_modifier("explicit", english, item.category)
+    rows = [(_market_modifier("explicit", english, item.category), english, german)
+            for english, german in lines.values()]
+    # "15% reduced Attack Speed" is the same stat as "increased": the increase names it.
+    for row, english, german in sorted(rows, key=lambda each: bool(each[0] and each[0].inverted)):
         if row is None or "|" in row.id or row.alternatives or row.id in choices:
             continue
         label = " ".join(RANGE.sub("#", english if language == "en" else german).split())
@@ -2216,14 +2509,27 @@ def market_affix_choices(item, side, language):
     return tuple(sorted(choices.values(), key=lambda row: re.sub(r"^[^a-zäöü]+", "", row.text.casefold())))
 
 
+def market_unmatched_lines(item):
+    """The item's printed lines without a filter, in its order."""
+    matched = Counter(line for row in market_trade_filters(item) for line in market_row_lines(row))
+    missing = []
+    for _, line in item.market_modifiers or ():
+        if matched[line]:
+            matched[line] -= 1
+        else:
+            missing.append(line)
+    return tuple(missing)
+
+
 def market_trade_unmatched(item):
-    return (len(item.market_modifiers) - sum(len(market_row_lines(row)) for row in market_trade_filters(item))
-            if item.market_modifiers is not None else item.unmatched)
+    """How many of the item's lines have no filter."""
+    return item.unmatched if item.market_modifiers is None else len(market_unmatched_lines(item))
 
 
 def market_row_lines(row):
-    """The item's printed lines behind a filter row: the summed ones, or the lines of a stat of several lines."""
-    return row.sources or tuple(row.text.split("\n"))
+    """The item's printed lines behind a filter row: the summed ones, the lines of a stat of several lines, and those
+    that turn the stat the other way."""
+    return tuple(part for line in (*(row.sources or (row.text,)), *row.against) for part in line.split("\n"))
 
 
 def _market_number(value):
@@ -2242,8 +2548,83 @@ def _market_json_number(value):
     return int(value) if value == value.to_integral_value() else float(value)
 
 
-def market_trade_bounds(row, tolerance=10):
-    """Apply the website's symmetric tolerance, rounded inward to the displayed precision."""
+def _rolled_numbers(ident, numbers):
+    """The numbers of a printed line that GGG's text of the stat leaves open, without those it fixes: "5% increased
+    Spell Damage per 100 maximum Life" rolls 5. With the 100 in the mean it searched 47 to 58 and found nothing.
+    A text without any open number has no roll ("Maximum base Critical Hit Chance for Spells is 15%" searched 14 to
+    16 and found none of 2124 listings, 25.12.2026) unless the item prints another number than its single one (a form
+    for one) or the text has none at all ("18% chance to Daze on Hit" is GGG's "Dazes on Hit")."""
+    name = trade_stat_name(ident)
+    if "#" not in name:
+        fixed = NUMERIC.findall(name)
+        for_one = len(fixed) == len(numbers) == 1 and Decimal(fixed[0]) != Decimal(numbers[0])
+        return numbers if not fixed or for_one else []
+    rolled = list(numbers)
+    for fixed in NUMERIC.findall(name):
+        place = next((index for index, number in reversed(tuple(enumerate(rolled))) if Decimal(number) == Decimal(fixed)),
+                     None)
+        if place is None:
+            return numbers
+        del rolled[place]
+    return rolled if len(rolled) == name.count("#") else numbers
+
+
+# Which way the tolerance opens a value (Fabi, 26.12.2026: "zeig mir keine besseren oder zeig mir keine schlechteren
+# Items an"), and its sign on the button.
+BOTH_WAYS, NO_BETTER, NO_WORSE = TOLERANCE_WAYS = "both", "down", "up"
+TOLERANCE_SIGNS = {BOTH_WAYS: "±", NO_BETTER: "−", NO_WORSE: "+"}
+
+# GGG's texts of the stats that help the player by falling, counted as GGG counts them: "25% reduced Charges per use" is
+# -25 of "#% increased Charges per use" and better than -20, "-10 Physical Damage taken" better than -5. Everything else
+# is better the higher it counts, "10% reduced Attack Speed" (-10) than "15% reduced" as well.
+FALLING = re.compile(
+    r"(?:Bonded: |Notable Passive Skills in Radius also grant )?(?:"
+    r"# (?:Physical )?Damage taken .+|# (?:Strength|Dexterity|Intelligence) Requirement|"
+    r"(?:Equipment and Skill Gems have )?#% increased (?:Attribute|Strength|Dexterity|Intelligence) Requirements?|"
+    r"#% increased (?:Charges per use|Damage taken|Cost of Skills .+|Movement Speed Penalty .+)|"
+    r"#% increased (?:Duration of (?:Bleeding|Curses|Ailments)|Poison Duration|Slowing Potency of Debuffs|"
+    r"Effect of Non-Damaging Ailments|Magnitude of Bleeding) on you|"
+    r"Every Rage also grants #% increased Physical Damage taken|Ready Stance has #% more Movement Speed Penalty|"
+    r"Hits (?:against you )?have #% increased Critical Hit Chance (?:against you|while you are Chilled)|"
+    r"(?:Rerolling |Deferring )?Favours at Ritual Altars in (?:Map|Area) costs #% increased Tribute|"
+    r"Delirium Fog in (?:Map|Area) dissipates #% faster|"
+    r"Melee Skills have #% increased Detonation Time|Require # additional enemies to be Surrounded|"
+    r"(?:Attacks|Non-Channelling Spells) cost an additional #% .+|"
+    r"Lose # (?!.* to gain).+|Lose #% (?:of maximum )?Life .+|You lose #% of maximum Energy Shield per second|"
+    r"Take #% of Mana Costs .+|You take #% of damage from Blocked Hits.*|#% of Damage taken bypasses Energy Shield|"
+    r"#% less (?:Armour, Evasion and Energy Shield|Damage|Mana Regeneration Rate|Movement (?:and Skill )?Speed.*|Spirit|"
+    r"maximum (?:Life|Mana)|minimum Physical Attack Damage)|Your base Energy Shield Recharge Delay is # second)",
+    re.I | re.S)
+# On relics the enemies, traps and prices of the Trial of the Sekhemas; on waystones and tablets their strength pays.
+SANCTUM_FALLING = re.compile(r"(?:(?:Rare )?Monsters|Bosses|Traps) deal #% increased Damage|"
+                             r"Zarokh, the Temporal deals #% more Damage|#% increased Merchant Prices|"
+                             r"Monsters have #% increased Attack, Cast and Movement Speed", re.I)
+# Rolls both ways, and more of either is wanted: "Leech Life 25% faster" and "Leech Life 25% slower".
+EITHER_WAY = re.compile(r"Leech Life #% faster", re.I)
+
+
+@lru_cache(maxsize=512)
+def _falls(ident):
+    name = trade_stat_name(ident)
+    return bool(FALLING.fullmatch(name) or ident.startswith("sanctum.") and SANCTUM_FALLING.fullmatch(name))
+
+
+def less_is_better(row):
+    """Whether an item is better the lower GGG counts the row's stat."""
+    ident = row.id.removesuffix(WELL_MARK)
+    return _falls(ident) or row.inverted and bool(EITHER_WAY.fullmatch(trade_stat_name(ident)))
+
+
+def market_lifted(row, bounds, way=BOTH_WAYS):
+    """The (minimum, maximum) without the end that better items pass."""
+    lower, upper = bounds
+    return (None, upper) if way != BOTH_WAYS and less_is_better(row) else (lower, None)
+
+
+def market_trade_bounds(row, tolerance=10, way=BOTH_WAYS):
+    """Apply the website's symmetric tolerance, rounded inward to the displayed precision. With a `way` the item's own
+    value is the end on one side: NO_BETTER leaves better items out, NO_WORSE worse ones, whichever side that is for the
+    stat (less_is_better). A printed range has no own value and stays as it is."""
     if "|" in row.id:
         return None, None
     percent = _market_number(tolerance)
@@ -2258,6 +2639,8 @@ def market_trade_bounds(row, tolerance=10):
             lower, upper = -upper, -lower
         return _market_json_number(lower), None if row.at_least else _market_json_number(upper)
     numbers = NUMERIC.findall(printed)
+    if not getattr(row, "at_least", False) or "#" in trade_stat_name(row.id):
+        numbers = _rolled_numbers(row.id, numbers)
     if ranges or not numbers:
         return None, None
     roll = sum(map(Decimal, numbers)) / len(numbers)
@@ -2267,6 +2650,15 @@ def market_trade_bounds(row, tolerance=10):
     precision = Decimal(1).scaleb(-places)
     delta = abs(roll) * percent / 100
     minimum = (roll - delta).quantize(precision, rounding=ROUND_CEILING)
+    if way != BOTH_WAYS:
+        maximum = (roll + delta).quantize(precision, rounding=ROUND_FLOOR)
+        # The own value itself stays in the search, also a mean of several numbers.
+        own_low, own_high = (roll.quantize(precision, rounding=each) for each in (ROUND_FLOOR, ROUND_CEILING))
+        falls = less_is_better(row)
+        lower, upper = (minimum, own_high) if (way == NO_BETTER) != falls else (own_low, maximum)
+        if row.at_least and way == NO_WORSE:
+            lower, upper = (None, upper) if falls else (lower, None)
+        return tuple(None if value is None else _market_json_number(value) for value in (lower, upper))
     if row.at_least:
         return _market_json_number(minimum), None
     maximum = (roll + delta).quantize(precision, rounding=ROUND_FLOOR)
@@ -2289,12 +2681,13 @@ def market_level_bounds(levels, lowest=1, highest=100):
     return bounds
 
 
-def market_search_payload(item, selected, tolerance=10, *, base=None, status="any", bounds=None,
+def market_search_payload(item, selected, tolerance=10, *, way=BOTH_WAYS, base=None, status="any", bounds=None,
                           currency="", minimum=None, maximum=None, sort="asc", item_level=None,
                           required_level=None, rarity="", listed="", extra=(), states=(), sockets=None,
                           quality=None, uncorrupted=False):
     """Build the same trade query for marketplace results and the official Trade link.
 
+    `way` is the side the tolerance opens the values to (market_trade_bounds); `bounds` come with it applied.
     `extra` holds filters the player added from the affix database; they are always selected.
     `states` asks for listings that are corrupted, twice corrupted or sanctified like the item.
     `uncorrupted` leaves corrupted listings out (market_corruption_scope).
@@ -2302,6 +2695,11 @@ def market_search_payload(item, selected, tolerance=10, *, base=None, status="an
     Selected weapon DPS (market_weapon_filters) and defence totals (market_defence_filters) go to GGG's equipment
     filters, selected pseudo totals
     (market_pseudo_totals) to the stats like modifiers.
+    Several offers of the Well of Souls for one side (TradeFilter.well) ask for any one of them: the hidden modifier
+    becomes one of the three, and an item with all of them hardly exists (feedback 25.12.2026).
+    Lines of one stat that stand as rows of their own (82 % Evasion Rating beside a fractured 34 %) are one filter: the
+    Trade counts their sum (summed_stat). With only some of them selected the others still count, so the filter has no
+    upper end; `bounds` come as the player set them.
     """
     if (status not in MARKET_STATUSES or sort not in ("asc", "desc") or rarity and rarity not in MARKET_RARITIES
             or listed and listed not in MARKET_LISTED or any(state not in MARKET_STATES for state in states)
@@ -2339,7 +2737,7 @@ def market_search_payload(item, selected, tolerance=10, *, base=None, status="an
     for row in (*market_weapon_filters(item), *market_defence_filters(item)):
         if row.id in selected:
             override = bounds.get(row.id) if bounds else None
-            if value := _market_bounds(*(override if override is not None else market_trade_bounds(row, percent))):
+            if value := _market_bounds(*(override if override is not None else market_trade_bounds(row, percent, way))):
                 equipment[row.id] = value
     if equipment:
         filters["equipment_filters"] = {"filters": equipment}
@@ -2347,7 +2745,7 @@ def market_search_payload(item, selected, tolerance=10, *, base=None, status="an
     for row in market_map_filters(item):
         if row.id in selected:
             override = bounds.get(row.id) if bounds else None
-            if value := _market_bounds(*(override if override is not None else market_trade_bounds(row, percent))):
+            if value := _market_bounds(*(override if override is not None else market_trade_bounds(row, percent, way))):
                 waystone[row.id] = value
     if waystone:
         filters["map_filters"] = {"filters": waystone}
@@ -2375,26 +2773,77 @@ def market_search_payload(item, selected, tolerance=10, *, base=None, status="an
     if filters:
         query["filters"] = filters
     added = {row.id for row in extra}
+    offers = Counter(row.well for row in extra if row.well)
+    one_of = {side: {"type": "count", "value": {"min": 1}, "filters": []} for side, count in offers.items() if count > 1}
     pseudo = (total.row for total in market_pseudo_totals(item))
-    for row in (*(row for row in market_trade_filters(item) if row.id not in added), *extra, *pseudo):
+
+    def limits(row):
+        override = bounds.get(row.id) if bounds else None
+        return override if override is not None else market_trade_bounds(row, percent, way)
+
+    own = market_trade_filters(item)
+    partial = {key for row in own if row.id not in selected and row.id not in added and (key := market_summed_filter(row))}
+    together = defaultdict(list)
+    for row in (*(row for row in own if row.id in selected and row.id not in added), *extra):
+        if key := market_summed_filter(row):
+            ends = limits(row)
+            together[key].append(market_lifted(row, ends, way) if key in partial and not (bounds and row.id in bounds)
+                                 else ends)
+    for row in (*(row for row in own if row.id not in added), *extra, *pseudo):
         if row.id not in selected and row.id not in added:
             continue
-        ident, separator, option = row.id.partition("|")
+        if key := market_summed_filter(row):
+            # The first line of the stat brings the filter of all of them.
+            if lines := together.pop(key, None):
+                value = _summed_bounds(lines)
+                query["stats"][0]["filters"].append({"id": key, **({"value": value} if value else {})})
+            continue
+        ident, separator, option = row.id.removesuffix(WELL_MARK).partition("|")
         if is_affinity_stat(row.id):
             ident, value = row.id, {}
         elif separator:
             value = {"option": int(option) if option.isdecimal() else option}
         else:
-            override = bounds.get(row.id) if bounds else None
-            limits = override if override is not None else market_trade_bounds(row, percent)
-            value = _market_bounds(*limits)
+            value = _market_bounds(*limits(row))
+        either = one_of.get(row.well)
         if row.alternatives:
-            query["stats"].append({"type": "count", "value": {"min": 1}, "filters": [
-                _alternative_filter(alternative, value) for alternative in row.alternatives
-            ]})
+            found = [_alternative_filter(alternative, value) for alternative in row.alternatives]
+            if either:
+                either["filters"].extend(found)
+            else:
+                query["stats"].append({"type": "count", "value": {"min": 1}, "filters": found})
         else:
-            query["stats"][0]["filters"].append({"id": ident, **({"value": value} if value else {})})
+            (either or query["stats"][0])["filters"].append({"id": ident, **({"value": value} if value else {})})
+    query["stats"].extend(one_of.values())
     return {"query": query, "sort": {"price": sort}}
+
+
+def _listed_as(ident):
+    """The stat a desecrated or fractured line is searched by: "explicit." finds these listings and all others with the
+    modifier (10000 two-hand maces with 10 to 16 % Attack Speed instead of 309 desecrated ones, 23.12.2026)."""
+    group, _, stat = ident.partition(".")
+    wide = f"explicit.{stat}"
+    return wide if group in ("desecrated", "fractured") and wide in _trade_stat_names() else ident
+
+
+def market_summed_filter(row):
+    """The filter id a line of an item is searched by together with its other lines of the stat: "explicit.stat_1" for a
+    fractured, a desecrated and an ordinary one. "" for a row that is searched on its own, such as an offer of the Well
+    of Souls."""
+    if row.well or row.alternatives or "|" in row.id or is_affinity_stat(row.id) or not summed_stat(row.id):
+        return ""
+    return _listed_as(row.id)
+
+
+def _summed_bounds(limits):
+    """The bounds of the sum of several lines. A line without a lower end adds nothing to it, one without an upper end
+    leaves the sum open."""
+    limits = [(_market_number(lower), _market_number(upper)) for lower, upper in limits]
+    if any(None not in pair and pair[0] > pair[1] for pair in limits):
+        raise ValueError("invalid_bounds")
+    lowers, uppers = zip(*limits)
+    known = [lower for lower in lowers if lower is not None]
+    return _market_bounds(sum(known) if known else None, None if None in uppers else sum(uppers))
 
 
 def _alternative_filter(alternative, value):
@@ -2468,6 +2917,8 @@ class TradeOffer:
     instant: bool = False
     # (line as in text without its kind, tier such as "P7", affix name, roll ranges such as "11–18") per modifier.
     affixes: tuple[tuple[str, str, str, str], ...] = ()
+    # Tells listings of one seller apart from others' (_seller_mark), never who it is; empty if unknown.
+    seller: str = ""
 
 
 def listing_age(listed, language, now=None):
@@ -2686,6 +3137,12 @@ class TradeRateLimit:
             if until > self._blocked_until:
                 self._blocked_until, self._cause = until, tuple(cause)
 
+    def sent(self, seconds):
+        """How many requests the Runbook sent in the last seconds."""
+        with self._lock:
+            now = monotonic()
+            return sum(1 for moment in self._sent if moment > now - seconds)
+
     def blocked(self):
         """Seconds until GGG accepts requests again after a restriction."""
         with self._lock:
@@ -2761,6 +3218,8 @@ def trade_search_rules():
 def _trade_request(limit, method, path, body=None, errors=None, reason=""):
     """Send one request to the Trade API from this computer and return its JSON object. Each request leaves a line
     in the log with its `reason` and what GGG counted, so a lockout can be traced to the requests behind it."""
+    if _trade_closed:
+        raise TradeOfferError("ssf")
     kind = "Suche" if method == "POST" else "Abruf"
     wait = limit.reserve()
     if 0 < wait <= TRADE_WAIT:
@@ -2951,6 +3410,17 @@ def _offer_sockets(item):
     return tuple(names)
 
 
+_SELLER_KEY = os.urandom(16)
+
+
+def _seller_mark(name):
+    """A short mark that is the same for every listing of an account while this process runs and means nothing after
+    it: the key is random and kept nowhere, so no account name can be found from a mark. "" without a name."""
+    if not isinstance(name, str) or not name:
+        return ""
+    return hashlib.blake2s(name.encode("utf-8", "surrogatepass"), key=_SELLER_KEY, digest_size=8).hexdigest()
+
+
 def _offer_record(record, trade_url):
     """Map one result of GGG's fetch to a TradeOffer; listings without a price or readable item drop out."""
     if not isinstance(record, dict) or not isinstance(record.get("item"), dict):
@@ -2971,7 +3441,7 @@ def _offer_record(record, trade_url):
     listed = listed if isinstance(listed, str) and TRADE_LISTED.fullmatch(listed) else ""
     instant = type(listing.get("fee")) in (int, float)
     return TradeOffer(ident, text, _offer_sockets(item), amount, TRADE_CURRENCIES.get(currency, currency), online,
-                      trade_url, listed, instant, _offer_affixes(item))
+                      trade_url, listed, instant, _offer_affixes(item), _seller_mark(account.get("name")))
 
 
 def _trade_search(league, payload, reason=""):

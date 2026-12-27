@@ -1,47 +1,58 @@
-"""The Runbook options: pages by situation in the game and for the Runbook itself, a search that shows the matching
-options to change right where they are found, and every setting the HUD offers (Fabi's draft "Optionen A + Suche
-aus C", approved 20.12.2026: "sieht gut aus, kannst du so machen"). poe2_settings_catalog says which option stands on
-which page and how the search finds it; this module builds the window."""
+"""The Runbook options: a start page of eight tiles with a search, behind each tile its topics, and on a topic rows
+that share the whole height (Fabi's draft of 24.12.2026, L337: "Ja, so bauen"). poe2_settings_catalog says which option
+stands on which page and how the search finds it, poe2_settings_tiles draws the large tiles and pictures; this module
+builds the window."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-import time
+from functools import wraps
+import os
+import re
+import threading
 import tkinter as tk
-import webbrowser
 from tkinter import font as tkfont, ttk
 from types import SimpleNamespace
 
 import server
-from plattform import IS_LINUX, IS_WINDOWS
+from plattform import IS_LINUX, IS_WINDOWS, drops_title_bar
 from poe2_boss_clips import BossClipStore
+from poe2_blueprint import fetch_short_link, short_link_key
+from poe2_build_import_interface import PAGE_LINK, import_problem
 from poe2_build_import_interface_controls import PlanLooks, photo, surface_grid
-from poe2_experience import DEFAULT_GUIDE_MODE, EXPERIENCE_LEVELS, PRICE_VIEW
-from poe2_game_panels import BOSS_FIGHT, CONTROLLER_PANEL, CONTROLLER_PANEL_NAME, PANEL_NAMES, PANEL_STATUS
+from poe2_companion_ui import build_class_disc, build_creator, build_entry_class
+from poe2_experience import DEFAULT_GUIDE_MODE, EXPERIENCE_LEVELS, PRICE_VIEW, level_shows_tab
 from poe2_hotkeys import (HIDEOUT_ACTION, HUD_HOTKEYS, ITEM_CHECK_ACTION, MODIFIER_KEYSYMS, RUNBOOK_KEY_ACTIONS,
-                          RUNESHAPE_ACTION, PadCapture, display_hotkey, hotkey_binding, pad_text, pressed_hotkey,
-                          shared_runbook_key)
+                          OWN_BOOK_KEY, RUNESHAPE_ACTION, PadCapture, display_hotkey, hotkey_binding, pad_text,
+                          pressed_hotkey, runbook_key_does_all)
 from poe2_hud_icons import hud_icon
-from poe2_language import ui_text
+from poe2_language import pair_text, ui_text, without_well
 from poe2_overlay_base import (
-    BUTTON_BG, CARD_ACCENTS, CARD_BACKGROUNDS, DEFAULT_FONT_STYLE, DEFAULT_THEME, ERROR_LOG, FONT_STYLES,
-    HUD_HEIGHT_LIMIT, HUD_QUICK, HUD_TABS, MENU_BACKGROUNDS, MENU_LAYOUT_SETTLE_MS, MODE_LABELS, PANEL_EDGE,
-    PANEL_VISIBILITY_MODES, ROUTE_STAGE_LIMIT_MS, ROUTE_STAGE_POLL_MS, SEARCH_BAR_SECTIONS,
+    CARD_ACCENTS, CARD_BACKGROUNDS, DEFAULT_FONT_STYLE, DEFAULT_THEME, FONT_STYLES,
+    HUD_HEIGHT_LIMIT, HUD_QUICK, HUD_TABS, MENU_BACKGROUNDS, MODE_LABELS, PANEL_EDGE, PANEL_VISIBILITY_MODES,
+    SEARCH_BAR_SECTIONS,
     THEME_APPEARANCE, THEMES, TOP_BAR_EDGES, VERTICAL_PAGE_HEIGHTS, theme_label,
 )
-from poe2_overlay_controls import (AutoHideScrollbar, BrassSlider, FlowRow, SettingsSwitch, bind_own, bind_wheel,
-                                   brand_title, watch)
-from poe2_overlay_layout import HUD_MIN_SIZE, TEXT_BOOST
+from poe2_overlay_controls import (BRAND_ICON_SIZE, BrassSlider, FlowRow, OneStep, SettingsSwitch, bind_own,
+                                   bind_wheel, brand_icon, brand_sand, brand_title, close_window, heavy_font,
+                                   hidden_until_drawn, settle_window, title_close, watch)
+from poe2_overlay_layout import HUD_MIN_SIZE, TEXT_BOOST, TEXT_SIZES
 from poe2_overlay_lookup import game_settings_guide
 from poe2_overlay_theme_art import (
     CHRISTMAS_MOTIF, CLASSIC, mix_color, paint_christmas_ornaments, paint_christmas_scene,
 )
 from poe2_overlay_version import APP_NAME, DISPLAY_LABEL, PACKAGE_CHANNEL
 from poe2_problem_report_ui import open_problem_report
-from poe2_round_art import CARD_RADIUS, disc, pill_image
+from poe2_round_art import disc, disc_icon, pill_image, warm_photo, warm_scene
 from poe2_second_character import second_character_summary
-from poe2_settings_catalog import (BY_ID, DEFAULT_PAGE, G, OLD_PAGES, OPTIONS, PAGE_GROUPS, PAGES, PRICE_KEY_HELP,
-                                   QUESTIONS, RUNBOOK_KEY_HELP, RUNBOOK_KEY_NOTE, SECTIONS, search)
+import poe2_price_modes
+import poe2_ssf
+from poe2_settings_catalog import (BY_ID, FEATURE_KEYS, HOME, MIRRORED, NO_HUD_KEYS, OLD_PAGES, OPTIONS, PAGES,
+                                   QUESTIONS, RUNBOOK_KEY_HELP, RUNBOOK_KEY_NAMES, SECOND_KEY_HELP, TILES, search,
+                                   BOOK_KEY_HELP, BOTH_KEYS_HELP, ITEM_KEY_HELP, RITUAL_SIGNS, SECOND_KEY_TIP)
+from poe2_settings_rules import LEVEL_NEEDS, blocked, reason, still_counts
+from poe2_settings_tiles import (PICTURES, SCENES, CanvasButton, Hero, HeroButton, PictureCard, SizeScene, Tile, Topic,
+                                 margins)
 
 # The three places of the Runbook as small pictures (Fabi's draft of 20.12.2026), in a box of 120 × 68:
 # (shape, part, x0, y0, x1, y1). "Zweitmonitor" stands beside the two layouts although the game keeps it as its own
@@ -79,13 +90,57 @@ LAYOUT_PARTS = {
     "s": (("#4a4e54", ""), ("#4a4e54", "")), "d": (("", "#60666e"), ("", "#9dbbe0")),
     "t": (("#0e0f11", ""), ("#0e0f11", "")),
 }
+# What a build is, on "Dein Build": (icon, title, one line, more behind the i).
+BUILD_HELP = (
+    ("learn", ("Was ist ein Build?", "What is a build?"),
+     ("Ein Plan für deinen Charakter: Fertigkeiten, Ausrüstung und Passivbaum.",
+      "A plan for your character: skills, gear and passive tree."),
+     ("Er zeigt dir passend zu deinem Level, was als Nächstes dran ist.", "It shows what comes next for your level.")),
+    ("build", ("Wo finde ich ihn im Spiel?", "Where do I find it in game?"),
+     ("Oben hinter diesem Zeichen. Das × schließt ihn.", "At the top behind this sign. The × closes it."),
+     ("Ist kein Build offen, wählst du dort einen aus.", "With no build open, you choose one there.")),
+)
+SHOW_BUILD = ("Im Spiel zeigen", "Show in game")
+OPTIONS_NAME = ("Optionen", "Settings")
+# The views shown as pictures, each with a few words (Fabi's draft of 24.12.2026); the others stand in the row below.
+PRICE_CARDS = {
+    "verdict": ("Empfohlen: Verkaufspreis", "Recommended: the price"),
+    "classic": ("Alle Mods und Angebote", "All modifiers and listings"),
+    "toast": ("Preis neben der Maus", "Price by the mouse"),
+}
+CAMPAIGN_CARDS = {
+    "focus": ("Dein nächstes Ziel", "Your next objective"),
+    "modern": ("Ziel und Weg als Bild", "Objective and way as a picture"),
+    "veteran": ("Kurze Checkliste", "Short checklist"),
+    "basis": ("Mit Erklärungen", "With explanations"),
+}
+# A page's rows share its height: up to TALKING_ROWS each says a sentence, more than SINGLE_COLUMN stand in two columns.
+TALKING_ROWS, SINGLE_COLUMN = 5, 8
+WIDE_ROWS = {"map_visibility", "build_open", "build_import", "build_help", "price_only", "price_view", "mode", "layout",
+             "scene", "key_help"}
+CARD_ROWS = {OWN_BOOK_KEY, f"key:{RUNESHAPE_ACTION}"}  # they stand in the card of the Runbook key
+ROW_WEIGHTS = {"price_view": 4, "mode": 1, "layout": 4, "scene": 6, "key_help": 0}
+# Two rows that are no options: the picture under the sliders and how a key is set.
+SCENE, KEY_HELP = (SimpleNamespace(id=ident) for ident in ("scene", "key_help"))
+RESULT_HEIGHT = 66  # px at 100 %: a hit of the search, seven of them fill the window
+CLIPBOARD_SHOWN = 100_000  # characters: Tk's entry takes seconds for a larger code, which is read all the same
 # A key on two actions: the field's text turns to this orange (draft: "Diese Taste ist doppelt belegt").
 DOUBLED_KEY = "#d39a63"
 # Search: the results follow the typing after this pause (ms), so a word typed fast builds its cards once.
 SEARCH_DELAY_MS = 90
 # What a page's build adds to the scope of the pages; the part a page built later paints and dresses alone.
-SCOPE_LISTS = ("texts", "rows", "buttons", "entries", "boxes", "segments", "icon_switches", "keys", "sliders",
-               "infos", "thumbs", "links", "flows", "refresh")
+SCOPE_LISTS = ("texts", "rows", "buttons", "entries", "boxes", "segments", "keys", "sliders", "infos", "thumbs",
+               "cards", "scenes", "flows", "refresh", "reasons")
+
+
+# Tips with a sentence per choice: under the name stands the one of what is chosen.
+CHOICE_SENTENCES = {"layout": ("standard", "top_bar", "second_monitor"), "font": ("neutral", "poe2"),
+                    "page_height": ("compact", "expanded")}
+
+
+def sentences(text):
+    """The sentences of a tip; "z. B." ends none."""
+    return re.split(r"(?<=[\w“”]{2}[.!?])\s+(?=[A-ZÄÖÜ„“/])", text)
 
 
 class PagedRows(Mapping):
@@ -151,34 +206,50 @@ def card_corners(widget, fill, edge, ground, radius, cache):
         label.lift()
 
 
+def wrap_at(label, room):
+    """Wraps the label at the room it has. A pixel more changes nothing: of two rows side by side the grid gives the odd
+    pixel now to one, now to the other, and following it they changed places without end."""
+    if room > 1 and not -3 <= label.winfo_pixels(label.cget("wraplength")) - room <= 0:
+        label.configure(wraplength=max(1, room - 1))
+        return True
+    return False
+
+
 class OptionSearchField(tk.Frame):
     """The field atop the options: a magnifier, the field with its example, the Ctrl+F hint and a cross that ends
     the search."""
 
+    QUESTION = "Was möchtest du ändern?", "What do you want to change?"
+
     def __init__(self, parent, px, on_clear):
         super().__init__(parent)
-        self.px = px
+        self.px, self.writing = px, 1.0
         self.english = False
-        self.on_ring = None
+        self.asked = False  # the question stands above the field
         self.query = tk.StringVar(self)
-        self.box = tk.Frame(self, bd=0, highlightthickness=1)
+        # A little higher than the search of the other large windows: here it is the first thing to use.
+        self.box = tk.Frame(self, bd=0, highlightthickness=1, height=px(48))
         self.box.pack(fill="x")
+        self.box.grid_propagate(False)
         self.box.columnconfigure(1, weight=1)
+        self.box.rowconfigure(0, weight=1)
         self.icon = tk.Label(self.box, bd=0)
-        self.icon.grid(row=0, column=0, sticky="ns", padx=(px(10), px(7)))
+        self.icon.grid(row=0, column=0, sticky="ns", padx=(0, px(11)))  # the round ends are the hero's
         self.entry = tk.Entry(self.box, width=1, textvariable=self.query)
-        self.entry.grid(row=0, column=1, sticky="nsew", ipady=px(6))
+        self.entry.grid(row=0, column=1, sticky="nsew")
         self.prompt = tk.Label(self.box, anchor="w", padx=0, bd=0)
-        self.shortcut = tk.Label(self.box, padx=px(5), pady=px(1), bd=0)
-        self.shortcut.grid(row=0, column=2, padx=px(7))
+        self.shortcut = tk.Label(self.box, padx=0, pady=0, bd=0, compound="center")
+        self.shortcut_ground = None
+        self.shortcut.grid(row=0, column=2, padx=(px(8), 0))
         self.clear = tk.Label(self.box, bd=0, cursor="hand2", padx=px(4))
         self.clear.bind("<Button-1>", lambda _event: on_clear())
         self.active = False
-        self.focus_color = self.border_color = self.box.cget("highlightbackground")
+        self.border_color = self.box.cget("highlightbackground")
         for widget in (self.icon, self.prompt, self.shortcut):
             widget.bind("<Button-1>", self.focus_search)
         self.entry.bind("<FocusIn>", self.sync, add="+")
         self.entry.bind("<FocusOut>", self.sync, add="+")
+        self.entry.bind("<Configure>", self.fit_prompt, add="+")
         self.trace = self.query.trace_add("write", self.sync)
 
     def focus_search(self, _event=None):
@@ -188,9 +259,26 @@ class OptionSearchField(tk.Frame):
 
     def set_language(self, language):
         self.english = language == "en"
-        self.prompt.configure(text="What do you want to change? For example: Runbook is too big" if self.english
-                              else "Was willst du ändern? Zum Beispiel: Runbook ist zu groß")
         self.shortcut.configure(text="Ctrl+F" if self.english else "Strg+F")
+        self.round_shortcut()
+        self.fit_prompt()
+
+    def round_shortcut(self):
+        """The key hint as a round chip, as wide as its words."""
+        if self.shortcut_ground is not None:
+            font = tkfont.Font(root=self, font=self.shortcut.cget("font"))
+            self.shortcut.configure(image=pill_image(
+                self, font.measure(self.shortcut.cget("text")) + 2 * self.px(7),
+                font.metrics("linespace") + 2 * self.px(1), self.shortcut_ground))
+
+    def fit_prompt(self, _event=None):
+        """The question with its example, in a narrow window the question alone instead of a cut example."""
+        example = "For example: Runbook is too big" if self.english else "Zum Beispiel: Runbook ist zu groß"
+        question = self.QUESTION[self.english]
+        texts = (example, example) if self.asked else (f"{question} {example}", question)
+        width = self.entry.winfo_width()
+        measure = tkfont.Font(root=self, font=self.prompt.cget("font")).measure
+        self.prompt.configure(text=texts[0] if width <= 1 or measure(texts[0]) <= width else texts[1])
 
     def set_active(self, active):
         self.active = active
@@ -206,26 +294,27 @@ class OptionSearchField(tk.Frame):
             self.prompt.place(in_=self.entry, relwidth=1, relheight=1)
             self.prompt.lift()
         if self.active:
-            self.clear.grid(row=0, column=3, sticky="ns", padx=(0, self.px(8)))
+            self.clear.grid(row=0, column=3, sticky="ns", padx=(self.px(6), 0))
         else:
             self.clear.grid_remove()
-        color = self.focus_color if focused else self.border_color
+        color = self.border_color
         self.box.configure(highlightbackground=color, highlightcolor=color)
-        if self.on_ring is not None:
-            self.on_ring(color)
 
     def apply_theme(self, theme, family, icon):
-        font = (family, -self.px(40 / 3 * TEXT_BOOST))
+        font = (family, -self.px(16 * self.writing))
         muted = mix_color(theme.text, theme.field_color, 0.30)
-        self.focus_color, self.border_color = theme.accent, theme.edge
+        self.border_color = theme.field_color  # no ring (Fabi, 18.12.2026): the caret shows the focus
         self.configure(bg=theme.panel)
         self.box.configure(bg=theme.field_color)
-        self.icon.configure(image=icon("lookup", self.px(16), muted), bg=theme.field_color)
-        self.clear.configure(image=icon("close", self.px(14), muted), bg=theme.field_color)
+        self.icon.configure(image=icon("lookup", self.px(17), muted), bg=theme.field_color)
+        self.clear.configure(image=icon("close", self.px(17), muted), bg=theme.field_color)
         self.prompt.configure(bg=theme.field_color, fg=muted, font=font)
-        self.shortcut.configure(bg=theme.control, fg=muted, font=(family, -self.px(11), "bold"))
+        self.shortcut.configure(bg=theme.field_color, fg=muted, font=(family, -self.px(11 * self.writing), "bold"))
+        self.shortcut_ground = theme.control
+        self.round_shortcut()
         self.entry.configure(bg=theme.field_color, fg=theme.text, insertbackground=theme.text,
                              relief="flat", bd=0, highlightthickness=0, font=font)
+        self.fit_prompt()
         self.sync()
 
     def destroy(self):
@@ -237,8 +326,8 @@ class SettingsDialogMixin:
     """Methods of StandaloneOverlay, kept apart to keep the HUD module readable."""
 
     def _runbook_key_possible(self):
-        """Whether "Item prüfen" may share the book's key (the Runbook key): only where the game can be made to copy
-        the item under the mouse, else the key would never read the book in game (Linux without XTEST)."""
+        """Whether one key can do everything (the Runbook key): only where the game can be made to copy the item under
+        the mouse, else the key would never read the book in game (Linux without XTEST)."""
         return self.native is None or bool(getattr(self.native, "game_chat_hotkey", False))
 
     def _capture_hotkey(self, entry, changed=None):
@@ -325,16 +414,18 @@ class SettingsDialogMixin:
         for sequence in ("<<Paste>>", "<<PasteSelection>>", "<Button-2>"):
             entry.bind(sequence, lambda _event: "break")
 
-    def settings_context_page(self):
-        """The page the gear and the tray open the options on: where the player is ("gleich an der passenden
-        Stelle", draft of 20.12.2026). Elsewhere the price check, the feature people come for."""
-        guide = self.current
-        section = getattr(guide, "guide_section", None)
-        if section == "endgame" or getattr(guide, "endgame_mode", False):
-            return "endgame"
-        if section in ("quest", "build") and not self.price_check_only:
-            return "kampagne"
-        return DEFAULT_PAGE
+    def warm_options(self):
+        """Reads the pictures of the options' start page ahead, one at a time: the first opening waited for them."""
+        waiting = [PICTURES / "start.png", *(PICTURES / f"tile-{tile}.png" for tile in TILES)]
+
+        def warm():
+            if self.closed or self.settings is not None:
+                return
+            warm_photo(self.root, waiting.pop(0))
+            if waiting:
+                self.root.after(60, warm)
+
+        warm()
 
     def open_settings(self, *, page=None):
         if self.welcome is not None:
@@ -352,8 +443,8 @@ class SettingsDialogMixin:
             self.settings.lift()
             self.settings.focus_force()
             return
-        # Back from the tutorial or the welcome the options open where they were.
-        page = page or getattr(self, "settings_resume_page", None) or self.settings_context_page()
+        # Back from the tutorial or the welcome the options open where they were, else on the start page.
+        page = page or getattr(self, "settings_resume_page", None) or HOME
         self.settings_resume_page = None
         # Keep Options independent of HUD remaps and minimization.
         dialog = tk.Toplevel(self.root)
@@ -363,7 +454,7 @@ class SettingsDialogMixin:
         from poe2_build_import_interface_workspace import plan_palette
 
         # The look of the Build Import Interface: its palette, rounded buttons, fields, lists and cards.
-        plan = {"looks": None, "palette": None, "family": None}
+        plan = {"looks": None, "palette": None, "family": None, "look": None}
         corner_images, icon_images = {}, {}
         guide = self.current
         layout = guide.layout
@@ -372,7 +463,7 @@ class SettingsDialogMixin:
 
         def fpx(size):
             # Text in the options a size larger, like the HUD (Fabi, 18.12.2026).
-            return px(size * TEXT_BOOST)
+            return px(size * TEXT_BOOST * self.text_size / 100)
 
         def icon(name, size, color):
             # hud_icon paints a new picture on every call; the dialog keeps one per name, size and colour.
@@ -385,8 +476,8 @@ class SettingsDialogMixin:
         # dresses. The search view gets a fresh scope for each query, so nothing of the old results stays behind.
         def new_scope():
             return SimpleNamespace(texts=[], syncs={}, rows=[], dots={}, buttons=[], entries=[], boxes=[],
-                                   segments=[], icon_switches=[], keys=[], sliders=[], infos=[], thumbs=[], links=[],
-                                   flows=[], refresh=[])
+                                   segments=[], keys=[], sliders=[], infos=[], thumbs=[], cards=[], scenes=[],
+                                   flows=[], refresh=[], reasons=[])
 
         pages_scope = new_scope()
         results = {"scope": new_scope()}
@@ -397,7 +488,7 @@ class SettingsDialogMixin:
 
         def word(value):
             if isinstance(value, tuple):
-                return value[english()] if len(value) > 1 else value[0]
+                return pair_text(value[0], value[-1], self.language)
             if callable(value):
                 return value()
             return ui_text(value, self.language)
@@ -416,25 +507,22 @@ class SettingsDialogMixin:
                     callback()
 
         left, top, right, bottom = layout._work_area(layout.x, layout.y, layout.width, layout.height)
-        # As wide as Fabi's draft of 20.12.2026: the search shows its cards in two columns.
-        width = min(px(980), right - left - px(24))
-        # One height for every page, the draft's 850 (Fabi, 20.12.2026: no jumping between pages); longer pages scroll.
-        default_height = min(px(850), bottom - top - px(40))
-        fit_job = None
+        # The draft's size, the same for every page (Fabi, 20.12.2026: no jumping between pages).
+        width = min(px(1180), right - left - px(24))
+        height = min(px(720), bottom - top - px(40))
         guide._clear_wheel_target()
 
         def restore_inputs():
-            if fit_job is not None:
-                dialog.after_cancel(fit_job)
             pending_keys = key_job["id"] is not None
-            for job in (search_job["id"], key_job["id"], highlight["job"], page_stage["job"], *pending):
+            for job in (search_job["id"], key_job["id"], highlight["job"], *pending):
                 if job is not None:
                     dialog.after_cancel(job)
             self.settings = None
             if pending_keys and not self.closed:
                 # A key pressed just before closing still counts (not while the whole Runbook closes: its
-                # windows are gone already).
-                flush_keys()
+                # windows are gone already). Once the dialog is gone: a refused key opens a message of its own, and
+                # drawing inside <Destroy> crashes Tk (_resume_after_welcome).
+                self.root.after_idle(lambda: self.closed or flush_keys())
             if not self.closed and self.hud_visible and self.current is guide:
                 guide._sync_click_mode()
                 guide._schedule_targets()
@@ -460,6 +548,10 @@ class SettingsDialogMixin:
 
         # Experience levels and what this computer offers decide which options show at all (as before the rebuild).
         first_steps = self.experience_level == "first_steps"
+        # Linux: the Runbook key does not read the Well of Souls yet, the texts on the key leave it out. Its option is
+        # greyed out (poe2_settings_rules).
+        reads_well = getattr(self.native, "well_reading", True) is not False
+        key_text = (lambda texts: texts) if reads_well else without_well
         appimage_running = False
         if PACKAGE_CHANNEL == "appimage":
             from plattform.companion_update_appimage import has_desktop_entry, running_appimage
@@ -476,19 +568,26 @@ class SettingsDialogMixin:
                     met = appimage_running
                 elif need == "hideout_key":
                     met = self._allows_hotkey(HIDEOUT_ACTION)
+                elif need == "ssf_card":
+                    met = poe2_ssf.CARD_READY
+                elif need == "staging":
+                    # For the team's own tests: only started with POE2_STAGING=1, or while it is on, to switch it off
+                    # (23.12.2026: every player on "Experimentell" was offered the test site).
+                    met = os.environ.get("POE2_STAGING") == "1" or self.prefs.get("boss_clips_staging") is True
                 else:
                     met = self.allows(need)
-                if not met:
+                # Set before the switch to a level without it, it would keep its effect and nobody could change it.
+                if not met and not (need in LEVEL_NEEDS and still_counts(option.id, self)):
                     return False
             return True
 
         available = {option.id for option in OPTIONS if needs_met(option)}
         settings_pages = {}
-        page_options = {key: [option for option in OPTIONS if option.page == key and option.id in available]
-                        for key in PAGES}
-        shown_pages = [key for key in PAGES if page_options[key]]
+        page_options = {key: [BY_ID[ident] for ident in page.options if ident in available]
+                        for key, page in PAGES.items()}
+        shown_pages = [key for key in PAGES if page_options[key] or key == "tasten"]
 
-        # The values behind the options ------------------------------------------------------------------------------
+        # The values behind the options -------------------------------------------------------------------------------
         model = {}
 
         def dimension_ranges():
@@ -504,6 +603,8 @@ class SettingsDialogMixin:
         def slider_range(ident):
             if ident == "zoom":
                 return 80, 160, layout.scale
+            if ident == "text_size":
+                return *TEXT_SIZES, self.text_size
             if ident == "transparency":
                 return 0, 90, self.prefs.get("transparency", 0)
             return dimension_ranges()[ident]
@@ -526,13 +627,7 @@ class SettingsDialogMixin:
                     else:
                         guide._refit_route()
                     return
-                if self.native:
-                    if key == "transparency":
-                        self.native.set_opacity(guide.window, self.overlay_alpha())
-                else:
-                    guide.window.attributes("-alpha", self.overlay_alpha() / 255)
-                if self.speedrun_hud is not None:
-                    self.speedrun_hud.apply_opacity()
+                self.apply_opacity()
                 guide._schedule_targets()
 
 
@@ -574,21 +669,31 @@ class SettingsDialogMixin:
             bind(ident, lambda key=key, default=default: self.prefs.get(key, default) is True,
                  saved_and(key, guide.refresh_guide), default)
         bind("auto_boss", lambda: self.auto_boss, self.set_auto_boss, True)
-        bind("boss_visibility", lambda: self.boss_fight_visibility, self.set_boss_fight_visibility, "visible", str)
         bind("level", lambda: self.level_visible, self.set_level_visible, False)
         dialog.timer_visible = bind("timer", lambda: self.timer_visible, self.set_timer, False)
         bind("map_tips", lambda: self.prefs.get("map_tip_frequency") != "off",
              lambda value: save(map_tip_frequency="often" if value else "off"), True)
+        from poe2_hideout_view import START_PREF, start_choices, start_page
+
+        bind("hideout_start", lambda: start_page(self.prefs), saved_and(START_PREF, guide.refresh_guide), "auto", str)
         bind("map_visibility", lambda: self.endgame_map_visibility, self.set_endgame_map_visibility, "collapse", str)
 
         from poe2_price_views import DEFAULT_PRICE_STYLE, PRICE_STYLES, price_style, view_choices, view_key
 
         bind("price_view", lambda: view_key(self), saved_and("item_check_view"), PRICE_VIEW, str)
+        bind("ssf_mode", lambda: poe2_ssf.ssf_mode(self.prefs),
+             saved_and(poe2_ssf.PREF, lambda: (poe2_ssf.apply_ssf(self.prefs), guide.refresh_guide())), False)
         # Two prices to list for or the old range (Fabi, 20.12.2026); the next search shows it.
         bind("price_style", lambda: price_style(self), saved_and("item_check_price_style"), DEFAULT_PRICE_STYLE, str)
+        bind("price_first", lambda: poe2_price_modes.first_mode(self.prefs), saved_and(poe2_price_modes.FIRST_PREF),
+             "price", str)
         # Off unless switched on: Escape and × close the window (Fabi, 18.12.2026).
         bind("close_on_leave", lambda: self.prefs.get("item_check_close_on_leave", False) is True,
              saved_and("item_check_close_on_leave"), False)
+        # Off: the check picks the modifiers that make the price and searches (Fabi, 24.12.2026).
+        from poe2_item_actions import ALL_MODIFIERS_PREF, takes_every_modifier
+
+        bind("all_mods", lambda: takes_every_modifier(self.prefs), saved_and(ALL_MODIFIERS_PREF), False)
         # Off: a check spends one search; on, a second for Exalted and Divine listings (Fabi, 21.12.2026).
         bind("exact_searches", lambda: self.prefs.get("item_check_exact_searches", False) is True,
              saved_and("item_check_exact_searches"), False)
@@ -617,9 +722,17 @@ class SettingsDialogMixin:
             self.set_font_style(style_name)
             color_settings(restyle=True)
 
+        def set_text_size(value):
+            self.set_text_size(value)
+            if not dialog.winfo_exists():
+                return  # closed before the last key settled
+            color_settings(restyle=True)
+            update_labels()
+
         bind("theme", lambda: self.theme_name, set_theme, DEFAULT_THEME, str)
         bind("font", lambda: self.font_style, set_font, DEFAULT_FONT_STYLE, str)
         bind("zoom", lambda: layout.scale, lambda value: guide.zoom(value - layout.scale), 100, int, coalesce=True)
+        bind("text_size", lambda: self.text_size, set_text_size, 100, int, coalesce=True)
         bind("transparency", lambda: self.prefs.get("transparency", 0), lambda value: adjust("transparency", value),
              0, int, coalesce=True)
         bind("width", lambda: dimension_ranges()["width"][2], lambda value: adjust("width", value), None, int,
@@ -685,8 +798,9 @@ class SettingsDialogMixin:
         dialog.sync_mouse_passthrough = lambda: (mouse_passthrough.set(model["mouse_passthrough"].get()),
                                                  refresh_marks())
         for key in HUD_TABS:
-            bind(f"tab:{key}", lambda key=key: key not in self.prefs.get("hidden_hud_tabs", ()),
-                 lambda value, key=key: self.set_hud_visibility("hidden_hud_tabs", names=(key,), visible=value), True)
+            bind(f"tab:{key}", lambda key=key: self.hud_tab_on(key),
+                 lambda value, key=key: self.set_hud_visibility("hidden_hud_tabs", names=(key,), visible=value),
+                 lambda key=key: level_shows_tab(self.experience_level, key))
         dialog.search_bar_visibility = {}
         for key in SEARCH_BAR_SECTIONS:
             if f"search_bar:{key}" in available:
@@ -698,8 +812,6 @@ class SettingsDialogMixin:
              lambda value: self.set_collapse_in_hubs(value, hide=model["hide_hubs"].var.get()), False)
         bind("hide_hubs", lambda: self.prefs.get("hide_in_hubs") is True,
              lambda value: self.set_collapse_in_hubs(model["collapse_hubs"].var.get(), hide=value), False)
-        bind("panels", lambda: self.collapse_when_panels_open, lambda value: save_panel_choices(value), True)
-        bind("build_panels", lambda: self.build_guide_panels_visible, self.set_build_guide_panels_visible, True)
         bind("experience", lambda: self.experience_level, lambda value: self.set_experience(value), None, str)
         bind("language", lambda: self.language, lambda value: set_language(value), "hybrid", str)
         bind("welcome", lambda: self.show_welcome_on_start,
@@ -721,6 +833,16 @@ class SettingsDialogMixin:
                 lambda value, action=action: put_key(action, value),
                 lambda action=action: display_hotkey(HUD_HOTKEYS[action][1], english()), str)
 
+        def put_own_key(value):
+            """"Preis-Check auf eigener Taste": the switch may give the second key back, the fields show it."""
+            flush_keys()
+            self.set_own_book_key(value)
+            for action in RUNBOOK_KEY_ACTIONS:
+                key_vars[action].set(saved_key(action))
+
+        bind(OWN_BOOK_KEY, lambda: self.prefs.get(OWN_BOOK_KEY) is True or not self._runbook_key_possible(),
+             put_own_key, lambda: not self._runbook_key_possible())
+
         def same_key(first, second):
             first, second = (first or "").strip(), (second or "").strip()
             if first == second:
@@ -741,7 +863,7 @@ class SettingsDialogMixin:
                 return not same_key(value, default)
             return value != default
 
-        history = []
+        history = []  # (option, before, now), the newest first
 
         def change(ident, value, *, record=True):
             """An option changed in the dialog: the app takes it, the history keeps the old value for undo."""
@@ -768,8 +890,7 @@ class SettingsDialogMixin:
             sync(ident)
             refresh_states()
             refresh_marks()
-            if searching["on"]:
-                refresh_history()
+            show_undo()
 
         def undo(index):
             if index < len(history):
@@ -777,9 +898,8 @@ class SettingsDialogMixin:
                 change(ident, old, record=False)
 
         # Hotkeys: a key pressed in a field counts right away (draft "Gilt sofort"); the same key twice stops
-        # that until one of them changes, the Runbook key (Item prüfen with the book's prices) excepted.
+        # that until one of them changes, the two Runbook keys excepted.
         key_job = {"id": None}
-        runbook_note_at = [ITEM_CHECK_ACTION]
 
         def saved_key(action):
             return display_hotkey(self.keys.get(action, ""), english())
@@ -797,9 +917,7 @@ class SettingsDialogMixin:
                         doubled[action] = [other for other in actions if other != action]
             return doubled
 
-        def key_edited(action):
-            if action in RUNBOOK_KEY_ACTIONS:
-                runbook_note_at[0] = action
+        def key_edited():
             show_key_state()
             # The Runbook key's lines follow the fields at once, before the key counts.
             if (sync_note := getattr(dialog, "sync_runbook_note", None)) is not None:
@@ -808,9 +926,9 @@ class SettingsDialogMixin:
                 dialog.after_cancel(key_job["id"])
             key_job["id"] = dialog.after(250, save_keys)
 
-        for action, variable in key_vars.items():
+        for variable in key_vars.values():
             # Every field of a key shares its variable: a key pressed in any of them counts after a short pause.
-            watch(dialog, variable, lambda *_, action=action: key_edited(action))
+            watch(dialog, variable, lambda *_: key_edited())
 
         def flush_keys():
             wanted = {action: variable.get().strip() for action, variable in key_vars.items()}
@@ -845,54 +963,55 @@ class SettingsDialogMixin:
             sync("keys")
             refresh_marks()
             dialog.sync_runbook_note()
-            if searching["on"]:
-                refresh_history()
+            show_undo()
 
         def show_key_state():
             """Marks a key that two actions use; returns whether one does."""
             doubled = doubled_keys({action: variable.get().strip() for action, variable in key_vars.items()})
-            if "entry" not in plan:
+            if plan["looks"] is None:
                 return bool(doubled)
             for each in scopes():
                 for entry, warning, action in each.keys:
                     if not entry.winfo_exists():
                         continue
                     others = doubled.get(action)
-                    entry.configure(style=plan["bad_entry"] if others else plan["entry"])
-                    if warning is not None:
-                        if others:
-                            names = ", ".join(f"„{HUD_HOTKEYS[other][0]}“" if not english()
-                                              else f"“{ui_text(HUD_HOTKEYS[other][0], 'en')}”" for other in others)
-                            warning.configure(text=("Also on " + names + ": choose another key." if english() else
-                                                    "Liegt auch auf " + names + ". Wähle eine andere Taste."))
-                            warning.grid()
-                        else:
-                            warning.grid_remove()
+                    ground = next(ground for other, ground in each.entries if other is entry)
+                    entry.configure(style=plan["bad_entry" if others else "entry"][ground])
+                    if others:
+                        names = ", ".join(f"„{HUD_HOTKEYS[other][0]}“" if not english()
+                                          else f"“{ui_text(HUD_HOTKEYS[other][0], 'en')}”" for other in others)
+                        warning.configure(text=("Also on " + names + ": choose another key." if english() else
+                                                "Liegt auch auf " + names + ". Wähle eine andere Taste."))
+                        warning.pack(anchor="w", pady=(px(2), 0))
+                    else:
+                        warning.pack_forget()
             return bool(doubled)
 
-        # The window ---------------------------------------------------------------------------------------------------
-        bar = tk.Frame(dialog, padx=px(16), pady=px(9))
+        # The window --------------------------------------------------------------------------------------------------
+        # One head line, below it the start page with its tiles or a tile's topics and rows (Fabi's draft, L337). The
+        # hero draws it, on every page over a scene of the game (Fabi, 25.12.2026); the bar keeps its place.
+        bar = tk.Frame(dialog, padx=px(20), pady=px(8))
         bar.pack(fill="x")
-        bar_line = tk.Frame(dialog, height=1, bd=0)
-        bar_line.pack(fill="x")
-        bar.columnconfigure(1, weight=1)
-        mark = tk.Label(bar, image=self.brand_mark(px(48)), bd=0)
-        mark.grid(row=0, column=0, rowspan=2, sticky="w", padx=(0, px(9)))
-        title = tk.Label(bar, textvariable=caption(lambda: APP_NAME), anchor="w", justify="left", bd=0, padx=0, pady=0)
-        title.grid(row=0, column=1, sticky="ew")
-        title.bind("<Configure>", lambda event: title.configure(wraplength=max(1, event.width)))
-        port = tk.Label(bar, text=f"Port {self.http.server_port}", anchor="w", bd=0)
-        port.grid(row=1, column=1, sticky="w", pady=(px(1), 0))
-        plan_buttons_registry = pages_scope.buttons
+        tk.Frame(bar, width=1, height=px(44)).pack(side="left")
 
-        def plan_style(tone, ground, bold, prefix="Settings.", segment=None):
+        def undo_words():
+            ident, _old, new = history[0]
+            return "\n".join((word(("Letzte Änderung zurücknehmen", "Undo the last change")),
+                              f"{word(BY_ID[ident].label)}: {value_text(ident, new)}"))
+
+        def show_undo():
+            if not history:
+                nav_hint.place_forget()
+            hero.draw()
+
+        def plan_style(tone, ground, bold, prefix="Settings."):
             # The interface's rounded button in the settings' own pixel font size, whatever Tk's point scaling.
-            name = prefix + plan["looks"].button(tone, ground, size=10, bold=bold, segment=segment)
+            name = prefix + plan["sets"][ground].button(tone, plan["grounds"][ground], size=10, bold=bold)
             style.configure(name, font=(plan["family"], -fpx(13), "bold" if bold else "normal"))
             return name
 
         def dress_button(button, tone, ground, bold):
-            button.configure(style=plan_style(tone, getattr(plan["palette"], ground), bold))
+            button.configure(style=plan_style(tone, ground, bold))
 
         def plan_button(parent, tone="card", ground="card", *, bold=False, **options):
             button = ttk.Button(parent, cursor="hand2", takefocus=True, **options)
@@ -901,335 +1020,340 @@ class SettingsDialogMixin:
                 dress_button(button, tone, ground, bold)
             return button
 
-        # A soft red: quitting ends the Runbook, not only this window (draft of 20.12.2026).
-        finish_button = plan_button(bar, "quit", "bar", textvariable=caption(("Runbook beenden", "Quit Runbook")),
-                                    command=self.close, padding=(px(12), px(5)))
-        finish_button.grid(row=0, column=2, rowspan=2, sticky="e", padx=(px(10), 0))
-        ornaments = tk.Canvas(bar, bd=0, highlightthickness=0, takefocus=False, width=1, height=1)
-        sidebar_scene = {"visible": False}
+        body = tk.Frame(dialog, bd=0, padx=px(20))
+        body.pack(fill="both", expand=True, pady=(px(4), px(18)))
+        body.columnconfigure(1, weight=1)
+        body.rowconfigure(1, weight=1)
+        # The window alone gives the size. Asked for its own, the body wants a height of 1 without the search field; Tk
+        # then waits for a new size that never comes, and a tile opened without its topics (25.12.2026).
+        body.grid_propagate(False)
 
-        def draw_options_ornaments(event=None):
-            ornaments.delete("christmas_ornament")
-            ornaments.delete("christmas_scene")
-            theme = self.theme
-            start = max(title.winfo_x() + title.winfo_reqwidth(), port.winfo_x() + port.winfo_width()) + px(15)
-            end = finish_button.winfo_x() - px(12)
-            height = bar.winfo_height() - px(14)
-            if theme.treatment.motif != CHRISTMAS_MOTIF or end - start < px(17) or height < px(13):
-                ornaments.place_forget()
-                return
-            ornaments.configure(bg=bar.cget("bg"))
-            ornaments.place(x=start, y=px(7), width=end - start, height=height)
-            if not sidebar_scene["visible"] and paint_christmas_scene(ornaments, theme, (0, 0, end - start, height),
-                                                                      px):
-                return
-            paint_christmas_ornaments(ornaments, theme, (0, 0, end - start, height), px, limit=5)
+        def clear_search():
+            search_field.query.set("")
+            end_search()
+            dialog.focus_set()
 
-        for widget in (bar, title, port, finish_button):
-            widget.bind("<Configure>", draw_options_ornaments, add="+")
+        def hero_brand():
+            sand = brand_sand(self.theme)
+            family = self.theme_font()
+            return (brand_icon(dialog, px(BRAND_ICON_SIZE)), APP_NAME, word(OPTIONS_NAME),
+                    (heavy_font(dialog, self.theme_font(heading=True), -fpx(19)), (family, -fpx(17), "bold")), sand,
+                    DISPLAY_LABEL)
 
-        footer = tk.Frame(dialog, padx=px(12), pady=px(8))
-        footer.pack(side="bottom", fill="x")
-        footer_line = tk.Frame(dialog, height=1, bd=0)
-        footer_line.pack(side="bottom", fill="x")
-        settings_body = tk.Frame(dialog, bd=0)
-        settings_body.pack(fill="both", expand=True)
-        settings_body.columnconfigure(1, weight=1)
-        settings_body.rowconfigure(0, weight=1)
-        pane = tk.Frame(settings_body, bd=0)
-        pane.grid(row=0, column=1, sticky="nsew", padx=(px(18), px(14)), pady=(px(12), px(4)))
-        viewport = tk.Canvas(pane, bg=BUTTON_BG, bd=0, highlightthickness=0)
-        scroll = ttk.Scrollbar(pane, orient="vertical", command=viewport.yview, style="Settings.Vertical.TScrollbar")
+        def dress_hero(canvas, bounds):
+            """The Christmas theme's fir and gifts in the free part of the head line."""
+            if self.theme.treatment.motif == CHRISTMAS_MOTIF and bounds[2] - bounds[0] >= px(17):
+                if not paint_christmas_scene(canvas, self.theme, bounds, px):
+                    paint_christmas_ornaments(canvas, self.theme, bounds, px, limit=5)
+
+        hero = Hero(dialog, hero_brand, lambda: word(OptionSearchField.QUESTION), dress_hero)
+        hero.held = True  # until the window opens
+        search_field = OptionSearchField(dialog, px, clear_search)
+        hero.bind("<Button-1>", lambda event: hero.over_field(event) and search_field.focus_search())
+        HeroButton(hero, "back", (px(42), px(42)), lambda: show_page(HOME), leads=True)
+        # What was changed last goes back with one click; the button shows once something was changed.
+        if drops_title_bar():
+            HeroButton(hero, "close", (px(38), px(38)), lambda: close_window(dialog))
+        hero_undo = HeroButton(hero, "undo", (px(38), px(38)), lambda: undo(0), lambda: bool(history))
+        hero_undo.bind("<Enter>", lambda _event: history and show_explanation(hero_undo, undo_words()), add="+")
+        hero_undo.bind("<Leave>", lambda _event: nav_hint.place_forget(), add="+")
+        # Beside the version it checks (Fabi, 26.12.2026); its answers open over this window as before.
+        updates = HeroButton(hero, "refresh", (px(38), px(38)), lambda: self.check_companion_update(manual=True),
+                             lambda: not hero.name)
+        updates.bind("<Enter>", lambda _event: show_explanation(updates, update_words()), add="+")
+        updates.bind("<Leave>", lambda _event: nav_hint.place_forget(), add="+")
+
+        def update_words():
+            waiting = self.waiting_update
+            return word(("Nach Updates suchen", "Check for updates")) + (word(
+                (f"\nRunbook {waiting[0].version} ist da.", f"\nRunbook {waiting[0].version} is out."))
+                if waiting else "")
+
+        # The rows: as high as the window lets them be, scrolling only where they need more.
+        viewport = tk.Canvas(body, width=1, height=1, bd=0, highlightthickness=0)
+        search_field.viewport = viewport
+        scroll = ttk.Scrollbar(body, orient="vertical", command=viewport.yview, style="Settings.Vertical.TScrollbar")
+
+        beside_scroll = []  # what ends at the right edge of the start page: it makes room for the scroll bar there
 
         def sync_scroll(first, last):
             scroll.set(first, last)
+            for widget in beside_scroll:
+                widget.pack_configure(padx=(px(24), px(14) if float(first) > 0 or float(last) < 1 else 0))
             if float(first) > 0 or float(last) < 1:
                 if not scroll.winfo_manager():
-                    scroll.place(in_=viewport, relx=1, x=-fpx(2), rely=0.02, relheight=0.96, anchor="ne")
+                    scroll.place(in_=viewport, relx=1, x=-px(1), rely=0.02, relheight=0.96, anchor="ne")
                     scroll.lift()
             elif scroll.winfo_manager():
                 scroll.place_forget()
 
-        viewport.configure(yscrollcommand=sync_scroll)
-        sheet = tk.Frame(viewport, padx=px(12), pady=px(8))
-        gap = px(8)  # space between option cards
-        row_gap = px(1)  # vertical space between rows inside a card
-        footer_buttons = []
-        action_columns = None
-
-        # Navigation: IM SPIEL and RUNBOOK, the chosen page in the theme's blue with a signal bar at its left, a
-        # dot where something differs from the default.
-        nav = tk.Frame(settings_body, bd=0, highlightthickness=0)
-        nav.grid(row=0, column=0, sticky="ns")
-        nav.columnconfigure(1, minsize=px(10))
-        nav.rowconfigure(0, weight=1)
-        nav_view = tk.Canvas(nav, height=1, bd=0, highlightthickness=0)
-        nav_view.grid(row=0, column=0, sticky="ns")
-        nav_scroll = AutoHideScrollbar(nav, orient="vertical", command=nav_view.yview,
-                                       style="Settings.Vertical.TScrollbar")
-        nav_scroll.grid(row=0, column=1, sticky="ns")
-        nav_view.configure(yscrollcommand=nav_scroll.set)
-        nav_divider = tk.Frame(nav, width=px(1), bd=0)
-        nav_divider.grid(row=0, column=2, rowspan=3, sticky="ns")
-        status_rule = tk.Frame(nav, height=px(1), bd=0)
-        status_rule.grid(row=1, column=0, columnspan=2, sticky="ew", padx=px(10))
-        nav_status = tk.Frame(nav, padx=px(10), pady=px(9), bd=0)
-        nav_status.grid(row=2, column=0, columnspan=2, sticky="ew")
-        status_version = tk.Label(nav_status, text=DISPLAY_LABEL, bd=0, padx=0, pady=0)
-        status_version.pack(fill="x", pady=(0, px(3)))
-        update_button = plan_button(nav_status, "plain", "rail", compound="left", padding=(px(8), px(4)),
-                                    textvariable=caption(("Nach Updates suchen", "Check for updates")),
-                                    command=lambda: self.check_companion_update(manual=True))
-        update_button.pack(fill="x")
-        page_nav = tk.Frame(nav_view, pady=px(10))
-        page_nav.columnconfigure(1, weight=1)
-        nav_window = nav_view.create_window(0, 0, anchor="nw", window=page_nav)
-        page_heading = tk.Frame(pane, bd=0)
-        page_heading.columnconfigure(0, weight=1)
-        page_title = tk.Label(page_heading, anchor="w", padx=px(12), pady=px(3), bd=0)
-        page_title.grid(row=0, column=0, sticky="ew")
-        page_subtitle = tk.Label(pane, anchor="w", justify="left", padx=px(12), pady=px(2), bd=0)
-        page_subtitle.bind("<Configure>", lambda event: page_subtitle.configure(
-            wraplength=max(1, event.width - 2 * px(12))))
-        nav.lower(pane)
-        nav_hint = tk.Label(dialog, bd=0, highlightthickness=1, padx=px(9), pady=px(6), wraplength=px(300),
+        viewport.configure(yscrollcommand=sync_scroll, yscrollincrement=px(24))
+        sheet = tk.Frame(viewport, bd=0)
+        # About as wide as it will be: before the window has its size, a sheet as wide as its own rows let them move
+        # their control below the name and back without end (key rows, 25.12.2026).
+        sheet_window = viewport.create_window(0, 0, anchor="nw", window=sheet, width=max(px(200), width - px(344)))
+        gap = px(8)  # between tiles and between rows
+        nav_hint = tk.Label(dialog, bd=0, highlightthickness=1, padx=px(9), pady=px(6), wraplength=px(320),
                             justify="left")
         active_page = None
-        compact_nav = None
-        section_labels = []
-        page_markers, page_buttons, page_dots = {}, {}, {}
         searching = {"on": False, "question": None}
 
-        def draw_sidebar_christmas():
-            nav_view.delete("christmas_scene")
-            theme = self.theme
-            sidebar_scene["visible"] = (theme.treatment.motif == CHRISTMAS_MOTIF and paint_christmas_scene(
-                nav_view, theme, (px(6), page_nav.winfo_reqheight() + px(10),
-                                  nav_view.winfo_width() - px(6), nav_view.winfo_height() - px(9)), px))
-            draw_options_ornaments()
-
-        def update_nav_region(event=None):
-            content_height = page_nav.winfo_reqheight()
-            visible_height = nav_view.winfo_height()
-            nav_view.configure(scrollregion=(0, 0, nav_view.winfo_width(), max(content_height, visible_height)))
-            if content_height <= visible_height:
-                nav_view.yview_moveto(0)
-            draw_sidebar_christmas()
-
-        def fit_nav_view(event):
-            nav_view.itemconfigure(nav_window, width=event.width)
-            update_nav_region()
-            button = dialog.focus_get()
-            reveal_nav_button(button if button in page_buttons.values() else page_buttons.get(active_page))
-
-        def reveal_nav_button(button):
-            if button is None:
+        def fill_sheet(_event=None):
+            """The sheet as wide as the window and at least as high: its rows share what is left."""
+            width_, height_ = viewport.winfo_width(), viewport.winfo_height()
+            if width_ <= 1:
                 return
-            height = nav_view.winfo_height()
-            top_edge = nav_view.canvasy(0)
-            y = button.winfo_y()
-            bottom_edge = y + button.winfo_height()
-            if y < top_edge or bottom_edge > top_edge + height:
-                nav_view.yview_moveto((y if y < top_edge else bottom_edge - height) / page_nav.winfo_reqheight())
+            needed = sheet.winfo_reqheight()
+            viewport.itemconfigure(sheet_window, width=width_, height=max(needed, height_))
+            viewport.configure(scrollregion=(0, 0, width_, max(needed, height_)))
+            if needed <= height_:
+                viewport.yview_moveto(0)
 
-        def show_explanation(widget, message, *, navigation=False):
+        viewport.bind("<Configure>", fill_sheet)
+        sheet.bind("<Configure>", fill_sheet)
+        sheet_job = {"id": None}
+
+        def fit_sheet():
+            """Once the rows have their final width: they leave the sheet lower or higher than fill_sheet made it,
+            and it gets no <Configure> for that. It scrolled without need, or cut its rows and did not scroll."""
+            def run():
+                sheet_job["id"] = None
+                dialog.update_idletasks()  # the timer came before the rows had asked for their new height
+                fill_sheet()
+
+            if sheet_job["id"] is None:
+                sheet_job["id"] = later(30, run)
+
+        def finish_step():
+            """The new page has its sizes: the head line and the sheet follow within the same step, not after it."""
+            if sheet_job["id"] is not None:
+                dialog.after_cancel(sheet_job["id"])
+                pending.discard(sheet_job["id"])
+                sheet_job["id"] = None
+            fill_sheet()
+            hero.release()
+
+        one_step = OneStep(dialog, self.native, finish_step)
+
+        def in_one_step(change):
+            """The window goes from one page to the next, into the search and out of it at once (Fabi, 26.12.2026: "der
+            Aufbau der Optionenseite flackert"): measured, up to ten states in between stood on screen."""
+            @wraps(change)
+            def run(*args, **options):
+                try:
+                    with one_step():
+                        hero.held = one_step.open or hero.held
+                        return change(*args, **options)
+                except Exception:
+                    hero.held = False  # a page that failed must not leave the head line undrawn
+                    raise
+            return run
+
+        def show_explanation(widget, message, *, beside=False):
             nav_hint.configure(text=message)
             x = widget.winfo_rootx() - dialog.winfo_rootx()
             y = widget.winfo_rooty() - dialog.winfo_rooty()
-            if navigation:
-                x = nav.winfo_rootx() + nav.winfo_width() - dialog.winfo_rootx() + px(3)
+            if beside:
+                x += widget.winfo_width() + px(6)
             else:
                 y += widget.winfo_height() + px(4)
             nav_hint.update_idletasks()
-            x = max(0, min(x, dialog.winfo_width() - nav_hint.winfo_reqwidth()))
+            x = max(0, min(x, dialog.winfo_width() - nav_hint.winfo_reqwidth() - px(4)))
             if y + nav_hint.winfo_reqheight() > dialog.winfo_height():
                 y = widget.winfo_rooty() - dialog.winfo_rooty() - nav_hint.winfo_reqheight() - px(4)
             nav_hint.place(x=x, y=max(0, y))
             nav_hint.lift()
 
-        def show_nav_hint(button, key=None):
-            label = button.getvar(button.cget("textvariable"))
-            if key is not None:
-                detail = word(PAGES[key].lead)
-                show_explanation(button, f"{label}\n{detail}" if compact_nav else detail, navigation=True)
-            elif compact_nav:
-                show_explanation(button, label, navigation=True)
+        # The topics of a tile at the left; they share the height of the rows beside them.
+        rails, topics = {}, {}
 
-        def arrange_navigation(body_width):
-            nonlocal compact_nav
-            if body_width <= 1:
-                return
-            # The rail grows with the larger text, so "Nach Updates suchen" keeps to it (Fabi, 18.12.2026).
-            full_width = px(round(184 * TEXT_BOOST))
-            compact = body_width < full_width + px(10) + gap + px(540)
-            if compact == compact_nav:
-                return
-            compact_nav = compact
-            nav_hint.place_forget()
-            nav_width = px(54) if compact else full_width
-            nav_view.configure(width=nav_width)
-            for label in section_labels:
-                label.grid_remove() if compact else label.grid()
-            for button in page_buttons.values():
-                button.configure(compound="none" if compact else "left")
-            style_page_buttons()
-            status_version.configure(anchor="center" if compact else "w")
-            update_button.configure(compound="none" if compact else "left")
-            # Keep the dialog's requested width constant when the rail narrows.
-            content_request = body_request - nav_width - px(10) - px(1) - px(32)
-            viewport.configure(width=max(1, content_request))
-            queue_fit()
+        def show_topic_hint(key):
+            message = word(PAGES[key].lead)
+            if topics[key].narrow:
+                message = f"{word(PAGES[key].name)}\n{message}"
+            show_explanation(topics[key], message, beside=True)
 
-        def style_page_buttons():
-            looks, colors = plan["looks"], plan["palette"]
-            if looks is None:
-                return
-            rail = colors.rail
-            for key, button in page_buttons.items():
-                selected = key == active_page and not searching["on"]
-                nav_icon = icon(PAGES[key].icon, px(16), colors.accent if selected else colors.muted)
-                # A row of the rail: text from the left, a narrow rail shows the icon alone.
-                name = plan_style("selected" if selected else "page", rail, selected,
-                                  "Icon.Settings." if compact_nav else "Nav.Settings.")
-                style.configure(name, anchor="center" if compact_nav else "w",
-                                padding=(px(6), px(6)) if compact_nav else (px(10), px(7)))
-                button.configure(image=nav_icon, style=name)
-                page_markers[key].configure(bg=self.theme.signal_color if selected else rail)
-                ground = colors.tones["selected" if selected else "page"][0]
-                page_dots[key].configure(bg=ground, image=disc(dialog, px(8), signal_light(), signal_light()))
-            refresh_marks()
+        def rail_of(tile):
+            """A tile's topics, built when it first opens; None where it has a single one."""
+            keys = [key for key in shown_pages if PAGES[key].tile == tile]
+            if len(keys) < 2:
+                return None
+            if tile not in rails:
+                rail = rails[tile] = tk.Frame(body, bd=0)
+                rail.columnconfigure(0, weight=1)
+                for index, key in enumerate(keys):
+                    topic = topics[key] = Topic(rail, PAGES[key].icon, lambda key=key: word(PAGES[key].name),
+                                                lambda key=key: show_page(key), key)
+                    topic.grid(row=index, column=0, sticky="nsew", pady=margins(index, len(keys), gap))
+                    rail.rowconfigure(index, weight=1, uniform="topics")
+                    topic.bind("<Enter>", lambda _event, key=key: show_topic_hint(key), add="+")
+                    topic.bind("<Leave>", lambda _event: nav_hint.place_forget(), add="+")
+                    if plan["looks"] is not None:
+                        topic.apply(plan["look"], plan["look"].shell)
+                if plan["looks"] is not None:
+                    rail.configure(bg=plan["look"].shell)
+            return rails[tile]
 
-        def sync_page_label():
-            if searching["on"]:
-                page_title.configure(text=word(("Suche", "Search")))
-                page_subtitle.configure(text=word(("Direkt hier änderbar. Esc bringt dich zurück zur Seite.",
-                                                   "Change them right here. Esc takes you back to the page.")))
-                return
-            page_title.configure(text=word(PAGES[active_page].name))
-            page_subtitle.configure(text=word(PAGES[active_page].lead))
+        def window_size():
+            """What the window measures, or will once it shows: it opens with everything in its place."""
+            return (dialog.winfo_width(), dialog.winfo_height()) if dialog.winfo_ismapped() else (width, height)
 
-        page_stage = {"job": None, "key": None, "deadline": 0}
-        shown_once = set()  # pages shown before: their native controls exist, no staging
+        def page_head(high):
+            """The height of a page's head line with a strip of the scene below it, as long as every page keeps its rows
+            without scrolling."""
+            return bar.winfo_reqheight() + px(4) + max(0, min(px(60), high - fpx(570)))
 
-        def cancel_page_stage():
-            if page_stage["job"] is not None:
-                dialog.after_cancel(page_stage["job"])
-                page_stage["job"] = None
-            if page_stage["key"] is not None:
-                settings_pages[page_stage["key"]].place_forget()
-                page_stage["key"] = None
+        def place_hero():
+            """The picture with the question and the search over the head line, as high as the tiles below leave room; a
+            small window and the search itself keep the brand line and the field alone."""
+            (wide, high), head = window_size(), bar.winfo_reqheight()
+            if active_page != HOME:
+                if search_field.winfo_manager():
+                    search_field.place_forget()
+                body.rowconfigure(0, minsize=page_head(high) - head - px(4))
+                hero.place(x=0, y=0, relwidth=1, height=page_head(high))
+                hero.arrange((0, 0, 0, 0), False, head)
+                return
+            place_tiles()
+            field, low = px(48), head + px(2)
+            top = low + field + px(14)
+            if not searching["on"]:
+                rows = -(-len(tiles) // tile_columns["count"])
+                below = (rows * tile_least() + (rows - 1) * px(14) + first_line.winfo_reqheight()
+                         + footer.winfo_reqheight() + 2 * px(14) + px(18))
+                roomy = min(round(high * .43), high - below)
+                if roomy >= head + field + fpx(32) * 1.35 + px(56):
+                    top = roomy
+            asks = top > low + field + px(14)
+            field_wide = min(wide - 2 * px(20), px(720)) if asks else wide - 2 * px(20)
+            block = field + px(16) + round(fpx(32) * 1.35)
+            y = head + (top - head - block) * 2 // 5 + block - field if asks else low
+            x, end = (wide - field_wide) // 2, field // 2
+            body.rowconfigure(0, minsize=max(0, top - head - px(4)))
+            hero.place(x=0, y=0, relwidth=1, height=top)
+            search_field.place(x=x + end, y=y, width=field_wide - 2 * end, height=field)
+            hero.arrange((x, y, field_wide, field), asks, head)
+            if search_field.asked != asks:
+                search_field.asked = asks
+                search_field.fit_prompt()
 
-        def finish_page_stage():
-            page_stage["job"] = None
-            key = page_stage["key"]
-            if key is None or not dialog.winfo_exists():
-                return
-            frame = settings_pages[key]
-            if time.monotonic() < page_stage["deadline"] and self.guide_type._layout_pending(frame):
-                page_stage["job"] = dialog.after(ROUTE_STAGE_POLL_MS, finish_page_stage)
-                return
-            frame.place_forget()
-            page_stage["key"] = None
-            show_page(key)
+        def warm_scenes():
+            """The scenes of the tiles ahead, one at a time while nothing else is under way: their pages then open
+            without the tenth of a second a scene takes."""
+            waiting = [SCENES[tile] for tile in tiles]
 
-        def select_page(key, *, staged=False):
-            key = OLD_PAGES.get(key, key)
-            if key not in settings_pages:
-                return
-            cancel_page_stage()
-            if searching["on"]:
-                end_search()
-            width = sheet.winfo_width() - 2 * int(sheet.cget("padx"))
-            if (staged and self.native and key != active_page and key not in shown_once and width > 1
-                    and sheet.winfo_ismapped()):
-                # A page shown for the first time creates its native controls. It is arranged
-                # outside the viewport while the current page stays visible; shown once, it comes at once.
-                build_page(key)
-                settings_pages[key].place(x=-width - px(40), y=0, width=width)
-                page_stage.update(key=key, deadline=time.monotonic() + ROUTE_STAGE_LIMIT_MS / 1000)
-                page_stage["job"] = dialog.after(MENU_LAYOUT_SETTLE_MS, finish_page_stage)
-                return
-            show_page(key)
+            def warm():
+                (path, top), (wide, high) = waiting.pop(0), window_size()
+                warm_scene(hero, path, wide, page_head(high), plan["look"].shell, Hero.PAGE_FADE, top)
+                if waiting:
+                    later(80, warm)
 
+            later(400, warm)
+
+        def place_content():
+            """The start page, the search or a page with its topics, for the width there is."""
+            home_shown = active_page == HOME and not searching["on"]
+            rail = None if active_page == HOME else rail_of(PAGES[active_page].tile)
+            for other in rails.values():
+                if other is not rail:
+                    other.grid_forget()
+            place_hero()
+            if home_shown and not home.winfo_manager():
+                home.pack(fill="both", expand=True)
+            elif not home_shown and home.winfo_manager():
+                home.pack_forget()
+            if rail is None:
+                if placed["rail"] != ():
+                    placed["rail"] = ()
+                    viewport.grid(row=1, column=0, columnspan=2, sticky="nsew", padx=0)
+                return
+            narrow = 1 < body.winfo_width() < px(860)
+            for topic in rail.winfo_children():
+                if topic.narrow != narrow:
+                    topic.narrow = narrow
+                    topic.draw()
+            if placed["rail"] == (rail, narrow) and rail.winfo_manager():
+                return
+            placed["rail"] = rail, narrow
+            # Its column gives the width: a width of the frame's own was down to 1 pixel on the second opening.
+            rail.columnconfigure(0, minsize=px(72) if narrow else px(290))
+            rail.grid(row=1, column=0, sticky="nsew")
+            viewport.grid(row=1, column=1, columnspan=1, sticky="nsew", padx=(px(14), 0))
+
+        placed = {"rail": None, "job": False}
+
+        def follow_width(_event=None):
+            """After the grid is through with a new size: gridded again in the middle of it, Tk drops the rest."""
+            def place():
+                placed["job"] = False
+                place_content()
+
+            if not placed["job"]:
+                placed["job"] = True
+                later(0, place)
+
+        def sync_head():
+            """The brand and the question on the start page, elsewhere the way back and the tile's name."""
+            if active_page == HOME:
+                hero.show()
+            else:
+                tile = PAGES[active_page].tile
+                hero.show(word(TILES[tile][0]), SCENES[tile])
+
+        @in_one_step
         def show_page(key):
             nonlocal active_page
+            key = OLD_PAGES.get(key, key)
+            if key != HOME and key not in settings_pages:
+                return
+            if searching["on"]:
+                end_search()
             build_page(key)
-            shown_once.add(key)
             clear_highlight()
-            if active_page is not None:
-                settings_pages[active_page].pack_forget()
-            search_view.pack_forget()
-            active_page = key
-            sync_page_label()
-            style_page_buttons()
             nav_hint.place_forget()
-            later(0, lambda: reveal_nav_button(page_buttons.get(active_page)))
-            settings_pages[key].pack(fill="x")
+            for frame in (search_view, *settings_pages.values()):
+                if frame.winfo_manager():
+                    frame.pack_forget()
+            active_page = key
+            place_content()  # first: the pictures of a page draw themselves once, for the width beside the topics
+            if key != HOME:
+                settings_pages[key].pack(fill="both", expand=True)
+            sync_head()
+            for name, topic in topics.items():
+                topic.select(name == key)
+            if key == HOME:
+                draw_tiles()
             viewport.yview_moveto(0)
-            queue_fit()
 
-        dialog.select_page = select_page
+        dialog.select_page = show_page
         dialog.current_page = lambda: active_page
-        row = 0
-        for section in SECTIONS:
-            keys_in_section = [key for key in shown_pages if PAGES[key].section == section]
-            if not keys_in_section:
-                continue
-            label = tk.Label(page_nav, anchor="w", bd=0, textvariable=caption(
-                lambda section=section: "\u2009".join(word(SECTIONS[section]).upper())))
-            section_labels.append(label)
-            label.grid(row=row, column=1, sticky="ew", padx=(px(15), px(10)), pady=(px(13) if row else px(2), px(4)))
-            row += 1
-            for key in keys_in_section:
-                settings_pages[key] = tk.Frame(sheet)
-                page_markers[key] = tk.Frame(page_nav, width=px(3))
-                page_markers[key].grid(row=row, column=0, sticky="ns", padx=(px(4), 0), pady=px(5))
-                button = ttk.Button(page_nav, cursor="hand2", compound="left", takefocus=True,
-                                    textvariable=caption(PAGES[key].name),
-                                    command=lambda key=key: select_page(key, staged=True))
-                page_buttons[key] = button
-                button.grid(row=row, column=1, sticky="ew", padx=(px(5), px(10)), pady=px(1))
-                button.bind("<Enter>", lambda event, key=key: show_nav_hint(event.widget, key))
-                button.bind("<Leave>", lambda _: nav_hint.place_forget())
-                button.bind("<FocusIn>", lambda event: reveal_nav_button(event.widget))
-                page_dots[key] = tk.Label(button, bd=0, padx=0, pady=0)
-                row += 1
-        nav_view.bind("<Configure>", fit_nav_view)
-        page_nav.bind("<Configure>", update_nav_region)
-        update_button.bind("<Enter>", lambda event: show_nav_hint(event.widget))
-        update_button.bind("<Leave>", lambda _: nav_hint.place_forget())
+        for key in shown_pages:
+            # A tile's only topic lays its tiles right on the window, several topics share a panel.
+            plain = sum(PAGES[other].tile == PAGES[key].tile for other in shown_pages) == 1
+            settings_pages[key] = tk.Frame(sheet, bd=0, padx=0 if plain else px(14), pady=0 if plain else px(14))
+            settings_pages[key].role, settings_pages[key].plain = "panel", plain
 
-        # The search: as soon as something is typed, the page gives way to the options that help, each one
+        # The search: as soon as something is typed, the tiles give way to the options that help, each one
         # changeable right there (Idee C).
         search_job = {"id": None}
+        search_view = tk.Frame(sheet, bd=0)
 
-        def clear_search():
-            end_search()
-            dialog.focus_set()
-
-        search_field = OptionSearchField(pane, px, clear_search)
-        search_field.viewport = viewport
-        search_field.pack(fill="x", pady=(0, px(12)))
-        page_heading.pack(fill="x")
-        page_subtitle.pack(fill="x")
-        viewport.pack(fill="both", expand=True)
-        search_view = tk.Frame(sheet)
-
-        def start_search(_event=None):
-            if not searching["on"]:
-                searching["on"] = True
-                clear_highlight()
-                if active_page is not None:
-                    settings_pages[active_page].pack_forget()
-                search_view.pack(fill="x")
-                search_field.set_active(True)
-                sync_page_label()
-                style_page_buttons()
-                build_results()
+        @in_one_step
+        def start_search():
+            if active_page != HOME:
+                show_page(HOME)
+            searching["on"] = True
+            search_view.pack(fill="both", expand=True)
+            search_field.set_active(True)
+            place_content()
+            build_results()
 
         def end_search():
-            if not searching["on"]:
-                return
+            if searching["on"]:
+                leave_search()
+
+        @in_one_step
+        def leave_search():
             searching["on"] = False
             searching["question"] = None
             if search_job["id"] is not None:
@@ -1240,23 +1364,30 @@ class SettingsDialogMixin:
             clear_results()
             search_view.pack_forget()
             search_field.set_active(False)
-            if active_page is not None:
-                show_page(active_page)
+            place_content()
+            draw_tiles()
 
         def query_changed(*_):
             if search_job["id"] is not None:
                 dialog.after_cancel(search_job["id"])
                 search_job["id"] = None
-            if not search_field.query.get() and not searching["on"]:
-                return
-            if not searching["on"]:
+            question = search_field.query.get()
+            if not question:
+                end_search()
+            elif not searching["on"]:
                 start_search()
-                return
-            search_job["id"] = dialog.after(SEARCH_DELAY_MS, build_results)
+            else:
+                search_job["id"] = dialog.after(SEARCH_DELAY_MS, build_results)
+            # Typed on while the page changed: Tcl calls no trace of a variable whose trace is still running.
+            if dialog.winfo_exists() and search_field.query.get() != question:
+                query_changed()
 
         watch(search_field, search_field.query, query_changed)
-        search_field.entry.bind("<FocusIn>", start_search, add="+")
-        search_field.entry.bind("<Button-1>", start_search, add="+")
+
+        def find_option(_event=None):
+            if active_page != HOME:
+                show_page(HOME)
+            return search_field.focus_search()
 
         def escape(_event):
             if searching["on"]:
@@ -1266,116 +1397,21 @@ class SettingsDialogMixin:
             return "break"
 
         dialog.bind("<Escape>", escape)
-        dialog.bind("<Control-f>", search_field.focus_search)
-        dialog.bind("<Control-F>", search_field.focus_search)
-        footer.lift(settings_body)
-        sheet_window = viewport.create_window(0, 0, anchor="nw", window=sheet)
-
-        def fit_page():
-            nonlocal fit_job
-            fit_job = None
-            heading_height = page_heading.winfo_reqheight() + page_subtitle.winfo_reqheight()
-            chrome = sum(widget.winfo_reqheight() for widget in (bar, bar_line, search_field, footer, footer_line))
-            chrome += heading_height + px(12) + px(12) + px(4) + px(2)
-            if dialog.winfo_ismapped():
-                # The client origin already includes the title bar and top border.
-                available_height = bottom - max(top, dialog.winfo_rooty()) - px(8)
-            else:
-                available_height = bottom - top - px(38)
-            room = max(px(90), available_height - chrome)
-            rail_minimum = (page_nav.winfo_reqheight() + nav_status.winfo_reqheight() + status_rule.winfo_reqheight()
-                            - heading_height - search_field.winfo_reqheight() - px(28))
-            # Every page and the search keep one window size: the default height or what the rail needs, a longer
-            # page scrolls inside. A page's own height no longer counts, so the window does not jump between pages
-            # (Fabi, 20.12.2026: it opened tall on "Leveln" and shrank on the others).
-            requested = max(rail_minimum, default_height - chrome)
-            height = min(requested, room)
-            if viewport.winfo_pixels(viewport.cget("height")) != height:
-                viewport.configure(height=height)
-
-        def queue_fit():
-            nonlocal fit_job
-            if fit_job is None:
-                fit_job = viewport.after_idle(fit_page)
-
-        def update_region(event=None):
-            box = viewport.bbox(sheet_window)
-            if box:
-                visible_height = viewport.winfo_height()
-                viewport.configure(scrollregion=(0, 0, box[2], max(box[3], visible_height)))
-                if box[3] <= visible_height:
-                    viewport.yview_moveto(0)
-            if event is not None and event.widget is sheet:
-                queue_fit()
-
-        def footer_columns(footer_width, buttons):
-            side_padding = 2 * sum(footer.winfo_pixels(footer.cget(option)) for option in ("padx", "highlightthickness"))
-            # One row while the buttons fit at their own widths ("Problem melden" made one more, 20.12.2026).
-            if sum(button.winfo_reqwidth() + 8 for button in buttons) <= footer_width - side_padding:
-                return len(buttons)
-            button_width = max(button.winfo_reqwidth() for button in buttons) + 8
-            return max(1, min(len(buttons), (footer_width - side_padding) // button_width))
-
-        def arrange_actions(footer_width):
-            nonlocal action_columns
-            columns = footer_columns(footer_width, footer_buttons)
-            if columns == action_columns:
-                return
-            action_columns = columns
-            single_row = columns == len(footer_buttons)
-            # On one row the feedback button keeps to the right, the others to the left.
-            right_side = [button for button in footer_buttons if button is feedback_button]
-            first_right = footer_buttons.index(right_side[0]) if right_side else columns - 1
-            for column in range(max(len(footer_buttons), 5)):
-                expanding = column == first_right if single_row else column < columns
-                footer.columnconfigure(column, weight=int(expanding),
-                                       uniform="actions" if column < columns and not single_row else "")
-            for index, button in enumerate(footer_buttons):
-                grid_row, column = divmod(index, columns)
-                span = columns - column if button is feedback_button else 1
-                anchor = ("e" if button in right_side else "w") if single_row else "nsew"
-                button.grid(row=grid_row, column=column, columnspan=span, sticky=anchor, padx=px(4), pady=px(1))
-
-        def arrange_footer(event):
-            arrange_actions(event.width)
-            queue_fit()
-
-        result_columns = {"count": None}
-
-        def arrange(content_width):
-            if content_width <= 1:
-                return
-            viewport.itemconfigure(sheet_window, width=max(1, content_width - px(4)))
-            columns = 2 if content_width >= px(680) else 1
-            if columns != result_columns["count"]:
-                result_columns["count"] = columns
-                place_result_cards()
-            update_region()
-
-        sheet.bind("<Configure>", update_region)
-        viewport.configure(yscrollincrement=px(24))
+        dialog.bind("<Control-f>", find_option)
+        dialog.bind("<Control-F>", find_option)
 
         def scroll_options(steps):
             first, last = viewport.yview()
             if (steps < 0 and first > 0) or (steps > 0 and last < 1):
+                nav_hint.place_forget()
                 viewport.yview_scroll(steps, "units")
             return "break"
 
-        def scroll_nav(steps):
-            nav_hint.place_forget()
-            first, last = nav_view.yview()
-            if (steps < 0 and first > 0) or (steps > 0 and last < 1):
-                nav_view.yview_scroll(steps, "units")
-            return "break"
-
         bind_wheel(dialog, scroll_options)
-        for widget in (nav, nav_view, nav_scroll, page_nav, *section_labels, *page_buttons.values(),
-                       *page_markers.values()):
-            bind_wheel(widget, scroll_nav)
 
-        # Building blocks of the rows -----------------------------------------------------------------------------------
+        # Building blocks of the rows ---------------------------------------------------------------------------------
         def signal_light():
-            return mix_color(self.theme.signal_color, "#8fb8ec", .35)
+            return self.theme.signal_light
 
         def press_toggle(event):
             # Keep the normal ttk release and keyboard bindings without drawing focus on mouse clicks.
@@ -1387,14 +1423,14 @@ class SettingsDialogMixin:
             return "break"
 
         def muted_label(parent, value, *, role="muted", wrap=None, **options):
-            label = tk.Label(parent, textvariable=caption(value), anchor="w", justify="left", bd=0, padx=0, **options)
+            label = tk.Label(parent, textvariable=caption(value), anchor="w", justify="left", bd=0, padx=0, pady=0,
+                             **options)
             label.role = role
             label.caption_value = value
             if wrap:
                 label.configure(wraplength=wrap)
             else:
-                label.bind("<Configure>", lambda event: event.widget.configure(
-                    wraplength=event.width) if event.width > 1 else None)
+                label.bind("<Configure>", lambda event: wrap_at(event.widget, event.width) and fit_sheet())
             return label
 
         def retext(label):
@@ -1426,10 +1462,9 @@ class SettingsDialogMixin:
             colors = plan["palette"]
             if colors is None or not label.winfo_exists():
                 return
-            size = px(17)
-            ring = signal_light() if label.hover else mix_color(colors.muted, colors.card, .35)
-            fill = self.theme.active if label.hover else colors.card
-            label.configure(image=disc(dialog, size, fill, ring, max(1, px(1.5))), bg=colors.card,
+            size, ground = px(18), label.master.cget("bg")
+            fill = mix_color(ground, colors.text, .26 if label.hover else .13)  # a round tile, no ring
+            label.configure(image=disc(dialog, size, fill, fill), bg=ground,
                             fg=colors.text if label.hover else colors.muted,
                             font=(plan["family"], -fpx(10.5), "bold"))
 
@@ -1442,35 +1477,132 @@ class SettingsDialogMixin:
         def tip_of(option):
             if option.tip == ("second_character",):
                 return lambda: second_character_summary(self.language)
+            if option.id == OWN_BOOK_KEY:
+                return key_text(option.tip)
+            if option.action in RUNBOOK_KEY_ACTIONS:
+                return lambda: runbook_key_tip(option)
             return option.tip if len(option.tip) == 2 else None
 
-        def title_box(parent, option, *, label=True, role="rowlabel"):
-            """The option's name, its i and the dot that marks a value off the default."""
+        def runbook_key_tip(option):
+            """The i of the two Runbook keys, as they are set."""
+            if option.action == ITEM_CHECK_ACTION:
+                if not key_does_all():
+                    return word(key_text(ITEM_KEY_HELP))
+                return " ".join(word(key_text(text)) for text in (SECOND_KEY_TIP, option.tip)[not second_key_there():])
+            if key_does_all():
+                return word(key_text(SECOND_KEY_HELP))
+            return word(key_text(BOOK_KEY_HELP)) + " " + word(RITUAL_SIGNS)
+
+        def title_box(parent, option, name_text=None, *, said=False):
+            """The option's name, its i and the dot that marks a value off the default, behind them the chip with what
+            takes its effect right now (poe2_settings_rules). `said`: the whole tip stands under the name already, so
+            the i stays away."""
             box = tk.Frame(parent, bd=0)
-            if label:
-                name = tk.Label(box, textvariable=caption(option.label), anchor="w", justify="left", bd=0, padx=0)
-                name.role = role
-                name.pack(side="left")
-            if tip := tip_of(option):
-                info_icon(box, tip).pack(side="left", padx=(px(7), 0))
-            change_dot(box, option.id)
+            line = box.line = tk.Frame(box, bd=0)
+            line.grid(row=0, column=0, sticky="w")
+            name = box.name_label = tk.Label(line, textvariable=caption(name_text or option.label), anchor="w",
+                                             justify="left", bd=0, padx=0, pady=0)
+            name.role = "rowname"
+            name.pack(side="left")
+            if (tip := tip_of(option)) and not said:
+                info_icon(line, tip).pack(side="left", padx=(px(8), 0))
+            change_dot(line, option.id)
+            box.chip, box.hint = reason_chip(box, option.id), None
             return box
 
-        def switch(parent, **options):
-            control = SettingsSwitch(parent, language=switch_language, px=px, **options)
-            control.button.bind("<ButtonPress-1>", press_toggle)
-            return control
+        def reason_chip(box, ident):
+            """The quiet chip behind a name: why the option does nothing right now. The mouse or the keyboard's focus
+            on it reads the whole sentence, a click or Return leads to the option that causes it."""
+            chip = tk.Label(box, compound="center", bd=0, padx=0, pady=0, takefocus=False)
+            chip.role, chip.rule, chip.ident, chip.leads = "reason", None, ident, False
+            chip.hover = chip.focused = chip.below = False
+
+            def look(**state):
+                vars(chip).update(state)
+                paint_reason(chip)
+                if chip.rule is not None and (chip.hover or chip.focused):
+                    show_explanation(chip, word(chip.rule.why))
+                else:
+                    nav_hint.place_forget()
+
+            def go(_event, *, by_key=False):
+                if chip.leads:
+                    nav_hint.place_forget()
+                    jump(chip.rule.cause, by_key=by_key)
+                return "break"
+
+            chip.bind("<Enter>", lambda _event: look(hover=True))
+            chip.bind("<Leave>", lambda _event: look(hover=False))
+            chip.bind("<FocusIn>", lambda _event: look(focused=True))
+            chip.bind("<FocusOut>", lambda _event: look(focused=False))
+            chip.bind("<Button-1>", go)
+            for key in ("<Return>", "<space>"):
+                chip.bind(key, lambda event: go(event, by_key=True))
+            scope[-1].reasons.append(chip)
+            return chip
+
+        def paint_reason(chip):
+            colors = plan["palette"]
+            if colors is None or chip.rule is None or not chip.winfo_exists():
+                return
+            ground, font = chip.master.cget("bg"), (plan["family"], -fpx(12))
+            text = word(chip.rule.short) + (" ›" if chip.leads else "")
+            measure = tkfont.Font(root=chip, font=font)
+            # Never higher than the name beside it (Tk adds a pixel around a picture), so a row keeps its height when
+            # the chip comes and goes.
+            line = tkfont.Font(root=chip, font=(plan["family"], -fpx(15), "bold")).metrics("linespace")
+            fill = field_on(ground)
+            lit = chip.focused or chip.hover and chip.leads
+            if lit:
+                fill = mix_color(fill, colors.text, .1)
+            chip.configure(text=text, bg=ground, font=font, cursor="hand2" if chip.leads else "arrow",
+                           fg=colors.text if lit else colors.muted,
+                           image=pill_image(chip, measure.measure(text) + px(20),
+                                            min(line - 2, measure.metrics("linespace") + px(4)), fill))
+
+        def place_reason(box, width):
+            """The name wraps at the room it has; its chip stands behind it or, without the room, below."""
+            name, chip = box.name_label, box.chip
+            # The i and the dot by themselves: the line's own width still is the one of before a new wrap, and the
+            # name then changed between two wraps without end.
+            beside = sum(widget.winfo_reqwidth() + px(8) for widget in box.line.pack_slaves() if widget is not name)
+            taken = 0
+            if chip.rule is not None:
+                natural = tkfont.Font(root=name, font=name.cget("font")).measure(name.cget("text"))
+                taken = chip.winfo_reqwidth() + px(10)
+                below = chip.below = natural + beside + taken > width - (4 if chip.below else 0)
+                chip.grid(row=int(below), column=int(not below), sticky="w", padx=0 if below else (px(10), 0),
+                          pady=(px(2), 0) if below else 0)
+                taken = 0 if below else taken
+            else:
+                chip.grid_forget()
+            if wrap_at(name, max(px(80), width - beside - taken)):
+                fit_sheet()
+
+        def lock_label(label, locked):
+            """A name, the words under it or a number that step back while their option does nothing."""
+            label.locked = locked
+            if plan["palette"] is not None:
+                paint_label(label, label.master.cget("bg"))
 
         switch_language = caption(lambda: self.language)
 
-        def settings_dropdown(parent, width_chars):
+        def switch(parent, ident):
+            """The switch at a row's right end; the row's name stands at the left, so it has no words of its own."""
+            variable = model[ident].var
+            control = SettingsSwitch(parent, language=switch_language, px=px, variable=variable, bare=True,
+                                     command=lambda: change(ident, variable.get()))
+            control.button.bind("<ButtonPress-1>", press_toggle)
+            return control
+
+        def settings_dropdown(parent, width_chars, ground):
             box = ttk.Combobox(parent, style="Settings.Guide.TCombobox", state="readonly", width=width_chars)
             bind_wheel(box, scroll_options)
-            scope[-1].boxes.append(box)
+            scope[-1].boxes.append((box, ground))
             return box
 
-        def inline_button(parent, value, command, tone="card", ground="card", *, reference=False):
-            button = plan_button(parent, tone, ground, padding=(px(11), px(4)), command=command,
+        def inline_button(parent, value, command, tone="card", *, reference=False):
+            button = plan_button(parent, tone, ground_now[-1], padding=(px(13), px(5)), command=command,
                                  textvariable=caption(value), compound="left" if reference else None)
             if reference:
                 button.reference = True
@@ -1480,25 +1612,16 @@ class SettingsDialogMixin:
             dialog.withdraw()
             self.open_lookup(category, **target)
 
-        def link(parent, value, command, *, role="link"):
-            label = tk.Label(parent, textvariable=caption(value), anchor="w", bd=0, padx=0, cursor="hand2")
-            label.role = role
-            label.bind("<Button-1>", lambda _event: command())
+        def link(parent, value, command):
+            """The place of a found option under its name; a click leads there."""
+            label = tk.Label(parent, textvariable=caption(value), anchor="w", bd=0, padx=0, pady=0, cursor="hand2")
+            label.role = "from"
+            label.bind("<Button-1>", lambda _event: (command(), "break")[1])
             label.bind("<Enter>", lambda _event: label.configure(fg=plan["palette"].text))
-            label.bind("<Leave>", lambda _event: paint_link(label))
-            scope[-1].links.append(label)
+            label.bind("<Leave>", lambda _event: label.configure(fg=plan["palette"].muted))
             return label
 
-        def paint_link(label):
-            colors = plan["palette"]
-            if colors is not None and label.winfo_exists():
-                faint = label.role == "from"
-                label.configure(fg=mix_color(colors.muted, colors.card, .3) if faint else colors.muted)
-
         segment_choices = {
-            # Intelligent first: the default view (draft order).
-            "mode": lambda: [(key, MODE_LABELS[key]) for key in ("focus", "basis", "veteran")],
-            "boss_visibility": lambda: list(PANEL_VISIBILITY_MODES.items()),
             "map_visibility": lambda: list(PANEL_VISIBILITY_MODES.items()),
             "font": lambda: list(FONT_STYLES.items()),
             "bar_edge": lambda: list(TOP_BAR_EDGES.items()),
@@ -1506,7 +1629,10 @@ class SettingsDialogMixin:
                                     ("expanded", VERTICAL_PAGE_HEIGHTS["expanded"])],
             "language": lambda: [("de", ("Deutsch", "Deutsch")), ("hybrid", ("Hybrid", "Hybrid")),
                                  ("en", ("English", "English"))],
+            "price_view": lambda: [(key, (name, name)) for key, name, _ in view_choices(self.language)
+                                   if key not in PRICE_CARDS],
             "price_style": lambda: list(PRICE_STYLES.items()),
+            "price_first": lambda: list(poe2_price_modes.FIRST_MODES.items()),
             "trade_site": lambda: list(TRADE_SITE_CHOICES.items()),
         }
 
@@ -1516,18 +1642,22 @@ class SettingsDialogMixin:
             return f"{name} (recommended)" if english() else f"{name} (empfohlen)"
 
         list_choices = {
+            # Intelligent first: the default view (draft order).
+            "mode": lambda: [(key, MODE_LABELS[key]) for key in CAMPAIGN_CARDS],
+            "layout": lambda: list(LAYOUT_CHOICES),
             "price_view": lambda: [(key, (recommended(key, name),)) for key, name, _ in view_choices(self.language)],
             "theme": lambda: [(name, (theme_label(name, "de"), theme_label(name, "en"))) for name in THEMES],
             "card_background": lambda: list(CARD_BACKGROUNDS.items()),
             "card_accents": lambda: list(CARD_ACCENTS.items()),
             "menu_background": lambda: list(MENU_BACKGROUNDS.items()),
             "experience": lambda: [(key, entry[:2]) for key, entry in EXPERIENCE_LEVELS.items()],
+            "hideout_start": lambda: start_choices(poe2_ssf.ssf_mode(self.prefs)),
         }
         choice_hints = {
             "price_view": lambda: next(text for key, _, text in view_choices(self.language) if key == view_key(self)),
             "experience": lambda: EXPERIENCE_LEVELS[self.experience_level][2 + english()],
         }
-        slider_units = {"zoom": "%", "transparency": "%", "width": " px", "height": " px"}
+        slider_units = {"zoom": " %", "text_size": " %", "transparency": " %", "width": " px", "height": " px"}
 
         def value_text(ident, value):
             option = BY_ID[ident]
@@ -1535,46 +1665,62 @@ class SettingsDialogMixin:
                 return word(("Ein", "On") if value else ("Aus", "Off"))
             if ident.startswith("key:"):
                 return value or word(("aus", "off"))
+            if ident == "price_view":
+                return next((name for key, name, _ in view_choices(self.language) if key == value), str(value))
             for choices in (segment_choices, list_choices):
                 if ident in choices:
                     return next((word(label) for key, label in choices[ident]() if key == value), str(value))
-            if ident == "layout":
-                return next(word(label) for key, label in LAYOUT_CHOICES if key == value)
             if option.kind == "slider":
                 return f"{value}{slider_units[ident]}"
             return str(value)
 
         def segments(parent, ident):
-            box = tk.Frame(parent, bd=0)
-            choices = segment_choices[ident]()
-            target = scope[-1]
+            """The choices side by side in a dark pill, the chosen one blue."""
+            box = tk.Frame(parent, bd=0, padx=px(6), pady=px(4))
+            box.role = "pill"
+            ground = tk.Label(box, bd=0, padx=0, pady=0)
+            ground.role = "pillground"
+            ground.place(x=-px(6), y=-px(4))
+            box.ground = ground
+            box.bind("<Configure>", lambda _event: paint_pill(box))
             buttons = []
-            for index, (value, label) in enumerate(choices):
+            for value, label in segment_choices[ident]():
                 button = ttk.Button(box, textvariable=caption(label), cursor="hand2", takefocus=True,
                                     command=lambda value=value: change(ident, value))
-                position = "start" if index == 0 else "end" if index == len(choices) - 1 else "middle"
                 button.pack(side="left")
                 buttons.append(button)
-                target.segments.append((button, ident, value, position))
+                scope[-1].segments.append((button, ident, value))
+            target = scope[-1]
             on_sync(ident, lambda: dress_segments(target))
-            box.set_state = lambda states: [button.state(states) for button in buttons]
+
+            def set_state(states):
+                for button in buttons:
+                    button.state(states)
+                    button.configure(takefocus="disabled" not in states)
+
+            box.set_state = set_state
             return box
+
+        def paint_pill(box):
+            if plan["palette"] is None or box.winfo_width() <= 1:
+                return
+            box.configure(bg=box.master.cget("bg"))
+            box.ground.configure(bg=box.master.cget("bg"), image=pill_image(
+                box, box.winfo_width(), box.winfo_height(), plan["palette"].shell))
+            box.ground.lower()
 
         def dress_segments(target):
             if plan["looks"] is None:
                 return
-            colors = plan["palette"]
-            for button, ident, value, position in target.segments:
-                if not button.winfo_exists():
-                    continue
+            target.segments[:] = [item for item in target.segments if item[0].winfo_exists()]
+            for button, ident, value in target.segments:
                 selected = model[ident].var.get() == value
-                name = plan_style("selected" if selected else "page", colors.card, selected, "Seg.Settings.",
-                                  segment=position)
+                name = plan_style("selected" if selected else "quiet", "shell", selected, "Seg.Settings.")
                 style.configure(name, padding=(px(11), px(4)))
                 button.configure(style=name)
 
-        def dropdown(parent, ident, width_chars=24):
-            box = settings_dropdown(parent, width_chars)
+        def dropdown(parent, ident, width_chars=26):
+            box = settings_dropdown(parent, width_chars, ground_now[-1])
 
             def fill():
                 choices = list_choices[ident]()
@@ -1598,47 +1744,114 @@ class SettingsDialogMixin:
             scope[-1].refresh.append(fill)
             return box
 
-        def slider(parent, ident, slider_width):
+        def slider(parent, ident):
             unit = slider_units[ident]
             low, high, value = slider_range(ident)
-            control = BrassSlider(parent, low, high, value, lambda value: change(ident, value), px)
-            control.configure(height=px(22), width=slider_width)
+
+            def moving(value):
+                """In the hand the slider shows its number and the picture below, the HUD follows when it is let go."""
+                number.configure(text=f"{value}{unit}")
+                in_hand[ident] = value
+                if value == model[ident].get():
+                    del in_hand[ident]  # back where it was: there is nothing to let go
+                draw_scenes()
+
+            def let_go(value):
+                in_hand.clear()
+                change(ident, value)
+
+            control = BrassSlider(parent, low, high, value, let_go, px, moving)
+            control.configure(height=px(24), width=px(230))
             number = tk.Label(parent, text=f"{value}{unit}", width=7, anchor="e", bd=0)
+            number.role = "value"
 
             def follow(*_):
                 current = model[ident].var.get()
                 control.set(current, notify=False)
                 number.configure(text=f"{control.value}{unit}")
+                draw_scenes()
 
             watch(control, model[ident].var, follow)
             scope[-1].sliders.append((ident, control, number))
             return control, number
 
+        in_hand = {}  # {option: value} of a slider being dragged
+
+        def draw_scenes():
+            """The picture under the sliders follows them."""
+            for scene in pages_scope.scenes:
+                if scene.winfo_exists() and scene.winfo_ismapped():
+                    scene.draw()
+
         canonical = {}
 
-        def key_field(parent, action, *, big=False, home=False):
+        def prompt_on(entry, variable, text):
+            """Words in an empty field that waits for its input."""
+            prompt = tk.Label(entry.master, textvariable=caption(text), bd=0, padx=0, pady=0, cursor="xterm")
+            prompt.role = "prompt"
+            prompt.bind("<Button-1>", lambda _event: entry.focus_set())
+            centred = str(entry.cget("justify")) == "center"
+
+            def follow(*_):
+                if not entry.winfo_exists():
+                    return
+                if variable.get() or entry.focus_get() is entry:
+                    prompt.place_forget()
+                else:
+                    prompt.place(in_=entry, **({"relx": .5, "anchor": "center"} if centred else
+                                               {"x": px(12), "anchor": "w"}), rely=.5)
+                    prompt.lift()
+
+            def follow_mouse(event):
+                """The words keep the colour of the field, which is lit under the mouse."""
+                prompt.lit = event.type == tk.EventType.Enter
+                paint_prompt(prompt)
+
+            entry.bind("<Enter>", follow_mouse, add="+")
+            entry.bind("<Leave>", follow_mouse, add="+")
+            entry.bind("<FocusIn>", follow, add="+")
+            entry.bind("<FocusOut>", follow, add="+")
+            watch(entry, variable, follow)
+            follow()
+            return prompt
+
+        def paint_prompt(prompt):
+            colors = plan["palette"]
+            if colors is None or not prompt.winfo_exists():
+                return
+            field = field_on(prompt.master.cget("bg"))
+            prompt.configure(bg=mix_color(field, colors.text, .06) if getattr(prompt, "lit", False) else field,
+                             fg=colors.muted, font=(plan["family"], -fpx(13)))
+
+        def key_field(parent, action, *, home=False):
             """A key's field; `home`: the one at the key's own place, the field saving reads (hotkey_fields)."""
-            entry = ttk.Entry(parent, textvariable=key_vars[action], width=11 if big else 17, justify="center")
-            entry.big = big
+            entry = ttk.Entry(parent, textvariable=key_vars[action], width=16, justify="center")
+            entry.key_width = 16
             if home and scope[-1] is pages_scope:
                 canonical.setdefault(action, entry)
-            scope[-1].entries.append(entry)
+            scope[-1].entries.append((entry, ground_now[-1]))
             self._capture_hotkey(entry)
+            prompt_on(entry, key_vars[action], ("Taste wählen", "Choose key"))
             return entry
 
-        def layout_tiles(parent, compact=False):
+        def key_columns(entry):
+            """A key field's width in signs. Large writing: the room goes to the name beside it."""
+            large = self.text_size > 100
+            return min(entry.key_width, max(11, round((1450 if large else 1600) / self.text_size)))
+
+        def layout_tiles(parent):
             tiles = tk.Frame(parent, bd=0)
             for index, (value, label) in enumerate(LAYOUT_CHOICES):
-                tile = tk.Frame(tiles, bd=0, highlightthickness=1, padx=px(7), pady=px(6), cursor="hand2")
+                tile = tk.Frame(tiles, bd=0, padx=px(10), pady=px(9), cursor="hand2")
                 picture = tk.Canvas(tile, bd=0, highlightthickness=0, cursor="hand2")
                 picture.pack()
                 name = tk.Label(tile, textvariable=caption(label), bd=0, cursor="hand2")
                 name.role = "tile"
-                name.pack(pady=(px(4), 0))
+                name.pack(pady=(px(6), 0))
                 for widget in (tile, picture, name):
                     widget.bind("<Button-1>", lambda _event, value=value: change("layout", value))
-                tile.grid(row=0, column=index, sticky="n", padx=(0, px(10)))
-                scope[-1].thumbs.append((tile, picture, name, value, px(104) if compact else px(136)))
+                tile.grid(row=0, column=index, sticky="n", padx=(px(12) if index else 0, 0))
+                scope[-1].thumbs.append((tile, picture, name, value, px(225)))
             target = scope[-1]
             on_sync("layout", lambda: paint_tiles(target))
             return tiles
@@ -1652,140 +1865,323 @@ class SettingsDialogMixin:
                     continue
                 selected = model["layout"].var.get() == value
                 ground = self.theme.active if selected else colors.shell
-                edge = signal_light() if selected else colors.line
-                tile.configure(bg=ground, highlightbackground=edge, highlightcolor=edge)
+                tile.configure(bg=ground)
+                card_corners(tile, ground, ground, tile.master.cget("bg"), px(12), corner_images)
                 picture.configure(bg=ground)
                 draw_layout(picture, value, selected, tile_width)
                 name.configure(bg=ground, fg=colors.text if selected else colors.muted,
-                               font=(plan["family"], -fpx(12.5), "bold" if selected else "normal"))
+                               font=(plan["family"], -fpx(13), "bold" if selected else "normal"))
 
-        # Row builders: one per kind of option. `result` builds the short form of a search result card.
+        # Rows: a tile with the name at the left and the control at the right. `result`: a hit of the search, with the
+        # way to its page under the name; `second`: a further row of an option that lives on another page.
         page_rows = {}
+        ground_now = ["row"]
 
-        def register_row(option, widget, set_state=None):
+        def register_row(option, widget, set_state=None, *, second=False):
             scope[-1].rows.append((option, widget, set_state))
-            if scope[-1] is pages_scope:
+            if scope[-1] is pages_scope and not second:
                 page_rows[option.id] = widget
 
-        def switch_row(parent, option, result=False):
-            variable = model[option.id].var
-            line = tk.Frame(parent, bd=0)
-            icon_name = {"lookup": "learn", "lock": "locked"}.get(option.id.split(":", 1)[-1],
-                                                                 option.id.split(":", 1)[-1])
-            extra = {"compound": "left"} if option.id.startswith(("tab:", "quick:")) and not result else {}
-            control = switch(line, variable=variable, command=lambda: change(option.id, variable.get()),
-                             **({"text": ""} if result else {"textvariable": caption(option.label)}), **extra)
+        def row_tile(parent, option, *, note=None, result=False, second=False, name=None):
+            """(row, names, slot): the tile, the column with its name and the place for its control. In a narrow
+            window the control moves below the name."""
+            row = tk.Frame(parent, bd=0, padx=px(20), pady=px(8))
+            row.role, row.ground = "row", ground_now[-1]
+            row.columnconfigure(0, weight=1)
+            row.rowconfigure(0, weight=1)
+            names = tk.Frame(row, bd=0)
+            names.grid(row=0, column=0, sticky="ew")
+            tip = tip_of(option)
+            said = isinstance(note, tuple) and note == tip
+            title = title_box(names, option, name or (MIRRORED.get(option.id) if second else None), said=said)
+            title.pack(anchor="w")
+
+            # Beside a wide control a long name wraps instead of losing its end; the i and the dot stay.
+            names.bind("<Configure>", lambda event: place_reason(title, event.width), add="+")
+            if result:
+                link(names, tuple(f"{place} ›" for place in PAGES[option.page].path),
+                     lambda: jump(option.id)).pack(anchor="w", pady=(px(1), 0))
+            elif note:
+                hint = title.hint = muted_label(names, note)
+                hint.pack(fill="x", pady=(px(2), 0))
+                if callable(note):
+                    for ident in (option.id, "runbook_note", "keys", "build_open"):
+                        on_sync(ident, lambda: retext(hint))
+            slot = tk.Frame(row, bd=0)
+            slot.grid(row=0, column=1, sticky="e", padx=(px(16), 0))
+
+            def fit(event):
+                if event.widget is row and event.width > 1:
+                    fit_width(event.width)
+
+            def fit_width(width):
+                # Once below, it comes back only with a few pixels more: at the very width the odd pixel the grid gives
+                # now to one of two rows, now to the other sent it up and down without end (as in wrap_at).
+                was_below = getattr(row, "below", False)
+                below = width < slot.winfo_reqwidth() + px(40 + 16 + 130) + (4 if was_below else 0)
+                if below != was_below:
+                    row.below = below
+                    slot.grid(row=1 if below else 0, column=0 if below else 1, sticky="w" if below else "e",
+                              padx=0 if below else (px(16), 0), pady=(px(6), 0) if below else 0)
+
+            row.bind("<Configure>", fit, add="+")
+            row.names, row.slot, row.fit_width = names, slot, fit_width
+            return row, names, slot
+
+        def switch_row(parent, option, **place):
+            row, names, slot = row_tile(parent, option, **place)
+            control = switch(slot, option.id)
+            control.pack()
+
+            def toggle(_event):
+                control.button.invoke()
+
+            # The whole row switches, as the words beside a switch did before.
+            title = names.winfo_children()[0]
+            words = [widget for widget in (row, names, *names.winfo_children(), title.line,
+                                           *title.line.winfo_children())
+                     if getattr(widget, "role", None) not in ("info", "from")]
+            for widget in words:
+                widget.bind("<Button-1>", toggle, add="+")
+                widget.configure(cursor="hand2")
+
+            def set_state(states):
+                control.state(states)
+                for widget in words:
+                    widget.configure(cursor="arrow" if "disabled" in states else "hand2")
+
+            register_row(option, row, set_state, second=place.get("second", False))
+            return row
+
+        def warning_line(names):
+            warning = tk.Label(names, anchor="w", justify="left", bd=0, padx=0, pady=0, wraplength=px(300))
+            warning.role = "warning"
+            return warning
+
+        def key_does_all():
+            """Whether each of the two Runbook keys does everything, by what the fields and the switch show."""
+            return runbook_key_does_all(self, {action: key_vars[action].get() for action in RUNBOOK_KEY_ACTIONS})
+
+        def second_key_there():
+            return bool(key_vars[RUNESHAPE_ACTION].get().strip()) or not key_does_all()
+
+        def key_row(parent, option, **place):
+            first = option.action == ITEM_CHECK_ACTION
+            if first and not place.get("second") and not place.get("result"):
+                return runbook_key_card(parent, option, **place)
+            return plain_key_row(parent, option, **place)
+
+        def plain_key_row(parent, option, **place):
+            runbook = option.action in RUNBOOK_KEY_ACTIONS
+            if runbook:
+                place["name"] = lambda: word(RUNBOOK_KEY_NAMES[option.action][not key_does_all()])
+            row, names, slot = row_tile(parent, option, **place)
+            if runbook:
+                label = names.winfo_children()[0].name_label
+                label.caption_value = place["name"]
+                on_sync("runbook_note", lambda: retext(label))
+            entry = row.entry = key_field(slot, option.action, home=not place.get("second") and not place.get("result"))
+            entry.pack()
+            scope[-1].keys.append((entry, warning_line(names), option.action))
+            register_row(option, row, second=place.get("second", False))
+            return row
+
+        def runbook_key_card(parent, option, **place):
+            """The Runbook key, one card for all of it (Fabi, 26.12.2026): the key with what it does, below it the
+            switch that gives the price check its own, with what the other key does then (Fabi, 27.12.2026: "macht
+            keinen Sinn, die Bezeichnung Runenbuch"). A second key that does the same stands beside the first, the
+            reading key in a field of its own beside it: with either the page fits its window without scrolling."""
+            card = tk.Frame(parent, bd=0)
+            card.role, card.ground = "row", ground_now[-1]
+            card.rowconfigure((0, 1), weight=1)
+            # A little closer than rows on their own: with one key the page fits its window without scrolling.
+            first = plain_key_row(card, option, **place)
+            own = switch_row(card, BY_ID[OWN_BOOK_KEY], note=key_text(BY_ID[OWN_BOOK_KEY].tip))
+            own.configure(pady=px(1))
+            own.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=(0, px(4)))
+            apart = plain_key_row(card, BY_ID[f"key:{RUNESHAPE_ACTION}"])
+            for row in (first, apart):
+                row.configure(pady=px(6))
+            note = first.names.winfo_children()[0].hint
+            note.caption_value = lambda: (word(key_text(BOTH_KEYS_HELP)) if beside.winfo_manager() else
+                                          key_note(ITEM_CHECK_ACTION))
+            beside = key_field(first.slot, RUNESHAPE_ACTION)
+            scope[-1].keys.append((beside, warning_line(first.names), RUNESHAPE_ACTION))
+            away = link(first.slot, ("×", "×"), lambda: (dialog.focus_set(), key_vars[RUNESHAPE_ACTION].set("")))
+            more = link(first.slot, ("+", "+"), lambda: add_second())
+            more.bind("<Enter>", lambda _event: show_explanation(more, word(RUNBOOK_KEY_NAMES[RUNESHAPE_ACTION][0])),
+                      add="+")
+            more.bind("<Leave>", lambda _event: nav_hint.place_forget(), add="+")
+            first.entry.pack_configure(side="left")
+            adding = {"on": False}
+
+            def add_second():
+                nav_hint.place_forget()
+                adding["on"] = True
+                follow()
+                beside.focus_set()
+
+            def left(_event):
+                adding["on"] = False
+                card.after_idle(follow)
+
+            def follow(*_):
+                if not card.winfo_exists():
+                    return
+                together = key_does_all()
+                card.columnconfigure((0, 1), weight=1, uniform="" if together else "keys")
+                first.grid(row=0, column=0, columnspan=2 if together else 1, sticky="nsew")
+                # Side by side what each key does stands in its i and under the switch.
+                note.pack(fill="x", pady=(px(2), 0)) if together else note.pack_forget()
+                apart.grid_remove() if together else apart.grid(row=0, column=1, sticky="nsew")
+                # Emptied while the player is still in it, it stays: the next key may follow.
+                pair = together and (second_key_there() or adding["on"] or beside.focus_get() is beside)
+                for entry in (first.entry, beside, apart.entry):
+                    # Side by side a field is as wide as its key needs, the names beside them keep to one line.
+                    entry.key_width = (11 if pair else 16 if together else max(11, min(16, len(entry.get()))))
+                    entry.configure(width=key_columns(entry))
+                for widget in (beside, away):
+                    widget.pack(side="left", padx=(px(8), 0)) if pair else widget.pack_forget()
+                more.pack(side="left", padx=(px(8), 0)) if together and not pair else more.pack_forget()
+                retext(note)
+                canonical[RUNESHAPE_ACTION] = beside if pair else apart.entry
+                card.after_idle(refit)
+
+            def refit():
+                # Another width of the fields can move them below the name or back.
+                if first.winfo_exists() and first.winfo_width() > 1:
+                    first.fit_width(first.winfo_width())
+
+            on_sync("runbook_note", follow)
+            beside.bind("<FocusOut>", left, add="+")
+            follow()
+            return card
+
+        def picture_cards(parent, ident, choices, columns):
+            """Choices as pictures; `choices`: (value, picture, name, few words)."""
+            grid = tk.Frame(parent, bd=0)
+            cards = []
+            for index, (value, picture, name, text) in enumerate(choices):
+                card = PictureCard(grid, picture, name, text, lambda value=value: change(ident, value),
+                                   height=190 if columns > 2 else 210)
+                row, column = divmod(index, columns)
+                card.grid(row=row, column=column, sticky="nsew", padx=margins(column, columns, px(12)),
+                          pady=margins(row, -(-len(choices) // columns), px(12)))
+                grid.columnconfigure(column, weight=1, uniform="cards")
+                grid.rowconfigure(row, weight=1, uniform="cards")
+                card.value = value
+                cards.append(card)
+            scope[-1].cards.extend(cards)
+
+            def follow():
+                for card in cards:
+                    if card.winfo_exists():
+                        card.select(model[ident].var.get() == card.value)
+
+            on_sync(ident, follow)
+            follow()
+            grid.set_state = lambda states: [card.state(states) for card in cards]
+            return grid
+
+        def price_view_row(parent, option, **place):
+            """The three views most players take as pictures, the other three side by side below them."""
+            if place.get("result"):
+                return choice_row(parent, option, **place)
+            box = tk.Frame(parent, bd=0)
+            box.columnconfigure(0, weight=1)
+            box.rowconfigure(0, weight=1)
+
+            def name_of(key):
+                return next(name for each, name, _ in view_choices(self.language) if each == key)
+
+            def others_note():
+                """What the chosen one of them does; while a picture is chosen, what there is to find."""
+                if view_key(self) not in PRICE_CARDS:
+                    return choice_hints["price_view"]()
+                return word(("Nebeneinander, als kleine Karte oder als Leiste am Rand.",
+                             "Side by side, as a small card or as a strip at the edge."))
+
+            cards = [(key, key, lambda key=key: name_of(key), lambda text=text: word(text))
+                     for key, text in PRICE_CARDS.items()]
+            pictures = picture_cards(box, option.id, cards, 3)
+            pictures.grid(row=0, column=0, sticky="nsew")
+            row, _names, slot = row_tile(box, option, name=("Weitere Ansichten", "More views"), note=others_note)
+            views = segments(slot, option.id)
+            views.pack()
+            row.grid(row=1, column=0, sticky="ew", pady=(gap, 0))
+
+            def set_state(states):
+                pictures.set_state(states)
+                views.set_state(states)
+
+            register_row(option, box, set_state)
+            return box
+
+        def mode_row(parent, option, **place):
+            if place.get("result"):
+                return choice_row(parent, option, **place)
+            grid = picture_cards(parent, option.id, [
+                (key, key, lambda key=key: word(MODE_LABELS[key]), lambda text=text: word(text))
+                for key, text in CAMPAIGN_CARDS.items()], 2)
+            register_row(option, grid)
+            return grid
+
+        def choice_row(parent, option, **place):
+            row, _names, slot = row_tile(parent, option, **place)
+            if option.id == "theme":
+                swatches = tk.Canvas(slot, height=px(22), width=px(75), highlightthickness=0, bd=0)
+                swatches.pack(side="left", padx=(0, px(10)))
+                swatches.role = "swatches"
+            box = dropdown(slot, option.id, 36 if option.id == "experience" else 26)
+            box.pack(side="left")
+            register_row(option, row, box.state)
+            return row
+
+        def segment_row(parent, option, **place):
+            row, _names, slot = row_tile(parent, option, **place)
+            pill = segments(slot, option.id)
+            pill.pack()
+            register_row(option, row, pill.set_state)
+            return row
+
+        def slider_row(parent, option, **place):
+            row, _names, slot = row_tile(parent, option, **place)
+            control, number = slider(slot, option.id)
             control.pack(side="left")
-            if extra:
-                scope[-1].icon_switches.append((control.button, icon_name))
-            if not result:
-                title_box(line, option, label=False).pack(side="left")
-            register_row(option, line, control.state)
-            return line
+            number.pack(side="left", padx=(px(6), 0))
 
-        def labelled(parent, option, control_factory, result=False):
-            """A row with the name at the left and the control at the right (on a result card below the name)."""
-            line = tk.Frame(parent, bd=0)
-            line.columnconfigure(0, weight=1)
-            if not result:
-                names = tk.Frame(line, bd=0)
-                names.grid(row=0, column=0, sticky="w")
-                title_box(names, option).pack(anchor="w")
-                if option.id in choice_hints:
-                    # A fixed width keeps each page's height steady; it leaves room for the wider level choice.
-                    hint = muted_label(names, choice_hints[option.id], wrap=px(290 if option.id == "experience"
-                                                                                else 360))
-                    hint.pack(anchor="w", pady=(px(1), 0))
-                    on_sync(option.id, lambda hint=hint: retext(hint))
-            control = control_factory(line)
-            control.grid(row=0 if not result else 1, column=1 if not result else 0, sticky="e" if not result else "w",
-                         padx=(px(12), 0) if not result else 0)
-            set_state = getattr(control, "set_state", None)
-            if set_state is None and control.winfo_children():
-                set_state = getattr(control.winfo_children()[0], "set_state", None)
-            register_row(option, line, set_state)
-            return line
+            def set_state(states):
+                control.state(states)
+                lock_label(number, "disabled" in states)
 
-        def build_row(parent, option, result=False):
-            ident, kind = option.id, option.kind
-            if kind == "switch":
-                return switch_row(parent, option, result)
-            if kind == "segments":
-                return labelled(parent, option, lambda line: segments(line, ident), result)
-            if kind == "choice":
-                def choice_control(line):
-                    box = tk.Frame(line, bd=0)
-                    dropdown(box, ident, {"theme": 22, "experience": 36}.get(ident, 26)).pack(side="left")
-                    if ident == "theme" and not result:
-                        swatches = tk.Canvas(box, height=px(22), width=px(75), highlightthickness=0, bd=0)
-                        swatches.pack(side="left", padx=(px(9), 0))
-                        swatches.role = "swatches"
-                    if result and ident in choice_hints:
-                        muted_label(box, choice_hints[ident], wrap=px(300)).pack(side="left", padx=(px(8), 0))
-                    return box
-                return labelled(parent, option, choice_control, result)
-            if kind == "slider":
-                def slider_control(line):
-                    box = tk.Frame(line, bd=0)
-                    control, number = slider(box, ident, px(170) if result else px(240))
-                    control.pack(side="left")
-                    number.pack(side="left", padx=(px(6), 0))
-                    return box
-                line = labelled(parent, option, slider_control, result)
-                return line
-            if kind in ("key", "runbook_key"):
-                def key_control(line):
-                    box = tk.Frame(line, bd=0)
-                    entry = key_field(box, option.action, big=kind == "runbook_key" and not result, home=not result)
-                    entry.grid(row=0, column=0, sticky="e")
-                    warning = tk.Label(box, anchor="e", justify="right", bd=0, padx=0, wraplength=px(260))
-                    warning.role = "warning"
-                    warning.grid(row=1, column=0, sticky="e")
-                    warning.grid_remove()
-                    scope[-1].keys.append((entry, warning, option.action))
-                    return box
-                return labelled(parent, option, key_control, result)
-            if kind == "layout":
-                line = tk.Frame(parent, bd=0)
-                if not result:
-                    title_box(line, option).pack(anchor="w", pady=(0, px(7)))
-                layout_tiles(line, compact=result).pack(anchor="w")
-                register_row(option, line)
-                return line
-            if kind == "button":
-                line = tk.Frame(parent, bd=0)
-                command, reference = button_commands[ident]
-                inline_button(line, option.label, command, reference=reference).pack(side="left")
-                if not result:
-                    title_box(line, option, label=False).pack(side="left", padx=(px(4), 0))
-                register_row(option, line)
-                return line
-            if kind == "buttons":
-                line = tk.Frame(parent, bd=0)
-                if not result:
-                    title_box(line, option).pack(anchor="w", pady=(0, px(4)))
-                flow = FlowRow(line, bg=self.theme.control, gap=px(7))
-                flow.pack(fill="x")
-                for value, command in button_groups[ident]:
-                    inline_button(flow, value, command)
-                scope[-1].flows.append(flow)
-                register_row(option, line)
-                return line
-            if kind == "goto":
-                def goto_control(line):
-                    return link(line, ("Zur Runbook-Taste", "To the Runbook key"),
-                                lambda: jump(f"key:{RUNESHAPE_ACTION}"))
-                return labelled(parent, option, goto_control, result)
-            if kind == "note":
-                line = tk.Frame(parent, bd=0)
-                muted_label(line, ("Die Fenstergröße lässt sich an Kanten und Ecken ändern. Fenster und Kacheln sind "
-                                   "deckend.", "Resize the window at its edges or corners. The window and cards are "
-                                   "opaque."), wrap=px(520)).pack(anchor="w")
-                register_row(option, line)
-                return line
-            return special_rows[kind](parent, option, result)
+            register_row(option, row, set_state)
+            return row
 
-        # Commands of the plain buttons and button groups.
+        def layout_row(parent, option, **place):
+            if place.get("result"):
+                return choice_row(parent, option, **place)
+            row, names, slot = row_tile(parent, option, **place)
+            slot.grid_forget()
+            row.unbind("<Configure>")
+            row.rowconfigure(0, weight=0)
+            row.rowconfigure(1, weight=1)
+            names.grid(pady=(px(6), 0))
+            layout_tiles(row).grid(row=1, column=0)
+            register_row(option, row)
+            return row
+
+        def button_row(parent, option, **place):
+            row, _names, slot = row_tile(parent, option, **place)
+            for index, (value, command, reference) in enumerate(row_buttons[option.id]):
+                inline_button(slot, value, command, reference=reference).pack(side="left",
+                                                                              padx=(px(8) if index else 0, 0))
+            register_row(option, row)
+            return row
+
+        def build_row(parent, option, **place):
+            return row_kinds[option.kind](parent, option, **place)
+
+        # Commands of the plain buttons.
         def show_sections(names):
             section_names = [option.id.split(":", 1)[1] for option in OPTIONS
                              if option.id.startswith("section:") and option.id in available]
@@ -1795,50 +2191,46 @@ class SettingsDialogMixin:
                 sync(f"section:{name}")
             refresh_marks()
 
-        button_commands = {
-            "checklist_run": (lambda: self.start_checklist_run(dialog), False),
-            "hidden_tips": (self.show_hidden_tips, False),
-            "game_settings": (lambda: open_reference("tips", entry=game_settings_guide(self.language)), True),
-            "game_keys": (lambda: open_reference("shortcuts", subcategory="game"), True),
-        }
-        button_groups = {
+        row_buttons = {
+            "checklist_run": ((("Neu beginnen", "Start over"), lambda: self.start_checklist_run(dialog), False),),
+            "hidden_tips": ((("Wieder zeigen", "Show again"), self.show_hidden_tips, False),),
+            "game_settings": ((("Ansehen", "Open"), lambda: open_reference(
+                "tips", entry=game_settings_guide(self.language)), True),),
+            "game_keys": ((("Ansehen", "Open"), lambda: open_reference("shortcuts", subcategory="game"), True),),
+            "well": ((("Zur Runbook-Taste", "To the Runbook key"), lambda: jump(f"key:{ITEM_CHECK_ACTION}"), False),),
             "section_presets": ((("Nur Tipps (ohne Spoiler)", "Tips only (no spoilers)"),
-                                 lambda: show_sections({"Tipps"})),
+                                 lambda: show_sections({"Tipps"}), False),
                                 (("Alle einblenden", "Show all"),
                                  lambda: show_sections({option.id.split(":", 1)[1] for option in OPTIONS
-                                                        if option.id.startswith("section:")}))),
-            "open_now": ((("Willkommen öffnen", "Open welcome"), self.open_welcome),
-                         (("Tutorial öffnen", "Open tutorial"), self.open_tutorial),
-                         (("Neuerungen öffnen", "What's new"), self.open_news)),
+                                                        if option.id.startswith("section:")}), False)),
+            "open_now": ((("Willkommen", "Welcome"), self.open_welcome, False),
+                         (("Tutorial", "Tutorial"), self.open_tutorial, False),
+                         (("Neuerungen", "What's new"), self.open_news, False)),
         }
 
-        # The rows that are more than one control ------------------------------------------------------------------
-        def status_row(parent, option, result=False):
-            line = tk.Frame(parent, bd=0)
-            line.columnconfigure(0, weight=1)
+        # The rows that are more than one control ---------------------------------------------------------------------
+        def status_row(parent, option, **place):
             if option.id == "website_status":
-                muted_label(line, lambda: self.website_status(), wrap=px(520)).grid(row=0, column=0, sticky="w")
+                # One chip per source, with the reason of a failed download in the same line.
+                row, names, slot = row_tile(parent, option, **place)
+                for index, key in enumerate(("lexicon", "builds")):
+                    chip(slot, lambda key=key: self.website_status(key)).pack(
+                        anchor="e", pady=(px(5) if index else 0, 0))
             else:
-                if not result:
-                    title_box(line, option).grid(row=0, column=0, sticky="w")
-                message = server.get_location_status().get("message", "")
-                muted_label(line, message, wrap=px(420)).grid(row=1, column=0, sticky="w", pady=(px(2), 0))
-                inline_button(line, "Client.txt wählen", self.pick_client_log).grid(row=0, column=1, rowspan=2,
-                                                                                    sticky="e", padx=(gap, 0))
-            register_row(option, line)
-            return line
+                place["note"] = server.get_location_status().get("message", "") or None
+                row, names, slot = row_tile(parent, option, **place)
+                inline_button(slot, "Client.txt wählen", self.pick_client_log).pack()
+            register_row(option, row)
+            return row
 
-        def obs_row(parent, option, result=False):
-            line = tk.Frame(parent, bd=0)
-            line.columnconfigure(0, weight=1)
-            if not result:
-                title_box(line, option).grid(row=0, column=0, columnspan=2, sticky="w")
+        def obs_row(parent, option, **place):
+            row, names, slot = row_tile(parent, option, **place)
             address = f"http://127.0.0.1:{self.http.server_port}/hud-overlay.html"
-            shown = tk.Label(line, text=address, anchor="w", bd=0, padx=0)
-            shown.role = "code"
-            shown.grid(row=1, column=0, sticky="w", pady=(px(3), 0))
+            shown_address = tk.Label(names, text=address, anchor="w", bd=0, padx=0, pady=0)
+            shown_address.role = "code"
+            shown_address.pack(anchor="w", pady=(px(2), 0))
             copy_text = caption(("Adresse kopieren", "Copy address"))
-            copy = plan_button(line, "card", "card", padding=(px(11), px(4)), textvariable=copy_text)
+            copy = plan_button(slot, "card", ground_now[-1], padding=(px(13), px(5)), textvariable=copy_text)
 
             def copy_address():
                 dialog.clipboard_clear()
@@ -1848,56 +2240,43 @@ class SettingsDialogMixin:
                     word(("Adresse kopieren", "Copy address"))))
 
             copy.configure(command=copy_address)
-            copy.grid(row=1, column=1, sticky="e", padx=(gap, 0))
-            register_row(option, line)
-            return line
+            copy.pack()
+            register_row(option, row)
+            return row
 
-        resolution = {"canvas": None}
-
-        def screen_row(parent, option, result=False):
-            line = tk.Frame(parent, bd=0)
+        def screen_row(parent, option, **place):
+            row, _names, slot = row_tile(parent, option, **place)
             rect = self.native.display_bounds(guide.window) if self.native else layout._screen()
-            texts = (f"{rect[2]-rect[0]} × {rect[3]-rect[1]}", f"{layout.dpi} DPI")
-            if result:
-                muted_label(line, " · ".join(texts)).pack(anchor="w")
-            else:
-                chips = tk.Canvas(line, width=1, height=1, highlightthickness=0, bd=0)
-                chips.chip_texts = texts
-                chips.pack(anchor="w")
-                resolution["canvas"] = chips
-            register_row(option, line)
-            return line
+            for index, text in enumerate((f"{rect[2]-rect[0]} × {rect[3]-rect[1]}", f"{layout.dpi} DPI")):
+                chip(slot, lambda text=text: text).pack(side="left", padx=(px(6) if index else 0, 0))
+            register_row(option, row)
+            return row
 
-        def level_row(parent, option, result=False):
-            line = tk.Frame(parent, bd=0)
-            line.columnconfigure(0, weight=1)
-            variable = model["level"].var
-            control = switch(line, variable=variable, command=lambda: change("level", variable.get()),
-                             **({"text": ""} if result else {"textvariable": caption(option.label)}))
-            control.grid(row=0, column=0, sticky="w")
-            register_row(option, line, control.state)
-            if result:
-                return line
-            inline_button(line, ("Level manuell einstellen", "Set level manually"), toggle_manual_panel).grid(
-                row=0, column=1, sticky="e", padx=(gap, 0))
-            manual_panel = tk.Frame(line, bd=0)
-            manual["panel"] = manual_panel
-            entry = ttk.Entry(manual_panel, textvariable=manual["level"], width=6, justify="center")
-            manual["entry"] = entry
-            scope[-1].entries.append(entry)
-            entry.grid(row=0, column=0, padx=(0, 6))
-            inline_button(manual_panel, ("Level übernehmen", "Apply level"), apply_manual_level).grid(
-                row=0, column=1, padx=(0, 6))
-            inline_button(manual_panel, ("Automatisch", "Automatic"), clear_manual_level).grid(row=0, column=2)
+        def level_row(parent, option, **place):
+            row = switch_row(parent, option, **place)
+            if place.get("result"):
+                return row
+            control = row.slot.winfo_children()[0]
+            inline_button(row.slot, ("Level einstellen", "Set level"), toggle_manual_panel).pack(
+                side="left", padx=(0, px(14)), before=control)
+            control.pack(side="left")
+            manual_panel = manual["panel"] = tk.Frame(row, bd=0)
+            line = tk.Frame(manual_panel, bd=0)
+            line.pack(anchor="w")
+            entry = manual["entry"] = ttk.Entry(line, textvariable=manual["level"], width=6, justify="center")
+            scope[-1].entries.append((entry, ground_now[-1]))
+            entry.pack(side="left", padx=(0, px(8)))
+            inline_button(line, ("Level übernehmen", "Apply level"), apply_manual_level).pack(side="left",
+                                                                                             padx=(0, px(8)))
+            inline_button(line, ("Automatisch", "Automatic"), clear_manual_level).pack(side="left")
+            for name in ("current", "feedback"):
+                text = tk.Label(manual_panel, textvariable=manual[name], anchor="w", bd=0, padx=0, pady=0)
+                text.role = "muted"
+                text.pack(anchor="w", pady=(px(3), 0))
             muted_label(manual_panel, ("Das nächste erkannte Level-up übernimmt automatisch.",
-                                       "The next detected level-up takes over."), wrap=px(360)).grid(
-                row=1, column=0, columnspan=3, sticky="w", pady=(4, 0))
-            tk.Label(manual_panel, textvariable=manual["current"], anchor="w").grid(row=2, column=0, columnspan=3,
-                                                                                   sticky="w")
-            tk.Label(manual_panel, textvariable=manual["feedback"], anchor="w").grid(row=3, column=0, columnspan=3,
-                                                                                    sticky="w")
+                                       "The next detected level-up takes over."), wrap=px(420)).pack(anchor="w")
             entry.bind("<Return>", apply_manual_level)
-            return line
+            return row
 
         manual = {"panel": None, "entry": None, "level": tk.StringVar(dialog), "feedback": tk.StringVar(dialog),
                   "current": tk.StringVar(dialog)}
@@ -1939,98 +2318,10 @@ class SettingsDialogMixin:
                 current_level = self.state.get("levelCheck", {}).get("characterLevel")
                 manual["level"].set("" if current_level is None else str(current_level))
                 manual["feedback"].set("")
-                panel.grid(row=1, column=0, columnspan=2, sticky="e", pady=(4, 0))
+                panel.grid(row=2, column=0, columnspan=2, sticky="w", pady=(px(8), 0))
                 manual["entry"].focus_set()
                 manual["entry"].selection_range(0, "end")
 
-        panel_names = dict(PANEL_NAMES)
-        if self.game_panels.controller_supported:
-            panel_names[CONTROLLER_PANEL] = CONTROLLER_PANEL_NAME
-        panel_boxes = {}
-        panel_parts = {"status": None, "status_text": tk.StringVar(dialog)}
-
-        def save_panel_choices(enabled):
-            keys = tuple(PANEL_VISIBILITY_MODES)
-            modes = {key: keys[box.current()] for key, box in panel_boxes.items()
-                     if box.winfo_exists() and box.current() >= 0}
-            self.set_game_panel_modes(enabled, modes)
-
-        def sync_panel_choices():
-            enabled = model["panels"].var.get() and self.game_panels.supported
-            choices = [word(labels) for labels in PANEL_VISIBILITY_MODES.values()]
-            modes = self.game_panel_modes
-            for key, box in panel_boxes.items():
-                box.configure(values=choices)
-                box.current(tuple(PANEL_VISIBILITY_MODES).index(modes[key]))
-                box.state(["!disabled" if enabled else "disabled"])
-
-        def panels_row(parent, option, result=False):
-            line = tk.Frame(parent, bd=0)
-            line.columnconfigure(0, weight=1)
-            variable = model["panels"].var
-            control = switch(line, variable=variable, command=lambda: change("panels", variable.get()),
-                             **({"text": ""} if result else {"textvariable": caption(option.label)}))
-            control.grid(row=0, column=0, columnspan=2, sticky="w")
-            if not self.game_panels.supported:
-                control.state(["disabled"])
-            if result:
-                register_row(option, line)
-                return line
-            title_box(line, option, label=False).grid(row=0, column=2, sticky="w")
-            nested = (px(14), 0)
-            next_row = 1
-            if not self.game_panels.supported:
-                muted_label(line, ("Für die Fenstererkennung ist Windows-OCR oder X11 mit Tesseract nötig.",
-                                   "Game panel detection requires Windows OCR or X11 with Tesseract."),
-                            wrap=px(420)).grid(row=next_row, column=0, columnspan=3, sticky="w", padx=nested)
-                next_row += 1
-            for key, labels in panel_names.items():
-                tk.Label(line, textvariable=caption(labels), anchor="w", padx=0, bd=0).grid(
-                    row=next_row, column=0, sticky="ew", padx=nested, pady=row_gap)
-                box = settings_dropdown(line, 17)
-                box.configure(takefocus=True)
-                box.grid(row=next_row, column=1, columnspan=2, sticky="e", pady=row_gap)
-                box.bind("<<ComboboxSelected>>", lambda _event: (save_panel_choices(model["panels"].var.get()),
-                                                                 refresh_marks()))
-                panel_boxes[key] = box
-                next_row += 1
-            status = tk.Label(line, textvariable=panel_parts["status_text"], anchor="w", justify="left", bd=0, padx=0,
-                              wraplength=px(430))
-            status.role = "muted"
-            status.grid(row=next_row, column=0, columnspan=3, sticky="w", padx=nested, pady=row_gap)
-            panel_parts["status"] = status
-            sync_panel_choices()
-            on_sync("panels", sync_panel_choices)
-            scope[-1].refresh.append(sync_panel_choices)
-            register_row(option, line)
-            return line
-
-        def refresh_panel_status():
-            label = panel_parts["status"]
-            if label is None or not label.winfo_exists():
-                return
-            status, detected = self.game_panels.last_scan
-            watch_panels = self.game_panels.supported and model["panels"].var.get() and self.selected_game_panels
-            watch_boss = self.boss_fight_detection_enabled
-            boss_detected = watch_boss and BOSS_FIGHT in self.open_game_panels
-            if (self.second_monitor_mode or not (watch_panels or watch_boss)
-                    or (status in ("waiting", "scanning") and not boss_detected)):
-                if label.winfo_manager():
-                    label.grid_remove()
-                return
-            if not label.winfo_manager():
-                label.grid()
-            message = PANEL_STATUS[status][english()]
-            names = [word(labels) for key, labels in panel_names.items() if key in detected and watch_panels]
-            if boss_detected:
-                names.append(word(("Bosskampf", "Boss fight")))
-            if names:
-                message = word(("Erkannt: ", "Detected: ")) + ", ".join(names)
-            message = word(("Letzte Prüfung: ", "Last check: ")) + message
-            if panel_parts["status_text"].get() != message:
-                panel_parts["status_text"].set(message)
-
-        dialog.refresh_panel_status = refresh_panel_status
         clip_status = tk.StringVar(dialog)
         clip_parts = {"rows": None}
 
@@ -2052,16 +2343,19 @@ class SettingsDialogMixin:
                     if pending:
                         label = word((f"{label} herunterladen", f"Download {label}"))
                         label += f" · {len(pending)}/{total} · {megabytes} MB"
-                        button = plan_button(rows, "card", "card", padding=(px(11), px(4)), text=label,
-                                             command=lambda store=store, pending=pending: download_clips(store,
-                                                                                                         pending))
+                        plan_button(rows, "card", "row", padding=(px(11), px(4)), text=label,
+                                    command=lambda store=store, pending=pending: download_clips(store, pending))
                     else:
                         label += " · " + word(("offline bereit", "available offline"))
-                        button = plan_button(rows, "card", "card", padding=(px(11), px(4)), text=label)
+                        button = plan_button(rows, "card", "row", padding=(px(11), px(4)), text=label)
                         button.configure(state="disabled")
-                    button.pack(fill="x", pady=row_gap)
             finally:
                 scope.pop()
+            if rows.winfo_children():
+                rows.grid()
+                rows.reflow()
+            else:
+                rows.grid_remove()
             if plan["looks"] is not None:
                 dress_scope_buttons(pages_scope)
 
@@ -2100,217 +2394,437 @@ class SettingsDialogMixin:
             if self.run_clip_job(lambda: store.download(items), finish_clips):
                 clip_status.set(word(("Clips werden heruntergeladen …", "Downloading clips …")))
 
-        def clips_row(parent, option, result=False):
-            line = tk.Frame(parent, bd=0)
-            inline_button(line, option.label, refresh_clip_list).pack(anchor="w", pady=row_gap)
-            status = tk.Label(line, textvariable=clip_status, justify="left", anchor="w", wraplength=px(420), bd=0)
+        def clips_row(parent, option, **place):
+            row, names, slot = row_tile(parent, option, **place)
+            inline_button(slot, ("Clip-Liste laden", "Load clip list"), refresh_clip_list).pack()
+            if place.get("result"):
+                register_row(option, row)
+                return row
+            status = tk.Label(names, textvariable=clip_status, justify="left", anchor="w", wraplength=px(420), bd=0,
+                              padx=0, pady=0)
             status.role = "muted"
-            status.pack(anchor="w", pady=row_gap)
-            if not result:
-                rows = tk.Frame(line, bd=0)
-                rows.pack(fill="x")
-                clip_parts["rows"] = rows
+
+            def show_status(*_):
+                if clip_status.get():
+                    status.pack(anchor="w", pady=(px(2), 0))
+                else:
+                    status.pack_forget()
+
+            watch(status, clip_status, show_status)
+            show_status()
+            rows = clip_parts["rows"] = FlowRow(row, bg=self.theme.control, gap=px(7))
+            rows.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(px(8), 0))
+            scope[-1].flows.append(rows)
+            register_row(option, row)
+            return row
+
+        # Builds (Fabi, 22.12.2026: "ein neuer Reiter für Build Einstellungen … einigen Erklärungen und vllt. auch ein
+        # Import direkt aus den Optionen"): the open build with the ways in and out, the import, what a guide is.
+        def build_title(build):
+            return " · ".join(filter(None, (build.get("name"), build_creator(build))))
+
+        def build_stamp():
+            build = guide.companion.current_build()
+            return (build["id"], build_title(build), build_entry_class(build)) if build else ()
+
+        open_build = {"stamp": build_stamp()}
+        pasted = {"text": tk.StringVar(dialog), "entry": None, "note": None, "busy": False}
+
+        def show_build():
+            if not (self.hud_tab_on("build") or guide.build_shows_its_tab):
+                change("tab:build", True)
+            dialog.withdraw()
+            self._open_hotkey_tab("build")
+            self.current.window.lift()
+
+        def chip(parent, value):
+            label = tk.Label(parent, textvariable=caption(value), compound="center", bd=0, padx=0, pady=0)
+            label.role = "chip"
+            scope[-1].refresh.append(lambda: label.winfo_exists() and paint_chip(label))
+            return label
+
+        def paint_chip(label):
+            colors = plan["palette"]
+            if colors is None:
+                return
+            font = (plan["family"], -fpx(12))
+            measure = tkfont.Font(root=label, font=font)
+            ground = label.master.cget("bg")
+            image = pill_image(label, measure.measure(label.cget("text")) + px(20), measure.metrics("linespace")
+                               + px(6), field_on(ground))
+            label.configure(image=image, bg=ground, fg=colors.muted, font=font)
+
+        def sync_build():
+            """The build opened, changed or closed in the HUD meanwhile (StandaloneOverlay.sync_state asks often)."""
+            stamp = build_stamp()
+            if stamp == open_build["stamp"]:
+                return
+            open_build["stamp"] = stamp
+            note = pasted["note"]
+            if note is not None and note[0] == "done" and self.build_id != note[3]:
+                say(None)
+            sync("build_open")
+            draw_tiles()
+
+        def class_picture(build, size, ground):
+            """The class of a build as a round picture on `ground`, or the sign of the builds."""
+            theme = self.theme._replace(control=ground)
+            return (build and build_class_disc(dialog, build_entry_class(build), size, theme)
+                    or disc_icon(dialog, size, glyph="build", color=mix_color(self.theme.text, ground, .3),
+                                 ground=self.theme.field_color))
+
+        dialog.sync_build = sync_build
+
+        def build_open_name():
+            build = guide.companion.current_build()
+            return build_title(build) if build else word(("Noch kein Build offen", "No build open yet"))
+
+        def build_open_row(parent, option, **place):
+            row, names, slot = row_tile(parent, option, **{**place, "note": build_open_name})
+            if place.get("result"):
+                hint = muted_label(names, build_open_name)
+                hint.pack(anchor="w", pady=(px(2), 0))
+                on_sync(option.id, lambda: retext(hint))
+            else:
+                names.winfo_children()[1].role = "strong"
+            picture = tk.Label(row, bd=0, padx=0, pady=0)
+            picture.role = "picture"
+            picture.grid(row=0, column=0, sticky="w")
+            names.grid(padx=(px(48 + 16), 0))
+            choose = lambda: open_reference("builds", subcategory="all")
+            ways = {}
+            for opened, actions in ((True, ((SHOW_BUILD, show_build), (("Wechseln", "Change"), choose),
+                                            (("Schließen", "Close"), self.close_build_guide))),
+                                    (False, ((("Build auswählen", "Choose build"), choose),))):
+                buttons = ways[opened] = tk.Frame(slot, bd=0)
+                for index, (value, command) in enumerate(actions):
+                    button = plan_button(buttons, "card" if index else "main", ground_now[-1], bold=not index,
+                                         padding=(px(14), px(5)), command=command, textvariable=caption(value))
+                    button.pack(side="left", padx=(px(7) if index else 0, 0))
+                    if command == self.close_build_guide:
+                        button.icon_name = "close"
+                        button.configure(compound="left")
+
+            def paint():
+                if plan["looks"] is None:
+                    return  # painted with the page
+                ground = plan["grounds"][row.ground]  # a new row still has Windows' own colour, a name without numbers
+                picture.photo = class_picture(guide.companion.current_build(), px(48), ground)
+                picture.configure(image=picture.photo, bg=ground)
+
+            def follow():
+                if not row.winfo_exists():
+                    return
+                paint()
+                opened = guide.companion.current_build() is not None
+                for key, buttons in ways.items():
+                    if key == opened:
+                        buttons.pack()
+                    else:
+                        buttons.pack_forget()
+
+            picture.paint = paint
+            on_sync(option.id, follow)
+            scope[-1].refresh.append(follow)  # another language
+            follow()
+            register_row(option, row)
+            return row
+
+        def say(kind, text=None, detail=None, build=None):
+            """The line under the import's field: "busy", "hint", "error" or "done"; None clears it."""
+            pasted["note"] = kind and (kind, text, detail, build)
+            sync("build_import")
+
+        def paste_build(_event=None):
+            """The field's text or, with an empty field, the copied one."""
+            if pasted["busy"]:
+                return "break"
+            value = pasted["text"].get().strip()
+            if value:
+                read_build("code", value)
+                return "break"
+            copied = self.copied_text(dialog)
+            value = self.copied_build(dialog) or (copied if PAGE_LINK.fullmatch(copied) else "")
+            if value:
+                if len(value) <= CLIPBOARD_SHOWN:
+                    pasted["text"].set(value)
+                read_build("code", value)
+                return "break"
+            # Any other copied text stays unseen: it may be private, and the options may be on a stream.
+            say("hint", ("Was du kopiert hast, ist kein Build-Link und kein Build-Code.",
+                         "What you copied is neither a build link nor a build code.") if copied else
+                import_problem("code", ""))
+            if (entry := pasted["entry"]) is not None and entry.winfo_viewable():
+                entry.focus_set()
+            return "break"
+
+        def paste_file():
+            if pasted["busy"]:
+                return
+            path = self.choose_build_file(dialog, word(BY_ID["build_import"].label))
+            if path and dialog.winfo_exists():
+                read_build("file", path)
+
+        def read_build(kind, value):
+            pasted["busy"] = True
+            say("busy", ("Build wird gelesen …", "Reading the build …"))
+            link_key = short_link_key(value) if kind == "code" else None
+            if self.unknown_guide(kind, value):
+                self.fetch_new_guides(lambda: finish_build(kind, value) if dialog.winfo_exists() else None)
+                return
+            if not link_key:
+                later(30, lambda: finish_build(kind, value))  # the line shows before a large file is read
+                return
+            # The website may take seconds: the HUD goes on meanwhile.
+            fetched = []
+            threading.Thread(target=lambda: fetched.append(fetch_short_link(link_key)), daemon=True,
+                             name="build-short-link").start()
+
+            def wait():
+                if fetched:
+                    finish_build(kind, value, fetched[0])
+                else:
+                    later(60, wait)
+
+            later(60, wait)
+
+        def finish_build(kind, value, page=None):
+            try:
+                key, error = self.take_build(kind, value, parent=dialog, page=page)
+            finally:
+                pasted["busy"] = False
+            if not dialog.winfo_exists():
+                return
+            if key is None:
+                say("error", import_problem(kind, value, error), str(error) if error else None)
+                return
+            if not self.select_build(key):
+                say("error", ("Der Build ist gespeichert, ließ sich aber nicht öffnen.",
+                              "The build is saved but could not be opened."))
+                return
+            change("tab:build", True)
+            pasted["text"].set("")
+            say("done", ("✓  Geöffnet, aber nicht jeder Build der Datei war lesbar",
+                         "✓  Opened, but not every build of the file could be read") if error else
+                ("✓  Eingefügt und geöffnet", "✓  Added and opened"), str(error) if error else None, key)
+
+        def import_reason():
+            """The reader's own message for the i; it is German, so English shows it only where it has a translation."""
+            detail = (pasted["note"] or (None, None, None))[2] or ""
+            said = ui_text(detail, "en")
+            return detail if not english() else said if said != detail else ""
+
+        def build_import_row(parent, option, **place):
+            row, names, slot = row_tile(parent, option, **{**place, "note": None})
+            line = tk.Frame(names, bd=0)
+            line.pack(fill="x", pady=(px(6), 0))
+            line.columnconfigure(0, weight=1)
+            entry = ttk.Entry(line, textvariable=pasted["text"], width=18)
+            entry.grid(row=0, column=0, sticky="ew")
+            scope[-1].entries.append((entry, ground_now[-1]))
+            if not place.get("result"):
+                pasted["entry"] = entry
+            prompt_on(entry, pasted["text"], ("Link oder Code", "Link or code"))
+
+            def edited(*_):
+                if pasted["note"] is not None and pasted["note"][0] in ("error", "hint") and pasted["text"].get():
+                    say(None)
+
+            watch(entry, pasted["text"], edited)
+            entry.bind("<Return>", paste_build)
+            slot.grid_forget()  # the buttons stand beside the field, on the whole width
+            row.unbind("<Configure>")
+            for index, (value, command) in enumerate(((("Importieren", "Import"), paste_build),
+                                                      (("Datei wählen …", "Choose file …"), paste_file)), 1):
+                inline_button(line, value, command).grid(row=0, column=index, padx=(px(7), 0))
+            said = tk.Frame(names, bd=0)
+            text = tk.StringVar(row)
+            message = tk.Label(said, textvariable=text, anchor="w", justify="left", bd=0, padx=0, pady=0)
+            message.role = "message"
+            message.pack(side="left")
+            reason = info_icon(said, import_reason)
+
+            def fit(_event=None):
+                room = names.winfo_width() - px(32)
+                if room > px(60):
+                    wrap_at(message, room)
+
+            def paint():
+                note, colors = pasted["note"], plan["palette"]
+                kind = note[0] if note else ""
+                if colors is not None:
+                    message.configure(bg=said.cget("bg"), font=(plan["family"], -fpx(13)),
+                                      fg={"error": DOUBLED_KEY, "done": colors.text}.get(kind, colors.muted))
+
+            def follow():
+                if not row.winfo_exists():
+                    return
+                note = pasted["note"]
+                if note is None:
+                    said.pack_forget()
+                    return
+                text.set(word(note[1]))
+                if import_reason():
+                    reason.pack(side="left", padx=(px(7), 0))
+                else:
+                    reason.pack_forget()
+                said.pack(anchor="w", pady=(px(6), 0))
+                paint()
+                paint_info(reason)
+                fit()
+
+            message.paint = paint
+            names.bind("<Configure>", fit, add="+")
+            on_sync(option.id, follow)
+            scope[-1].refresh.append(follow)
+            follow()
+            register_row(option, row)
+            return row
+
+        def build_help_row(parent, option, **place):
+            if place.get("result"):
+                row, _names, slot = row_tile(parent, option, **place)
+                inline_button(slot, ("Ansehen", "Open"), lambda: jump(option.id)).pack()
+                register_row(option, row)
+                return row
+            line = tk.Frame(parent, bd=0)
+            line.rowconfigure(0, weight=1)
+            for column, (icon_name, heading, text, more) in enumerate(BUILD_HELP):
+                tile = tk.Frame(line, bd=0, padx=px(20), pady=px(8))
+                tile.role, tile.ground = "row", ground_now[-1]
+                tile.columnconfigure(1, weight=1)
+                tile.rowconfigure(0, weight=1)
+                line.columnconfigure(column, weight=1, uniform="help")
+                sign = tk.Label(tile, bd=0, padx=0, pady=0)
+                sign.role, sign.icon_name = "helpicon", icon_name
+                sign.grid(row=0, column=0, padx=(0, px(16)))
+                words = tk.Frame(tile, bd=0)
+                words.grid(row=0, column=1, sticky="ew")
+                muted_label(words, heading, role="rowname", width=1).pack(fill="x")
+                muted_label(words, text, width=1).pack(fill="x", pady=(px(2), 0))
+                info_icon(tile, more).grid(row=0, column=2, padx=(px(10), 0))
+                tile.grid(row=0, column=column, sticky="nsew", padx=margins(column, len(BUILD_HELP), gap))
             register_row(option, line)
             return line
 
-        special_rows = {"status": status_row, "obs": obs_row, "screen": screen_row, "level": level_row,
-                        "panels": panels_row, "clips": clips_row}
+        row_kinds = {"switch": switch_row, "segments": segment_row, "choice": choice_row, "slider": slider_row,
+                     "key": key_row, "layout": layout_row, "button": button_row, "buttons": button_row,
+                     "goto": button_row, "price_view": price_view_row, "mode": mode_row,
+                     "status": status_row, "obs": obs_row, "screen": screen_row, "level": level_row,
+                     "clips": clips_row, "build_open": build_open_row, "build_import": build_import_row,
+                     "build_help": build_help_row}
 
-        # Group cards ------------------------------------------------------------------------------------------------
-        def card(parent, heading_value, tip=None, extra=None):
-            panel = tk.LabelFrame(parent, labelanchor="nw")
-            heading = tk.Frame(panel, bd=0)
-            name = tk.Label(heading, textvariable=caption(heading_value), anchor="w", justify="left", bd=0, padx=0)
-            name.role = "cardtitle"
-            name.pack(side="left")
-            # A long name wraps inside a narrow card (the search's two columns) instead of being cut off.
+        # The pages: rows that share the height of a panel ------------------------------------------------------------
+        def row_note(option):
+            """What stands under an option's name while its page has the room: what is special about it right now, else
+            the first sentence of its tip."""
+            if option.id in row_notes:
+                return row_notes[option.id]
+            if option.id in choice_hints:
+                return choice_hints[option.id]
+            tip = tip_of(option)
+            if tip is None or callable(tip):
+                return tip
+            if (choices := CHOICE_SENTENCES.get(option.id)) is not None:
+                return lambda: word(tuple(sentences(text)[choices.index(model[option.id].var.get())] for text in tip))
+            return tuple(sentences(text)[0] for text in tip)
 
-            def wrap_title(event):
-                if event.width > 1 and name.winfo_exists():  # a closing card may resize after its name is gone
-                    name.configure(wraplength=max(px(80), event.width - px(64)))
+        def key_note(action):
+            """What one of the two Runbook keys does as they are set, in one sentence."""
+            first = action == ITEM_CHECK_ACTION
+            if key_does_all():
+                return word(key_text(RUNBOOK_KEY_HELP if first else SECOND_KEY_HELP))
+            return word(key_text(ITEM_KEY_HELP if first else BOOK_KEY_HELP))
 
-            panel.bind("<Configure>", wrap_title)
-            if tip:
-                info_icon(heading, tip).pack(side="left", padx=(px(7), 0))
-            if extra is not None:
-                extra(heading)
-            panel.configure(labelwidget=heading)
-            panel.columnconfigure(0, weight=1)
-            panel.heading = heading
-            return panel
+        row_notes = {
+            **{f"key:{action}": lambda action=action: key_note(action) for action in RUNBOOK_KEY_ACTIONS},
+            "price_only": lambda: no_hud_note(),
+            "tab:build": lambda: word(("Gerade sichtbar, weil dein Build offen ist",
+                                       "Visible right now because your build is open")
+                                      if guide.build_shows_its_tab and not self.hud_tab_on("build") else
+                                      BY_ID["tab:build"].tip),
+        }
 
-        def group_card(parent, group):
-            names = G[group]
-            return card(parent, names[:2], names[2:4] if len(names) > 2 else None)
+        second_shown = {}  # page key: whether its row of the second Runbook key was laid out
 
-        def place_of(option):
-            """"Page › group" for the paths of the search and of "Alle Tasten"; a campaign page holds one group of its
-            own name and names it once ("Bosse", not "Bosse › Bosse")."""
-            return tuple(page if page == group else f"{page} › {group}"
-                         for page, group in zip(PAGES[option.page].name, G[option.group][:2]))
-
-        def runbook_key_card(parent, options=()):
-            """One key that knows what to do (draft): the book's key, with Item prüfen on it the Runbook key; under
-            them the group's other `options` (the book's names, Fabi 20.12.2026) as rows of their own."""
-            panel = group_card(parent, "runbook_key")
-            book = BY_ID[f"key:{RUNESHAPE_ACTION}"]
-            item = BY_ID[f"key:{ITEM_CHECK_ACTION}"]
-            top_row = tk.Frame(panel, bd=0)
-            top_row.grid(row=0, column=0, sticky="ew", pady=row_gap)
-            top_row.columnconfigure(1, weight=1)
-            big = tk.Frame(top_row, bd=0)
-            big.grid(row=0, column=0, sticky="nw", padx=(0, px(16)))
-            entry = key_field(big, RUNESHAPE_ACTION, big=True, home=True)
-            entry.grid(row=0, column=0, sticky="w")
-            warning = tk.Label(big, anchor="w", justify="left", bd=0, padx=0, wraplength=px(160))
-            warning.role = "warning"
-            warning.grid(row=1, column=0, sticky="w")
-            warning.grid_remove()
-            scope[-1].keys.append((entry, warning, RUNESHAPE_ACTION))
-            words = tk.Frame(top_row, bd=0)
-            words.grid(row=0, column=1, sticky="new")
-            head = tk.Frame(words, bd=0)
-            head.pack(anchor="w")
-            name = tk.Label(head, textvariable=caption(("Eine Taste, die weiß, was gerade zu tun ist",
-                                                        "One key that knows what to do right now")),
-                            anchor="w", bd=0, padx=0)
-            name.role = "strong"
-            name.pack(side="left")
-            change_dot(head, book.id)
-            muted_label(words, lambda: word(("Taste von „", "The key of “")) + word(book.label) + word(("“", "”")),
-                        wrap=px(430)).pack(anchor="w")
-            bullets = tk.Frame(words, bd=0)
-            bullets.pack(anchor="w", pady=(px(3), 0))
-            item_bullet = muted_label(bullets, ("•  Maus über einem Item: Preis-Check",
-                                                "•  Mouse over an item: price check"), wrap=px(430))
-            for value in (("•  Runenbuch offen: Preise neben jeder Belohnung",
-                           "•  Runeshape book open: prices beside every reward"),
-                          ("•  Am Brunnen der Seelen: liest die Angebote, Preise im Helfer",
-                           "•  At the Well of Souls: reads the offers, prices in the helper"),
-                          ("•  Lagertruhe mit Währung, Ritual oder Abgrund: Wert des Reiters",
-                           "•  Stash with Currency, Ritual or Abyss tab: what the tab is worth")):
-                muted_label(bullets, value, wrap=px(430)).pack(anchor="w")
-            notes = {RUNESHAPE_ACTION: muted_label(words, RUNBOOK_KEY_NOTE, role="note", wrap=px(430))}
-            share_hint = muted_label(words, ("Legst du „Item prüfen öffnen“ auf dieselbe Taste, prüft sie auch das "
-                                             "Item unter der Maus.", "Put “Item prüfen öffnen” on the same key and it "
-                                             "checks the item under the mouse as well."), role="note", wrap=px(430))
-            register_row(book, top_row)
-            item_row = tk.Frame(panel, bd=0)
-            item_row.grid(row=1, column=0, sticky="ew", pady=(px(8), row_gap))
-            item_row.columnconfigure(0, weight=1)
-            names = tk.Frame(item_row, bd=0)
-            names.grid(row=0, column=0, sticky="nw")
-            title_box(names, item).pack(anchor="w")
-            # The help from commit 9b1b1f5, word for word, under the field it explains.
-            help_text = muted_label(names, lambda: word(PRICE_KEY_HELP) + (
-                word(RUNBOOK_KEY_HELP) if self._runbook_key_possible() and shared_runbook_key(
-                    {action: key_vars[action].get() for action in RUNBOOK_KEY_ACTIONS}) else ""), wrap=px(400))
-            help_text.pack(anchor="w", pady=(px(1), 0))
-            notes[ITEM_CHECK_ACTION] = muted_label(names, RUNBOOK_KEY_NOTE, role="note", wrap=px(400))
-            field_box = tk.Frame(item_row, bd=0)
-            field_box.grid(row=0, column=1, sticky="ne", padx=(px(12), 0))
-            item_entry = key_field(field_box, ITEM_CHECK_ACTION, home=True)
-            item_entry.grid(row=0, column=0, sticky="e")
-            item_warning = tk.Label(field_box, anchor="e", justify="right", bd=0, padx=0, wraplength=px(220))
-            item_warning.role = "warning"
-            item_warning.grid(row=1, column=0, sticky="e")
-            item_warning.grid_remove()
-            scope[-1].keys.append((item_entry, item_warning, ITEM_CHECK_ACTION))
-            register_row(item, item_row)
-            for number, option in enumerate((option for option in options if option.id not in (book.id, item.id)),
-                                            start=2):
-                build_row(panel, option).grid(row=number, column=0, sticky="ew", pady=row_gap)
-            runbook_parts.update(item_bullet=item_bullet, notes=notes, share_hint=share_hint, help=help_text)
-            return panel
-
-        runbook_parts = {}
-
-        def sync_runbook_note(action=None):
-            """The Runbook key: the item line and the note under the field set last show while Item prüfen shares
-            the book's key (Fabi, 20.12.2026)."""
-            if action is not None:
-                runbook_note_at[0] = action
-            if not runbook_parts:
-                return
-            keys = {key: key_vars[key].get() for key in RUNBOOK_KEY_ACTIONS}
-            possible = self._runbook_key_possible()
-            shared = possible and shared_runbook_key(keys)
-            bullet = runbook_parts["item_bullet"]
-            if shared and not bullet.winfo_manager():
-                bullet.pack(anchor="w", before=bullet.master.winfo_children()[1])
-            elif not shared and bullet.winfo_manager():
-                bullet.pack_forget()
-            for key, note in runbook_parts["notes"].items():
-                if shared and key == runbook_note_at[0]:
-                    note.pack(anchor="w", pady=(px(4), 0))
-                else:
-                    note.pack_forget()
-            hint = runbook_parts["share_hint"]
-            if possible and not shared:
-                hint.pack(anchor="w", pady=(px(4), 0))
-            else:
-                hint.pack_forget()
-            retext(runbook_parts["help"])
+        def sync_runbook_note():
+            """The two Runbook keys: their names and notes follow the fields and the switch, and the second one stands
+            only where there is one."""
+            sync("runbook_note")
+            for key, shown in list(second_shown.items()):
+                if shown != second_key_there():
+                    lay_out(key)
 
         dialog.sync_runbook_note = sync_runbook_note
 
-        def keys_elsewhere_card(parent):
-            panel = group_card(parent, "elsewhere")
-            next_row = 0
-            for option in OPTIONS:
-                if not option.id.startswith("key:") or option.page == "tasten" or option.id not in available:
-                    continue
-                line = tk.Frame(panel, bd=0)
-                line.columnconfigure(0, weight=1)
-                names = tk.Frame(line, bd=0)
-                names.grid(row=0, column=0, sticky="w")
-                tk.Label(names, textvariable=caption(option.label), anchor="w", bd=0, padx=0).pack(anchor="w")
-                link(names, lambda option=option: word(place_of(option)),
-                     lambda option=option: jump(option.id), role="from").pack(anchor="w")
-                box = tk.Frame(line, bd=0)
-                box.grid(row=0, column=1, sticky="e")
-                entry = key_field(box, option.action)
-                entry.grid(row=0, column=0, sticky="e")
-                warning = tk.Label(box, anchor="e", justify="right", bd=0, padx=0, wraplength=px(260))
-                warning.role = "warning"
-                warning.grid(row=1, column=0, sticky="e")
-                warning.grid_remove()
-                scope[-1].keys.append((entry, warning, option.action))
-                line.grid(row=next_row, column=0, sticky="ew", pady=(px(2), px(2)))
-                next_row += 1
-            return panel
+        def no_hud_note():
+            """What hiding the HUD changes and how it comes back, with the key as the player set it."""
+            key = key_vars[1].get().strip()
+            back = (word(("Mit {} holst du es dazu und blendest es wieder aus.",
+                          "{} brings it in and hides it again.")).format(key) if key else
+                    word(("Lege unten eine Taste fest, um es dazuzuholen.", "Set a key below to bring it in.")))
+            return word(("Das HUD bleibt auch nach dem Start versteckt. Preis-Check und Tasten gehen weiter.",
+                         "The HUD stays hidden after the start too. Price check and keys keep working.")
+                        ) + "\n" + back + " " + word(("Ohne Taste geht es über das Runbook-Symbol neben der Uhr.",
+                                                      "Without a key, use the Runbook icon beside the clock."))
 
         def hotkey_help():
-            example = word(("Feld anklicken und Taste oder Kombination drücken  |  Rücktaste = aus",
-                            "Click a field and press the key or combination  |  Backspace = off"))
+            example = word(("Feld anklicken und Taste oder Kombination drücken. Rücktaste = aus.",
+                            "Click a field and press the key or combination. Backspace = off."))
             if getattr(self.native, "controller_hotkeys", False):
-                example += word(("\nController: Knöpfe gemeinsam im Feld drücken, z. B. LB+A. Das Spiel sieht sie "
-                                 "trotzdem.", "\nController: press buttons together in the field, e.g. LB+A. The "
-                                 "game still sees them."))
-            if self._allows_hotkey(HIDEOUT_ACTION):
-                advice = word(("/hideout bei geschlossenem Spielchat verwenden. Eingabe öffnet den Chat.",
-                               "Use /hideout with the chat closed and Enter assigned to open it."))
-                if self._allows_hotkey(ITEM_CHECK_ACTION):
-                    advice += word(("\nIm Spiel übernimmt „Item prüfen öffnen“ das Item unter der Maus.",
-                                    "\nIn game, the item check takes the item under the mouse along."))
-            elif IS_LINUX:
-                advice = word(("Das Kürzel für /hideout benötigt die X11-Erweiterung XTEST.",
-                               "The /hideout shortcut requires XTEST."))
-            else:
-                return example
-            return f"{example}\n{advice}"
-
-        # The pages --------------------------------------------------------------------------------------------------
-        search_layout = tk.StringVar(dialog)
-
-        def search_layout_text():
-            search_layout.set(word(("Vertikales HUD", "Vertical HUD")) if self.vertical_hud_active else
-                              word(("Klassisches HUD und Zweitmonitor", "Classic HUD and second monitor")))
+                example += "\n" + word(("Controller: Knöpfe gemeinsam im Feld drücken, z. B. LB+A (PlayStation: "
+                                        "L1+Kreuz). Das Spiel sieht sie trotzdem.",
+                                        "Controller: press buttons together in the field, e.g. LB+A (PlayStation: "
+                                        "L1+Cross). The game still sees them."))
+            if IS_LINUX and not self._allows_hotkey(HIDEOUT_ACTION):
+                example += "\n" + word(("Das Kürzel für /hideout benötigt die X11-Erweiterung XTEST.",
+                                        "The /hideout shortcut requires XTEST."))
+            return example
 
         built_pages = set()
+        page_rows_of = {}  # page key: [(option, tile)] in their order
+
+        def lay_out(key):
+            """Places a page's rows, in one column or two, so that they fill the panel. Each keeps its place, also
+            while another option takes its effect."""
+            visible, panel = page_rows_of[key], settings_pages[key]
+            second = next((tile for option, tile in visible if option.id == f"key:{RUNESHAPE_ACTION}"), None)
+            if second is not None:
+                second_shown[key] = second_key_there()
+                if not second_shown[key]:
+                    second.grid_remove()
+                    visible = [each for each in visible if each[1] is not second]
+                for at in range(panel.grid_size()[1]):
+                    panel.rowconfigure(at, weight=0)
+            double = panel.plain or len(visible) > SINGLE_COLUMN
+            place, row, column = {}, 0, 0
+            for index, (option, tile) in enumerate(visible):
+                wide = not double or option.id in WIDE_ROWS or (column == 0 and index == len(visible) - 1)
+                if wide and column:
+                    # The neighbour to the left takes the whole line.
+                    before = visible[index - 1][1]
+                    place[before] = (row, 0, 2)
+                    row, column = row + 1, 0
+                place[tile] = (row, column, 2 if wide or not double else 1)
+                if wide or column:
+                    row, column = row + 1, 0
+                else:
+                    column = 1
+            for option, tile in visible:
+                at, col, span = place[tile]
+                tile.grid(row=at, column=col, columnspan=span, sticky="nsew", pady=(gap if at else 0, 0),
+                          padx=margins(col, 2, gap) if double and span == 1 else 0)
+            weights = {}
+            for option, tile in visible:
+                at = place[tile][0]
+                weights[at] = max(weights.get(at, 0), ROW_WEIGHTS.get(option.id, 1))
+            for at, weight in weights.items():
+                panel.rowconfigure(at, weight=weight)
+            for col in (0, 1):
+                panel.columnconfigure(col, weight=int(col == 0 or double), uniform="rows" if double else "")
 
         def build_page(key):
-            """A page's cards, built when it first shows or one of its rows is asked for: the options open with one
+            """A page's rows, built when it first shows or one of them is asked for: the options open with the start
             page instead of all of them (2.2; opening built eleven pages, some 1,100 widgets)."""
             if key in built_pages or key not in settings_pages:
                 return
@@ -2318,45 +2832,48 @@ class SettingsDialogMixin:
             frame = settings_pages[key]
             start = {part: len(getattr(pages_scope, part)) for part in SCOPE_LISTS}
             clips = clip_parts["rows"]
+            options = [(option, None) for option in page_options[key]]
+            if key == "ohne_hud":
+                options += [(BY_ID[f"key:{action}"], key_text(text)) for action, text in NO_HUD_KEYS.items()]
+            elif key == "tasten":
+                # The Runbook key and the reading key say what they do: a short name cannot name it all.
+                options += [(BY_ID[f"key:{action}"], None if action in (ITEM_CHECK_ACTION, RUNESHAPE_ACTION) else ())
+                            for action in FEATURE_KEYS]
+            elif key == "reiter":
+                options.insert(1, (BY_ID["tab:build"], ()))
+            # The second Runbook key and its switch stand in the card of the first (runbook_key_card).
+            options = [(option, note) for option, note in options if option.id in available
+                       and not (option.page == key and option.id in CARD_ROWS)]
+            talks = frame.plain or len(options) <= TALKING_ROWS
             scope.append(pages_scope)
+            ground_now.append("card" if frame.plain else "row")
             try:
-                if key == "tasten":
-                    keys_elsewhere_card(frame).pack(fill="x", pady=(0, gap))
-                for group in PAGE_GROUPS[key]:
-                    options = [option for option in page_options[key] if option.group == group]
-                    if group == "runbook_key":
-                        if options:
-                            runbook_key_card(frame, options).pack(fill="x", pady=(0, gap))
-                        continue
-                    if group == "elsewhere" or not options:
-                        continue
-                    panel = group_card(frame, group)
-                    next_row = 0
-                    if group == "search_bars":
-                        note = tk.Label(panel, textvariable=search_layout, anchor="w", justify="left", bd=0, padx=0)
-                        note.role = "muted"
-                        note.grid(row=0, column=0, sticky="w", pady=row_gap)
-                        next_row = 1
-                    for option in options:
-                        widget = build_row(panel, option)
-                        pady = ((px(7), row_gap) if option.kind in ("layout", "buttons", "panels") and next_row
-                                else row_gap)
-                        widget.grid(row=next_row, column=0, sticky="ew", pady=pady)
-                        next_row += 1
-                    if group == "keys":
-                        muted_label(panel, hotkey_help, wrap=px(560)).grid(row=next_row, column=0, sticky="w",
-                                                                           pady=(px(8), row_gap))
-                    panel.pack(fill="x", pady=(0, gap))
+                rows = page_rows_of[key] = []
+                for option, note in options:
+                    second = option.page != key  # a second field or switch of an option that lives on another page
+                    if note is None or note and option.action in RUNBOOK_KEY_ACTIONS:
+                        note = row_note(option) if talks or option.id in row_notes else None
+                    rows.append((option, build_row(frame, option, note=note or None, second=second)))
+                if key == "groesse":
+                    scene = SizeScene(frame, hud_place, lambda: word(("So sitzt es im Spiel",
+                                                                      "This is how it sits in game")))
+                    pages_scope.scenes.append(scene)
+                    rows.append((SCENE, scene))
+                if key in ("tasten", "hud_tasten"):
+                    rows.append((KEY_HELP, muted_label(frame, hotkey_help)))
+                elif key == "suchleisten":
+                    counts_for = muted_label(frame, search_layout_text)
+                    on_sync("search_layout", lambda: retext(counts_for))
+                    rows.append((KEY_HELP, counts_for))
             finally:
+                ground_now.pop()
                 scope.pop()
             part = SimpleNamespace(**{name: getattr(pages_scope, name)[start[name]:] for name in SCOPE_LISTS})
-            for option, widget, set_state in part.rows:
-                if option.id == "search_bar:lookup" and set_state is not None:
-                    set_state(("disabled",))
+            lay_out(key)
             if plan["looks"] is None:
                 return  # built for the opening, which dresses and syncs all at once
             # A page built later gets what the opening gives the first one: the theme, then the states of its rows.
-            frame.configure(bg=plan["palette"].shell)
+            paint_panel(frame)
             paint_scope(part, frame)
             paint_extras(frame)
             for flow in part.flows:
@@ -2365,11 +2882,162 @@ class SettingsDialogMixin:
             if clip_parts["rows"] is not clips:
                 update_clip_rows()
             refresh_manual_level()
-            refresh_panel_status()
             sync_hud_layout()
             sync_runbook_note()
             show_key_state()
             refresh_states()
+
+        def search_layout_text():
+            """Each layout keeps its own search bars."""
+            return word(("Gilt für das vertikale HUD.", "Counts for the vertical HUD.") if self.vertical_hud_active else
+                        ("Gilt für das klassische HUD und den Zweitmonitor.",
+                         "Counts for the classic HUD and the second monitor."))
+
+        def hud_place():
+            """Where the HUD stands on its screen, for the picture under the sliders."""
+            rect = self.native.display_bounds(guide.window) if self.native else layout._screen()
+            ranges = dimension_ranges()
+            return (rect[2] - rect[0], layout.x - rect[0], layout.y - rect[1], in_hand.get("width", ranges["width"][2]),
+                    min(in_hand.get("height", ranges["height"][2]), rect[3] - rect[1]), in_hand.get("zoom", layout.scale),
+                    0 if blocked("transparency", self) else
+                    in_hand.get("transparency", self.prefs.get("transparency", 0)))
+
+        # The start page ----------------------------------------------------------------------------------------------
+        def chosen(ident):
+            return value_text(ident, model[ident].get())
+
+        def tile_value(tile):
+            """What is set there now, in a few words under the tile's name."""
+            if tile == "price":
+                view = word(("SSF-Modus", "SSF mode")) if poe2_ssf.ssf_mode(self.prefs) else chosen("price_view")
+                return " · ".join(filter(None, (view, key_vars[ITEM_CHECK_ACTION].get()
+                                                or key_vars[RUNESHAPE_ACTION].get())))
+            if tile == "campaign":
+                return chosen("mode")
+            if tile == "endgame":
+                return word(("Startseite: ", "Start page: ")) + chosen("hideout_start")
+            if tile == "build":
+                build = guide.companion.current_build()
+                return build_title(build) if build else word(("Noch kein Build offen", "No build open yet"))
+            if tile == "look":
+                return f"{chosen('layout')} · {layout.scale} %"
+            if tile == "no_hud":
+                return word(("HUD ist versteckt", "HUD is hidden") if self.price_check_only else
+                            ("HUD ist sichtbar", "HUD is visible"))
+            if tile == "keys":
+                count = sum(bool(variable.get().strip()) for variable in key_vars.values())
+                return word((f"{count} belegt", f"{count} set"))
+            return word(("OBS, Website, Tutorial", "OBS, website, tutorial"))
+
+        home = tk.Frame(sheet, bd=0)
+        home.columnconfigure(0, weight=1)
+        home.rowconfigure(0, weight=1)
+        tile_grid = tk.Frame(home, bd=0)
+        tile_grid.grid(row=0, column=0, sticky="nsew")
+        tiles = {}
+        for tile_key, (tile_name, tile_icon) in TILES.items():
+            first = next((key for key in shown_pages if PAGES[key].tile == tile_key), None)
+            if first is not None:
+                tiles[tile_key] = Tile(tile_grid, tile_icon, lambda tile_name=tile_name: word(tile_name),
+                                       lambda tile_key=tile_key: tile_value(tile_key),
+                                       lambda first=first: show_page(first), tile_key)
+        tile_columns = {"count": None}
+
+        def tile_least():
+            return max(px(78), fpx(84))
+
+        def place_tiles():
+            # Beside its picture a tile needs room for its longest word, with large writing more of it. By the window's
+            # width: the grid's own is still a page's on the way back, and the picture above would jump.
+            room = window_size()[0] - 2 * px(20)
+            columns = 4 if room >= max(px(860), fpx(800)) else 2
+            if columns == tile_columns["count"]:
+                return
+            tile_columns["count"] = columns
+            for index in range(8):
+                used = index < columns
+                tile_grid.columnconfigure(index, weight=int(used), uniform="tiles" if used else "")
+                tile_grid.rowconfigure(index, weight=0, minsize=0, uniform="")
+            for index, tile in enumerate(tiles.values()):
+                row, column = divmod(index, columns)
+                tile_grid.rowconfigure(row, weight=1, minsize=tile_least(), uniform="tiles")
+                tile.grid(row=row, column=column, sticky="nsew", padx=margins(column, columns, px(14)),
+                          pady=margins(row, -(-len(tiles) // columns), px(14)))
+
+
+        place_tiles()
+
+        def draw_tiles():
+            for tile in tiles.values():
+                tile.draw()
+
+        # Language and how much the Runbook shows, changed most often of all, right on the start page.
+        first_line = tk.Frame(home, bd=0, padx=px(20), pady=px(10))
+        first_line.role = "panel"
+        first_line.grid(row=1, column=0, sticky="ew", pady=(px(14), 0))
+        first_line.columnconfigure(2, weight=1)
+        names_there = {}
+        for column, ident in ((0, "language"), (3, "experience")):
+            name = names_there[ident] = tk.Label(first_line, textvariable=caption(BY_ID[ident].label), anchor="w", bd=0, padx=0)
+            name.role = "rowname"
+            name.grid(row=0, column=column, sticky="w", padx=(0, px(14)))
+        ground_now.append("card")
+        segments(first_line, "language").grid(row=0, column=1, sticky="w")
+        level_box = dropdown(first_line, "experience", 34)
+        level_box.grid(row=0, column=4, sticky="e")
+        ground_now.pop()
+
+        def fit_first_line():
+            """Side by side where there is room, else (a small window, large writing) the second one below, its box no
+            wider than the window."""
+            room = first_line.winfo_width() - 2 * px(20)
+            if room <= 1:
+                return
+            name, gap = names_there["experience"], px(14)
+            # Wide enough for its longest answer: at large writing the last letter was cut (26.12.2026).
+            measure = tkfont.Font(root=level_box, font=level_box.cget("font")).measure
+            most = max(34, 1 - -max(map(measure, level_box["values"])) // measure("0"))
+
+            def fits(chars, *beside):
+                """Whether the box stands beside these with at least `chars`, made as narrow as that takes."""
+                left = room - sum(child.winfo_reqwidth() + gap for child in beside)
+                for width_ in range(most, chars - 1, -1):
+                    level_box.configure(width=width_)
+                    if level_box.winfo_reqwidth() <= left:
+                        return True
+                return False
+
+            others = [child for child in first_line.grid_slaves() if child is not level_box]
+            one = fits(most, *others)
+            two = one or fits(24, name)
+            if not two:
+                fits(12)
+            name.grid(row=0 if one else 1, column=3 if one else 0, columnspan=1, pady=0 if one else (px(8), 0))
+            level_box.grid(row=0 if one else 1 if two else 2, column=4 if one else 1 if two else 0,
+                           columnspan=1 if one else 4, sticky="e" if one else "w", pady=0 if one else (px(8), 0))
+
+        bind_own(first_line, "<Configure>", lambda: later(0, fit_first_line))
+
+        # What one asks for at the left, the way out alone at the right end (Fabi, 26.12.2026: "eine kleine Lücke").
+        footer = tk.Frame(home, bd=0)
+        footer.grid(row=2, column=0, sticky="ew", pady=(px(14), 0))
+        # Blue though nothing is chosen: Fabi's wish (18.12.2026). "Problem melden" sends a description and cleaned
+        # logs to his inbox (20.12.2026), in the soft red of "Runbook beenden".
+        footer_buttons = [
+            (("Feedback geben ↗", "Send feedback ↗"), self.open_feedback, "selected"),
+            (("Problem melden", "Report a problem"), lambda: open_problem_report(self, dialog), "quit"),
+            (("Einstellungen zurücksetzen", "Reset settings"), self.reset_options, "plain"),
+            (("Runbook beenden", "Quit Runbook"), self.close, "quit")]
+        footer_flow = FlowRow(footer, bg=self.theme.panel, gap=px(8))
+        for value, command, tone in footer_buttons:
+            last = command == self.close
+            button = plan_button(footer if last else footer_flow, tone, "shell", bold=tone == "selected",
+                                 command=command, padding=(px(14), px(5)), textvariable=caption(value))
+            if last:
+                button.pack(side="right", anchor="ne", padx=(px(24), 0))
+                beside_scroll.append(button)
+        footer_flow.pack(side="left", fill="x", expand=True, anchor="n")
+        pages_scope.flows.append(footer_flow)
 
         def build_all_pages():
             for key in shown_pages:
@@ -2391,56 +3059,68 @@ class SettingsDialogMixin:
                 if action not in canonical:
                     hidden_key_field(action)
 
-        # The field at each key's own place counts; the overview on "Alle Tasten" and search cards mirror it.
+        # The field at each key's own place counts; the overview under "Tasten" and the search mirror it.
         dialog.hotkey_fields = PagedRows(canonical, key_page, build_page, build_all_key_fields, hidden_key_field)
         # The rows by option id and the search field: tests and the HUD reach a single option through them.
         dialog.option_rows = PagedRows(page_rows, lambda ident: BY_ID[ident].page if ident in available else None,
                                        build_page, build_all_pages)
         dialog.search_field = search_field
 
-        # States, marks and what follows a change -------------------------------------------------------------------
-        def shown(option):
-            when = option.when
-            if when == "vertical":
-                return self.hud_layout == "top_bar" and not self.second_monitor_mode
-            if when == "overlay":
-                return not self.second_monitor_mode
-            if when == "second_monitor":
-                return self.second_monitor_mode
-            if when == "quick":
-                return bool(model["quick"].var.get())
-            return True
-
-        def usable(option):
-            active = option.active
-            if active == "checklist":
-                return bool(model["checklist"].var.get())
-            if active == "collapse_hubs":
-                return bool(model["collapse_hubs"].var.get())
-            if active == "native":
-                return bool(self.native)
-            if active == "boss_supported":
-                return bool(self.game_panels.boss_supported)
-            if active == "panels":
-                return bool(model["panels"].var.get()) and self.game_panels.supported
-            return True
-
+        # States, marks and what follows a change ---------------------------------------------------------------------
         def refresh_states():
+            """Greys out what another option takes the effect of and says why (poe2_settings_rules). The values stay."""
             for each in scopes():
                 for option, widget, set_state in each.rows:
-                    if not widget.winfo_exists():
+                    if set_state is None or not widget.winfo_exists():
                         continue
-                    if option.when and each is pages_scope:
-                        if shown(option):
-                            widget.grid()
-                        else:
-                            widget.grid_remove()
-                    if set_state is not None and option.active:
-                        set_state(["!disabled"] if usable(option) else ["disabled"])
+                    locked = blocked(option.id, self) is not None
+                    if locked != getattr(widget, "locked", False):
+                        widget.locked = locked
+                        set_state(["disabled"] if locked else ["!disabled"])
+                for chip in each.reasons:
+                    if not chip.winfo_exists():
+                        continue
+                    rule, title = reason(chip.ident, self), chip.master
+                    if rule is None and chip.rule is None:
+                        continue
+                    chip.rule, chip.leads = rule, rule is not None and rule.cause in available
+                    chip.configure(takefocus=rule is not None)
+                    if rule is None and (chip.hover or chip.focused):
+                        nav_hint.place_forget()
+                    for label in filter(None, (title.name_label, title.hint)):
+                        lock_label(label, rule is not None and rule.locks)
+                    paint_reason(chip)
+                    if title.master.winfo_width() > 1:
+                        place_reason(title, title.master.winfo_width())
+            draw_scenes()
+
+        rules_job = {"waits": False}
+
+        def refresh_rules():
+            """An option changed elsewhere, in the HUD or by its key: once Tk is idle, however many were saved."""
+            def run():
+                rules_job["waits"] = False
+                for ident, binding in model.items():
+                    # A key's field may hold what is still being typed.
+                    if not ident.startswith("key:") and binding.var.get() != (value := binding.get()):
+                        binding.var.set(value)
+                        sync(ident)
+                if len(scope) > 1:
+                    return  # amid the rows of a search, not painted yet: it does both itself at its end
+                refresh_states()
+                refresh_marks()
+
+            try:
+                if not rules_job["waits"] and dialog.winfo_exists():
+                    rules_job["waits"] = True
+                    later(0, run)
+            except tk.TclError:
+                pass  # the Runbook is closing
+
+        dialog.refresh_rules = refresh_rules
 
         def refresh_marks():
-            colors = plan["palette"]
-            if colors is None:
+            if plan["palette"] is None:
                 return
             light = signal_light()
             changes = {ident: changed(ident) for ident in model}
@@ -2450,16 +3130,11 @@ class SettingsDialogMixin:
                         if not dot.winfo_exists():
                             continue
                         if changes.get(ident):
-                            dot.configure(image=disc(dialog, px(8), light, light), bg=colors.card)
+                            dot.configure(image=disc(dialog, px(8), light, light), bg=dot.master.cget("bg"))
                             if not dot.winfo_manager():
                                 dot.pack(side="left", padx=(px(7), 0))
                         elif dot.winfo_manager():
                             dot.pack_forget()
-            for key, dot in page_dots.items():
-                if any(changes.get(option.id) for option in page_options[key]):
-                    dot.place(relx=1, x=-px(12), rely=.5, anchor="e")
-                else:
-                    dot.place_forget()
 
         def sync_checklist():
             model["checklist"].var.set(self.checklist_enabled)
@@ -2471,6 +3146,7 @@ class SettingsDialogMixin:
         def sync_campaign_view():
             model["mode"].var.set(self.mode)
             sync("mode")
+            refresh_states()
             refresh_marks()
 
         dialog.sync_campaign_view = sync_campaign_view
@@ -2515,53 +3191,49 @@ class SettingsDialogMixin:
                 sync(ident)
             for key, variable in dialog.search_bar_visibility.items():
                 variable.set(self.search_bar_visible(key))
-            search_layout_text()
+            sync("search_layout")
             sync_hud_dimensions()
             refresh_marks()
 
         dialog.sync_hud_layout = sync_hud_layout
 
+        @in_one_step
         def set_language(language):
             self.set_language(language)
             update_labels()
             if searching["on"]:
                 build_results(rebuild=True)
-            later(0, lambda: arrange_actions(footer.winfo_width()))
 
-        # Search results --------------------------------------------------------------------------------------------
-        result_cards = []
-
+        # Search results ----------------------------------------------------------------------------------------------
         def clear_results():
             for child in search_view.winfo_children():
                 child.destroy()
-            result_cards.clear()
             results["scope"] = new_scope()
             results["answer"] = None
 
-        def jump(ident):
-            """To the option's place on its page, which lights up for a moment."""
+        def jump(ident, *, by_key=False):
+            """To the option's place on its page, which lights up for a moment. `by_key`: the keyboard goes on there."""
             option = BY_ID[ident]
             dialog.focus_set()
-            end_search()
-            select_page(option.page)
+            show_page(option.page)
             target = page_rows.get(ident)
+            if ident == f"key:{RUNESHAPE_ACTION}" and key_does_all():
+                target = page_rows.get(f"key:{ITEM_CHECK_ACTION}" if second_key_there() else OWN_BOOK_KEY)
             if target is not None:
-                highlight["job"] = later(0, lambda: reveal(target))
+                highlight["job"] = later(0, lambda: reveal(target, by_key))
 
         highlight = {"job": None, "lines": []}
 
-        def reveal(target):
+        def reveal(target, by_key=False):
             highlight["job"] = None
             dialog.update_idletasks()
             if not target.winfo_exists() or not target.winfo_viewable():
                 return
-            # place() counts from inside the sheet's border and padding.
-            inner = int(sheet.cget("bd")) + int(sheet.cget("highlightthickness"))
-            sheet_x = sheet.winfo_rootx() + inner + sheet.winfo_pixels(sheet.cget("padx"))
-            sheet_y = sheet.winfo_rooty() + inner + sheet.winfo_pixels(sheet.cget("pady"))
+            if by_key and (control := target.tk_focusNext()) and str(control).startswith(f"{target}."):
+                control.focus_set()
             pad = px(3)
-            left_edge = target.winfo_rootx() - sheet_x - pad
-            top_edge = target.winfo_rooty() - sheet_y - pad
+            left_edge = target.winfo_rootx() - sheet.winfo_rootx() - pad
+            top_edge = target.winfo_rooty() - sheet.winfo_rooty() - pad
             width_ = target.winfo_width() + 2 * pad
             height_ = target.winfo_height() + 2 * pad
             region = viewport.bbox("all")
@@ -2586,247 +3258,137 @@ class SettingsDialogMixin:
                 if line.winfo_exists():
                     line.place_forget()
 
-        def result_card(parent, option):
-            def heading_extra(heading):
-                if tip := tip_of(option):
-                    info_icon(heading, tip).pack(side="left", padx=(px(7), 0))
-                change_dot(heading, option.id)
-
-            panel = card(parent, option.label, extra=heading_extra)
-            if option.kind == "runbook_key":
-                box = tk.Frame(panel, bd=0)
-                box.grid(row=0, column=0, sticky="w")
-                entry = key_field(box, RUNESHAPE_ACTION, big=True)
-                entry.pack(side="left")
-                scope[-1].keys.append((entry, None, RUNESHAPE_ACTION))
-                muted_label(box, ("Preis-Check über Items, sonst Runenbuch, Brunnen oder Truhe lesen",
-                                  "Price check over items, else read the book, the Well or the stash")
-                            if self._runbook_key_possible() and shared_runbook_key(
-                                {key: key_vars[key].get() for key in RUNBOOK_KEY_ACTIONS}) else
-                            ("Liest Runenbuch, Brunnen oder Truhe", "Reads the book, the Well or the stash"),
-                            wrap=px(220)).pack(side="left", padx=(px(10), 0))
-            else:
-                build_row(panel, option, result=True).grid(row=0, column=0, sticky="ew")
-            source = link(panel, tuple(f"{place} ›" for place in place_of(option)), lambda: jump(option.id),
-                          role="from")
-            source.grid(row=1, column=0, sticky="w", pady=(px(6), 0))
-            return panel
-
-        def place_result_cards():
-            columns = result_columns["count"] or 2
-            for index, panel in enumerate(result_cards):
-                if not panel.winfo_exists():
-                    continue
-                grid_row, column = divmod(index, columns)
-                panel.grid(row=grid_row, column=column, sticky="nsew", padx=(0, gap if column < columns - 1 else 0),
-                           pady=(0, gap))
-            grid = result_cards[0].master if result_cards else None
-            if grid is not None:
-                for column in range(2):
-                    grid.columnconfigure(column, weight=int(column < columns), uniform="results" if column < columns
-                                         else "")
-
-        def history_card(parent):
-            panel = card(parent, ("Zuletzt geändert", "Recently changed"))
-            body = tk.Frame(panel, bd=0)
-            body.grid(row=0, column=0, sticky="ew")
-            body.columnconfigure(0, weight=1)
-            results["history"] = body
-            fill_history(body)
-            return panel
-
-        def fill_history(body):
-            for child in body.winfo_children():
-                child.destroy()
-            scope.append(results["scope"])
-            try:
-                if not history:
-                    muted_label(body, ("Noch nichts geändert. Was du hier umstellst, lässt sich mit einem Klick "
-                                       "zurücknehmen.", "Nothing changed yet. Whatever you change here can be undone "
-                                       "with one click.")).grid(row=0, column=0, sticky="ew")
-                for index, (ident, _old, new) in enumerate(history[:4]):
-                    text = f"{word(BY_ID[ident].label)}: {value_text(ident, new)}"
-                    entry_label = tk.Label(body, text=text, anchor="w", justify="left", bd=0, padx=0)
-                    entry_label.bind("<Configure>", lambda event: event.widget.configure(
-                        wraplength=event.width) if event.width > 1 else None)
-                    entry_label.grid(row=index, column=0, sticky="ew", pady=row_gap)
-                    link(body, ("rückgängig", "undo"), lambda index=index: undo(index)).grid(
-                        row=index, column=1, sticky="e", padx=(gap, 0))
-            finally:
-                scope.pop()
-            if plan["looks"] is not None:
-                paint_tree(body, plan["palette"].card)
-
-        def refresh_history():
-            body = results.get("history")
-            if body is not None and body.winfo_exists():
-                fill_history(body)
-
-        def gear_card(parent):
-            panel = card(parent, ("Auch am Fenster selbst", "On the window itself, too"))
-            bar_row = tk.Frame(panel, bd=0, highlightthickness=1, padx=px(9), pady=px(5))
-            bar_row.role = "gearbar"
-            bar_row.grid(row=0, column=0, sticky="ew")
-            bar_row.columnconfigure(0, weight=1)
-            tk.Label(bar_row, textvariable=caption(("Spielansicht · Schnelleinstellungen", "In-game view · quick bar")),
-                     anchor="w", bd=0, padx=0).grid(row=0, column=0, sticky="w")
-            gear = tk.Label(bar_row, bd=0)
-            gear.role = "gear"
-            gear.grid(row=0, column=1, sticky="e")
-            muted_label(panel, ("Das Zahnrad der Spielansicht öffnet die Optionen gleich an der passenden Stelle: "
-                                "während der Kampagne bei „Kampagne“, im Endgame bei „Endgame“.", "The gear of the "
-                                "in-game view opens the options right where they fit: “Campaign” during the campaign, "
-                                "“Endgame” in the endgame.")).grid(row=1, column=0, sticky="ew", pady=(px(6), 0))
-            return panel
-
         def build_results(rebuild=False):
+            """The options that help, each a row with its working control. Without a hit the questions other players
+            ask stand there to pick from."""
             search_job["id"] = None
             if not searching["on"] or not dialog.winfo_exists():
                 return
-            shown_ids = {option.id for option in OPTIONS if option.id in available and shown(option)}
+            # What is greyed out too: its row says why. A second Runbook key only where there is one.
+            shown_ids = available if second_key_there() else available - {f"key:{RUNESHAPE_ACTION}"}
             values = {f"key:{action}": variable.get() for action, variable in key_vars.items()}
             question, ids = search(search_field.query.get(), shown_ids, values)
             searching["question"] = question
-            questions = tuple(item for item in QUESTIONS if any(ident in shown_ids for ident in item[1]))
-            query_text = search_field.query.get().strip()
-            if len(query_text) < 2:
-                head = (("Tippe, was du ändern willst, oder nimm eine der Fragen.",
-                         "Type what you want to change or pick one of the questions.") if not query_text else
-                        ("Tippe weiter oder nimm eine der Fragen oben.",
-                         "Keep typing or pick one of the questions above."))
-            elif not ids:
-                head = ("Dazu habe ich nichts gefunden. Versuch es mit anderen Worten oder mit einer der Fragen "
-                        "oben.", "Nothing found for that. Try other words or one of the questions above.")
-            else:
-                count = len(ids)
-                head = ((f"{count} Einstellung hilft dabei, direkt hier änderbar" if count == 1 else
-                         f"{count} Einstellungen helfen dabei, direkt hier änderbar"),
-                        (f"{count} setting helps, change it right here" if count == 1 else
-                         f"{count} settings help, change them right here"))
-            # A letter more that finds the same cards keeps them: typing builds only when the answer changes.
-            answer = (question, tuple(ids), head, questions, tuple(values.items()))
+            # A letter more that finds the same rows keeps them: typing builds only when the answer changes.
+            answer = (question, tuple(ids), tuple(values.items()))
             if not rebuild and answer == results.get("answer") and search_view.winfo_children():
                 viewport.yview_moveto(0)
                 return
+            lay_results(answer, ids, shown_ids)
+
+        @in_one_step
+        def lay_results(answer, ids, shown_ids):
             clear_results()
             results["answer"] = answer
             nav_hint.place_forget()
             target = results["scope"]
             scope.append(target)
+            ground_now.append("card")
             try:
-                chips = FlowRow(search_view, bg=self.theme.panel, gap=px(6))
-                chips.pack(fill="x", pady=(0, px(8)))
-                for item in questions:
-                    plan_button(chips, "selected" if item is question else "plain", "shell", padding=(px(11), px(3)),
-                                textvariable=caption(item[0]),
-                                command=lambda item=item: search_field.query.set(word(item[0])))
-                target.flows.append(chips)
-                head_label = muted_label(search_view, head, wrap=px(600))
-                head_label.pack(fill="x", pady=(0, px(8)))
-                grid = tk.Frame(search_view, bd=0)
-                grid.pack(fill="x")
                 for ident in ids:
-                    result_cards.append(result_card(grid, BY_ID[ident]))
-                place_result_cards()
-                if question is not None and question[2]:
-                    more = question[2]
-                    link(search_view, (f"{PAGES[more].name[0]} ansehen", f"See {PAGES[more].name[1]}"),
-                         lambda: select_page(more)).pack(anchor="w", pady=(0, gap))
-                below = tk.Frame(search_view, bd=0)
-                below.pack(fill="x", pady=(px(4), 0))
-                below.columnconfigure(0, weight=1, uniform="below")
-                below.columnconfigure(1, weight=1, uniform="below")
-                history_card(below).grid(row=0, column=0, sticky="nsew", padx=(0, gap))
-                gear_card(below).grid(row=0, column=1, sticky="nsew")
+                    row = build_row(search_view, BY_ID[ident], result=True)
+                    # At least this high: the fonts come only with paint_scope, large type needs more (26.12.2026).
+                    row.rowconfigure(0, minsize=px(RESULT_HEIGHT) - 2 * px(8))
+                    row.pack(fill="x", pady=(0, gap))
+                if not ids:
+                    muted_label(search_view, ("Dazu habe ich nichts gefunden. Vielleicht hilft eine dieser Fragen:",
+                                              "Nothing found for that. One of these questions may help:")
+                                if len(search_field.query.get().strip()) > 1 else
+                                ("Tippe weiter oder nimm eine dieser Fragen:", "Keep typing or pick a question:"),
+                                role="strong").pack(fill="x", pady=(px(8), px(12)))
+                    chips = FlowRow(search_view, bg=self.theme.panel, gap=px(8))
+                    chips.pack(fill="x")
+                    for item in QUESTIONS:
+                        if any(ident in shown_ids for ident in item[1]):
+                            plan_button(chips, "plain", "shell", padding=(px(13), px(5)), textvariable=caption(item[0]),
+                                        command=lambda item=item: search_field.query.set(word(item[0])))
+                    target.flows.append(chips)
             finally:
+                ground_now.pop()
                 scope.pop()
-            paint_scope(target)
+            paint_scope(target, search_view)
             show_key_state()
             refresh_marks()
             refresh_states()
             viewport.yview_moveto(0)
-            queue_fit()
 
-        # Footer -----------------------------------------------------------------------------------------------------
-        if self.allows("experimental"):
-            footer_buttons.append(plan_button(footer, "plain", "bar", textvariable=caption(("Fehlerprotokoll",
-                                                                                           "Error log")),
-                                              command=lambda: webbrowser.open(ERROR_LOG.as_uri()),
-                                              padding=(px(12), px(5))))
-        # Description and cleaned logs to Fabi's inbox, answered with a code for the chat (Fabi, 20.12.2026); in the
-        # soft red of "Runbook beenden" (Fabi, 20.12.2026).
-        footer_buttons.append(plan_button(footer, "quit", "bar", textvariable=caption(("Problem melden",
-                                                                                      "Report a problem")),
-                                          command=lambda: open_problem_report(self, dialog), padding=(px(12), px(5))))
-        footer_buttons.append(plan_button(footer, "plain", "bar", textvariable=caption(
-            ("Einstellungen zurücksetzen", "Reset settings")), command=self.reset_options, padding=(px(12), px(5))))
-        # The Buildschmiede's blue instead of white (Fabi, 18.12.2026).
-        feedback_button = plan_button(footer, "selected", "bar", bold=True, command=self.open_feedback,
-                                      padding=(px(14), px(5)), textvariable=caption(("Feedback geben ↗",
-                                                                                     "Send feedback ↗")))
-        footer_buttons.append(feedback_button)
+        # Theme -------------------------------------------------------------------------------------------------------
+        def field_on(ground):
+            """The grey of a field, a button or a key on `ground`: a step lighter than the tile it lies on."""
+            return mix_color(ground, self.theme.text, .085)
 
-        # Theme ------------------------------------------------------------------------------------------------------
         def paint_tree(widget, surface):
-            """Colours and fonts of every widget below `widget` (a page, a card, the search view)."""
+            """Colours and fonts of every widget below `widget` (a page, the start page, the search)."""
             theme, colors, family = self.theme, plan["palette"], plan["family"]
-            heading_family = self.theme_font(heading=True)
             for child in widget.winfo_children():
-                card_child = isinstance(child, tk.LabelFrame)
-                child_surface = theme.control if card_child else surface
-                if isinstance(child, BrassSlider):
-                    child.apply_theme(theme._replace(panel=surface))
-                    continue
                 role = getattr(child, "role", None)
-                if isinstance(child, tk.Label):
-                    child.configure(bg=surface)
-                    if role in ("info",):
-                        paint_info(child)
-                        continue
-                    if role == "dot":
-                        continue
-                    if role == "gear":
-                        child.configure(image=icon("settings", px(16), colors.accent), bg=colors.shell)
-                        continue
-                    font = (family, -fpx(40 / 3))
-                    color = theme.text
-                    if role in ("muted", "note"):
-                        font, color = (family, -fpx(12)), colors.muted
-                    elif role == "warning":
-                        font, color = (family, -fpx(12)), DOUBLED_KEY
-                    elif role in ("link", "from"):
-                        font = (family, -fpx(12), "underline") if role == "link" else (family, -fpx(12))
-                        color = colors.muted if role == "link" else mix_color(colors.muted, colors.card, .3)
-                    elif role == "cardtitle":
-                        font = (heading_family, -fpx(15), "bold")
-                    elif role == "strong":
-                        font = (family, -fpx(40 / 3), "bold")
-                    elif role == "code":
-                        font = ("Consolas" if IS_WINDOWS else "DejaVu Sans Mono", -fpx(12))
-                    elif role == "tile":
-                        continue
-                    child.configure(fg=color, font=font)
-                elif isinstance(child, SettingsSwitch):
-                    child.apply_theme(theme, family)
-                elif isinstance(child, tk.Canvas):
-                    child.configure(bg=surface)
-                elif isinstance(child, (tk.Frame, tk.LabelFrame)) and role != "gearbar":
-                    child.configure(bg=child_surface)
-                if card_child:
-                    # A card of the Build Import Interface: one soft outline with rounded corners, the title inside
-                    # the card.
-                    edge = plan["looks"].edge_soft(colors.card)
-                    child.configure(bd=0, relief="flat", highlightthickness=1, highlightbackground=edge,
-                                    highlightcolor=edge, padx=px(14), pady=px(9))
-                    heading = getattr(child, "heading", None)
-                    if heading is not None:
-                        heading.configure(bg=colors.card, padx=px(11), pady=px(5))
-                    card_corners(child, colors.card, edge, surface, plan["looks"].px(CARD_RADIUS), corner_images)
-                if role == "gearbar":
-                    child.configure(bg=colors.shell, highlightbackground=colors.line, highlightcolor=colors.line)
-                    paint_tree(child, colors.shell)
+                if isinstance(child, (CanvasButton, SizeScene)):
+                    child.apply(plan["look"], surface)
                     continue
-                paint_tree(child, child_surface)
+                if isinstance(child, BrassSlider):
+                    child.apply_theme(theme._replace(panel=surface, field=field_on(surface)))
+                    continue
+                if isinstance(child, SettingsSwitch):
+                    child.apply_theme(theme._replace(control=surface, field=field_on(surface)), family)
+                    continue
+                if role == "row":
+                    fill = plan["grounds"][child.ground]
+                    child.configure(bg=fill)
+                    card_corners(child, fill, fill, surface, px(14), corner_images)
+                    paint_tree(child, fill)
+                    continue
+                if role == "pill":
+                    paint_pill(child)
+                    continue
+                if role == "panel":
+                    paint_panel(child)
+                    paint_tree(child, child.cget("bg"))
+                    continue
+                if isinstance(child, tk.Label):
+                    if not getattr(child, "plan_corner", False):
+                        paint_label(child, surface)
+                elif isinstance(child, (tk.Frame, tk.Canvas)):
+                    child.configure(bg=surface)
+                paint_tree(child, surface)
+
+        def paint_label(label, surface):
+            colors, family, role = plan["palette"], plan["family"], getattr(label, "role", None)
+            if role is None or role in ("tile", "pillground"):
+                return
+            label.configure(bg=surface)
+            if role == "info":
+                paint_info(label)
+            elif role == "chip":
+                paint_chip(label)
+            elif role == "reason":
+                paint_reason(label)
+            elif role in ("picture", "message"):
+                label.paint()
+            elif role == "helpicon":
+                label.configure(image=disc_icon(label, px(48), glyph=label.icon_name, color=colors.text,
+                                                ground=colors.shell, fill_share=.62))
+            elif role == "prompt":
+                paint_prompt(label)
+            elif role != "dot":
+                font, color = {
+                    "rowname": ((family, -fpx(15), "bold"), colors.text),
+                    "strong": ((family, -fpx(14), "bold"), colors.text),
+                    "value": ((family, -fpx(14), "bold"), colors.text),
+                    "warning": ((family, -fpx(12.5)), DOUBLED_KEY),
+                    "code": (("Consolas" if IS_WINDOWS else "DejaVu Sans Mono", -fpx(12.5)), colors.muted),
+                }.get(role, ((family, -fpx(12.5)), colors.muted))
+                if getattr(label, "locked", False):
+                    color = mix_color(colors.text, surface, .5)  # one grey for the whole row
+                label.configure(fg=color, font=font)
+
+        def paint_panel(frame):
+            """A page's ground: the rounded grey panel its rows lie on, or nothing for the tiles of a single topic."""
+            colors = plan["palette"]
+            if getattr(frame, "plain", False):
+                frame.configure(bg=colors.shell)
+                return
+            frame.configure(bg=colors.card)
+            card_corners(frame, colors.card, colors.card, colors.shell, px(18), corner_images)
 
         def dress_scope_buttons(target):
             target.buttons[:] = [item for item in target.buttons if item[0].winfo_exists()]
@@ -2834,143 +3396,106 @@ class SettingsDialogMixin:
                 dress_button(button, tone, ground, bold)
                 if getattr(button, "reference", False):
                     button.configure(image=icon("external", px(14), plan["palette"].accent))
+                elif icon_name := getattr(button, "icon_name", None):
+                    button.configure(image=icon(icon_name, px(13), plan["palette"].text))
 
-        def paint_scope(target, tree=None):
-            """The theme for what one scope built: the search results after each query, everything on a theme
-            change, a page built later (`tree` its frame)."""
-            colors, family = plan["palette"], plan["family"]
-            looks = plan["looks"]
+        def paint_scope(target, tree):
+            """The theme for what one scope built below `tree`: the search results after each query, everything on a
+            theme change, a page built later."""
+            family = plan["family"]
             dress_scope_buttons(target)
-            target.boxes[:] = [box for box in target.boxes if box.winfo_exists()]
-            for box in target.boxes:
-                box.configure(style=looks.combobox(colors.card), font=(family, -fpx(40 / 3)))
+            target.boxes[:] = [item for item in target.boxes if item[0].winfo_exists()]
+            for box, ground in target.boxes:
+                looks = plan["sets"][ground]
+                box.configure(style=looks.combobox(plan["grounds"][ground]), font=(family, -fpx(13.5)))
                 looks.dropdown(box, size=10)
-            target.entries[:] = [entry for entry in target.entries if entry.winfo_exists()]
-            for entry in target.entries:
-                big = getattr(entry, "big", False)
-                entry.configure(style=plan["entry"], font=(self.theme_font(heading=True), -fpx(20), "bold") if big
-                                else (family, -fpx(40 / 3)))
+            target.entries[:] = [item for item in target.entries if item[0].winfo_exists()]
+            for entry, ground in target.entries:
+                entry.configure(style=plan["entry"][ground], font=(family, -fpx(13.5), "bold"))
+                if hasattr(entry, "key_width"):
+                    entry.configure(width=key_columns(entry))
             dress_segments(target)
-            for button, icon_name in target.icon_switches:
-                if button.winfo_exists():
-                    button.configure(image=icon(icon_name, px(15), self.theme.text))
-            if tree is None:
-                tree = sheet if target is pages_scope else search_view
-            paint_tree(tree, colors.shell)
-            for label in target.links:
-                paint_link(label)
+            paint_tree(tree, tree.cget("bg"))
             paint_tiles(target)
             for flow in target.flows:
                 if flow.winfo_exists():
-                    flow.configure(bg=colors.shell if flow.master is search_view else colors.card)
+                    flow.configure(bg=flow.master.cget("bg"))
 
         def color_settings(restyle=False):
             theme = self.theme
             family = self.theme_font()
             heading_family = self.theme_font(heading=True)
-            treatment = theme.treatment
             colors = plan_palette(theme)
-            card, text = colors.card, colors.text
+            text, shell = colors.text, colors.shell
+            grounds = {"shell": shell, "card": colors.card, "row": mix_color(colors.card, text, .043)}
             # The soft red of "Runbook beenden" (draft: #3a2326, edge #5c3439, text #f1d5d5 on the default theme).
-            quit_fill = mix_color(card, "#b0444e", .2)
-            colors = colors._replace(tones={**colors.tones, "quit": (
-                quit_fill, mix_color(card, "#b0444e", .42), mix_color(text, "#f0b8b8", .5),
-                mix_color(quit_fill, "#b0444e", .12))})
-            looks = PlanLooks.of(dialog, colors, family, px(100) / 100, heading_family=heading_family,
-                                 native=self.native)
-            plan.update(looks=looks, palette=colors, family=family)
-            entry_style = "Settings." + looks.entry(card)
-            style.configure(entry_style, padding=(px(6), px(3)))
-            bad_style = "Doubled." + entry_style
-            style.configure(bad_style, foreground=DOUBLED_KEY)
-            style.map(bad_style, foreground=[("disabled", colors.disabled), ("!disabled", DOUBLED_KEY)])
-            plan.update(entry=entry_style, bad_entry=bad_style)
-            surface, shell, rail, bar_ground, muted = colors.card, colors.shell, colors.rail, colors.bar, colors.muted
-            card_edge = looks.edge_soft(surface)
-            SettingsSwitch.configure_style(style, theme, family, fpx)
+            quit_fill = mix_color(colors.card, "#b0444e", .2)
+            sets = {}
+            for name, ground in grounds.items():
+                field = colors.field if name == "shell" else field_on(ground)
+                button = (field, field, text, mix_color(field, text, .1))
+                tones = {**colors.tones, "plain": button, "card": button,
+                         "quit": (quit_fill, quit_fill, mix_color(text, "#f0b8b8", .5),
+                                  mix_color(quit_fill, "#b0444e", .12)),
+                         # The one main button of a page in the theme's sand with dark text.
+                         "main": (theme.primary_color, theme.primary_color, "#1d1607",
+                                  mix_color(theme.primary_color, "#ffffff", .12)),
+                         # A choice in a dark pill that is not the chosen one.
+                         "quiet": (shell, shell, colors.muted, mix_color(shell, text, .08))}
+                sets[name] = PlanLooks.of(dialog, colors._replace(card=ground, field=field, tones=tones), family,
+                                          px(100) / 100, zoom=self.text_size / 100, heading_family=heading_family,
+                                          native=self.native)
+            colors = sets["shell"].palette._replace(card=colors.card)
+            looks = sets["shell"]
+            plan.update(looks=looks, sets=sets, grounds=grounds, palette=colors, family=family, entry={}, bad_entry={})
+            plan["look"] = SimpleNamespace(
+                px=px, fpx=fpx, family=family, text=text, muted=colors.muted, panel=colors.card, row=grounds["row"],
+                field=field_on(colors.card), shell=shell, active=theme.active, language=lambda: self.language)
+            for name, ground in grounds.items():
+                entry_style = plan["entry"][name] = "Settings." + sets[name].entry(ground)
+                style.configure(entry_style, padding=(px(8), px(5)))
+                bad_style = plan["bad_entry"][name] = "Doubled." + entry_style
+                style.configure(bad_style, foreground=DOUBLED_KEY)
+                style.map(bad_style, foreground=[("disabled", colors.disabled), ("!disabled", DOUBLED_KEY)])
             scroll.configure(style=looks.scrollbar(shell))
-            nav_scroll.configure(style=looks.scrollbar(rail))
-            style.configure("Settings.Vertical.TScrollbar", troughcolor=surface, background=colors.field,
-                            bordercolor=surface, lightcolor=colors.field, darkcolor=colors.field,
-                            arrowcolor=colors.accent, arrowsize=px(10), width=px(10), gripcount=0)
-            dialog.configure(bg=shell)
-            bar.configure(bg=bar_ground, highlightthickness=0)
-            for line in (bar_line, footer_line):
-                line.configure(bg=card_edge)
-            mark.configure(bg=bar_ground)
-            title.configure(bg=bar_ground, fg=colors.accent, font=(heading_family, -fpx(52 / 3), "bold"))
-            port.configure(bg=bar_ground, fg=muted, font=(family, -fpx(12)))
-            footer.configure(bg=bar_ground, highlightthickness=0)
-            sheet.configure(bg=shell)
-            search_view.configure(bg=shell)
-            viewport.configure(bg=shell)
-            for each in scopes():
-                paint_scope(each)
-            for key, frame in settings_pages.items():
-                frame.configure(bg=shell)
+            for widget in (dialog, bar, *bar.winfo_children(), body, home, tile_grid, viewport, sheet, search_view,
+                           footer, footer_flow):
+                widget.configure(bg=shell)
+            nav_hint.configure(bg=theme.field_color, fg=text, highlightbackground=theme.field_color,
+                               highlightcolor=theme.field_color, font=(family, -fpx(12.5)))
+            hero.apply(plan["look"], theme.field_color)
+            search_field.writing = self.text_size / 100
+            search_field.apply_theme(theme._replace(panel=shell), family, icon)
+            for each in rails.values():
+                each.configure(bg=shell)
+                for topic in each.winfo_children():
+                    topic.apply(plan["look"], shell)
+            for frame in settings_pages.values():
+                paint_panel(frame)
+            for target, trees in ((pages_scope, (sheet,)), (results["scope"], (search_view,))):
+                for tree in trees:
+                    paint_scope(target, tree)
             paint_extras(sheet)
-            settings_body.configure(bg=shell)
-            pane.configure(bg=shell)
-            nav.configure(bg=rail)
-            nav_view.configure(bg=rail)
-            draw_sidebar_christmas()
-            page_nav.configure(bg=rail)
-            rail_line = mix_color(card_edge, rail, 0.3)
-            nav_divider.configure(bg=rail_line)
-            status_rule.configure(bg=rail_line)
-            nav_status.configure(bg=rail)
-            status_version.configure(bg=rail, fg=muted, font=(family, -fpx(11)))
-            update_button.configure(image=icon("refresh", px(14), colors.accent))
-            nav_hint.configure(bg=theme.field_color, fg=colors.text, highlightbackground=card_edge,
-                               highlightcolor=card_edge, font=(family, -fpx(12.5)))
-            page_heading.configure(bg=shell)
-            page_title.configure(bg=shell, font=(heading_family, -fpx(25), "bold"),
-                                 fg=colors.text if treatment.motif == CHRISTMAS_MOTIF else colors.accent)
-            page_subtitle.configure(bg=shell, fg=muted, font=(family, -fpx(12.5)))
-            for label in section_labels:
-                label.configure(bg=rail, fg=mix_color(muted, rail, 0.25), font=(family, -fpx(10.5), "bold"))
-            field_edge = looks.edge_soft(theme.field_color)
-            search_field.on_ring = lambda color: card_corners(search_field.box, theme.field_color, color, shell,
-                                                              px(8), corner_images)
-            search_field.apply_theme(theme._replace(panel=shell, edge=field_edge), family, icon)
             show_key_state()
-            style_page_buttons()
-            queue_fit()
+            refresh_marks()
+            if (mark := title_close(dialog, bar, hero, looks=looks, points=12, pady=7)) is not None:
+                mark.destroy()  # the hero has its own X
             if restyle:
-                arrange_actions(footer.winfo_width())
-                arrange_navigation(settings_body.winfo_width())
-                looks.dress(dialog, caption=bar_ground)
+                looks.dress(dialog, caption=shell)
 
         def paint_extras(tree):
-            """The theme's swatches and the screen's chips, drawn rather than coloured, where `tree` holds them."""
-            theme, colors, family = self.theme, plan["palette"], plan["family"]
-            surface, muted = colors.card, colors.muted
-            card_edge = plan["looks"].edge_soft(surface)
-            swatches = [widget for widget in all_children(tree) if getattr(widget, "role", None) == "swatches"]
-            for canvas in swatches:
-                # Design C: the theme's three colours as round discs.
-                canvas.configure(bg=surface, height=px(22))
+            """The theme's three colours as round discs beside its list, where `tree` holds it."""
+            theme = self.theme
+            for canvas in all_children(tree):
+                if getattr(canvas, "role", None) != "swatches":
+                    continue
+                canvas.configure(bg=canvas.master.cget("bg"), height=px(22))
                 canvas.delete("all")
                 swatch = theme.edge if theme.treatment == CLASSIC else theme.accent
-                canvas.discs = [disc(canvas, px(21), shade, card_edge) for shade in (theme.panel, swatch, theme.text)]
+                canvas.discs = [disc(canvas, px(21), shade, mix_color(shade, theme.text, .18))
+                                for shade in (theme.panel, swatch, theme.text)]
                 for index, image in enumerate(canvas.discs):
                     canvas.create_image(index * px(25) + 1, 0, image=image, anchor="nw")
-            chips = resolution["canvas"]
-            if chips is not None and chips.winfo_exists() and str(chips).startswith(f"{tree}."):
-                chips.configure(bg=surface)
-                chips.delete("all")
-                chip_font = (family, -fpx(12))
-                measure = tkfont.Font(root=chips, font=chip_font)
-                x, height = 0, measure.metrics("linespace") + px(6)
-                chips.chips = []
-                for text in chips.chip_texts:
-                    chip_width = measure.measure(text) + px(16)
-                    image = pill_image(chips, chip_width, height, mix_color(surface, theme.text, .1))
-                    chips.chips.append(image)
-                    chips.create_image(x, 0, image=image, anchor="nw")
-                    chips.create_text(x + chip_width / 2, height / 2, text=text, font=chip_font, fill=muted)
-                    x += chip_width + px(6)
-                chips.configure(width=x, height=height)
 
         def all_children(widget):
             for child in widget.winfo_children():
@@ -2978,7 +3503,7 @@ class SettingsDialogMixin:
                 yield from all_children(child)
 
         def update_labels():
-            dialog.title(brand_title(word(("Optionen", "Settings"))))
+            dialog.title(brand_title(word(OPTIONS_NAME)))
             for each in scopes():
                 for variable, value in each.texts:
                     variable.set(word(value))
@@ -2992,50 +3517,54 @@ class SettingsDialogMixin:
                 if same_key(variable.get(), saved_key(action)) and variable.get() != saved_key(action):
                     variable.set(saved_key(action))
             search_field.set_language(self.language)
-            search_layout_text()
-            sync_page_label()
+            for topic in topics.values():
+                topic.draw()
+            for card in pages_scope.cards:
+                card.draw()
+            draw_scenes()
+            sync_head()
+            hero.draw()
+            place_content()
             refresh_manual_level()
-            refresh_panel_status()
             sync_hud_layout()
             sync_runbook_note()
+            sync("build_open")
             show_key_state()
             clip_status.set("")
             update_clip_rows()
+            draw_tiles()
 
-        # Opening ----------------------------------------------------------------------------------------------------
-        search_layout_text()
-        select_page(page if page in settings_pages else (DEFAULT_PAGE if DEFAULT_PAGE in settings_pages
-                                                         else shown_pages[0]))
+        # Opening -----------------------------------------------------------------------------------------------------
+        show_page(page if page in settings_pages else HOME)
         color_settings()
         update_labels()
         refresh_states()
-        dialog.update_idletasks()
-        # A footer that wraps at the narrowest width adds its rows to the minimum height instead of taking the page's.
-        narrow_width = min(width, px(560))
-        footer_rows = -(-len(footer_buttons) // footer_columns(narrow_width, footer_buttons))
-        footer_row = max(button.winfo_reqheight() for button in footer_buttons) + 2 * px(1)
-        dialog.minsize(narrow_width, min(bottom - top, px(320) + (footer_rows - 1) * footer_row))
+        # One size for the start page, every topic and the search (Fabi, 20.12.2026: no jumping between pages).
+        dialog.minsize(min(width, px(560)), min(height, px(400)))
         dialog.maxsize(right - left - px(16), bottom - top - px(40))
-        body_request = width
-        arrange_navigation(body_request)
-        arrange(viewport.winfo_pixels(viewport.cget("width")))
-        arrange_actions(width - 2)
-        viewport.bind("<Configure>", lambda event: arrange(event.width))
-        settings_body.bind("<Configure>", lambda event: arrange_navigation(event.width))
-        footer.bind("<Configure>", arrange_footer)
-        dialog.update_idletasks()
-        x = (left + right - dialog.winfo_reqwidth()) // 2
-        y = (top + bottom - min(bottom - top, dialog.winfo_reqheight() + px(38))) // 2
-        dialog.geometry(f"+{x}+{y}")
-        dialog.deiconify()
-        dialog.update_idletasks()
-        plan["looks"].dress(dialog, caption=plan["palette"].bar)
-        if self.native and hasattr(self.native, "repaint_changed_only"):
-            # Each Tk widget redraws itself on a size change; Windows need not repaint the whole dialog as well.
-            try:
-                self.native.repaint_changed_only(dialog)
-            except Exception:
-                pass
+        x, y = (left + right - width) // 2, (top + bottom - min(bottom - top, height + px(38))) // 2
+        dialog.geometry(f"{width}x{height}+{x}+{y}")
+        with hidden_until_drawn(dialog):
+            dialog.update_idletasks()
+            place_content()
+            dialog.deiconify()
+            dialog.update_idletasks()
+            plan["looks"].dress(dialog, caption=plan["palette"].shell)
+            if self.native and hasattr(self.native, "repaint_changed_only"):
+                # Each Tk widget redraws itself on a size change; Windows need not repaint the whole dialog as well.
+                try:
+                    self.native.repaint_changed_only(dialog)
+                except Exception:
+                    pass
+            body.bind("<Configure>", follow_width)
+            settle_window(dialog)
+            if not dialog.winfo_exists():
+                return
+            finish_step()
+            settle_window(dialog)
+        if not dialog.winfo_exists():
+            return
         dialog.lift()
         dialog.focus_force()
         guide._schedule_targets()
+        warm_scenes()

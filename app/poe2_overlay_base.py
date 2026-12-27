@@ -9,7 +9,7 @@ import server
 from plattform import data_dir
 from poe2_endgame_atlas_ui import ATLAS_TABS
 from poe2_focus_route import act_one_focus_area
-from poe2_language import CATALOG, LANGUAGES
+from poe2_language import CATALOG, LANGUAGES, area_label
 from poe2_lexicon_ui import TITLE_ROLE_COLORS
 from poe2_overlay_theme_art import CHRISTMAS_MOTIF, CLASSIC, ThemeTreatment, mix_color
 from poe2_overlay_version import APP_NAME, INSTALLED_BUILD
@@ -50,14 +50,6 @@ ATLAS_TABLET_TONE = "#c5b49b"
 ATLAS_WAYSTONE_TONE = "#b6cadb"
 ATLAS_LOOKUP_ACCENT = "#d8aeae"
 MARKET_LOOKUP_ACCENT = "#a6d9c9"
-BUILD_CLASS_ATTRIBUTES = {
-    "Warrior": ("str",),
-    "Ranger": ("dex",), "Huntress": ("dex",),
-    "Witch": ("int",), "Sorceress": ("int",),
-    "Mercenary": ("str", "dex"), "Duelist": ("str", "dex"),
-    "Druid": ("str", "int"),
-    "Monk": ("dex", "int"), "Shadow": ("dex", "int"),
-}
 # The first tab shows what matters in the current area: a campaign area or an endgame map (Fabi, 18.12.2026).
 HUD_TABS = {
     "quest": ("Gebiet", "Area", None),
@@ -66,28 +58,12 @@ HUD_TABS = {
     "endgame": ("Endgame", "Endgame", "atlas"),
 }
 SEARCH_BAR_SECTIONS = {**HUD_TABS, "notes": ("Notizen", "Notes", None)}
-# The pages of the options (Fabi's draft of 20.12.2026): first by situation in the game, then the Runbook itself.
-# poe2_settings_catalog says which option stands where.
-SETTINGS_TABS = {
-    # One page per campaign group instead of "Leveln" with all of them (Fabi, 20.12.2026).
-    "kampagne": ("Kampagne", "Campaign"),
-    "abschnitte": ("Gebietsabschnitte", "Area sections"),
-    "checkliste": ("Checkliste", "Checklist"),
-    "bosse": ("Bosse", "Bosses"),
-    "level": ("Level & Speedrun", "Level & speedrun"),
-    "endgame": ("Endgame", "Endgame"),
-    "handeln": ("Handeln & Preise", "Trade & prices"),
-    "streamen": ("Streamen & Website", "Streaming & website"),
-    "aussehen": ("Aussehen", "Appearance"),
-    "tasten": ("Alle Tasten", "All keys"),
-    "start": ("Start & Updates", "Startup & updates"),
-}
 CAMPAIGN_CONTEXT_TIPS_LABEL = ("Situative Kampagnenhinweise", "Contextual campaign tips")
 ENDGAME_READER_PAGES = frozenset((*ATLAS_TABS, "home", "boss"))
 # The Atlas has no tools tab any more: older Atlas links open the matching lookup tool.
 ENDGAME_TOOL_ALIASES = {"crafting": "crafting-helper", "craft-helper": "crafting-helper", "craft-tools": "crafting-helper",
                         "affixes": "affixes", "affix-search": "affixes", "regex": "regex"}
-LOOKUP_TOOL_TITLES = {"crafting-helper": ("Crafting-Helfer", "Crafting Helper"),
+LOOKUP_TOOL_TITLES = {"crafting-helper": ("Crafting-Werkbank", "Crafting workbench"),
                       "affixes": ("Affixe & Modifikatoren", "Affixes & Modifiers"),
                       "regex": ("PoE 2 Regex-Tool", "PoE 2 Regex Tool"),
                       "pob-converter": ("PoB2-Konverter", "PoB2 converter")}
@@ -95,7 +71,6 @@ HUD_QUICK = {
     "lock": ("Spielansicht verschieben", "Move in-game view", None),
     "eye": ("Runbook einklappen", "Collapse Runbook", None),
 }
-PANEL_POLL_MS = 350
 WHEEL_SETTLE_MS = 120
 # A wheel turn that scrolls the route keeps scrolling when a zoomable view slides under the pointer.
 ROUTE_WHEEL_LATCH_S = .45
@@ -118,6 +93,9 @@ TRANSPARENT = "#010101"
 PREVIEW_BG = "#181411"
 
 
+MAIN_BUTTON = "#b9a482"  # sand (poe2_atlas_looks.SAND)
+
+
 class Theme(NamedTuple):
     panel: str
     edge: str
@@ -134,17 +112,26 @@ class Theme(NamedTuple):
     desktop_panel: str = ""
     primary: str = ""
     button: str = ""
+    pick: str = ""
+    signal: str = ""
 
     @property
     def primary_color(self):
-        """The fill of the one main button of a view; the accent where a theme names none."""
-        return self.primary or self.accent
+        """The fill of the one main button of a view: the sand of the pages drawn as pictures (Farm, Atlas planner,
+        crafting) also where a theme names none, so that HUD and windows agree."""
+        return self.primary or MAIN_BUTTON
 
     @property
     def button_color(self):
-        """The fill of a secondary button (Fabi's button design 1, 18.12.2026); the active colour where a theme
-        names none."""
-        return self.button or self.active
+        """The fill of every button that is neither the main one nor chosen: the quiet grey of a field (Fabi,
+        22.12.2026: blue is what is chosen). It replaced the blue of button design 1 of 18.12.2026."""
+        return self.button or self.field_color
+
+    @property
+    def pick_color(self):
+        """What is chosen on the pages drawn as pictures (Atlas planner, campaign book): the theme's own colour for what
+        is chosen, but where a theme names another."""
+        return self.pick or self.active
 
     @property
     def active_hover(self):
@@ -156,15 +143,30 @@ class Theme(NamedTuple):
         return mix_color(self.button_color, self.text, .06)
 
     @property
+    def raised_button(self):
+        """A button on a section's tinted band, where the plain grey is as bright as the band itself."""
+        return mix_color(self.button_color, self.text, .12)
+
+    @property
+    def raised_hover(self):
+        return mix_color(self.button_color, self.text, .18)
+
+    @property
     def signal_color(self):
         """A clearly visible blue for switches that are on, sliders and the open page of the options (Fabi,
-        18.12.2026: "Deutlich erkennbar von der Farbe"): the theme's selection colour towards a clear blue."""
-        return mix_color(self.selection_color, "#4f8fdc", .45)
+        18.12.2026: "Deutlich erkennbar von der Farbe"): the theme's selection colour towards a clear blue. A theme whose
+        selection colour is too light for that names its own."""
+        return self.signal or mix_color(self.selection_color, "#4f8fdc", .45)
 
     @property
     def signal_hover(self):
         """The blue a control takes under the pointer in the options and the planner."""
         return mix_color(self.active, self.signal_color, .35)
+
+    @property
+    def signal_light(self):
+        """The lighter signal: the dot at a changed option and the frame around one that was looked for."""
+        return mix_color(self.signal_color, self.text if self.signal else "#8fb8ec", .35)
 
     @property
     def field_color(self):
@@ -227,17 +229,6 @@ SECTION_PALETTES["soft"] = {
     role: mix_color(color, SECTION_PALETTES["strong"][role], .08)
     for role, color in SECTION_PALETTES["soft"].items()
 }
-LOOKUP_SEARCH_FILTERS = (
-    ("league", "Liga-Mechaniken", "League mechanics", "market_endgame"),
-    ("currency", "Währungen", "Currency", "market_currency"),
-    ("active", "Fertigkeiten", "Skills", "filter_skill"),
-    ("support", "Unterstützungen", "Support Gems", "filter_support"),
-    ("lineage", "Abstammungsgemmen", "Lineage Gems", "filter_lineage"),
-    ("passive", "Passive", "Passives", "filter_passive"),
-    ("item", "Gegenstände", "Items", "filter_item"),
-    ("endgame", "Endgame", "Endgame", "atlas_waystone"),
-    ("affix", "Affixe", "Affixes", "atlas_mod_list"),
-)
 LOOKUP_VISUALS = {
     "overlay-menu": ("settings", None),
     "campaign": ("quest", GUIDE_BLUE),
@@ -307,15 +298,18 @@ THEMES = {
     # dark blue #213245 only for what is chosen (and #354a60 for selected text). Icons and accent ink are a light
     # grey instead of the old gold #dab568 ("nicht dieses dünne Sandfarben ... einfach weiß"); the website's muted
     # sand #b9a482 is left for the main button. Border = 14 % white on the card.
-    # Button design 1 "Volles Blau" (Fabi, 18.12.2026, after design 3 looked too strong in the game): what is chosen
-    # and the secondary buttons are the website's #213245, solid also in the see-through HUD.
+    # Buttons are solid also in the see-through HUD (Fabi, 18.12.2026): what is chosen in the website's #213245, all
+    # others in the grey of a field since 22.12.2026.
     DEFAULT_THEME: Theme("#111214", "#3a3d41", "#f0ede7", "#d9dce0", "#1a1d22", "#213245",
-                         "#25282d", "#354a60", "#f0ede7", menu="#111214", primary="#b9a482", button="#213245"),
-    "PoE2": Theme("#151515", PANEL_EDGE, TEXT, GOLD, BUTTON_BG, ACTIVE_BG),
+                         "#25282d", "#354a60", "#f0ede7", menu="#111214", primary="#b9a482", button="#25282d"),
+    # A field of its own between card and chosen: without it buttons and what is chosen had one colour.
+    "PoE2": Theme("#151515", PANEL_EDGE, TEXT, GOLD, BUTTON_BG, ACTIVE_BG, "#2d2720",
+                  pick="#213245"),  # its picture pages keep the website's blue
     "Minimal": Theme(
         "#1a1c1a", "#555a54", "#f1f1eb", "#d5decf", "#222522", "#373c36", "#292d29", "#d5decf", "#202520",
         ThemeTreatment("minimal", ("Segoe UI",), ("Segoe UI Semibold", "Segoe UI"),
                        card_inset=5, card_padding=3, card_border=0, tab_padding=3, slider_thumb="dot"),
+        pick="#213245",  # its own grey is that of the tiles beside what is chosen
     ),
     "Cobalt": Theme(
         "#0e1928", "#395d7b", "#e7f1fb", "#90e0ff", "#14263c", "#204362", "#172d44", "#284c68", "#f4fcff",
@@ -337,15 +331,18 @@ THEMES = {
         "#000000", "#303236", "#e8e9ed", "#d7dbe3", "#000000", "#1b1d23", "#0b0c0f", "#272a31", "#f4f5f8",
         ThemeTreatment("oled", ("Segoe UI",), ("Segoe UI Semibold", "Segoe UI"),
                        card_inset=7, card_border=0, tab_padding=5, slider_thumb="bar"),
+        pick="#213245",  # as in Minimal
     ),
     "Scribe": Theme(
         "#211c16", "#5e4b37", "#f0e3cd", "#e4bb7c", "#2b231a", "#493823", "#32281e", "#59432a", "#fff0d5",
         ThemeTreatment("ledger", ("Cambria", "Georgia"), ("Palatino Linotype", "Georgia"),
                        card_inset=12, card_padding=6, button_relief="groove", slider_thumb="tally"),
+        pick="#59432a",  # the brown of its selected text, clearer than what is chosen elsewhere
     ),
+    # Switches and sliders in a lighter wine red of what is chosen: mixed with blue its light gold became grey.
     "Christmas Edition": Theme("#111b17", "#52685a", "#f6efe0", "#ecc98b", "#1a2a22", "#60343e",
                                "#22372c", "#f4d395", "#251815", ThemeTreatment(CHRISTMAS_MOTIF), "#121d18",
-                               desktop_panel="#0d1511"),
+                               desktop_panel="#0d1511", signal="#a4505f"),
 }
 THEME_APPEARANCE = {
     DEFAULT_THEME: ("translucent", "headings", "strong"),
@@ -398,6 +395,7 @@ class PageTab(NamedTuple):
     search_origin: SearchOrigin | None
     launch: tuple | None
     title: str
+    tool: object = None  # the large tool over the page (poe2_tool_dock.ToolDock)
 
 
 # The tab bar of the second-monitor window keeps every tab readable at the minimum width.
@@ -410,9 +408,10 @@ LATE_ACTS = ("Act 5", "Act 6")
 LAYOUT_KINDS = {"Wegsignal", "Layoutregel", "Gebietseingang", "Hörhinweis", "Abstecher für Spirit"}
 BOSS_KINDS = {"Optionaler Boss", "Boss-Check"}
 MODE_LABELS = {
-    "basis": ("Ausführlich", "Detailed"),
-    "veteran": ("Kompakt", "Compact"),
+    "basis": ("Ausführlich (Legacy)", "Detailed (Legacy)"),
+    "veteran": ("Kompakt (Legacy)", "Compact (Legacy)"),
     "focus": ("Intelligent", "Intelligent"),
+    "modern": ("Intelligent (Modern)", "Intelligent (Modern)"),
 }
 DETAILED_DEFAULT_ZOOM = 90
 PLACEHOLDER_GOALS = {"", "Route und Build vorbereiten"}
@@ -499,6 +498,27 @@ def campaign_index(clues):
     return {act: acts[act] for act in CAMPAIGN_ACTS if act in acts}
 
 
+# What players call an area; the route matches it, the client does not know it.
+AREA_NICKNAMES = {"iron manor": "Ogham Manor"}
+
+
+def campaign_rows(areas, language):
+    """(area key, title) of each area of an act, as the campaign book and the search list them.
+
+    A route also matches the names of other clients and old spellings; those keys open the same area, so they get no
+    row of their own ("The Dreadnought" stood in Act 2 four times). The client's own name leads."""
+    client = {zone_key(name) for name in server.CLIENT_AREA_IDS.values()}
+    german = {zone_key(area_label(name, "de")): name for name in server.CLIENT_AREA_IDS.values()}
+    rows = {}
+    for area, name in areas.items():
+        if area not in client:
+            name = german.get(area) or AREA_NICKNAMES.get(area, name)
+        known = area_label(name, "en").casefold()
+        if known not in rows or (area in client and rows[known][0] not in client):
+            rows[known] = area, area_label(name, language)
+    return list(rows.values())
+
+
 def quest_clues(matches):
     return [clue for clue in matches if clue.get("kind") not in LAYOUT_KINDS | BOSS_KINDS]
 
@@ -542,6 +562,8 @@ SEARCH_FOCUS_GRACE_S = 2.0
 SEARCH_WARMUP_DELAY_MS = 2000
 # Without a finished start (startup_finished_at) the search catalogue is still built after this long.
 SEARCH_WARMUP_START_LIMIT_MS = 30000
+# What the search needs from the Tk thread follows in steps, this far apart.
+SEARCH_WARMUP_STEP_MS = 200
 MENU_LAYOUT_SETTLE_MS = 40
 BUILD_LAYOUT_SETTLE_MS = 80
 # A new page is arranged outside the viewport and shown once it settles, at the latest after this time.

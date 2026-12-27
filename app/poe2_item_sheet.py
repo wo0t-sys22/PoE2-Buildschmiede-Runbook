@@ -25,7 +25,7 @@ FACT_LABELS = {
     "meaning": ("Bedeutung", "Bedeutung", "Meaning"),
     "overview": ("Überblick", "Überblick", "Overview"),
     "answer": ("Antwort", "Antwort", "Answer"),
-    "base": ("Basis", "Basis", "Base"),
+    "base": ("Basis", "Base", "Base"),
     "family": ("Familie", "Familie", "Family"),
     "positions": ("Positionen", "Positionen", "Positions"),
     "source": ("Fundort", "Fundort", "Where to find"),
@@ -52,6 +52,17 @@ def _ascent(font):
     return font.metrics("ascent")
 
 
+def sentences(text):
+    """The sentences of a text; a dot after an abbreviation ends none."""
+    found = []
+    for piece in SENTENCE_BREAK.split(text):
+        if found and ABBREVIATION_END.search(found[-1]):
+            found[-1] += " " + piece
+        else:
+            found.append(piece)
+    return found
+
+
 def prose_paragraphs(text, *, per_paragraph=2):
     """Split an answer into short paragraphs: the first sentence on its own, then pairs of sentences.
     Authored blank lines win over the split."""
@@ -60,18 +71,12 @@ def prose_paragraphs(text, *, per_paragraph=2):
         return []
     if "\n\n" in text:
         return [paragraph.strip() for paragraph in text.split("\n\n") if paragraph.strip()]
-    sentences = []
-    for piece in SENTENCE_BREAK.split(text):
-        if sentences and ABBREVIATION_END.search(sentences[-1]):
-            sentences[-1] += " " + piece
-        else:
-            sentences.append(piece)
-    rest = sentences[1:]
-    return [sentences[0], *(" ".join(rest[index:index + per_paragraph]) for index in range(0, len(rest), per_paragraph))]
+    first, *rest = sentences(text)
+    return [first, *(" ".join(rest[index:index + per_paragraph]) for index in range(0, len(rest), per_paragraph))]
 
 
 def _greyish(color):
-    """True for a colour without much hue (the neutral chips), which reads white on the blue."""
+    """True for a colour without much hue (the neutral chips), which reads white on a button."""
     try:
         red, green, blue = (int(color[index:index + 2], 16) for index in (1, 3, 5))
     except (TypeError, ValueError):
@@ -90,8 +95,9 @@ class ItemSheet:
     def _card(self):
         window = self.window
         px = window.layout.px
-        surface = window.card_shell(self.parent, border=window.theme.edge, radius=px(9), inset=px(2))
-        surface.pack(fill="x", padx=px(4), pady=(0, px(6)))
+        # Flush with the bands, tiles and buttons of the page, without an edge (Fabi, 22.12.2026).
+        surface = window.card_shell(self.parent, radius=px(9), inset=px(2))
+        surface.pack(fill="x", pady=(0, px(6)))
         surface.body.guide_card_color = surface.fill
         return surface
 
@@ -113,7 +119,7 @@ class ItemSheet:
         fill = surface.fill
         top = self._frame(surface.body, fill)
         top.pack(fill="x", padx=px(8), pady=(px(8), px(6)))
-        # Design C: the item's picture sits in a large dark disc with a ring in its accent.
+        # Design C: the item's picture sits in a large dark disc, without a ring (Fabi, 22.12.2026).
         slot = tk.Frame(top, bg=fill, bd=0, highlightthickness=0)
         art_size = px(round(ART_SIZE * art_scale))
         photo = picture(slot, art_size + px(12)) if picture else None
@@ -123,8 +129,7 @@ class ItemSheet:
             art.pack()
             slot.pack(side="left", anchor="n", padx=(0, px(10)))
         elif build_icon(slot, ref, art_size) if ref else None:
-            image = disc_icon(slot, art_size + px(12), art=ref, ground=mix_color(fill, "#000000", .3),
-                              edge=mix_color(fill, accent, .5), width=max(1, px(1)), fill_share=.8)
+            image = disc_icon(slot, art_size + px(12), art=ref, ground=mix_color(fill, "#000000", .3), fill_share=.8)
             art = tk.Label(slot, image=image, bg=fill, bd=0)
             art.icon = image
             art.pack()
@@ -153,20 +158,26 @@ class ItemSheet:
             self._chip(badges, label, color, action)
         if patch:
             window.patch_badge(badges, patch[0], pady=(0, 0), status=patch[1], pack=False)
-        self.facts_rule = tk.Frame(surface.body, bg=mix_color(fill, theme.edge, .75), height=max(1, px(1)))
-        self.facts_rule.pack(fill="x", padx=px(8))
-        self.facts = self._frame(surface.body, fill)
-        self.facts.pack(fill="x", padx=px(8), pady=(px(4), px(7)))
-        self.facts.columnconfigure(0, minsize=px(72))
-        self.facts.columnconfigure(1, weight=1)
+        self._facts(surface)
         surface.sheet_title, surface.sheet_chips, surface.sheet_art = name, badges, slot
         self.header_card = surface
         return surface
 
+    def _facts(self, surface):
+        px = self.window.layout.px
+        self.facts = self._frame(surface.body, surface.fill)
+        self.facts.pack(fill="x", padx=px(8), pady=(px(4), px(7)))
+        self.facts.columnconfigure(0, minsize=px(72))
+        self.facts.columnconfigure(1, weight=1)
+
+    def facts_below(self):
+        """The facts on a card of their own under the header, clear of a picture behind that one."""
+        self.close_facts()
+        self._facts(self._card())
+
     def close_facts(self):
-        """Without facts the header card ends under its chips, without an empty rule below them."""
+        """Without facts the header card ends under its chips."""
         if self.facts is not None and not self.fact_count:
-            self.facts_rule.destroy()
             self.facts.destroy()
             self.facts = None
 
@@ -181,20 +192,20 @@ class ItemSheet:
     def _chip(self, parent, label, color, action=None, art=None, *, plain=False):
         """Every chip is the same borderless label, tinted from the card so it stays visible on any card background.
         A league chip also opens the league article on click. plain keeps a chip that does something in its own
-        colour instead of the buttons' blue."""
+        colour instead of the buttons' grey."""
         window = self.window
         px = window.layout.px
         fill = parent.cget("bg")
         tint, lit = mix_color(fill, color, .20), mix_color(fill, color, .32)
         ink = color
         if action and not plain:
-            # A chip that does something is a button: the Buildschmiede's dark blue like the round pills, a grey
-            # one with white ink (Fabi, 18.12.2026: less pale and flat on the map card).
-            active = window.theme.active
-            tint, lit = active, mix_color(active, window.theme.text, .12)
+            # A chip that does something is a button in the grey of all buttons (Fabi, 22.12.2026: blue is what is
+            # chosen), a grey one with white ink.
+            rest = window.theme.button_color
+            tint, lit = rest, mix_color(rest, window.theme.text, .12)
             ink = window.theme.text if _greyish(color) else color
         # Design C: a round chip, its capsule a picture behind the label's text.
-        font = window.ui_font(8, "bold")
+        font = window.ui_font(9, "bold")
         spot = None
         if art:
             # A small picture at the chip's start, such as the Abyss on an Atlas goal (Fabi, 18.12.2026).
@@ -216,6 +227,18 @@ class ItemSheet:
             chip.configure(image=chip.pills[lit])
 
         fit_pill(chip, font, px(8), px(2), paint)
+
+        def shrink(room):
+            """Smaller letters in a chip wider than its row, which cut both its ends off (26.12.2026)."""
+            from poe2_hud_cards import fit_font  # its base imports this module
+
+            whole = label.replace(" ", ".")  # one word, and a dot is as wide as a space
+            smaller = fit_font(chip, window.ui_font, 9, whole, room - 2 * px(8))
+            if str(smaller) != str(chip.cget("font")):
+                chip.configure(font=smaller)
+                chip.fit_pill(new=smaller)
+
+        chip.shrink = shrink
         if action:
             chip.configure(cursor="hand2")
             chip.bind("<Enter>", lambda _event: light(True), add="+")
@@ -251,8 +274,8 @@ class ItemSheet:
             link.configure(anchor="w", bd=0, relief="flat", overrelief="flat", highlightthickness=0, padx=0,
                            pady=0, bg=fill, fg=theme.text, activebackground=fill, activeforeground=theme.text,
                            font=window.ui_font(9, "bold"))
-            # A link fact is a round pill in the buttons' dark blue, without an edge (colour B, Fabi 18.12.2026).
-            pill_button(link, theme.active, hover=mix_color(theme.active, theme.text, .12), padx=px(9),
+            # A link fact is a round pill in the buttons' grey, without an edge.
+            pill_button(link, theme.button_color, hover=mix_color(theme.button_color, theme.text, .12), padx=px(9),
                         pady=px(2))
             value_font = window.ui_font(9, "bold")
             # The link text starts where the prose lines start.
@@ -284,7 +307,7 @@ class ItemSheet:
         fill = self.facts.cget("bg")
         row = self.fact_count
         self.fact_count += 1
-        key_font, chip_font = window.ui_font(9, "bold"), window.ui_font(8, "bold")
+        key_font, chip_font = window.ui_font(9, "bold"), window.ui_font(9, "bold")
         key_label = tk.Label(self.facts, text=caption, anchor="nw", justify="left", bg=fill,
                              fg=mix_color(window.theme.text, fill, .42), font=key_font, bd=0, padx=0, pady=0)
         flow = FlowRow(self.facts, bg=fill, gap=px(5))
@@ -297,45 +320,36 @@ class ItemSheet:
         flow.fact_label = key_label
         return made
 
-    def _tone_color(self, tone):
-        # The overlay imports this module, so its tone colors are read when a card is drawn.
-        from poe2_standalone_overlay import INFO, QUEST, SUCCESS
-        colors = {"gold": self.window.theme.accent, "info": INFO, "quest": QUEST, "success": SUCCESS}
-        return self.window.section_color(colors.get(tone, tone))
-
     def _section_card(self, heading, *, tone="gold", icon=None, toggle=None, compact=False, badge=None):
-        """A card with a colored heading, an optional icon before it and the compact switch at its end.
-        badge is (text, color) for a status tag beside the heading."""
+        """A card with a white heading, an optional white icon before it (Fabi, 22.12.2026: no coloured headings; tone
+        is no longer shown) and the compact switch at its end. badge is (text, color) for a status chip beside the
+        heading."""
         window, theme = self.window, self.window.theme
         px = window.layout.px
         surface = self._card()
         fill = surface.fill
-        color = self._tone_color(tone)
         head = self._frame(surface.body, fill)
         head.pack(fill="x", padx=px(8), pady=(px(6), px(2)))
         if icon:
             mark = tk.Label(head, bg=fill, bd=0)
-            window._set_hud_icon(mark, icon, window._icon_pixels(16), color)
+            window._set_hud_icon(mark, icon, window._icon_pixels(16), theme.text)
             mark.pack(side="left", padx=(0, px(6)))
-        title = tk.Label(head, text=heading, bg=fill, fg=color, anchor="w", justify="left",
+        title = tk.Label(head, text=heading, bg=fill, fg=theme.text, anchor="w", justify="left",
                          font=window.ui_font(10, "bold"), bd=0, padx=0, pady=0)
         title.pack(side="left")
         if toggle:
             label, callback = toggle
             switch = window.small_button(head, label, callback)
-            # The detail switch is a round pill in the buttons' blue, without a frame (Fabi, 18.12.2026).
-            switch.configure(fg=theme.text, activeforeground=theme.text, font=window.ui_font(8, "bold"))
-            pill_button(switch, theme.active, hover=mix_color(theme.active, theme.text, .08), padx=px(8),
+            # The detail switch is a round pill in the buttons' grey, without a frame.
+            switch.configure(fg=theme.text, activeforeground=theme.text, font=window.ui_font(9, "bold"))
+            pill_button(switch, theme.button_color, hover=mix_color(theme.button_color, theme.text, .08), padx=px(8),
                         pady=px(2))
             switch.icon = switch.pill_images[0]
             switch.pack(side="right")
             surface.sheet_switch = switch
         if badge:
-            label, accent = badge
-            tag = tk.Label(head, text=label, bg=mix_color(fill, accent, .18), fg=accent, bd=0,
-                           highlightthickness=0, font=window.ui_font(8, "bold"),
-                           padx=px(6), pady=px(1))
-            tag.pack(side="right", padx=(0, px(6) if toggle else 0))
+            tag = self._chip(head, *badge, plain=True)
+            tag.pack_configure(side="right", padx=(0, px(6) if toggle else 0))
             surface.sheet_badge = tag
         body = self._frame(surface.body, fill)
         body.pack(fill="x", padx=px(8), pady=(0, px(6)))
@@ -382,7 +396,7 @@ class ItemSheet:
         return surface
 
     def links(self, heading, rows, *, external=False, stacked=False, parent=None):
-        """Runbook targets in gold with ›, web pages in body ink with ↗, each list under a quiet heading (none
+        """Runbook targets with ›, web pages with ↗, each list under a quiet heading (none
         without one). stacked puts them under each other; parent places them elsewhere (the HUD's footer)."""
         window = self.window
         px = window.layout.px
@@ -393,7 +407,7 @@ class ItemSheet:
             window.pack_message(self.parent, heading, tone="muted", points=9, plain=True)
         links = LinkList(window, parent or self.parent, external=external, stacked=stacked)
         if parent is None:
-            links.pack(fill="x", padx=px(4), pady=(0, px(6)))
+            links.pack(fill="x", pady=(0, px(6)))
         else:
             links.pack(fill="x")
         for row in rows:

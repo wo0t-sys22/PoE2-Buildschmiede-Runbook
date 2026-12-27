@@ -1,77 +1,88 @@
 ﻿Buildschmiede Runbook
-Kampagne, Bosse, Builds & Atlas · Stand v.0.21.0 · vorbereitet für PoE2 1.0
+Kampagne, Bosse, Builds, Preise & Atlas · für PoE2 1.0
+
+Das ist die portable ZIP-Fassung. Bequemer ist das Setup von
+https://buildschmiede.de/: Es bringt Python mit und installiert Updates
+auf Knopfdruck.
 
 SCHNELLSTART
 
 1. Rechtsklick auf die ZIP und „Alle extrahieren“ wählen.
-2. Im entpackten Ordner „Buildschmiede Runbook starten“ doppelklicken.
-3. Path of Exile 2 öffnen und ein Gebiet betreten. Für die Anzeige über
-   dem Spiel „Fenster“ oder „Randloses Fenster“ nutzen.
+2. Im entpackten Ordner „Voraussetzungen installieren.cmd“ doppelklicken.
+   Das ist nur einmal nötig: Die Datei prüft, ob Python 3.10 oder neuer
+   mit Tcl/Tk da ist, und lädt es sonst für dein Benutzerkonto herunter.
+3. „Buildschmiede Runbook starten.cmd“ doppelklicken.
+4. Path of Exile 2 im Fenster oder randlosen Fenster öffnen und ein
+   Gebiet betreten. Oben im Runbook steht dann dessen Name.
 
-Beim ersten Start öffnet sich der Willkommensdialog für Sprache,
-Ansichtsmodus und Kachelhintergrund. Danach erscheint die Spielansicht.
-Bei späteren Starts öffnet sich die Spielansicht direkt, sofern der
-Willkommensdialog nicht für jeden Start aktiviert ist.
-Die Online-Guides findest du auf https://buildschmiede.de/.
-Voraussetzung ist Python 3.10 oder neuer für Windows mit Tcl/Tk.
-Doppelklicke einmal auf „Voraussetzungen installieren.cmd“. Die Datei
-prüft Python und öffnet ein Tk-Testfenster unsichtbar im Hintergrund.
-Falls nötig, lädt sie Python mit Tcl/Tk für dein Benutzerkonto herunter.
-Öffne danach „Buildschmiede Runbook starten.cmd“.
+Beim ersten Start wählst du Sprache, Erfahrung und die Ansicht für die
+Kampagne. Alles lässt sich später in den Optionen ändern.
 
 IM RUNBOOK
 
-Quest zeigt zuerst Wege und Erkennungsmerkmale und darunter das Ziel.
-Dauerhafte Boni sind grün. Die Boss-Links stehen unter den Hinweisen.
-Boss zeigt Angriffe, Ausweichbewegungen und sichere Momente zum Kontern.
-Build zeigt Leveling und Ausrüstung für Supporting Fire, Archon Varashta,
-Twister Spirit Walker und Whirling Assault. Unter „Automatisch“ wählst du
-die Build-Phase. Der Doktorhut öffnet Wissen mit Suche und Kategorien.
-Ab dem zweiten Profil findest du dort den Atlas.
-Version und Port stehen unter Optionen. Bei Konflikten wählt das Runbook
-automatisch einen freien Port.
+Oben sitzen vier Reiter: Gebiet, Build, Nachschlagen und Endgame.
+Darunter durchsucht ein Feld das ganze Runbook. Hast du „Ich bin neu“
+gewählt, siehst du statt der Reiter die Suche und drei Fragen.
 
-Im Quest-Reiter hakst du Aufgaben direkt ab. Klicke eine Überschrift zum Einklappen.
-Das Runbook speichert deine Häkchen auf diesem PC.
-Eine frische Checkliste beginnst du unter Optionen → Kampagne.
-Ab Profil 3 findest du die Tastenkürzel unter Wissen.
-Stash Affinity und weitere Einsteiger-Tipps stehen auf Ausführlich.
+Gebiet         Dein nächster Schritt in der Kampagne, dazu Boss-Guide,
+               Tipps und Kampagnenbuch.
+Build          Skills, Gear und Passivbaum für deine Stufe. Eigene Builds
+               fügst du unter Optionen → Builds ein: Link, Code oder Datei.
+Nachschlagen   Lexikon, FAQ, Marktpreise und Tools, darunter Preis-Check,
+               Crafting-Werkbank, Itemfilter und Atlas-Planer.
+Endgame        Atlas-Fortschritt, Atlas-Quests, Atlas-Planer und Farm.
 
-Ausführlich erklärt die Schritte. Kompakt zeigt die wichtigsten Stichpunkte.
-Der Guide startet mit Ausführlich und speichert deine Auswahl.
+Das Zahnrad öffnet die Optionen, das Auge klappt das Runbook ein, das
+Schloss sperrt und entsperrt es.
 
-F8 blendet das Runbook ein oder aus.
-F9 wechselt zwischen Spielmodus und Bearbeiten. Im Spielmodus bleiben
-Reiter, Boss-Links und Schaltflächen anklickbar. Klicks auf den Text
-und freie Flächen gehen an PoE2. Längeren Text kannst du in beiden
-Modi mit dem Mausrad direkt über dem Text scrollen.
-F10 und „Companion beenden“ in den Optionen schließen den Guide.
-Strg+Umschalt+F9 holt die Bedienung zurück. Du kannst dafür auch dieselbe
-Startdatei noch einmal öffnen.
+TASTEN
 
-Im Bearbeitungsmodus die Gebietsüberschrift zum Verschieben ziehen.
-Unter Optionen → Spielansicht stellst du Breite, Höhe und Zoom ein.
-Das Runbook nutzt höchstens 20 Prozent der Monitorbreite.
+F8                 Runbook ein- oder ausblenden
+F9                 Runbook sperren oder zum Verschieben entsperren
+F10                Runbook beenden
+Alt+R              Runbook-Taste: Preis vom Item unter der Maus, sonst
+                   Preise im Runenbuch und im Ritual-Fenster, Angebote am
+                   Brunnen der Seelen, Wert der Lagertruhe
+Alt+F              Itemfilter: FilterBlade öffnen und wieder ausblenden
+Strg+Umschalt+F    In die Suche springen
+Strg+Umschalt+F9   Runbook zurückholen, wenn es sich nicht bedienen lässt
+
+Ändern kannst du sie unter Optionen → Alle Tasten: Feld anklicken, neue
+Taste drücken. Die Rücktaste schaltet eine Taste aus. Dort belegst du auch
+Tasten für den Speedrun-Timer und die Boss-Zeit, beide sind anfangs leer.
+
+Hast du das Runbook schon vor 2.3 benutzt, bleiben deine Tasten: Alt+E und
+Alt+R machen dann beide alles.
+
+Ist das Runbook gesperrt, bleiben Reiter, Links und Schaltflächen
+anklickbar. Klicks auf Text und freie Flächen gehen ans Spiel.
+
+UPDATE
+
+1. Das Runbook mit F10 beenden.
+2. Die neue ZIP in einen leeren Ordner entpacken.
+3. Den Ordner app\userdata aus der alten Fassung in den neuen Ordner app
+   kopieren. Darin liegen Einstellungen, Checklisten, Notizen und Builds.
+4. Im neuen Ordner „Buildschmiede Runbook starten.cmd“ öffnen.
+
+Ob es etwas Neues gibt, steht in den Optionen links unten.
 
 HILFE
 
-• Gebiet wird nicht erkannt: In Optionen „Client.txt wählen“ anklicken.
-  Die Datei liegt im Ordner „logs“ deiner PoE2-Installation.
-• Stoppuhr einblenden: Die laufende Zeit steht rechts in der Runbook-Leiste.
-  Auf die Zeit klicken, um die Aktzeiten zu sehen. Das Zusatzfenster folgt
-  dem Transparenzregler unter Optionen → Spielansicht.
-  F6 für Start, Pause und Weiter, F7 für Reset auf 00:00.
-  F4 startet und stoppt die separate Boss-Zeit. Die Belegung steht
-  unter Optionen → Tastenkürzel. Dort kannst du sie ändern.
-• Update: Die ZIP in einen eigenen Ordner entpacken und den neuen Starter
-  öffnen. Der geladene Stand steht unter Optionen. Bei einer Meldung zum
-  alten Guide diesen mit F10 beenden und den neuen Starter erneut öffnen.
-  Kopiere bei beendetem Guide den bisherigen Ordner app\userdata
-  in den entpackten v.0.21.0-Ordner unter app.
-  OBS-Browserquelle: http://127.0.0.1:8765/race-overlay.html
-  Falls nötig, setze den Port aus den Optionen ein.
-  Mehr zur Datenübernahme steht in app\README.md.
-• Diagnose: app\userdata\overlay_fehler.txt.
+• Das Gebiet wird nicht erkannt: Optionen → Start & Updates →
+  „Client.txt wählen“. Die Datei liegt im Ordner „logs“ deiner
+  PoE2-Installation. Danach im Spiel einmal das Gebiet wechseln.
+• Das Runbook liegt hinter dem Spiel: In PoE2 „Fenster“ oder „Randloses
+  Fenster“ einstellen, dann F8 drücken.
+• Das Runbook ist zu groß oder zu klein: Optionen → Aussehen → Größe.
+• Du findest eine Einstellung nicht: In den Optionen Strg+F drücken und
+  schreiben, was dich stört.
+• Etwas geht nicht: Optionen → „Problem melden“ schickt uns deine
+  Beschreibung und die Protokolle, die du anhakst.
+• Das Runbook startet nicht: Der Grund steht meist in
+  app\userdata\overlay_fehler.txt.
+• Für OBS: Die Adresse der Browserquelle steht unter
+  Optionen → Streamen & Website.
 
 EXTRA FÜR AUTOHOTKEY
 
@@ -82,4 +93,4 @@ Nur im PoE2-Fenster: F1 schreibt /exit in den Chat und loggt aus,
 Strg+Mausrad sendet die Pfeiltasten links und rechts.
 Strg+Alt+F12 beendet das Skript.
 
-Im Ordner „app“ liegen Programm, Daten und die ausführliche Anleitung.
+Mehr zu allen Funktionen steht in app\README.md.

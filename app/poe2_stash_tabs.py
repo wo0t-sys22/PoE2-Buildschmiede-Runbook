@@ -3,6 +3,7 @@
 import tkinter as tk
 from typing import NamedTuple
 
+from poe2_build_pages_ui import info_mark
 from poe2_language import display_label
 
 STASH_TABS_FAQ = "stash-tabs"
@@ -49,7 +50,7 @@ STASH_GROUPS: tuple[StashGroup, ...] = (
             "Wenn Tablets, Splinters und Trial-Zugänge deine normalen Tabs füllen.",
             "Once Tablets, splinters and Trial keys fill your regular tabs.")),
         StashTab(("Quad-Fach", "Quad Tab", "Quad Tab"), "inventory", "topics/strongbox.webp", (
-            "Sammelfach, wenn du erst nach mehreren Karten sortierst. Sonst reicht ein normales Fach.",
+            "Sammelfach, wenn du erst nach mehreren Maps sortierst. Sonst reicht ein normales Fach.",
             "Dump Tab, wenn du erst nach mehreren Maps sortierst. Sonst reicht ein normaler Tab.",
             "A dump tab if you sort after several maps. Otherwise a regular tab will do.")),
     )),
@@ -94,26 +95,62 @@ STASH_GROUPS: tuple[StashGroup, ...] = (
 
 
 def render_stash_tabs(window, parent, language):
-    """Lead, then one heading and a two-column grid of info tiles per group."""
+    """Lead, then one heading and a grid of info tiles per group: two columns, one where the longest word of all
+    tiles does not fit („Expeditionsfach“ on the narrowest HUD)."""
     px = window.layout.px
-    window.pack_message(parent, display_label(STASH_LEAD, language), plain=True)
+    gap = px(7)
+    word = max(font.measure(part) for tab in (tab for group in STASH_GROUPS for tab in group.tabs)
+               for font, texts in ((window.ui_font(11, "bold"), tab.name), (window.ui_font(10), tab.text))
+               for part in display_label(texts, language).split())
+
+    def arrange(grid, columns):
+        grid.stash_columns = columns
+        grid.columnconfigure(1, weight=columns - 1, uniform="stash" if columns == 2 else "")
+        for index, card in enumerate(grid.winfo_children()):
+            row, column = divmod(index, columns)
+            # Each column takes its half of the gap: both tiles are equally wide.
+            sides = ((0, gap - gap // 2), (gap // 2, 0))[column] if columns == 2 else 0
+            card.grid(row=row, column=column, sticky="nsew", padx=sides, pady=(0, px(6)))
+
+    def flow(event):
+        card = event.widget.winfo_children()[0]
+        room = event.width // 2 - (gap - gap // 2) - card.labels_left - px(7) - card.inset
+        columns = 2 if room >= word else 1
+        if columns != event.widget.stash_columns:
+            arrange(event.widget, columns)
+
+    def card():
+        surface = window.card_shell(parent, radius=px(12), inset=px(3))
+        surface.pack(fill="x", pady=(0, px(6)))
+        surface.body.guide_card_color = surface.fill
+        return surface
+
+    window.pack_message(card().body, display_label(STASH_LEAD, language), plain=True, padding=4)
     for group in STASH_GROUPS:
-        window.pack_message(parent, display_label(group.title, language), tone="gold", points=12, padding=6)
-        intro = display_label(group.intro, language)
-        if intro:
-            window.pack_message(parent, intro, points=10, plain=True)
-        grid = tk.Frame(parent, bg=window.hud_bg, width=1)
-        grid.pack(fill="x", pady=(px(2), px(4)))
-        grid.columnconfigure((0, 1), weight=1, uniform="stash")
-        for index, tab in enumerate(group.tabs):
-            row, column = divmod(index, 2)
-            _stash_card(window, grid, tab, language).grid(
-                row=row, column=column, sticky="nsew", padx=(0, px(7)) if column == 0 else 0, pady=(0, px(6)))
+        # One card a group, its tiles in the grey of a field; what the group is good for behind an i (Fabi, 22.12.2026).
+        surface = card()
+        title = display_label(group.title, language)
+        head = tk.Frame(surface.body, bg=surface.fill)
+        head.pack(fill="x", padx=px(6), pady=(px(3), px(4)))
+        if intro := display_label(group.intro, language):
+            info_mark(window, head, title, intro).pack(side="right", padx=(px(6), 0))
+        name = tk.Label(head, text=title, anchor="w", justify="left", bg=surface.fill, fg=window.theme.text,
+                        font=window.ui_font(12, "bold"), bd=0, padx=0, pady=0, width=1)
+        name.pack(side="left", fill="x", expand=True)
+        name.bind("<Configure>", lambda event, name=name: name.configure(wraplength=max(1, event.width)))
+        grid = tk.Frame(surface.body, bg=surface.fill, width=1)
+        grid.pack(fill="x", padx=px(4), pady=(0, px(1)))
+        grid.columnconfigure(0, weight=1, uniform="stash")
+        for tab in group.tabs:
+            _stash_card(window, grid, tab, language)
+        arrange(grid, 2)
+        grid.bind("<Configure>", flow)
 
 
 def _stash_card(window, parent, tab, language):
     theme, px = window.theme, window.layout.px
-    surface = window.card_shell(parent, border=theme.edge, radius=px(9), inset=px(2))
+    surface = window.card_shell(parent, fill=theme.field_color, radius=px(9), inset=px(2))
+    surface.body.pack_configure(expand=False)  # both tiles of a row begin at the same height
     fill = surface.fill
     picture = tk.Label(surface.body, bg=fill, bd=0, padx=0, pady=0)
     window._set_hud_icon(picture, tab.icon, window._icon_pixels(34), theme.accent, artwork=tab.art)
@@ -121,12 +158,14 @@ def _stash_card(window, parent, tab, language):
     labels = tk.Frame(surface.body, bg=fill, width=1)
     labels.pack(side="left", fill="both", expand=True, pady=px(6), padx=(0, px(7)))
     title = tk.Label(labels, text=display_label(tab.name, language), width=1, anchor="w", justify="left",
-                     bg=fill, fg=theme.accent, font=window.ui_font(11, "bold"), bd=0, padx=0, pady=0)
+                     bg=fill, fg=theme.text, font=window.ui_font(11, "bold"), bd=0, padx=0, pady=0)
     title.pack(fill="x")
     text = tk.Label(labels, text=display_label(tab.text, language), width=1, anchor="w", justify="left",
                     bg=fill, fg=theme.text, font=window.ui_font(10), bd=0, padx=0, pady=0)
     text.pack(fill="x", pady=(px(2), 0))
     surface.stash_title, surface.stash_text = title, text
+    # Where the labels begin: the edge, the picture and the gaps beside it.
+    surface.labels_left = surface.inset + picture.winfo_reqwidth() + px(7) + px(8)
 
     def fit(event):
         wrap = max(1, event.width)

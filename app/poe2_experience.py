@@ -1,17 +1,21 @@
 """Labels and feature availability for the Companion's experience choices."""
 
+# The campaign view of a new profile: the one line that moves everyone new to another view. "Intelligent (Modern)"
+# becomes it once it replaces Intelligent in every respect (Fabi, 22.12.2026).
 DEFAULT_GUIDE_MODE = "focus"
+# The views that follow the current step; the others list an area's tasks.
+FOCUS_MODES = ("focus", "modern")
 
 EXPERIENCE_LEVELS = {
     "first_steps": (
         "Ich bin neu in PoE 2", "I’m new to PoE 2",
-        "Kampagne, Gebietsauswahl und Tipps. Weniger Buttons, Menüs und Erklärungen machen den Einstieg leichter.",
-        "Campaign, area selection and tips. Fewer buttons, menus and explanations make it easier to start.",
+        "Dein nächster Schritt, Builds für den Anfang und eine Suche, die alles findet.",
+        "Your next step, builds to start with and a search that finds everything.",
     ),
     "campaign": (
         "Die ersten Schritte sind mir vertraut.", "I know how to get started.",
-        "Einstieg plus Builds, Boss-Guides, Lexikon, Atlas und Crafting.",
-        "Beginner features plus builds, boss guides, the lexicon, Atlas and crafting.",
+        "Eigene Reiter für Builds und Lexikon, dazu Boss-Guides, Atlas und Crafting.",
+        "Tabs for builds and the lexicon, plus boss guides, the Atlas and crafting.",
     ),
     "maps": (
         "Ich kenne auch die tieferen Spielmechaniken.", "I know the deeper game mechanics too.",
@@ -54,13 +58,25 @@ def unlocked_experience(prefs):
 # 18.12.2026 (Fabi): the new price check, the verdict view, is everyone's view once, whatever they picked before.
 # What a player picks afterwards stays; items of the Currency Exchange keep their market view.
 PRICE_VIEW = "verdict"
+# 25.12.2026 (Fabi: "Es sind zu viele"): five views are gone. Whoever had chosen one gets the view closest to it: the price
+# at the top in the verdict, modifiers and listings in the detailed view.
+REMOVED_PRICE_VIEWS = {"price": "verdict", "compact": "classic", "tabs": "classic", "table": "classic",
+                       "compare": "classic"}
+
+
+def kept_price_view(view):
+    """The view that stands in for a removed one, any other as it is; None for what is no name."""
+    return REMOVED_PRICE_VIEWS.get(view, view) if isinstance(view, str) else None
 
 
 def moved_price_view(prefs):
-    """The one-time move of every profile to the verdict view of the price check: the preferences to save, or {}."""
-    if prefs.get("item_check_view_move") == UNLOCK_MARK:
-        return {}
-    return {"item_check_view": PRICE_VIEW, "item_check_view_move": UNLOCK_MARK}
+    """The one-time move of every profile to the verdict view of the price check, afterwards from a removed view to
+    the one that stands in for it: the preferences to save, or {}."""
+    if prefs.get("item_check_view_move") != UNLOCK_MARK:
+        return {"item_check_view": PRICE_VIEW, "item_check_view_move": UNLOCK_MARK}
+    view = prefs.get("item_check_view")
+    kept = kept_price_view(view)
+    return {"item_check_view": kept} if kept and kept != view else {}
 
 
 def saved_experience(prefs):
@@ -79,3 +95,60 @@ def focus_detail_mode(level, preferred=None):
 
 def experience_allows(level, feature):
     return _RANK[level] >= _RANK[_FEATURES[feature]]
+
+
+# Which tabs the HUD shows (Fabi, 22.12.2026: "wenig sehen, aber doch alles finden"). Every level may switch every tab
+# in the options. "Ich bin neu in PoE 2" keeps its own choice, so trying it out loses nothing the other levels have
+# hidden. Both places of the "Builds" switch and the HUD ask here.
+TAB_FEATURES = {"build": "campaign_tools", "endgame": "atlas"}  # the other tabs show on every level
+# The builds stand there from the first start on also for players new to PoE 2 (Fabi, 22.12.2026, L304).
+BEGINNER_TABS = {"build"}
+HIDDEN_TABS, SHOWN_TABS = "hidden_hud_tabs", "shown_hud_tabs"
+
+
+def level_shows_tab(level, name):
+    """Whether a level shows a tab of its own accord."""
+    if level == "first_steps" and name in BEGINNER_TABS:
+        return True
+    feature = TAB_FEATURES.get(name)
+    return feature is None or experience_allows(level, feature)
+
+
+def _saved_tabs(prefs, key):
+    """The names saved under `key`, None where there is no list (yet)."""
+    value = prefs.get(key)
+    return {name for name in value if isinstance(name, str)} if isinstance(value, (list, tuple, set)) else None
+
+
+def hud_tab_on(prefs, level, name):
+    """The switch of a tab: the player's choice, else the level's default. "Ich bin neu in PoE 2" saves the tabs it
+    shows ("shown_hud_tabs"), the other levels as ever the ones they hide."""
+    if level == "first_steps":
+        shown = _saved_tabs(prefs, SHOWN_TABS)
+        return level_shows_tab(level, name) if shown is None else name in shown
+    return level_shows_tab(level, name) and name not in (_saved_tabs(prefs, HIDDEN_TABS) or ())
+
+
+def chosen_hud_tabs(prefs, level, names, visible, every=("quest", "build", "lookup", "endgame")):
+    """The preferences to save after tabs were switched on or off; `every`: all tabs of the HUD."""
+    if level == "first_steps":
+        shown = {name for name in every if hud_tab_on(prefs, level, name)}
+        return {SHOWN_TABS: sorted(shown.union(names) if visible else shown.difference(names))}
+    hidden = _saved_tabs(prefs, HIDDEN_TABS) or set()
+    return {HIDDEN_TABS: sorted(hidden.difference(names) if visible else hidden.union(names))}
+
+
+# What "Ich bin neu in PoE 2" switches on by itself in the HUD's overview (draft C, L304). The other levels have both.
+EXTRAS = ("market", "crafting")
+EXTRAS_ON = "beginner_extras"
+
+
+def extra_on(prefs, level, name):
+    """Whether a beginner's HUD shows one of the functions that start switched off."""
+    return level == "first_steps" and name in EXTRAS and name in (_saved_tabs(prefs, EXTRAS_ON) or ())
+
+
+def chosen_extras(prefs, name, on):
+    """The preferences to save after one of them was switched on or off."""
+    shown = _saved_tabs(prefs, EXTRAS_ON) or set()
+    return {EXTRAS_ON: sorted(shown | {name} if on else shown - {name})}

@@ -36,9 +36,9 @@
       "en": "Add a modifier to a magic item with a free slot. Check the result before upgrading it."
     },
     "currency.fracturing-orb": {
-      "de": "Die seltene Basis muss mindestens vier Modifikatoren haben. Prüfe vorher, welche davon du behalten willst.",
-      "hybrid": "Die Rare Base braucht mindestens vier Mods. Prüfe vorher, welche davon du behalten willst.",
-      "en": "The rare base needs at least four modifiers. Check which ones are worth locking before use."
+      "de": "Die seltene Basis braucht vier Modifikatoren, die brüchig werden können. Entweihte zählen nicht. Prüfe vorher, welche davon du behalten willst.",
+      "hybrid": "Die Rare Base braucht vier Mods, die brüchig werden können. Desecrated Mods zählen nicht. Prüfe vorher, welche davon du behalten willst.",
+      "en": "The rare base needs four modifiers that can be fractured. Desecrated ones do not count. Check which ones are worth locking before use."
     },
     "currency.hinekoras-lock": {
       "de": "Prüfe die Vorschau der geplanten Währung vor dem Einsatz. Das Schloss ist im Handel extrem wertvoll.",
@@ -51,7 +51,7 @@
       "en": "Inspect the entire item before mirroring it. The copy cannot be modified. The Mirror is exceptionally valuable."
     },
     "currency.vaal-orb": {
-      "de": "Korrumpiere erst, wenn der Gegenstand fertig ist und du einen schlechten Ausgang verkraftest.",
+      "de": "Verdirb den Gegenstand erst, wenn er fertig ist und du einen schlechten Ausgang verkraftest.",
       "hybrid": "Corrupt erst, wenn das Item fertig ist und du einen schlechten Ausgang verkraftest.",
       "en": "Corrupt a finished item only when your setup can absorb a bad outcome."
     },
@@ -158,7 +158,7 @@
       },
       "sections": {
         "play": {
-          "de": "Die Altäre einer Karte teilen sich den Tribut. Schließe sie ab, bevor du einkaufst oder neu würfelst.",
+          "de": "Die Altäre einer Map teilen sich den Tribut. Schließe sie ab, bevor du einkaufst oder neu würfelst.",
           "hybrid": "Die Altars einer Map teilen sich den Tribute. Schließe sie ab, bevor du kaufst oder rerollst.",
           "en": "Altars on one map share Tribute. Finish them before buying or rerolling."
         },
@@ -177,7 +177,7 @@
       },
       "sections": {
         "play": {
-          "de": "Prüfe die Essenzen, bevor du den Kristall brichst. Eine Vaal-Sphäre kann die Beute ändern und den Kampf direkt starten.",
+          "de": "Prüfe die Essenzen, bevor du den Kristall brichst. Eine Vaalsphäre kann die Beute ändern und den Kampf direkt starten.",
           "hybrid": "Prüfe die Essences vor dem Öffnen. Ein Vaal Orb kann den Drop ändern und den Fight direkt starten.",
           "en": "Check the listed Essences before release. A Vaal Orb can change them and start the fight immediately."
         },

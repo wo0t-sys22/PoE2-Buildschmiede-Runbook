@@ -39,7 +39,7 @@ BOUNDS = {
         Bound("ilvl", "Gegenstandsstufe", "Item level", "gegenstandsstufe: #", "item level: #", 100),
         Bound("level", "Benötigte Stufe", "Required level", "(?:^stufe: |erfordert.*stufe )#",
               "(?:^level: |requires.*level )#", 100),
-        Bound("sockets", "Sockel", "Sockets", "sockel: ", "sockets: ", 6),
+        Bound("sockets", "Fassungen", "Sockets", "fassungen: ", "sockets: ", 6),
     ),
     "Waystones": (
         Bound("tier", "Wegsteinstufe", "Waystone tier", r"level #\)", r"tier #\)", 16),
@@ -238,44 +238,6 @@ def search_query(profile, client):
     if profile["custom"].strip():
         terms.append(profile["custom"].strip())
     return " ".join(terms)
-
-
-def load_export(data):
-    if not isinstance(data, dict) or data.get("format") != "buildschmiede-farming" or data.get("version") != 2:
-        raise ValueError("profile")
-    source = data.get("profile")
-    if not isinstance(source, dict) or not isinstance(source.get("cat"), str) or source["cat"] not in CATEGORIES:
-        raise ValueError("category")
-    profile = fresh(source["cat"])
-    profile.update({key: source.get(key, default) for key, default in profile.items()})
-    if any(type(profile[key]) is not schema for key, schema in (
-        ("types", list), ("rarities", list), ("bounds", dict), ("rules", list), ("groups", dict),
-        ("mode", str), ("state", str), ("delirious", bool), ("custom", str), ("round", bool),
-    )):
-        raise ValueError("profile fields")
-    if (profile["mode"] not in ("all", "any") or profile["state"] not in ("", "clean", "corrupt")
-            or any(mode not in ("all", "any") for mode in profile["groups"].values())):
-        raise ValueError("profile options")
-    profile["custom"].encode("utf-8")
-    for key, allowed in (("types", type_names(profile["cat"], "en")), ("rarities", RARITIES)):
-        if any(not isinstance(name, str) or name not in allowed for name in profile[key]):
-            raise ValueError(key)
-        profile[key] = list(dict.fromkeys(profile[key]))
-    for key, bounds in profile["bounds"].items():
-        if (not isinstance(bounds, list) or len(bounds) != 2
-                or any(value != "" and not (isinstance(value, (str, int)) and str(value).isascii()
-                                            and str(value).isdecimal() and len(str(value)) <= 4) for value in bounds)):
-            raise ValueError(key)
-        profile["bounds"][key] = [str(value) for value in bounds]
-    seen, mods = set(), available(profile)
-    for rule in profile["rules"]:
-        if (not isinstance(rule, dict) or not isinstance(rule.get("key"), str)
-                or rule["key"] in seen or rule["key"] not in mods
-                or rule.get("use") not in ("want", "avoid")
-                or type(rule.get("min")) is not int or not 0 <= rule["min"] <= 9999):
-            raise ValueError("rule")
-        seen.add(rule["key"])
-    return profile
 
 
 def export_profile(profile, name, client):

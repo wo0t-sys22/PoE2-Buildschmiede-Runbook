@@ -13,7 +13,7 @@ import re
 import tkinter as tk
 
 from poe2_build_editorial import reference_parts
-from poe2_build_art import build_icon, item_art_ref
+from poe2_build_art import build_icon, item_art_ref, knows_art
 from poe2_build_items import item_card
 from poe2_build_loadout import SLOTS, slot_label
 from poe2_build_terms import gem_color, gem_entry, gem_record, gem_spans
@@ -23,6 +23,7 @@ from poe2_lexicon_explain import currencies, currency_names, node_copy, term_sum
 from poe2_overlay_lookup import catalogue_entries, faq_entry, make, published_terms
 from poe2_r18_features import PALETTE, TERM_CATALOG, term_key, term_labels, term_matches, term_pattern
 from poe2_term_cards import gem_card, term_card
+from poe2_spectre import unbound_name
 from poe2_website_content import LANGUAGES, localized_text
 
 POLL_MS = 120
@@ -67,6 +68,9 @@ BLOCKED_PHRASES = (
     "bis zum Brunnen", "Brunnen für entweihte", "am Brunnen enthüllen",
     # the charges list, "Widerstands-" stands for Endurance Charges
     "Widerstands-, Raserei-",
+    # an empty search, not a Hit; how strong a build is, not the attribute; an idiom, not the class; no rarity
+    "Keine Treffer", "Stärke im Phasenverlauf", "Build-Stärke", "From the Shadows", "normale Slots", "normalen Slots",
+    "normaler Passive Point", "normalen Passive Point", "normaler Passivpunkt", "normalen Passivpunkt",
 )
 ARTICLES = ("the ", "der ", "die ", "das ")
 # Lexicon names are base forms, but sentences inflect them: "die regulären Affixe", "einen entweihten
@@ -253,7 +257,10 @@ def tooltip_terms(lexicon, language, *, include_ids=False):
     map_names = []
     for ident, entry in (lexicon or {}).items():
         # Map and boss names (Forge, Port, Spring) are ordinary words; they link only through their own entries.
-        # Inside such a name no part shows a tooltip either: "Divine Heights" is no Divine Orb.
+        # Inside such a name no part shows a tooltip either: "Divine Heights" is no Divine Orb. A map content is no
+        # term either ("Händler", "Kopfjäger"), but the words in its name keep theirs.
+        if entry.get("section") == "map-content":
+            continue
         if entry.get("section") == "maps":
             map_names.extend((entry.get("title") or {}).values())
             continue
@@ -299,6 +306,12 @@ def tooltip_terms(lexicon, language, *, include_ids=False):
     blocked = {}
     for key in phrases:
         if key not in terms and any(term_key(match[0]) in terms for match in pattern.finditer(key)):
+            index[key] = blocked[key] = None
+    # "Perfect Chaos Orb" is a currency of its own: the tooltip of the plain Chaos Orb in its name would be wrong.
+    names = {term_key(name) for row in currencies().values() for name in (row["name"], row.get("de")) if name}
+    for key in names - terms.keys():
+        words = key.split()
+        if any((part := " ".join(words[first:])) in names and part in terms for first in range(1, len(words))):
             index[key] = blocked[key] = None
     index = TooltipIndex(index)
     index.parts = terms, blocked
@@ -347,10 +360,16 @@ def tooltip_art_ref(record, *, node_id=None):
             return related["imageLocal"]
     name = record.get("name") or record.get("title", {}).get("en", "")
     variant = f"{name} ({record['base']})" if record.get("kind") == "unique" and record.get("base") else ""
-    return (record.get("imageLocal") or record.get("icon")
-            or currency_names().get(name.casefold(), {}).get("imageLocal")
-            or item_art_ref(variant)
-            or item_art_ref(name))
+    # The pack knows a base 1.0 renamed by its 0.5 name, as the workbench and the build pages do (website_bases): under
+    # its new name it has no picture or that of another base ("Clay Trap" and "Clamping Trap").
+    ref = (record.get("imageLocal") or record.get("icon")
+           or currency_names().get(name.casefold(), {}).get("imageLocal")
+           or item_art_ref(variant)
+           or item_art_ref(record.get("name05") or "")
+           or item_art_ref(name))
+    # A unique of 1.0 names its picture itself; the addresses other records carry there are no pictures of a pack.
+    own = record.get("image")
+    return ref or (own if isinstance(own, str) and knows_art(own) else "")
 
 
 def tooltip_spans(text, index, exact):
@@ -602,7 +621,7 @@ class TermTooltips:
             facet = row["type"]
         else:
             return None
-        title = (row.get("de") if language == "de" else None) or row["name"]
+        title = unbound_name((row.get("de") if language == "de" else None) or row["name"])
         return make("lexicon", title, {"group": "nodes", "facet": facet, "ident": ident, "row": row, "positions": None},
                     details=(display_label(NODE_KINDS[facet], language),))
 
@@ -639,11 +658,22 @@ class TermTooltips:
         if not self.app.closed:
             self.job = self.app.root.after(POLL_MS, self.poll)
 
+    def _large_page(self, x, y):
+        """The article page of the large lexicon window (poe2_lexicon_window) where the pointer is over that window."""
+        large = getattr(self.app, "lexicon_window", None)
+        if large is None or not large.window.winfo_exists():
+            return None
+        try:
+            over = self.app.root.winfo_containing(x, y)
+        except (KeyError, tk.TclError):  # a window Tk itself made, such as a menu
+            return None
+        return large.page if over is not None and over.winfo_toplevel() is large.window else None
+
     def _hit(self, x, y):
-        guide = self.app.current
+        guide = self._large_page(x, y) or self.app.current
         if guide is None:
             return None
-        if not (self.app.visible and guide.window.winfo_viewable()):
+        if guide is self.app.current and not (self.app.visible and guide.window.winfo_viewable()):
             return None
         left, top = guide.window.winfo_rootx(), guide.window.winfo_rooty()
         if not (left <= x < left + guide.window.winfo_width() and top <= y < top + guide.window.winfo_height()):
@@ -685,7 +715,9 @@ class TermTooltips:
                     if detail:
                         identity, entry = detail
                         return canvas, identity, entry, None
-                    continue
+                    if not lexicon_link:
+                        continue
+                    boxes, links, resolver = (), (), None  # its clickable parts are no links
                 for box_left, box_top, box_right, box_bottom, target in links:
                     if box_left <= cx < box_right and box_top <= cy < box_bottom:
                         anchor = (canvas.winfo_rootx() + box_left, canvas.winfo_rooty() + box_bottom)
@@ -762,11 +794,11 @@ class TermTooltips:
                 and top <= y < top + window.winfo_height() + 2 * margin)
 
     def _poll(self):
-        if self.app.locked_mouse_passthrough:
+        x, y = self.pointer()
+        if self.app.locked_mouse_passthrough and self._large_page(x, y) is None:
             self.pending = None
             self.hide()
             return
-        x, y = self.pointer()
         link_shown = self.shown is not None and isinstance(self.shown[1], tuple)
         if link_shown and self.over_window(x, y):
             self.grace = LINK_GRACE_MS  # over the clickable link tooltip
@@ -821,7 +853,9 @@ class TermTooltips:
 
     def open_link(self):
         target = getattr(self.window, "link_target", None)
-        guide = self.app.current
+        guide, large = self.app.current, getattr(self.app, "lexicon_window", None)
+        if large is not None and self.shown is not None and self.shown[0].winfo_toplevel() is large.window:
+            guide = large.page  # a term of an article there opens there
         if target and guide is not None:
             self.hide()
             guide.open_link(target)
@@ -958,7 +992,7 @@ class TermTooltips:
             text(body, card.tags, GAME_CARD["tags"]).pack(fill="x")
             filled = True
         if card.tier:
-            pair("Stufe:" if app.language != "en" else "Level:", f"1 · T{card.tier}")
+            pair("Stufe:" if app.language == "de" else "Level:", f"1 · T{card.tier}")
             filled = True
         for name, value in card.properties:
             pair(f"{name}:", value)

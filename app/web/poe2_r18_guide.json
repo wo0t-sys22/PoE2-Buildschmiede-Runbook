@@ -35,7 +35,7 @@
       {
         "id": "run:ogham-blacksmith-chest",
         "title": {
-          "de": "Optional · Schmiedetruhe → Sphäre des Kunsthandwerkers + Leere Rune → Rune bei Renly wählen",
+          "de": "Optional · Schmiedetruhe → Handwerkersphäre + Leere Rune → Rune bei Renly wählen",
           "en": "Optional · Blacksmith's Chest → Artificer's Orb + Blank Rune → choose rune at Renly"
         }
       }
@@ -136,7 +136,7 @@
       {
         "id": "boss:lachlann",
         "title": {
-          "de": "Tor des Mahnmals → Lachlann besiegen → Ring zu Una",
+          "de": "Tor zum Mahnmal → Lachlann besiegen → Ring zu Una",
           "en": "Memorial Gate → defeat Lachlann → ring to Una"
         }
       }
@@ -198,7 +198,7 @@
       {
         "id": "run:beira-reward",
         "title": {
-          "de": "Beira besiegen → Wolfskopf benutzen (+10 % Kälteresistenz)",
+          "de": "Beira besiegen → Wolfskopf benutzen (+10 % Kältewiderstand)",
           "en": "Defeat Beira → use wolf head (+10% Cold Resistance)"
         }
       }
@@ -230,7 +230,7 @@
       {
         "id": "run:freythorn-reward",
         "title": {
-          "de": "Blühenden Gemmenschädel benutzen",
+          "de": "Gemmenüberwachsenen Schädel benutzen",
           "en": "Use the Gembloom Skull"
         }
       },
@@ -274,7 +274,8 @@
     {
       "group": "controls",
       "key": "1 / 2",
-      "de": "Life Flask / Mana Flask",
+      "de": "Lebensfläschchen / Manafläschchen",
+      "hybrid": "Life Flask / Mana Flask",
       "en": "Life Flask / Mana Flask"
     },
     {
@@ -286,31 +287,36 @@
     {
       "group": "controls",
       "key": "Linke / mittlere / rechte Maustaste",
-      "de": "Skills auf der Maus",
+      "de": "Fertigkeiten auf der Maus",
+      "hybrid": "Skills auf der Maus",
       "en": "Skills on the mouse"
     },
     {
       "group": "controls",
       "key": "Q W E R T",
-      "de": "Skill-Leiste · Klicksteuerung",
+      "de": "Fertigkeitenleiste · Klicksteuerung",
+      "hybrid": "Skill-Leiste · Klicksteuerung",
       "en": "Skill bar · click to move"
     },
     {
       "group": "controls",
       "key": "Q E R T F",
-      "de": "Skill-Leiste · WASD",
+      "de": "Fertigkeitenleiste · WASD",
+      "hybrid": "Skill-Leiste · WASD",
       "en": "Skill bar · WASD"
     },
     {
       "group": "controls",
       "key": "Strg + Skill-Taste",
-      "de": "Zweite Skill-Leiste",
+      "de": "Zweite Fertigkeitenleiste",
+      "hybrid": "Zweite Skill-Leiste",
       "en": "Secondary skill bar"
     },
     {
       "group": "controls",
       "key": "6 / 7",
-      "de": "Temporäre Skills",
+      "de": "Temporäre Fertigkeiten",
+      "hybrid": "Temporäre Skills",
       "en": "Temporary skills"
     },
     {
@@ -340,13 +346,15 @@
     {
       "group": "menus",
       "key": "I / C / G / P",
-      "de": "Inventar / Charakter / Skills / Passive Tree",
+      "de": "Inventar / Charakter / Fertigkeiten / Passivbaum",
+      "hybrid": "Inventar / Charakter / Skills / Passive Tree",
       "en": "Inventory / Character / Skills / Passive tree"
     },
     {
       "group": "menus",
       "key": "U / Strg + U",
-      "de": "Weltkarte und Quests / Atlas Passive Tree",
+      "de": "Weltkarte und Quests / Atlas-Passivbaum",
+      "hybrid": "Weltkarte und Quests / Atlas Passive Tree",
       "en": "World map and quests / Atlas passive tree"
     },
     {
@@ -376,7 +384,8 @@
     {
       "group": "menus",
       "key": "J / L / H",
-      "de": "Social / Ladder / Challenges",
+      "de": "Freunde / Rangliste / Herausforderungen",
+      "hybrid": "Social / Ladder / Challenges",
       "en": "Social / Ladder / Challenges"
     },
     {
@@ -400,19 +409,22 @@
     {
       "group": "stash",
       "key": "Strg + Linksklick",
-      "de": "Item oder Stapel verschieben · Stash Affinity greift",
+      "de": "Item oder Stapel verschieben · Affinität des Truhenfachs greift",
+      "hybrid": "Item oder Stapel verschieben · Stash Affinity greift",
       "en": "Move item or stack · uses stash affinity"
     },
     {
       "group": "stash",
       "key": "Strg + Shift + Linksklick",
-      "de": "Ins offene Stash-Tab legen · Affinity umgehen",
+      "de": "Ins offene Truhenfach legen · Affinität umgehen",
+      "hybrid": "Ins offene Stash-Tab legen · Affinity umgehen",
       "en": "Move to the open stash tab · bypass affinity"
     },
     {
       "group": "stash",
       "key": "Strg + Rechtsklick",
-      "de": "Alle Stapel desselben Currency-Typs verschieben",
+      "de": "Alle Stapel derselben Währung verschieben",
+      "hybrid": "Alle Stapel desselben Currency-Typs verschieben",
       "en": "Move all stacks of this currency type"
     },
     {
@@ -424,13 +436,15 @@
     {
       "group": "stash",
       "key": "Strg + F",
-      "de": "Suchfeld in Stash, beim Händler oder im Tree fokussieren",
+      "de": "Suchfeld in der Truhe, beim Händler oder im Passivbaum fokussieren",
+      "hybrid": "Suchfeld in Stash, beim Händler oder im Tree fokussieren",
       "en": "Focus search in stash, vendor or tree"
     },
     {
       "group": "stash",
       "key": "← / → · Mausrad über Tab-Leiste",
-      "de": "Stash-Tab wechseln · Mausrad bei ausgeblendeter Tab-Liste",
+      "de": "Truhenfach wechseln · Mausrad bei ausgeblendeter Fachliste",
+      "hybrid": "Stash-Tab wechseln · Mausrad bei ausgeblendeter Tab-Liste",
       "en": "Switch stash tabs · scroll when the tab list is hidden"
     },
     {
@@ -448,25 +462,29 @@
     {
       "group": "stash",
       "key": "Rechtsklick → Linksklick",
-      "de": "Orb oder Scroll auswählen und aufs Ziel anwenden",
+      "de": "Sphäre oder Schriftrolle auswählen und aufs Ziel anwenden",
+      "hybrid": "Orb oder Scroll auswählen und aufs Ziel anwenden",
       "en": "Select an orb or scroll and apply it to the target"
     },
     {
       "group": "stash",
       "key": "Shift halten",
-      "de": "Aktive Currency wiederholt anwenden",
+      "de": "Aktive Währung wiederholt anwenden",
+      "hybrid": "Aktive Currency wiederholt anwenden",
       "en": "Keep the active currency selected for repeated use"
     },
     {
       "group": "npc",
       "key": "Strg + Linksklick",
-      "de": "Hooded One oder Doryani · Inventar identifizieren",
+      "de": "Verhüllter oder Doryani · Inventar identifizieren",
+      "hybrid": "Hooded One oder Doryani · Inventar identifizieren",
       "en": "Hooded One or Doryani · identify inventory"
     },
     {
       "group": "npc",
       "key": "Alt + Linksklick",
-      "de": "Hooded One · Passives zurücksetzen",
+      "de": "Verhüllter · passive Fertigkeiten zurücksetzen",
+      "hybrid": "Hooded One · Passives zurücksetzen",
       "en": "Hooded One · refund passives"
     },
     {
@@ -478,13 +496,15 @@
     {
       "group": "npc",
       "key": "Strg + Linksklick",
-      "de": "Una und andere Händler mit Disenchant · direkt entzaubern",
+      "de": "Una und andere Händler, die entzaubern · direkt entzaubern",
+      "hybrid": "Una und andere Händler mit Disenchant · direkt entzaubern",
       "en": "Una and other disenchant vendors · open disenchant"
     },
     {
       "group": "npc",
       "key": "Strg + Linksklick",
-      "de": "Händler ohne Disenchant · Handel öffnen",
+      "de": "Händler, die nicht entzaubern · Handel öffnen",
+      "hybrid": "Händler ohne Disenchant · Handel öffnen",
       "en": "Vendor without disenchant · open buy/sell"
     },
     {
@@ -502,7 +522,8 @@
     {
       "group": "travel",
       "key": "Strg + Linksklick",
-      "de": "Gebietseingang oder Waypoint-Ziel · Instanz auswählen",
+      "de": "Gebietseingang oder Wegpunkt-Ziel · Instanz auswählen",
+      "hybrid": "Gebietseingang oder Waypoint-Ziel · Instanz auswählen",
       "en": "Area entrance or waypoint destination · select instance"
     },
     {
@@ -514,13 +535,15 @@
     {
       "group": "skills",
       "key": "Rechtsklick",
-      "de": "Uncut Gem · Gemcutting öffnen",
+      "de": "Ungeschnittene Gemme · Gemmenschneiden öffnen",
+      "hybrid": "Uncut Gem · Gemcutting öffnen",
       "en": "Uncut Gem · open gemcutting"
     },
     {
       "group": "skills",
       "key": "G → Rechtsklick",
-      "de": "Persistent-Skill-Icon · Buff/Minion aktivieren",
+      "de": "Symbol einer dauerhaften Fertigkeit · Buff oder Kreatur aktivieren",
+      "hybrid": "Persistent-Skill-Icon · Buff/Minion aktivieren",
       "en": "Persistent skill icon · enable buff or minion"
     },
     {
@@ -532,7 +555,8 @@
     {
       "group": "skills",
       "key": "Strg + Shift + Linksklick",
-      "de": "Auf zugewiesenem Skill · Skill-Kosmetik",
+      "de": "Auf zugewiesener Fertigkeit · Kosmetik der Fertigkeit",
+      "hybrid": "Auf zugewiesenem Skill · Skill-Kosmetik",
       "en": "On assigned skill · skill cosmetics"
     },
     {
@@ -571,14 +595,16 @@
     {
       "group": "trade",
       "key": "Strg-Klick / Alt-Klick / Strg + Alt-Klick",
-      "de": "Ange · Currency Exchange / Gamble / Merchant-Fenster",
+      "de": "Ange · Währungstausch / Glücksspiel / Händlerfenster",
+      "hybrid": "Ange · Currency Exchange / Gamble / Merchant-Fenster",
       "en": "Ange · exchange / gamble / merchant window",
       "only": "trade"
     },
     {
       "group": "trade",
       "key": "Strg + Linksklick",
-      "de": "Currency Exchange · Currency ins Angebotsfeld übernehmen",
+      "de": "Währungstausch · Währung ins Angebotsfeld übernehmen",
+      "hybrid": "Currency Exchange · Currency ins Angebotsfeld übernehmen",
       "en": "Currency exchange · put currency in the offer field",
       "only": "trade"
     },
@@ -592,14 +618,16 @@
     {
       "group": "verify",
       "key": "Optional belegen",
-      "de": "Portal, Ritual, Delirium, Trial/Ultimatum und Attribut-Schnellauswahl im Client prüfen",
+      "de": "Portal, Ritual, Delirium, Prüfung/Ultimatum und Attribut-Schnellauswahl im Client prüfen",
+      "hybrid": "Portal, Ritual, Delirium, Trial/Ultimatum und Attribut-Schnellauswahl im Client prüfen",
       "en": "Check portal, Ritual, Delirium, trial / Ultimatum and attribute allocation in the client",
       "verify": true
     },
     {
       "group": "verify",
       "key": "Zu testen",
-      "de": "Crossbow-Reload und mögliche Doppelbelegung von F8 mit dem Runbook",
+      "de": "Nachladen der Armbrust und mögliche Doppelbelegung von F8 mit dem Runbook",
+      "hybrid": "Crossbow-Reload und mögliche Doppelbelegung von F8 mit dem Runbook",
       "en": "Crossbow reload and a possible F8 conflict with Runbook",
       "verify": true
     }
@@ -708,15 +736,114 @@
       "Hideout"
     ]
   },
+  "hideouts": {
+    "All at Sea Hideout": "Meeresversteck",
+    "Alpine Plateau Hideout": "Verstecktes Alpenplateau",
+    "Ancestral Hideout": "Ahnenversteck",
+    "Apex of Divinity Hideout": "'Gipfel der Göttlichkeit'-Versteck",
+    "Arcane Isle Hideout": "Versteckte Arkane Insel",
+    "Atlas Hideout": "Atlas-Versteck",
+    "Azurite Cavern Hideout": "Versteckte Azurithöhle",
+    "Beacon of Salvation Hideout": "Versteckter Leuchtturm der Erlösung",
+    "Black Cathedral Hideout": "Versteckte Schwarze Kathedrale",
+    "Black Void Hideout": "Verstecktes Schwarzes Loch",
+    "Bloodreaver Manor Hideout": "Verstecktes Anwesen des Bluträubers",
+    "Boundless Skies Hideout": "Versteckte Wolken",
+    "Canal Hideout": "Versteckter Kanal",
+    "Canopy Hideout": "Baumkronen-Versteck",
+    "Celestial Nebula Hideout": "Himmlisches Sternenversteck",
+    "Champion's Hideout": "Versteckte Arena",
+    "Chaos Hideout": "Chaos-Versteck",
+    "Civic Square Hideout": "Versteckter Stadtplatz",
+    "Colossal Bird's Nest Hideout": "'Nest des Riesenvogels'-Versteck",
+    "Colossal Viper's Den Hideout": "'Höhle der Riesenviper'-Versteck",
+    "Corrupted Hideout": "Verstecktes Gewölbe",
+    "Crucible Hideout": "Verstecktes Astrolabium",
+    "Darkwood Hideout": "Dunkelwald-Versteck",
+    "Doomguard Hideout": "Unheilswächter-Versteck",
+    "Eclipsed Hideout": "Versteckter Altar",
+    "Endless Sands Hideout": "Versteckte Wüste",
+    "Entombed Hideout": "Versteckte Gruft",
+    "Estate Hideout": "Verstecktes Anwesen",
+    "Eternal Wasteland Hideout": "Verstecktes Ödland",
+    "ExileCon 2023 Hideout": "ExileCon 2023 Versteck",
+    "Exilecon 2026 Hideout": "ExileCon 2026 Versteck",
+    "Farmlands Hideout": "Verstecktes Ackerland",
+    "Felled Hideout": "Versteckte Abholzung",
+    "Frozen Lake Hideout": "Versteckter Gefrorener See",
+    "Furious Hideout": "Versteckte Festung",
+    "Gardens Hideout": "Versteckte Gärten",
+    "Ghost-lit Graveyard Hideout": "Geisterfriedhof-Versteck",
+    "Glacial Expanse Hideout": "Versteckte Schneelandschaft",
+    "Grinding Hideout": "Zahnrad-Versteck",
+    "Hourglass Hideout": "Sanduhr-Versteck",
+    "Indomitable Hideout": "Verstecktes Turmdach",
+    "Infinite Abyss Hideout": "Versteckter Abgrund",
+    "Innocent Hideout": "Versteckte Halle",
+    "Jungle Clearing Hideout": "Versteckte Dschungellichtung",
+    "Jungle Hideout": "Versteckter Dschungel",
+    "Kraken's Cove Hideout": "Krakenbucht-Versteck",
+    "Labyrinth Hideout": "Verstecktes Labyrinth",
+    "Limestone Hideout": "Kalkstein-Versteck",
+    "Mausoleum Hideout": "Verstecktes Mausoleum",
+    "Membrane Hideout": "Membran-Versteck",
+    "Monolith Hideout": "Versteckter Monolith",
+    "Morbid Hideout": "Verstecktes Versuchslabor",
+    "Oriana's Dream Hideout": "'Orianas Traum'-Versteck",
+    "Overgrown Apex Hideout": "Versteckter Überwucherter Gipfel",
+    "Plateau of the Gods Hideout": "Verstecktes Plateau der Götter",
+    "Player Hideout": "Spielerversteck",
+    "Polaric Hideout": "Polarisierendes Versteck",
+    "Prison Hideout": "Verstecktes Gefängnis",
+    "Ravenous Hideout": "Verstecktes Kathedralendach",
+    "Red Queen's Chambers Hideout": "Versteckte Kammern der roten Königin",
+    "Redeemer's Hideout": "Versteck der Erlöserin",
+    "Ritualist's Hideout": "Rituelles Versteck",
+    "Rooftop Hideout": "Verstecktes Dach",
+    "Sacrificial Apex Hideout": "Versteckter Opferungsgipfel",
+    "Saints End Monastery Hideout": "Verstecktes Kloster der Heiligen",
+    "Searing Hideout": "Brennendes Versteck",
+    "Seething Hideout": "Versteckter Sumpf",
+    "Shaped Hideout": "Versteckter Nexus",
+    "Shipwreck Hideout": "Versteckter Schiffsfriedhof",
+    "Shoreline Hideout": "Versteckte Küste",
+    "Shrine Hideout": "Versteckter Schrein",
+    "Submerged Hideout": "Versteckte Unterwasserhöhle",
+    "Sunken Palace Hideout": "Versteckter Versunkener Palast",
+    "Sunspire Hideout": "Sonnenspitze-Versteck",
+    "Synthesis Hideout": "Synthesis-Versteck",
+    "Tangled Hideout": "Verstecktes Gewirr",
+    "Tavern Hideout": "Versteckte Taverne",
+    "Thaumaturgical Hideout": "Thaumaturgisches Versteck",
+    "The Dreadnought Hideout": "Versteckte Festungskarawane",
+    "The Sovereign Hideout": "Versteck der Singenden Seepocke",
+    "Timekeeper's Hideout": "Versteck des Zeitmagiers",
+    "Titan Apex Hideout": "Versteckter Gipfel der Titanen",
+    "Towering Hideout": "Versteckte Säulen",
+    "Transcendent Hideout": "Überweltliches Versteck",
+    "Twisted Hideout": "Verworrenes Versteck",
+    "Urban Sprawl Hideout": "Versteckte Stadt",
+    "Vast Plains Hideout": "Versteckte Ebenen",
+    "Vastiri Plains Hideout": "Versteckte Vastiri-Ebenen",
+    "Vastiri Racecourse Hideout": "Versteckte Vastiri Rennstrecke",
+    "Void Hideout": "Leerenversteck",
+    "Volcanic Cave Hideout": "Versteckte Vulkangrotte",
+    "Wildfire Clearing Hideout": "Versteckte Wildfeuerlichtung",
+    "Yaochi Hideout": "Yaochi-Versteck",
+    "Your Guild Hideout": "Dein Gildenversteck",
+    "Your Hideout": "Dein Versteck"
+  },
   "tips": [
     {
       "id": "affinity",
       "title": {
-        "de": "Stash Affinity setzen",
+        "de": "Affinität eines Truhenfachs setzen",
+        "hybrid": "Stash Affinity setzen",
         "en": "Set stash affinity"
       },
       "body": {
-        "de": "Rechtsklick auf einen Stash-Tab → Currency oder Gem auswählen. Das geht auch mit normalen Tabs. Strg + Linksklick sortiert ein. Strg + Shift + Linksklick legt ins offene Tab.",
+        "de": "Rechtsklick auf ein Truhenfach → Währung oder Gemme auswählen. Das geht auch mit normalen Fächern. Strg + Linksklick sortiert ein. Strg + Shift + Linksklick legt ins offene Fach.",
+        "hybrid": "Rechtsklick auf einen Stash-Tab → Currency oder Gem auswählen. Das geht auch mit normalen Tabs. Strg + Linksklick sortiert ein. Strg + Shift + Linksklick legt ins offene Tab.",
         "en": "Right-click a stash tab and pick Currency or Gem. Regular tabs work. Ctrl-click uses affinity. Ctrl+Shift-click moves the item to the open tab."
       },
       "scope": "setup",
@@ -732,7 +859,8 @@
         "en": "Choose a campaign loot filter"
       },
       "body": {
-        "de": "Unter Optionen → Spiel einen eher lockeren Filter wählen. Beim Leveling sind brauchbare Basen, Gems und Currency wichtig.",
+        "de": "Unter Optionen → Spiel einen eher lockeren Filter wählen. Beim Leveling sind brauchbare Basen, Gemmen und Währung wichtig.",
+        "hybrid": "Unter Optionen → Spiel einen eher lockeren Filter wählen. Beim Leveling sind brauchbare Basen, Gems und Currency wichtig.",
         "en": "Pick a permissive item filter in the game options. Keep useful bases, gems and currency visible while leveling."
       },
       "scope": "setup",
@@ -748,7 +876,8 @@
         "en": "Check weapon bases and boots"
       },
       "body": {
-        "de": "Ein Teil des Händlerangebots wechselt beim Level-up. In Clearfell zuerst Renly für Martial-Gear und Una für Caster-Gear und Flasks prüfen.",
+        "de": "Ein Teil des Händlerangebots wechselt beim Level-up. In Lichtfall zuerst Renly für Waffen und Rüstung und Una für Zauberwaffen und Fläschchen prüfen.",
+        "hybrid": "Ein Teil des Händlerangebots wechselt beim Level-up. In Clearfell zuerst Renly für Martial-Gear und Una für Caster-Gear und Flasks prüfen.",
         "en": "Part of the vendor stock refreshes on level-up. In Clearfell try Renly for martial gear and Una for caster gear and flasks."
       },
       "scope": "run",
@@ -763,7 +892,8 @@
         "en": "Turn in quests and continue"
       },
       "body": {
-        "de": "Im Questlog prüfen, ob Renly, Una oder der Hooded One auf eine Abgabe wartet.",
+        "de": "Im Questlog prüfen, ob Renly, Una oder der Verhüllte auf eine Abgabe wartet.",
+        "hybrid": "Im Questlog prüfen, ob Renly, Una oder der Hooded One auf eine Abgabe wartet.",
         "en": "Check the quest log for turn-ins with Renly, Una or the Hooded One."
       },
       "scope": "run",
@@ -774,11 +904,13 @@
     {
       "id": "sort",
       "title": {
-        "de": "Verkaufen, Disenchant oder Salvage",
+        "de": "Verkaufen, entzaubern oder verwerten",
+        "hybrid": "Verkaufen, Disenchant oder Salvage",
         "en": "Sell, disenchant or salvage"
       },
       "body": {
-        "de": "Verkaufen bringt Gold, Disenchant Shards. Gear mit Qualität oder Rune Sockets für die Salvage Bench prüfen. Die Smithing Tools aus Ogham Village schalten sie bei Renly frei.",
+        "de": "Verkaufen bringt Gold, Entzaubern Splitter. Ausrüstung mit Qualität oder Runensockeln für die Verwertungswerkbank prüfen. Die Schmiedewerkzeuge aus dem Dorf Ogham schalten sie bei Renly frei.",
+        "hybrid": "Verkaufen bringt Gold, Disenchant Shards. Gear mit Qualität oder Rune Sockets für die Salvage Bench prüfen. Die Smithing Tools aus Ogham Village schalten sie bei Renly frei.",
         "en": "Sell for gold, disenchant for shards. Check gear with quality or rune sockets for the Salvage Bench. Bring Renly the Smithing Tools from Ogham Village to unlock it."
       },
       "scope": "tip",
@@ -794,7 +926,8 @@
         "en": "Upgrade a useful normal base"
       },
       "body": {
-        "de": "Orb of Transmutation gibt einer brauchbaren weißen Base den ersten Mod. Orb of Augmentation kann einem Magic Item mit freiem Platz einen Mod hinzufügen.",
+        "de": "Die Umwandlungssphäre gibt einer brauchbaren weißen Base den ersten Mod. Die Aufwertungssphäre kann einem magischen Item mit freiem Platz einen Mod hinzufügen.",
+        "hybrid": "Orb of Transmutation gibt einer brauchbaren weißen Base den ersten Mod. Orb of Augmentation kann einem Magic Item mit freiem Platz einen Mod hinzufügen.",
         "en": "Orb of Transmutation adds the first mod to a useful normal base. Orb of Augmentation can add a mod to a magic item with room for it."
       },
       "scope": "tip",
@@ -806,11 +939,13 @@
     {
       "id": "flasks",
       "title": {
-        "de": "Vor dem Weiterlaufen Flasks prüfen",
+        "de": "Vor dem Weiterlaufen Fläschchen prüfen",
+        "hybrid": "Vor dem Weiterlaufen Flasks prüfen",
         "en": "Check flasks before moving on"
       },
       "body": {
-        "de": "Der Brunnen füllt deine Life Flask und Mana Flask auf. Charms lösen bei ihrer Bedingung automatisch aus.",
+        "de": "Der Brunnen füllt dein Lebensfläschchen und Manafläschchen auf. Phiolen lösen bei ihrer Bedingung automatisch aus.",
+        "hybrid": "Der Brunnen füllt deine Life Flask und Mana Flask auf. Charms lösen bei ihrer Bedingung automatisch aus.",
         "en": "The well refills your Life Flask and Mana Flask. Charms trigger automatically when their condition is met."
       },
       "scope": "tip",
@@ -824,11 +959,13 @@
     {
       "id": "weapon-set",
       "title": {
-        "de": "Gems und Waffenset prüfen",
+        "de": "Gemmen und Waffenset prüfen",
+        "hybrid": "Gems und Weapon Set prüfen",
         "en": "Check gems and weapon sets"
       },
       "body": {
-        "de": "Skill grau? Im Skills-Fenster mit G die Waffe, Attribute und das Set prüfen. Rechtsklick auf ein Persistent-Skill-Icon aktiviert den Buff. Das aktive Set braucht genug Spirit.",
+        "de": "Fertigkeit grau? Im Fertigkeitenfenster mit G die Waffe, Attribute und das Set prüfen. Rechtsklick auf das Symbol einer dauerhaften Fertigkeit aktiviert den Buff. Das aktive Set braucht genug Wille.",
+        "hybrid": "Skill grau? Im Skills-Fenster mit G die Waffe, Attribute und das Set prüfen. Rechtsklick auf ein Persistent-Skill-Icon aktiviert den Buff. Das aktive Set braucht genug Spirit.",
         "en": "Grey skill? Press G and check weapon, attributes and sets. Right-click a persistent skill icon to enable it. Check Spirit in the active set."
       },
       "scope": "tip",
@@ -857,11 +994,13 @@
     {
       "id": "geonor",
       "title": {
-        "de": "Kälteresistenz, Flask und Charm prüfen",
+        "de": "Kältewiderstand, Fläschchen und Phiole prüfen",
+        "hybrid": "Cold Resistance, Flask und Charm prüfen",
         "en": "Check Cold Resistance, flask and charm"
       },
       "body": {
-        "de": "Vor Geonor deine Kälteresistenz im Charakterfenster prüfen. Life Flask auffüllen und einen passenden Charm einsetzen.",
+        "de": "Vor Geonor deinen Kältewiderstand im Charakterfenster prüfen. Lebensfläschchen auffüllen und eine passende Phiole einsetzen.",
+        "hybrid": "Vor Geonor deine Cold Resistance im Charakterfenster prüfen. Life Flask auffüllen und einen passenden Charm einsetzen.",
         "en": "Check Cold Resistance before Geonor. Refill the Life Flask and equip a suitable charm."
       },
       "scope": "run",
@@ -872,11 +1011,13 @@
     {
       "id": "beira-reward",
       "title": {
-        "de": "Beiras Belohnung benutzen · +10 % Cold Resistance",
+        "de": "Beiras Belohnung benutzen · +10 % Kältewiderstand",
+        "hybrid": "Beiras Belohnung benutzen · +10 % Cold Resistance",
         "en": "Use Beira’s reward · +10% Cold Resistance"
       },
       "body": {
-        "de": "Den Head of the Winter Wolf im Inventar benutzen, nachdem Beira erledigt ist.",
+        "de": "Den Kopf des Winterwolfs im Inventar benutzen, nachdem Beira erledigt ist.",
+        "hybrid": "Den Head of the Winter Wolf im Inventar benutzen, nachdem Beira erledigt ist.",
         "en": "Use the Head of the Winter Wolf after fighting Beira."
       },
       "scope": "run",
@@ -887,11 +1028,13 @@
     {
       "id": "freythorn-reward",
       "title": {
-        "de": "Gembloom Skull benutzen · +30 Spirit",
+        "de": "Gemmenüberwachsenen Schädel benutzen · +30 Wille",
+        "hybrid": "Gembloom Skull benutzen · +30 Spirit",
         "en": "Use the Gembloom Skull · +30 Spirit"
       },
       "body": {
-        "de": "Nach The King in the Mists den Gembloom Skull im Inventar benutzen.",
+        "de": "Nach dem König in den Nebeln den Gemmenüberwachsenen Schädel im Inventar benutzen.",
+        "hybrid": "Nach The King in the Mists den Gembloom Skull im Inventar benutzen.",
         "en": "Use the Gembloom Skull after the King in the Mists."
       },
       "scope": "run",

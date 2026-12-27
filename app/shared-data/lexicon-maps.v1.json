@@ -2,12 +2,12 @@
  "schema": "buildschmiede.lexicon.v1",
  "source": {
   "site": "buildschmiede.de",
-  "revision": "sha256:12d23c73f65571982853c7cafa02a83dbd3b791dc98373f8c5614551e5531cf1",
+  "revision": "sha256:e8c72ebaca93dd65b490fa2c44d6c92bbe13fb54711c63297f98044bc6b04c9e",
   "patch": "1.0",
   "client": {
    "client": "Path of Exile 2, Steam-Installation",
-   "tables": "1.0.0.5.3-maps",
-   "exported": "2026-12-19"
+   "tables": "1.0.1.1-maps",
+   "exported": "2026-12-24"
   }
  },
  "entries": [
@@ -774,6 +774,154 @@
    ]
   },
   {
+   "id": "map.barren-atoll",
+   "slug": "map-barren-atoll",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Expeditions-Insel",
+    "Expedition-Insel",
+    "Expedition island"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "island",
+   "title": {
+    "de": "Ödes Atoll",
+    "hybrid": "Barren Atoll",
+    "en": "Barren Atoll"
+   },
+   "summary": {
+    "de": "Expeditions-Insel. Gerücht: „Da ist was faul ...“",
+    "hybrid": "Expedition-Insel. Gerücht: “Somethin' fishy...”",
+    "en": "Expedition island. Rumour: “Somethin' fishy...”"
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Diese abgelegene Insel liegt seit Jahrhunderten unberührt da.“",
+     "hybrid": "„Diese abgelegene Insel liegt seit Jahrhunderten unberührt da.“",
+     "en": "“This lonely island lay untouched for centuries.”"
+    },
+    {
+     "de": "Das Gerücht zu dieser Insel auf dem Atlas: „Da ist was faul ...“",
+     "hybrid": "Das Gerücht zu dieser Insel auf dem Atlas: “Somethin' fishy...”",
+     "en": "The island's rumour on the Atlas: “Somethin' fishy...”"
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-barren-atoll",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Barren_Atoll"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Gerücht",
+      "hybrid": "Rumour",
+      "en": "Rumour"
+     },
+     "value": {
+      "de": "Da ist was faul ...",
+      "hybrid": "Somethin' fishy...",
+      "en": "Somethin' fishy..."
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.barren-marsh",
+   "slug": "map-barren-marsh",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Karges Marschland",
+    "hybrid": "Barren Marsh",
+    "en": "Barren Marsh"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Wald, Grasland und Sumpf.",
+    "hybrid": "Endgame Mission in Forest, Grassland und Swamp.",
+    "en": "Endgame mission in Forest, Grassland and Swamp regions."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Wo Wüstensand und feuchter Dschungel aufeinandertreffen.“",
+     "hybrid": "„Wo Wüstensand und feuchter Dschungel aufeinandertreffen.“",
+     "en": "“Where desert sands and humid jungle meet.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Wald, Grasland und Sumpf.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Forest, Grassland und Swamp.",
+     "en": "Appears on the Atlas in these regions: Forest, Grassland and Swamp."
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-barren-marsh",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Barren_Marsh"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Wald, Grasland und Sumpf",
+      "hybrid": "Forest, Grassland und Swamp",
+      "en": "Forest, Grassland and Swamp"
+     }
+    }
+   ]
+  },
+  {
    "id": "map.bastille",
    "slug": "map-bastille",
    "section": "maps",
@@ -919,6 +1067,137 @@
       "de": "Vaal-Stadt",
       "hybrid": "Vaal City",
       "en": "Vaal City"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.besieged-village",
+   "slug": "map-besieged-village",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Belagertes Dorf",
+    "hybrid": "Besieged Village",
+    "en": "Besieged Village"
+   },
+   "summary": {
+    "de": "Endgame-Mission.",
+    "hybrid": "Endgame Mission.",
+    "en": "Endgame mission."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Die Schreie der Dorfbewohner sind über dem Rauschen unzähliger flatternder Flügel hinweg kaum zu vernehmen ...“",
+     "hybrid": "„Die Schreie der Dorfbewohner sind über dem Rauschen unzähliger flatternder Flügel hinweg kaum zu vernehmen ...“",
+     "en": "“Villagers' screams can barely be heard over the sound of innumerable beating wings...”"
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-besieged-village",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Besieged_Village"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.bleached-shoals",
+   "slug": "map-bleached-shoals",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Expeditions-Insel",
+    "Expedition-Insel",
+    "Expedition island"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "island",
+   "title": {
+    "de": "Gebleichte Untiefen",
+    "hybrid": "Bleached Shoals",
+    "en": "Bleached Shoals"
+   },
+   "summary": {
+    "de": "Expeditions-Insel. Gerücht: „Düster und schrecklich ...“",
+    "hybrid": "Expedition-Insel. Gerücht: “Bleak and awful...”",
+    "en": "Expedition island. Rumour: “Bleak and awful...”"
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Sie kamen auf einem Schiff … und brachen nie wieder auf.“",
+     "hybrid": "„Sie kamen auf einem Schiff … und brachen nie wieder auf.“",
+     "en": "“They came by ship... and they never left.”"
+    },
+    {
+     "de": "Das Gerücht zu dieser Insel auf dem Atlas: „Düster und schrecklich ...“",
+     "hybrid": "Das Gerücht zu dieser Insel auf dem Atlas: “Bleak and awful...”",
+     "en": "The island's rumour on the Atlas: “Bleak and awful...”"
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-bleached-shoals",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Bleached_Shoals"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Gerücht",
+      "hybrid": "Rumour",
+      "en": "Rumour"
+     },
+     "value": {
+      "de": "Düster und schrecklich ...",
+      "hybrid": "Bleak and awful...",
+      "en": "Bleak and awful..."
      }
     }
    ]
@@ -1251,8 +1530,8 @@
    "aliases": [],
    "article": [
     {
-     "de": "„Das Publikum ist längst fort, doch die Show muss weitergehen.“",
-     "hybrid": "„Das Publikum ist längst fort, doch die Show muss weitergehen.“",
+     "de": "„Das Publikum ist längst gegangen, doch die Show muss weitergehen.“",
+     "hybrid": "„Das Publikum ist längst gegangen, doch die Show muss weitergehen.“",
      "en": "“An audience long gone, yet the show must go on.”"
     },
     {
@@ -1341,7 +1620,7 @@
     },
     {
      "de": "In der Arena gewinnst und verlierst du keine Erfahrung. Wiederbelebungen sind unbegrenzt.",
-     "hybrid": "In der Arena gewinnst und verlierst du keine Erfahrung. Revives sind unbegrenzt.",
+     "hybrid": "In der Arena gewinnst und verlierst du keine Experience. Revives sind unbegrenzt.",
      "en": "Players cannot gain or lose experience in this arena. Revivals are unlimited."
     }
    ],
@@ -1541,9 +1820,9 @@
     "en": "Castaway"
    },
    "summary": {
-    "de": "Einzigartige Map. Boss: Torrek der Untergegangenen Flotte.",
-    "hybrid": "Einzigartige Map. Boss: Torrek of the Drowned Fleet.",
-    "en": "Unique map. Boss: Torrek of the Drowned Fleet."
+    "de": "Einzigartige Map. Boss: Torrek der Untergegangenen Flotte. Gerücht: „Alles, was glänzt ...“",
+    "hybrid": "Unique Map. Boss: Torrek of the Drowned Fleet. Gerücht: “All that glitters...”",
+    "en": "Unique map. Boss: Torrek of the Drowned Fleet. Rumour: “All that glitters...”"
    },
    "aliases": [],
    "article": [
@@ -1551,6 +1830,11 @@
      "de": "„Schiffsrümpfe zerschellen und zerbrechen an den Ufern.“",
      "hybrid": "„Schiffsrümpfe zerschellen und zerbrechen an den Ufern.“",
      "en": "“Hulls crash and splinter upon the shores.”"
+    },
+    {
+     "de": "Das Gerücht zu dieser Insel auf dem Atlas: „Alles, was glänzt ...“",
+     "hybrid": "Das Gerücht zu dieser Insel auf dem Atlas: “All that glitters...”",
+     "en": "The island's rumour on the Atlas: “All that glitters...”"
     },
     {
      "de": "Wirkung: 500–1000 % erhöhte Menge gefundenen Golds. Enthält vergrabene Schätze. Alle fallengelassenen Gegenstände werden zu Gold.",
@@ -1579,6 +1863,18 @@
       "de": "65",
       "hybrid": "65",
       "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Gerücht",
+      "hybrid": "Rumour",
+      "en": "Rumour"
+     },
+     "value": {
+      "de": "Alles, was glänzt ...",
+      "hybrid": "All that glitters...",
+      "en": "All that glitters..."
      }
     }
    ]
@@ -2134,8 +2430,8 @@
    "aliases": [],
    "article": [
     {
-     "de": "„Die Verderbtheit liegt wie ein Teppich über der einst so geliebten Promenade.“",
-     "hybrid": "„Die Verderbtheit liegt wie ein Teppich über der einst so geliebten Promenade.“",
+     "de": "„Verderbtheit überzieht die einst so beliebte Promenade.“",
+     "hybrid": "„Verderbtheit überzieht die einst so beliebte Promenade.“",
      "en": "“Corruption carpets the once-loved promenade.”"
     },
     {
@@ -2186,6 +2482,80 @@
       "de": "Riss-Festung, Wald, Grasland und Sumpf",
       "hybrid": "Breach Stronghold, Forest, Grassland und Swamp",
       "en": "Breach Stronghold, Forest, Grassland and Swamp"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.coastal-warcamp",
+   "slug": "map-coastal-warcamp",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Küstenkriegslager",
+    "hybrid": "Coastal Warcamp",
+    "en": "Coastal Warcamp"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Grasland und Wasser.",
+    "hybrid": "Endgame Mission in Grassland und Water.",
+    "en": "Endgame mission in Grassland and Water regions."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Die Gezeiten führen Krieg gegen den Sand.“",
+     "hybrid": "„Die Gezeiten führen Krieg gegen den Sand.“",
+     "en": "“The tides wage war with the sands.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Grasland und Wasser.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Grassland und Water.",
+     "en": "Appears on the Atlas in these regions: Grassland and Water."
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-coastal-warcamp",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Coastal_Warcamp"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Grasland und Wasser",
+      "hybrid": "Grassland und Water",
+      "en": "Grassland and Water"
      }
     }
    ]
@@ -2275,6 +2645,82 @@
    ]
   },
   {
+   "id": "map.commune-of-the-lost",
+   "slug": "map-commune-of-the-lost",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Gemeinde der Verlorenen",
+    "hybrid": "Commune of the Lost",
+    "en": "Commune of the Lost"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Wald, Grasland und Sumpf. Boss: Vasya, die Nebelgebundene.",
+    "hybrid": "Endgame Mission in Forest, Grassland und Swamp. Boss: Vasya, the Mistbound.",
+    "en": "Endgame mission in Forest, Grassland and Swamp regions. Boss: Vasya, the Mistbound."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Reisende begeben sich in alle möglichen Wälder.“",
+     "hybrid": "„Reisende begeben sich in alle möglichen Wälder.“",
+     "en": "“Travellers journey to all manner of woods.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Wald, Grasland und Sumpf.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Forest, Grassland und Swamp.",
+     "en": "Appears on the Atlas in these regions: Forest, Grassland and Swamp."
+    }
+   ],
+   "related": [
+    "boss.vasya-the-mistbound"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-commune-of-the-lost",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Commune_of_the_Lost"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Wald, Grasland und Sumpf",
+      "hybrid": "Forest, Grassland und Swamp",
+      "en": "Forest, Grassland and Swamp"
+     }
+    }
+   ]
+  },
+  {
    "id": "map.confluence",
    "slug": "map-confluence",
    "section": "maps",
@@ -2345,6 +2791,80 @@
       "de": "Riss-Festung und Wüste",
       "hybrid": "Breach Stronghold und Desert",
       "en": "Breach Stronghold and Desert"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.craggy-peninsula",
+   "slug": "map-craggy-peninsula",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Expeditions-Insel",
+    "Expedition-Insel",
+    "Expedition island"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "island",
+   "title": {
+    "de": "Zerklüftete Halbinsel",
+    "hybrid": "Craggy Peninsula",
+    "en": "Craggy Peninsula"
+   },
+   "summary": {
+    "de": "Expeditions-Insel. Gerücht: „Endlose Klippen ...“",
+    "hybrid": "Expedition-Insel. Gerücht: “Endless cliffs...”",
+    "en": "Expedition island. Rumour: “Endless cliffs...”"
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Am Rande der See sind die Toten der Heimat am nächsten.“",
+     "hybrid": "„Am Rande der See sind die Toten der Heimat am nächsten.“",
+     "en": "“On the edge of the sea, the dead are closest to home.”"
+    },
+    {
+     "de": "Das Gerücht zu dieser Insel auf dem Atlas: „Endlose Klippen ...“",
+     "hybrid": "Das Gerücht zu dieser Insel auf dem Atlas: “Endless cliffs...”",
+     "en": "The island's rumour on the Atlas: “Endless cliffs...”"
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-craggy-peninsula",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Craggy_Peninsula"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Gerücht",
+      "hybrid": "Rumour",
+      "en": "Rumour"
+     },
+     "value": {
+      "de": "Endlose Klippen ...",
+      "hybrid": "Endless cliffs...",
+      "en": "Endless cliffs..."
      }
     }
    ]
@@ -2613,7 +3133,7 @@
     },
     {
      "de": "In der Arena gewinnst und verlierst du keine Erfahrung.",
-     "hybrid": "In der Arena gewinnst und verlierst du keine Erfahrung.",
+     "hybrid": "In der Arena gewinnst und verlierst du keine Experience.",
      "en": "Players cannot gain or lose experience in this arena."
     }
    ],
@@ -2793,6 +3313,80 @@
    ]
   },
   {
+   "id": "map.defiled-village",
+   "slug": "map-defiled-village",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Geschändetes Dorf",
+    "hybrid": "Defiled Village",
+    "en": "Defiled Village"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Wald.",
+    "hybrid": "Endgame Mission in Forest.",
+    "en": "Endgame mission in Forest regions."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Ein Dorf, das den Flammen der Inbrunst zum Opfer fiel.“",
+     "hybrid": "„Ein Dorf, das den Flammen der Inbrunst zum Opfer fiel.“",
+     "en": "“A village fallen to the fires of fervour.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Wald.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Forest.",
+     "en": "Appears on the Atlas in these regions: Forest."
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-defiled-village",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Defiled_Village"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Wald",
+      "hybrid": "Forest",
+      "en": "Forest"
+     }
+    }
+   ]
+  },
+  {
    "id": "map.deforestation",
    "slug": "map-deforestation",
    "section": "maps",
@@ -2939,6 +3533,80 @@
       "de": "Wald, Grasland und Sumpf",
       "hybrid": "Forest, Grassland und Swamp",
       "en": "Forest, Grassland and Swamp"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.desert-forum",
+   "slug": "map-desert-forum",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Verlassenes Gericht",
+    "hybrid": "Desert Forum",
+    "en": "Desert Forum"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Wüste.",
+    "hybrid": "Endgame Mission in Desert.",
+    "en": "Endgame mission in Desert regions."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Allen Bewohnern der Sande ist der Zutritt gestattet.“",
+     "hybrid": "„Allen Bewohnern der Sande ist der Zutritt gestattet.“",
+     "en": "“All who live among the sands may walk here.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Wüste.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Desert.",
+     "en": "Appears on the Atlas in these regions: Desert."
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-desert-forum",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Desert_Forum"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Wüste",
+      "hybrid": "Desert",
+      "en": "Desert"
      }
     }
    ]
@@ -3361,8 +4029,8 @@
    "aliases": [],
    "article": [
     {
-     "de": "„Decadence built upon the backs of pious fools.“",
-     "hybrid": "„Decadence built upon the backs of pious fools.“",
+     "de": "„Dekadenz, die auf dem Rücken frommer Narren erbaut wurde.“",
+     "hybrid": "„Dekadenz, die auf dem Rücken frommer Narren erbaut wurde.“",
      "en": "“Decadence built upon the backs of pious fools.”"
     },
     {
@@ -3413,6 +4081,82 @@
       "de": "Wald und Insel",
       "hybrid": "Forest und Island",
       "en": "Forest and Island"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.dried-cistern",
+   "slug": "map-dried-cistern",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Ausgetrocknete Zisterne",
+    "hybrid": "Dried Cistern",
+    "en": "Dried Cistern"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Wüste. Boss: Meslar, der Zeitgeschworene.",
+    "hybrid": "Endgame Mission in Desert. Boss: Meslar, the Time Sworn.",
+    "en": "Endgame mission in Desert regions. Boss: Meslar, the Time Sworn."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Die Vastiri war nicht immer eine Wüste. An diesem Ort floss einst Wasser …“",
+     "hybrid": "„Die Vastiri war nicht immer eine Wüste. An diesem Ort floss einst Wasser …“",
+     "en": "“The Vastiri was not always a desert. In this place, the waters once flowed...”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Wüste.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Desert.",
+     "en": "Appears on the Atlas in these regions: Desert."
+    }
+   ],
+   "related": [
+    "boss.meslar-the-time-sworn"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-dried-cistern",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Dried_Cistern"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Wüste",
+      "hybrid": "Desert",
+      "en": "Desert"
      }
     }
    ]
@@ -3493,6 +4237,80 @@
       "de": "Wald, Grasland, Gebirge, Riss-Festung und Insel",
       "hybrid": "Forest, Grassland, Mountains, Breach Stronghold und Island",
       "en": "Forest, Grassland, Mountains, Breach Stronghold and Island"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.exhumed-ruins",
+   "slug": "map-exhumed-ruins",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Expeditions-Insel",
+    "Expedition-Insel",
+    "Expedition island"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "island",
+   "title": {
+    "de": "Exhumierte Ruinen",
+    "hybrid": "Exhumed Ruins",
+    "en": "Exhumed Ruins"
+   },
+   "summary": {
+    "de": "Expeditions-Insel. Gerücht: „Unbekannte Ruinen ...“",
+    "hybrid": "Expedition-Insel. Gerücht: “Unknown ruins...”",
+    "en": "Expedition island. Rumour: “Unknown ruins...”"
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Ihr werdet finden, was ihnen verborgen blieb.“",
+     "hybrid": "„Ihr werdet finden, was ihnen verborgen blieb.“",
+     "en": "“You will find what they did not.”"
+    },
+    {
+     "de": "Das Gerücht zu dieser Insel auf dem Atlas: „Unbekannte Ruinen ...“",
+     "hybrid": "Das Gerücht zu dieser Insel auf dem Atlas: “Unknown ruins...”",
+     "en": "The island's rumour on the Atlas: “Unknown ruins...”"
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-exhumed-ruins",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Exhumed_Ruins"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Gerücht",
+      "hybrid": "Rumour",
+      "en": "Rumour"
+     },
+     "value": {
+      "de": "Unbekannte Ruinen ...",
+      "hybrid": "Unknown ruins...",
+      "en": "Unknown ruins..."
      }
     }
    ]
@@ -3653,6 +4471,82 @@
    ]
   },
   {
+   "id": "map.fortified-penitentiary",
+   "slug": "map-fortified-penitentiary",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Befestigtes Gefängnis",
+    "hybrid": "Fortified Penitentiary",
+    "en": "Fortified Penitentiary"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Wald. Boss: Oswin, der Schreckenswächter.",
+    "hybrid": "Endgame Mission in Forest. Boss: Oswin, the Dread Warden.",
+    "en": "Endgame mission in Forest regions. Boss: Oswin, the Dread Warden."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Der Wind peitscht durch die Zellen dieses alten Gefängnisses.“",
+     "hybrid": "„Der Wind peitscht durch die Zellen dieses alten Gefängnisses.“",
+     "en": "“Wind whips through the cells of this old prison.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Wald.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Forest.",
+     "en": "Appears on the Atlas in these regions: Forest."
+    }
+   ],
+   "related": [
+    "boss.oswin-the-dread-warden"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-fortified-penitentiary",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Fortified_Penitentiary"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Wald",
+      "hybrid": "Forest",
+      "en": "Forest"
+     }
+    }
+   ]
+  },
+  {
    "id": "map.fortress",
    "slug": "map-fortress",
    "section": "maps",
@@ -3723,6 +4617,154 @@
       "de": "Riss-Festung, Wüste und Insel",
       "hybrid": "Breach Stronghold, Desert und Island",
       "en": "Breach Stronghold, Desert and Island"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.frenzied-village",
+   "slug": "map-frenzied-village",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Dorf der Erzürnten",
+    "hybrid": "Frenzied Village",
+    "en": "Frenzied Village"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Grasland und Wasser.",
+    "hybrid": "Endgame Mission in Grassland und Water.",
+    "en": "Endgame mission in Grassland and Water regions."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Ein Stamm, der dem Wahnsinn und der Verderbnis verfallen ist.“",
+     "hybrid": "„Ein Stamm, der dem Wahnsinn und der Verderbnis verfallen ist.“",
+     "en": "“A tribe fallen to madness and Corruption.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Grasland und Wasser.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Grassland und Water.",
+     "en": "Appears on the Atlas in these regions: Grassland and Water."
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-frenzied-village",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Frenzied_Village"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Grasland und Wasser",
+      "hybrid": "Grassland und Water",
+      "en": "Grassland and Water"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.frigid-bluffs",
+   "slug": "map-frigid-bluffs",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Expeditions-Insel",
+    "Expedition-Insel",
+    "Expedition island"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "island",
+   "title": {
+    "de": "Kalte Klippen",
+    "hybrid": "Frigid Bluffs",
+    "en": "Frigid Bluffs"
+   },
+   "summary": {
+    "de": "Expeditions-Insel. Gerücht: „So kalt wie Eis ...“",
+    "hybrid": "Expedition-Insel. Gerücht: “Cold as ice...”",
+    "en": "Expedition island. Rumour: “Cold as ice...”"
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Dieser Ort war nicht immer so trostlos.“",
+     "hybrid": "„Dieser Ort war nicht immer so trostlos.“",
+     "en": "“This place was not always so bleak.”"
+    },
+    {
+     "de": "Das Gerücht zu dieser Insel auf dem Atlas: „So kalt wie Eis ...“",
+     "hybrid": "Das Gerücht zu dieser Insel auf dem Atlas: “Cold as ice...”",
+     "en": "The island's rumour on the Atlas: “Cold as ice...”"
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-frigid-bluffs",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Frigid_Bluffs"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Gerücht",
+      "hybrid": "Rumour",
+      "en": "Rumour"
+     },
+     "value": {
+      "de": "So kalt wie Eis ...",
+      "hybrid": "Cold as ice...",
+      "en": "Cold as ice..."
      }
     }
    ]
@@ -3803,6 +4845,144 @@
    ]
   },
   {
+   "id": "map.frozen-lake",
+   "slug": "map-frozen-lake",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Gefrorener See",
+    "hybrid": "Frozen Lake",
+    "en": "Frozen Lake"
+   },
+   "summary": {
+    "de": "Endgame-Mission.",
+    "hybrid": "Endgame Mission.",
+    "en": "Endgame mission."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Unter dem Eis brodelt das fließende Blut vor Spannung.“",
+     "hybrid": "„Unter dem Eis brodelt das fließende Blut vor Spannung.“",
+     "en": "“Beneath the ice, the flowing scarlet churns in anticipation.”"
+    },
+    {
+     "de": "Besiege alle drei Burgfürsten, um Zugang zu diesem Gebiet zu erhalten.",
+     "hybrid": "Besiege alle drei Castle Warlords, um Zugang zu diesem Gebiet zu erhalten.",
+     "en": "Defeat all three Castle Warlords to access this area."
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-frozen-lake",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Frozen_Lake"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "80",
+      "hybrid": "80",
+      "en": "80"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.gemling-sanctum",
+   "slug": "map-gemling-sanctum",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Gemmling-Heiligtum",
+    "hybrid": "Gemling Sanctum",
+    "en": "Gemling Sanctum"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Grasland. Boss: Paron, der Leidende.",
+    "hybrid": "Endgame Mission in Grassland. Boss: Paron, the Suffering.",
+    "en": "Endgame mission in Grassland regions. Boss: Paron, the Suffering."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Die Gemmlinge sind geblieben, ihre Herren sind längst tot.“",
+     "hybrid": "„Die Gemmlinge sind geblieben, ihre Herren sind längst tot.“",
+     "en": "“The gemlings remain, their masters long dead.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Grasland.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Grassland.",
+     "en": "Appears on the Atlas in these regions: Grassland."
+    }
+   ],
+   "related": [
+    "boss.paron-the-suffering"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-gemling-sanctum",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Gemling_Sanctum"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Grasland",
+      "hybrid": "Grassland",
+      "en": "Grassland"
+     }
+    }
+   ]
+  },
+  {
    "id": "map.ghetto",
    "slug": "map-ghetto",
    "section": "maps",
@@ -3830,8 +5010,8 @@
    "aliases": [],
    "article": [
     {
-     "de": "„Dreary ruins born of imposed suffering.“",
-     "hybrid": "„Dreary ruins born of imposed suffering.“",
+     "de": "„Trostlose Ruinen, entstanden aus auferlegtem Leid.“",
+     "hybrid": "„Trostlose Ruinen, entstanden aus auferlegtem Leid.“",
      "en": "“Dreary ruins born of imposed suffering.”"
     },
     {
@@ -3882,6 +5062,80 @@
       "de": "Riss-Festung, Grasland und Insel",
       "hybrid": "Breach Stronghold, Grassland und Island",
       "en": "Breach Stronghold, Grassland and Island"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.grazed-prairie",
+   "slug": "map-grazed-prairie",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Expeditions-Insel",
+    "Expedition-Insel",
+    "Expedition island"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "island",
+   "title": {
+    "de": "Abgegraste Prärie",
+    "hybrid": "Grazed Prairie",
+    "en": "Grazed Prairie"
+   },
+   "summary": {
+    "de": "Expeditions-Insel. Gerücht: „Warm, aber riskant ...“",
+    "hybrid": "Expedition-Insel. Gerücht: “Warm but risky...”",
+    "en": "Expedition island. Rumour: “Warm but risky...”"
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Das Land hat vergessen, was einst war.“",
+     "hybrid": "„Das Land hat vergessen, was einst war.“",
+     "en": "“The land has forgotten what came before.”"
+    },
+    {
+     "de": "Das Gerücht zu dieser Insel auf dem Atlas: „Warm, aber riskant ...“",
+     "hybrid": "Das Gerücht zu dieser Insel auf dem Atlas: “Warm but risky...”",
+     "en": "The island's rumour on the Atlas: “Warm but risky...”"
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-grazed-prairie",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Grazed_Prairie"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Gerücht",
+      "hybrid": "Rumour",
+      "en": "Rumour"
+     },
+     "value": {
+      "de": "Warm, aber riskant ...",
+      "hybrid": "Warm but risky...",
+      "en": "Warm but risky..."
      }
     }
    ]
@@ -4037,6 +5291,80 @@
    ]
   },
   {
+   "id": "map.guarded-manse",
+   "slug": "map-guarded-manse",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Bewachtes Pfarrhaus",
+    "hybrid": "Guarded Manse",
+    "en": "Guarded Manse"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Grasland.",
+    "hybrid": "Endgame Mission in Grassland.",
+    "en": "Endgame mission in Grassland regions."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Das weitläufige Gerippe eines verfallenen Anwesens.“",
+     "hybrid": "„Das weitläufige Gerippe eines verfallenen Anwesens.“",
+     "en": "“The sprawling carcass of a rotting estate.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Grasland.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Grassland.",
+     "en": "Appears on the Atlas in these regions: Grassland."
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-guarded-manse",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Guarded_Manse"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Grasland",
+      "hybrid": "Grassland",
+      "en": "Grassland"
+     }
+    }
+   ]
+  },
+  {
    "id": "map.guidance-on-the-peaks",
    "slug": "map-guidance-on-the-peaks",
    "section": "maps",
@@ -4058,7 +5386,7 @@
    },
    "summary": {
     "de": "Einzigartige Map.",
-    "hybrid": "Einzigartige Map.",
+    "hybrid": "Unique Map.",
     "en": "Unique map."
    },
    "aliases": [],
@@ -4269,7 +5597,7 @@
    },
    "summary": {
     "de": "Einzigartige Map.",
-    "hybrid": "Einzigartige Map.",
+    "hybrid": "Unique Map.",
     "en": "Unique map."
    },
    "aliases": [],
@@ -4448,6 +5776,80 @@
    ]
   },
   {
+   "id": "map.hostage-encampment",
+   "slug": "map-hostage-encampment",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Geisel-Lager",
+    "hybrid": "Hostage Encampment",
+    "en": "Hostage Encampment"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Wald.",
+    "hybrid": "Endgame Mission in Forest.",
+    "en": "Endgame mission in Forest regions."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Ein provisorisches Lager am Waldrand.“",
+     "hybrid": "„Ein provisorisches Lager am Waldrand.“",
+     "en": "“A makeshift camp at the forest's edge.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Wald.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Forest.",
+     "en": "Appears on the Atlas in these regions: Forest."
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-hostage-encampment",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Hostage_Encampment"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Wald",
+      "hybrid": "Forest",
+      "en": "Forest"
+     }
+    }
+   ]
+  },
+  {
    "id": "map.hushed-sanctuary",
    "slug": "map-hushed-sanctuary",
    "section": "maps",
@@ -4469,7 +5871,7 @@
    },
    "summary": {
     "de": "Einzigartige Map.",
-    "hybrid": "Einzigartige Map.",
+    "hybrid": "Unique Map.",
     "en": "Unique map."
    },
    "aliases": [],
@@ -4584,6 +5986,82 @@
    ]
   },
   {
+   "id": "map.impenetrable-fortress",
+   "slug": "map-impenetrable-fortress",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Uneinnehmbare Festung",
+    "hybrid": "Impenetrable Fortress",
+    "en": "Impenetrable Fortress"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Wüste. Boss: Ryaldon, der Flammentyrann.",
+    "hybrid": "Endgame Mission in Desert. Boss: Ryaldon, the Flaming Tyrant.",
+    "en": "Endgame mission in Desert regions. Boss: Ryaldon, the Flaming Tyrant."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Ein befestigter Durchgang, in uralten Stein gehauen.“",
+     "hybrid": "„Ein befestigter Durchgang, in uralten Stein gehauen.“",
+     "en": "“A fortified passage cut through ancient stone.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Wüste.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Desert.",
+     "en": "Appears on the Atlas in these regions: Desert."
+    }
+   ],
+   "related": [
+    "boss.ryaldon-the-flaming-tyrant"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-impenetrable-fortress",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Impenetrable_Fortress"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Wüste",
+      "hybrid": "Desert",
+      "en": "Desert"
+     }
+    }
+   ]
+  },
+  {
    "id": "map.inferno",
    "slug": "map-inferno",
    "section": "maps",
@@ -4683,7 +6161,7 @@
    },
    "summary": {
     "de": "Einzigartige Map.",
-    "hybrid": "Einzigartige Map.",
+    "hybrid": "Unique Map.",
     "en": "Unique map."
    },
    "aliases": [],
@@ -4801,6 +6279,70 @@
       "de": "65",
       "hybrid": "65",
       "en": "65"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.lazarin-castle",
+   "slug": "map-lazarin-castle",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Burg",
+    "Castle",
+    "Castle"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "castle",
+   "title": {
+    "de": "Burg Lazarin",
+    "hybrid": "Lazarin Castle",
+    "en": "Lazarin Castle"
+   },
+   "summary": {
+    "de": "Burg. Boss: Rithva, Kriegsfürst von Lazarin.",
+    "hybrid": "Castle. Boss: Rithva, Warlord of Lazarin.",
+    "en": "Castle. Boss: Rithva, Warlord of Lazarin."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Eine große Festung erstreckt sich über die Wüste ...“",
+     "hybrid": "„Eine große Festung erstreckt sich über die Wüste ...“",
+     "en": "“A great fortress stretches across the desert...”"
+    },
+    {
+     "de": "Schließt die Mission um das Belagerte Dorf ab, um Zugang zu diesem Gebiet zu erhalten.",
+     "hybrid": "Schließt die Mission Besieged Village ab, um Zugang zu diesem Gebiet zu erhalten.",
+     "en": "Complete the Besieged Village Mission to access this area."
+    }
+   ],
+   "related": [
+    "boss.rithva-warlord-of-lazarin"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-lazarin-castle",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Lazarin_Castle"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "80",
+      "hybrid": "80",
+      "en": "80"
      }
     }
    ]
@@ -4956,6 +6498,80 @@
       "de": "Wald und Insel",
       "hybrid": "Forest und Island",
       "en": "Forest and Island"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.lush-isle",
+   "slug": "map-lush-isle",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Expeditions-Insel",
+    "Expedition-Insel",
+    "Expedition island"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "island",
+   "title": {
+    "de": "Üppige Insel",
+    "hybrid": "Lush Isle",
+    "en": "Lush Isle"
+   },
+   "summary": {
+    "de": "Expeditions-Insel. Gerücht: „Wild und frei ...“",
+    "hybrid": "Expedition-Insel. Gerücht: “Wild roaming free...”",
+    "en": "Expedition island. Rumour: “Wild roaming free...”"
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Das Leben wälzt sich über Schichten aus Knochen hinweg.“",
+     "hybrid": "„Das Leben wälzt sich über Schichten aus Knochen hinweg.“",
+     "en": "“Life roils over layers of bones.”"
+    },
+    {
+     "de": "Das Gerücht zu dieser Insel auf dem Atlas: „Wild und frei ...“",
+     "hybrid": "Das Gerücht zu dieser Insel auf dem Atlas: “Wild roaming free...”",
+     "en": "The island's rumour on the Atlas: “Wild roaming free...”"
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-lush-isle",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Lush_Isle"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Gerücht",
+      "hybrid": "Rumour",
+      "en": "Rumour"
+     },
+     "value": {
+      "de": "Wild und frei ...",
+      "hybrid": "Wild roaming free...",
+      "en": "Wild roaming free..."
      }
     }
    ]
@@ -5134,20 +6750,20 @@
    "patch": "1.0",
    "patchStatus": "verified",
    "title": {
-    "de": "Keller",
+    "de": "Mausoleum",
     "hybrid": "Mausoleum",
     "en": "Mausoleum"
    },
    "summary": {
-    "de": "Atlas-Map in Riss-Festung, Grasland, Insel und Gebirge. Boss: Kern des Befalls.",
-    "hybrid": "Atlas-Map in Breach Stronghold, Grassland, Island und Mountains. Boss: Core of the Blight.",
-    "en": "Atlas map in Breach Stronghold, Grassland, Island and Mountains regions. Boss: Core of the Blight."
+    "de": "Atlas-Map in Riss-Festung, Grasland, Insel und Gebirge. Boss: Befallener Verwüsterdämon.",
+    "hybrid": "Atlas-Map in Breach Stronghold, Grassland, Island und Mountains. Boss: Ravaging Blightfiend.",
+    "en": "Atlas map in Breach Stronghold, Grassland, Island and Mountains regions. Boss: Ravaging Blightfiend."
    },
    "aliases": [],
    "article": [
     {
-     "de": "„A foul plague spreads among noble bones.“",
-     "hybrid": "„A foul plague spreads among noble bones.“",
+     "de": "„Eine faulige Seuche breitet sich unter den Adligen aus.“",
+     "hybrid": "„Eine faulige Seuche breitet sich unter den Adligen aus.“",
      "en": "“A foul plague spreads among noble bones.”"
     },
     {
@@ -5162,7 +6778,7 @@
     }
    ],
    "related": [
-    "boss.core-of-the-blight"
+    "boss.ravaging-blightfiend"
    ],
    "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-mausoleum",
    "links": [
@@ -5224,7 +6840,7 @@
    },
    "summary": {
     "de": "Einzigartige Map.",
-    "hybrid": "Einzigartige Map.",
+    "hybrid": "Unique Map.",
     "en": "Unique map."
    },
    "aliases": [],
@@ -5259,6 +6875,83 @@
       "de": "65",
       "hybrid": "65",
       "en": "65"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.merciless-tribe",
+   "slug": "map-merciless-tribe",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Gnadenloser Stamm",
+    "hybrid": "Merciless Tribe",
+    "en": "Merciless Tribe"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Wald, Grasland und Sumpf. Bosse: Amatili, die Blutwallende und Apokito, der Häuter.",
+    "hybrid": "Endgame Mission in Forest, Grassland und Swamp. Bosse: Amatili, the Blood Boiler und Apokito, the Skin Flayer.",
+    "en": "Endgame mission in Forest, Grassland and Swamp regions. Bosses: Amatili, the Blood Boiler and Apokito, the Skin Flayer."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Euer Fleisch wird vor den Augen aller abgezogen.“",
+     "hybrid": "„Euer Fleisch wird vor den Augen aller abgezogen.“",
+     "en": "“Your flesh will be flayed for all to see.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Wald, Grasland und Sumpf.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Forest, Grassland und Swamp.",
+     "en": "Appears on the Atlas in these regions: Forest, Grassland and Swamp."
+    }
+   ],
+   "related": [
+    "boss.amatili-the-blood-boiler",
+    "boss.apokito-the-skin-flayer"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-merciless-tribe",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Merciless_Tribe"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Wald, Grasland und Sumpf",
+      "hybrid": "Forest, Grassland und Swamp",
+      "en": "Forest, Grassland and Swamp"
      }
     }
    ]
@@ -5366,8 +7059,8 @@
    "aliases": [],
    "article": [
     {
-     "de": "„They march to their death, urged ever onward.“",
-     "hybrid": "„They march to their death, urged ever onward.“",
+     "de": "„Unermüdlich angetrieben marschieren sie in den Tod.“",
+     "hybrid": "„Unermüdlich angetrieben marschieren sie in den Tod.“",
      "en": "“They march to their death, urged ever onward.”"
     },
     {
@@ -5669,7 +7362,7 @@
    },
    "summary": {
     "de": "Einzigartige Map.",
-    "hybrid": "Einzigartige Map.",
+    "hybrid": "Unique Map.",
     "en": "Unique map."
    },
    "aliases": [],
@@ -5704,6 +7397,80 @@
       "de": "65",
       "hybrid": "65",
       "en": "65"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.moor-of-fallen-skies",
+   "slug": "map-moor-of-fallen-skies",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Expeditions-Insel",
+    "Expedition-Insel",
+    "Expedition island"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "island",
+   "title": {
+    "de": "Heide der Untergegangenen Himmel",
+    "hybrid": "Moor of Fallen Skies",
+    "en": "Moor of Fallen Skies"
+   },
+   "summary": {
+    "de": "Expeditions-Insel. Gerücht: „Gefallene Sterne ...“",
+    "hybrid": "Expedition-Insel. Gerücht: “Fallen stars...”",
+    "en": "Expedition island. Rumour: “Fallen stars...”"
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Spuren der Geschichte überdauern.“",
+     "hybrid": "„Spuren der Geschichte überdauern.“",
+     "en": "“Traces of history remain.”"
+    },
+    {
+     "de": "Das Gerücht zu dieser Insel auf dem Atlas: „Gefallene Sterne ...“",
+     "hybrid": "Das Gerücht zu dieser Insel auf dem Atlas: “Fallen stars...”",
+     "en": "The island's rumour on the Atlas: “Fallen stars...”"
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-moor-of-fallen-skies",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Moor_of_Fallen_Skies"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Gerücht",
+      "hybrid": "Rumour",
+      "en": "Rumour"
+     },
+     "value": {
+      "de": "Gefallene Sterne ...",
+      "hybrid": "Fallen stars...",
+      "en": "Fallen stars..."
      }
     }
    ]
@@ -5779,6 +7546,222 @@
       "de": "Grasland und Sumpf",
       "hybrid": "Grassland und Swamp",
       "en": "Grassland and Swamp"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.morukoa-castle",
+   "slug": "map-morukoa-castle",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Burg",
+    "Castle",
+    "Castle"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "castle",
+   "title": {
+    "de": "Burg Motukoa",
+    "hybrid": "Morukoa Castle",
+    "en": "Morukoa Castle"
+   },
+   "summary": {
+    "de": "Burg. Boss: Laukoto, Kriegsfürst von Morukoa.",
+    "hybrid": "Castle. Boss: Laukoto, Warlord of Morukoa.",
+    "en": "Castle. Boss: Laukoto, Warlord of Morukoa."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Eine Küstenfestung, geformt aus Holz und den Gezeiten …“",
+     "hybrid": "„Eine Küstenfestung, geformt aus Holz und den Gezeiten …“",
+     "en": "“A coastal garrison carved from timber and tide...”"
+    },
+    {
+     "de": "Schließt die Mission um das Belagerte Dorf ab, um Zugang zu diesem Gebiet zu erhalten.",
+     "hybrid": "Schließt die Mission Besieged Village ab, um Zugang zu diesem Gebiet zu erhalten.",
+     "en": "Complete the Besieged Village Mission to access this area."
+    }
+   ],
+   "related": [
+    "boss.laukoto-warlord-of-morukoa"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-morukoa-castle",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Morukoa_Castle"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "80",
+      "hybrid": "80",
+      "en": "80"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.mournful-cliffside",
+   "slug": "map-mournful-cliffside",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Expeditions-Insel",
+    "Expedition-Insel",
+    "Expedition island"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "island",
+   "title": {
+    "de": "Trostlose Steilküste",
+    "hybrid": "Mournful Cliffside",
+    "en": "Mournful Cliffside"
+   },
+   "summary": {
+    "de": "Expeditions-Insel. Boss: Vorana, Letzte der Gefallenen. Gerücht: „Die Letzte, die gefallen ist ...“",
+    "hybrid": "Expedition-Insel. Boss: Vorana, Last to Fall. Gerücht: “The last to fall...”",
+    "en": "Expedition island. Boss: Vorana, Last to Fall. Rumour: “The last to fall...”"
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Ihr einsamer Kreuzzug geht noch immer weiter.“",
+     "hybrid": "„Ihr einsamer Kreuzzug geht noch immer weiter.“",
+     "en": "“Her one-woman crusade continues still.”"
+    },
+    {
+     "de": "Das Gerücht zu dieser Insel auf dem Atlas: „Die Letzte, die gefallen ist ...“",
+     "hybrid": "Das Gerücht zu dieser Insel auf dem Atlas: “The last to fall...”",
+     "en": "The island's rumour on the Atlas: “The last to fall...”"
+    }
+   ],
+   "related": [
+    "boss.vorana-last-to-fall"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-mournful-cliffside",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Mournful_Cliffside"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Gerücht",
+      "hybrid": "Rumour",
+      "en": "Rumour"
+     },
+     "value": {
+      "de": "Die Letzte, die gefallen ist ...",
+      "hybrid": "The last to fall...",
+      "en": "The last to fall..."
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.necromancers-gathering",
+   "slug": "map-necromancers-gathering",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Versammlung der Nekromanten",
+    "hybrid": "Necromancer's Gathering",
+    "en": "Necromancer's Gathering"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Wüste und Sumpf. Boss: Rek Tak Por, der Scharfzüngige.",
+    "hybrid": "Endgame Mission in Desert und Swamp. Boss: Rek Tak Por, the Vile Tongued.",
+    "en": "Endgame mission in Desert and Swamp regions. Boss: Rek Tak Por, the Vile Tongued."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Sand, der geschwärzt ist von Asche und Knochen.“",
+     "hybrid": "„Sand, der geschwärzt ist von Asche und Knochen.“",
+     "en": "“Sands blackened with ash and bone.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Wüste und Sumpf.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Desert und Swamp.",
+     "en": "Appears on the Atlas in these regions: Desert and Swamp."
+    }
+   ],
+   "related": [
+    "boss.rek-tak-por-the-vile-tongued"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-necromancers-gathering",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Necromancers_Gathering"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Wüste und Sumpf",
+      "hybrid": "Desert und Swamp",
+      "en": "Desert and Swamp"
      }
     }
    ]
@@ -5864,6 +7847,159 @@
    ]
   },
   {
+   "id": "map.neglected-lighthouse",
+   "slug": "map-neglected-lighthouse",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Verwahrloster Leuchtturm",
+    "hybrid": "Neglected Lighthouse",
+    "en": "Neglected Lighthouse"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Wasser. Boss: Avalius, der Ungläubige.",
+    "hybrid": "Endgame Mission in Water. Boss: Avalius, the Faithless.",
+    "en": "Endgame mission in Water regions. Boss: Avalius, the Faithless."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Kein Schiff wagt es, in seinem dunklen Hafen anzulegen.“",
+     "hybrid": "„Kein Schiff wagt es, in seinem dunklen Hafen anzulegen.“",
+     "en": "“No ships risk docking at its darkened harbour.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Wasser.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Water.",
+     "en": "Appears on the Atlas in these regions: Water."
+    }
+   ],
+   "related": [
+    "boss.avalius-the-faithless"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-neglected-lighthouse",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Neglected_Lighthouse"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Wasser",
+      "hybrid": "Water",
+      "en": "Water"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.noble-necropolis",
+   "slug": "map-noble-necropolis",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Edle Nekropole",
+    "hybrid": "Noble Necropolis",
+    "en": "Noble Necropolis"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Wald. Bosse: Sigbert vom Befleckten Eid und Godwin vom Zerschmetterten Glauben.",
+    "hybrid": "Endgame Mission in Forest. Bosse: Sigbert of the Sullied Oath und Godwin of the Shattered Creed.",
+    "en": "Endgame mission in Forest regions. Bosses: Sigbert of the Sullied Oath and Godwin of the Shattered Creed."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Eine prunkvolle Gruft, erbaut über bescheidenen Gräbern.“",
+     "hybrid": "„Eine prunkvolle Gruft, erbaut über bescheidenen Gräbern.“",
+     "en": "“An ostentatious crypt built over humble graves.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Wald.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Forest.",
+     "en": "Appears on the Atlas in these regions: Forest."
+    }
+   ],
+   "related": [
+    "boss.sigbert-of-the-sullied-oath",
+    "boss.godwin-of-the-shattered-creed"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-noble-necropolis",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Noble_Necropolis"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Wald",
+      "hybrid": "Forest",
+      "en": "Forest"
+     }
+    }
+   ]
+  },
+  {
    "id": "map.oasis",
    "slug": "map-oasis",
    "section": "maps",
@@ -5934,6 +8070,158 @@
       "de": "Wüste, Faridun-Stadt und Insel",
       "hybrid": "Desert, Faridun City und Island",
       "en": "Desert, Faridun City and Island"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.obscure-island",
+   "slug": "map-obscure-island",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Expeditions-Insel",
+    "Expedition-Insel",
+    "Expedition island"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "island",
+   "title": {
+    "de": "Geheimnisvolle Insel",
+    "hybrid": "Obscure Island",
+    "en": "Obscure Island"
+   },
+   "summary": {
+    "de": "Expeditions-Insel. Boss: Olroth, Ursprung des Falls. Gerücht: „Der Ursprung des Untergangs ...“",
+    "hybrid": "Expedition-Insel. Boss: Olroth, Origin of the Fall. Gerücht: “Origin of the fall...”",
+    "en": "Expedition island. Boss: Olroth, Origin of the Fall. Rumour: “Origin of the fall...”"
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Die Wahrheit liegt irgendwo zwischen Licht und Schatten.“",
+     "hybrid": "„Die Wahrheit liegt irgendwo zwischen Licht und Schatten.“",
+     "en": "“The truth lies somewhere between light and shadow.”"
+    },
+    {
+     "de": "Das Gerücht zu dieser Insel auf dem Atlas: „Der Ursprung des Untergangs ...“",
+     "hybrid": "Das Gerücht zu dieser Insel auf dem Atlas: “Origin of the fall...”",
+     "en": "The island's rumour on the Atlas: “Origin of the fall...”"
+    }
+   ],
+   "related": [
+    "boss.olroth-origin-of-the-fall"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-obscure-island",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Obscure_Island"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Gerücht",
+      "hybrid": "Rumour",
+      "en": "Rumour"
+     },
+     "value": {
+      "de": "Der Ursprung des Untergangs ...",
+      "hybrid": "Origin of the fall...",
+      "en": "Origin of the fall..."
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.ominous-altar",
+   "slug": "map-ominous-altar",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Unheilvoller Altar",
+    "hybrid": "Ominous Altar",
+    "en": "Ominous Altar"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Wald, Grasland und Sumpf. Boss: Crizar, der Gletscherschrei.",
+    "hybrid": "Endgame Mission in Forest, Grassland und Swamp. Boss: Crizar, the Glacial Screech.",
+    "en": "Endgame mission in Forest, Grassland and Swamp regions. Boss: Crizar, the Glacial Screech."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Ein Beschwörungsritual, verborgen zwischen den Bäumen.“",
+     "hybrid": "„Ein Beschwörungsritual, verborgen zwischen den Bäumen.“",
+     "en": "“A summoning ritual hidden in the trees.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Wald, Grasland und Sumpf.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Forest, Grassland und Swamp.",
+     "en": "Appears on the Atlas in these regions: Forest, Grassland and Swamp."
+    }
+   ],
+   "related": [
+    "boss.crizar-the-glacial-screech"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-ominous-altar",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Ominous_Altar"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Wald, Grasland und Sumpf",
+      "hybrid": "Forest, Grassland und Swamp",
+      "en": "Forest, Grassland and Swamp"
      }
     }
    ]
@@ -6162,6 +8450,80 @@
       "de": "Faridun-Stadt",
       "hybrid": "Faridun City",
       "en": "Faridun City"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.outlaw-convoy",
+   "slug": "map-outlaw-convoy",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Konvoi der Gesetzlosen",
+    "hybrid": "Outlaw Convoy",
+    "en": "Outlaw Convoy"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Wüste.",
+    "hybrid": "Endgame Mission in Desert.",
+    "en": "Endgame mission in Desert regions."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Ein Hinterhalt, der Reisende unvorbereitet treffen soll.“",
+     "hybrid": "„Ein Hinterhalt, der Reisende unvorbereitet treffen soll.“",
+     "en": "“A waylay intended to take travellers unawares.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Wüste.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Desert.",
+     "en": "Appears on the Atlas in these regions: Desert."
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-outlaw-convoy",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Outlaw_Convoy"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Wüste",
+      "hybrid": "Desert",
+      "en": "Desert"
      }
     }
    ]
@@ -6565,7 +8927,7 @@
    "patch": "1.0",
    "patchStatus": "verified",
    "title": {
-    "de": "Platz",
+    "de": "Stadtplatz",
     "hybrid": "Plaza",
     "en": "Plaza"
    },
@@ -6577,8 +8939,8 @@
    "aliases": [],
    "article": [
     {
-     "de": "„Shadow oozes from the cracks of gilded glory.“",
-     "hybrid": "„Shadow oozes from the cracks of gilded glory.“",
+     "de": "„Aus den Rissen des vergoldeten Ruhmes dringt der Schatten hervor.“",
+     "hybrid": "„Aus den Rissen des vergoldeten Ruhmes dringt der Schatten hervor.“",
      "en": "“Shadow oozes from the cracks of gilded glory.”"
     },
     {
@@ -6787,6 +9149,146 @@
       "de": "65",
       "hybrid": "65",
       "en": "65"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.rathmire-castle",
+   "slug": "map-rathmire-castle",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Burg",
+    "Castle",
+    "Castle"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "castle",
+   "title": {
+    "de": "Burg Rathmire",
+    "hybrid": "Rathmire Castle",
+    "en": "Rathmire Castle"
+   },
+   "summary": {
+    "de": "Burg. Boss: Eldra, Kriegsfürstin von Rathmire.",
+    "hybrid": "Castle. Boss: Eldra, Warlord of Rathmire.",
+    "en": "Castle. Boss: Eldra, Warlord of Rathmire."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Eine robuste Burg, in den Berghang gehauen ...“",
+     "hybrid": "„Eine robuste Burg, in den Berghang gehauen ...“",
+     "en": "“A sturdy castle dug into the mountainside...”"
+    },
+    {
+     "de": "Schließt die Mission um das Belagerte Dorf ab, um Zugang zu diesem Gebiet zu erhalten.",
+     "hybrid": "Schließt die Mission Besieged Village ab, um Zugang zu diesem Gebiet zu erhalten.",
+     "en": "Complete the Besieged Village Mission to access this area."
+    }
+   ],
+   "related": [
+    "boss.eldra-warlord-of-rathmire"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-rathmire-castle",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Rathmire_Castle"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "80",
+      "hybrid": "80",
+      "en": "80"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.raucous-menagerie",
+   "slug": "map-raucous-menagerie",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Lärmende Menagerie",
+    "hybrid": "Raucous Menagerie",
+    "en": "Raucous Menagerie"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Grasland, Gebirge, Sumpf und Wasser. Boss: Karash, der Dünenbewohner.",
+    "hybrid": "Endgame Mission in Grassland, Mountains, Swamp und Water. Boss: Karash, The Dune Dweller.",
+    "en": "Endgame mission in Grassland, Mountains, Swamp and Water regions. Boss: Karash, The Dune Dweller."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Gefangene Bestien aus allen Ecken von Wraeclast.“",
+     "hybrid": "„Gefangene Bestien aus allen Ecken von Wraeclast.“",
+     "en": "“Kept beasts from all corners of Wraeclast.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Grasland, Gebirge, Sumpf und Wasser.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Grassland, Mountains, Swamp und Water.",
+     "en": "Appears on the Atlas in these regions: Grassland, Mountains, Swamp and Water."
+    }
+   ],
+   "related": [
+    "boss.karash-the-dune-dweller"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-raucous-menagerie",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Raucous_Menagerie"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Grasland, Gebirge, Sumpf und Wasser",
+      "hybrid": "Grassland, Mountains, Swamp und Water",
+      "en": "Grassland, Mountains, Swamp and Water"
      }
     }
    ]
@@ -7356,7 +9858,7 @@
     },
     {
      "de": "In der Arena gewinnst und verlierst du keine Erfahrung.",
-     "hybrid": "In der Arena gewinnst und verlierst du keine Erfahrung.",
+     "hybrid": "In der Arena gewinnst und verlierst du keine Experience.",
      "en": "Players cannot gain or lose experience in this arena."
     }
    ],
@@ -7841,6 +10343,80 @@
    ]
   },
   {
+   "id": "map.scorched-cay",
+   "slug": "map-scorched-cay",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Expeditions-Insel",
+    "Expedition-Insel",
+    "Expedition island"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "island",
+   "title": {
+    "de": "Verbrannte Sandbank",
+    "hybrid": "Scorched Cay",
+    "en": "Scorched Cay"
+   },
+   "summary": {
+    "de": "Expeditions-Insel. Gerücht: „Sulfit!“",
+    "hybrid": "Expedition-Insel. Gerücht: “Sulphite!”",
+    "en": "Expedition island. Rumour: “Sulphite!”"
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Wo sich die Lebenden nicht hinwagen, bleibt die Vergangenheit unberührt.“",
+     "hybrid": "„Wo sich die Lebenden nicht hinwagen, bleibt die Vergangenheit unberührt.“",
+     "en": "“The past lies untouched where the living dare not tread.”"
+    },
+    {
+     "de": "Das Gerücht zu dieser Insel auf dem Atlas: „Sulfit!“",
+     "hybrid": "Das Gerücht zu dieser Insel auf dem Atlas: “Sulphite!”",
+     "en": "The island's rumour on the Atlas: “Sulphite!”"
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-scorched-cay",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Scorched_Cay"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Gerücht",
+      "hybrid": "Rumour",
+      "en": "Rumour"
+     },
+     "value": {
+      "de": "Sulfit!",
+      "hybrid": "Sulphite!",
+      "en": "Sulphite!"
+     }
+    }
+   ]
+  },
+  {
    "id": "map.sealed-vault",
    "slug": "map-sealed-vault",
    "section": "maps",
@@ -7912,6 +10488,82 @@
       "de": "Gebirge",
       "hybrid": "Mountains",
       "en": "Mountains"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.secluded-temple",
+   "slug": "map-secluded-temple",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Expeditions-Insel",
+    "Expedition-Insel",
+    "Expedition island"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "island",
+   "title": {
+    "de": "Abgelegener Tempel",
+    "hybrid": "Secluded Temple",
+    "en": "Secluded Temple"
+   },
+   "summary": {
+    "de": "Expeditions-Insel. Boss: Uhtred, der Sternentrinker. Gerücht: „Sternentrinker ...“",
+    "hybrid": "Expedition-Insel. Boss: Uhtred, the Stardrinker. Gerücht: “Stardrinker...”",
+    "en": "Expedition island. Boss: Uhtred, the Stardrinker. Rumour: “Stardrinker...”"
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Was liegt jenseits der Grenzen des sterblichen Verstands?“",
+     "hybrid": "„Was liegt jenseits der Grenzen des sterblichen Verstands?“",
+     "en": "“What lies beyond the limits of mortal understanding?”"
+    },
+    {
+     "de": "Das Gerücht zu dieser Insel auf dem Atlas: „Sternentrinker ...“",
+     "hybrid": "Das Gerücht zu dieser Insel auf dem Atlas: “Stardrinker...”",
+     "en": "The island's rumour on the Atlas: “Stardrinker...”"
+    }
+   ],
+   "related": [
+    "boss.uhtred-the-stardrinker"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-secluded-temple",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Secluded_Temple"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Gerücht",
+      "hybrid": "Rumour",
+      "en": "Rumour"
+     },
+     "value": {
+      "de": "Sternentrinker ...",
+      "hybrid": "Stardrinker...",
+      "en": "Stardrinker..."
      }
     }
    ]
@@ -8007,7 +10659,7 @@
    "patch": "1.0",
    "patchStatus": "verified",
    "title": {
-    "de": "Jauchegrube",
+    "de": "Faulbecken",
     "hybrid": "Septic",
     "en": "Septic"
    },
@@ -8019,8 +10671,8 @@
    "aliases": [],
    "article": [
     {
-     "de": "„Eine weitläufige Landschaft aus Abfall und Wasser.“",
-     "hybrid": "„Eine weitläufige Landschaft aus Abfall und Wasser.“",
+     "de": "„Ein weitläufiges Netz aus Wasser und Abwasser.“",
+     "hybrid": "„Ein weitläufiges Netz aus Wasser und Abwasser.“",
      "en": "“Sprawling infrastructure of waste and water.”"
     },
     {
@@ -8071,6 +10723,82 @@
       "de": "Grasland und Sumpf",
       "hybrid": "Grassland und Swamp",
       "en": "Grassland and Swamp"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.serpent-territory",
+   "slug": "map-serpent-territory",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Reich der Schlangen",
+    "hybrid": "Serpent Territory",
+    "en": "Serpent Territory"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Wüste. Boss: Ihemod, der Klapperkönig.",
+    "hybrid": "Endgame Mission in Desert. Boss: Ihemod, the Rattling King.",
+    "en": "Endgame mission in Desert regions. Boss: Ihemod, the Rattling King."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Beweist dem Schlangenclan euren Wert.“",
+     "hybrid": "„Beweist dem Schlangenclan euren Wert.“",
+     "en": "“Prove your worth to the Serpent Clan.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Wüste.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Desert.",
+     "en": "Appears on the Atlas in these regions: Desert."
+    }
+   ],
+   "related": [
+    "boss.ihemod-the-rattling-king"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-serpent-territory",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Serpent_Territory"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Wüste",
+      "hybrid": "Desert",
+      "en": "Desert"
      }
     }
    ]
@@ -8451,6 +11179,80 @@
    ]
   },
   {
+   "id": "map.sloughed-gully",
+   "slug": "map-sloughed-gully",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Expeditions-Insel",
+    "Expedition-Insel",
+    "Expedition island"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "island",
+   "title": {
+    "de": "Abgetragene Schlucht",
+    "hybrid": "Sloughed Gully",
+    "en": "Sloughed Gully"
+   },
+   "summary": {
+    "de": "Expeditions-Insel. Gerücht: „Wenigstens ist es trocken ...“",
+    "hybrid": "Expedition-Insel. Gerücht: “It's dry at least...”",
+    "en": "Expedition island. Rumour: “It's dry at least...”"
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Die Vergangenheit liegt unter Haufen aus Dreck und Fäulnis begraben.“",
+     "hybrid": "„Die Vergangenheit liegt unter Haufen aus Dreck und Fäulnis begraben.“",
+     "en": "“The past lies piled under dirt and rot.”"
+    },
+    {
+     "de": "Das Gerücht zu dieser Insel auf dem Atlas: „Wenigstens ist es trocken ...“",
+     "hybrid": "Das Gerücht zu dieser Insel auf dem Atlas: “It's dry at least...”",
+     "en": "The island's rumour on the Atlas: “It's dry at least...”"
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-sloughed-gully",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Sloughed_Gully"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Gerücht",
+      "hybrid": "Rumour",
+      "en": "Rumour"
+     },
+     "value": {
+      "de": "Wenigstens ist es trocken ...",
+      "hybrid": "It's dry at least...",
+      "en": "It's dry at least..."
+     }
+    }
+   ]
+  },
+  {
    "id": "map.snowfall",
    "slug": "map-snowfall",
    "section": "maps",
@@ -8601,6 +11403,82 @@
    ]
   },
   {
+   "id": "map.sprawling-jungle",
+   "slug": "map-sprawling-jungle",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Expeditions-Insel",
+    "Expedition-Insel",
+    "Expedition island"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "island",
+   "title": {
+    "de": "Weitläufiger Dschungel",
+    "hybrid": "Sprawling Jungle",
+    "en": "Sprawling Jungle"
+   },
+   "summary": {
+    "de": "Expeditions-Insel. Boss: Medved, der Gefallene Seher. Gerücht: „Das Ende des Kreises ...“",
+    "hybrid": "Expedition-Insel. Boss: Medved, the Fallen Seer. Gerücht: “End of the circle...”",
+    "en": "Expedition island. Boss: Medved, the Fallen Seer. Rumour: “End of the circle...”"
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Was einst war, soll wieder sein.“",
+     "hybrid": "„Was einst war, soll wieder sein.“",
+     "en": "“What once was, shall be again.”"
+    },
+    {
+     "de": "Das Gerücht zu dieser Insel auf dem Atlas: „Das Ende des Kreises ...“",
+     "hybrid": "Das Gerücht zu dieser Insel auf dem Atlas: “End of the circle...”",
+     "en": "The island's rumour on the Atlas: “End of the circle...”"
+    }
+   ],
+   "related": [
+    "boss.medved-the-fallen-seer"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-sprawling-jungle",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Sprawling_Jungle"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Gerücht",
+      "hybrid": "Rumour",
+      "en": "Rumour"
+     },
+     "value": {
+      "de": "Das Ende des Kreises ...",
+      "hybrid": "End of the circle...",
+      "en": "End of the circle..."
+     }
+    }
+   ]
+  },
+  {
    "id": "map.spring",
    "slug": "map-spring",
    "section": "maps",
@@ -8671,6 +11549,80 @@
       "de": "Riss-Festung und Wüste",
       "hybrid": "Breach Stronghold und Desert",
       "en": "Breach Stronghold and Desert"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.stagnant-basin",
+   "slug": "map-stagnant-basin",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Expeditions-Insel",
+    "Expedition-Insel",
+    "Expedition island"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "island",
+   "title": {
+    "de": "Stagnierendes Becken",
+    "hybrid": "Stagnant Basin",
+    "en": "Stagnant Basin"
+   },
+   "summary": {
+    "de": "Expeditions-Insel. Gerücht: „Nichts zu trinken ...“",
+    "hybrid": "Expedition-Insel. Gerücht: “Nothin' to drink...”",
+    "en": "Expedition island. Rumour: “Nothin' to drink...”"
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Die bröckelnde Landschaft offenbart, was in der Tiefe liegt …“",
+     "hybrid": "„Die bröckelnde Landschaft offenbart, was in der Tiefe liegt …“",
+     "en": "“The crumbling landscape reveals what lies beneath...”"
+    },
+    {
+     "de": "Das Gerücht zu dieser Insel auf dem Atlas: „Nichts zu trinken ...“",
+     "hybrid": "Das Gerücht zu dieser Insel auf dem Atlas: “Nothin' to drink...”",
+     "en": "The island's rumour on the Atlas: “Nothin' to drink...”"
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-stagnant-basin",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Stagnant_Basin"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Gerücht",
+      "hybrid": "Rumour",
+      "en": "Rumour"
+     },
+     "value": {
+      "de": "Nichts zu trinken ...",
+      "hybrid": "Nothin' to drink...",
+      "en": "Nothin' to drink..."
      }
     }
    ]
@@ -9388,7 +12340,7 @@
     },
     {
      "de": "In der Arena gewinnst und verlierst du keine Erfahrung.",
-     "hybrid": "In der Arena gewinnst und verlierst du keine Erfahrung.",
+     "hybrid": "In der Arena gewinnst und verlierst du keine Experience.",
      "en": "Players cannot gain or lose experience in this arena."
     }
    ],
@@ -9439,7 +12391,7 @@
    },
    "summary": {
     "de": "Zitadelle. Boss: Jamanra, die Abscheulichkeit.",
-    "hybrid": "Zitadelle. Boss: Jamanra, the Abomination.",
+    "hybrid": "Citadel. Boss: Jamanra, the Abomination.",
     "en": "Citadel. Boss: Jamanra, the Abomination."
    },
    "aliases": [],
@@ -9497,7 +12449,7 @@
    },
    "summary": {
     "de": "Einzigartige Map.",
-    "hybrid": "Einzigartige Map.",
+    "hybrid": "Unique Map.",
     "en": "Unique map."
    },
    "aliases": [],
@@ -9557,9 +12509,9 @@
     "en": "The Fractured Lake"
    },
    "summary": {
-    "de": "Einzigartige Map.",
-    "hybrid": "Einzigartige Map.",
-    "en": "Unique map."
+    "de": "Einzigartige Map. Gerücht: „Spiegelnde Gewässer ...“",
+    "hybrid": "Unique Map. Gerücht: “Reflective waters...”",
+    "en": "Unique map. Rumour: “Reflective waters...”"
    },
    "aliases": [],
    "article": [
@@ -9567,6 +12519,11 @@
      "de": "„Ein Spiegel ist ein perfektes Gefängnis für das eigene Selbstverständnis … bis er Risse bekommt.“",
      "hybrid": "„Ein Spiegel ist ein perfektes Gefängnis für das eigene Selbstverständnis … bis er Risse bekommt.“",
      "en": "“A mirror is a perfect prison for one's sense of self... until it cracks.”"
+    },
+    {
+     "de": "Das Gerücht zu dieser Insel auf dem Atlas: „Spiegelnde Gewässer ...“",
+     "hybrid": "Das Gerücht zu dieser Insel auf dem Atlas: “Reflective waters...”",
+     "en": "The island's rumour on the Atlas: “Reflective waters...”"
     },
     {
      "de": "Wirkung: Seltene Monster sind gespiegelt. 150–300 % mehr seltene Monster. Enthält den Zersplitterten Spiegel.",
@@ -9594,6 +12551,18 @@
       "hybrid": "65",
       "en": "65"
      }
+    },
+    {
+     "label": {
+      "de": "Gerücht",
+      "hybrid": "Rumour",
+      "en": "Rumour"
+     },
+     "value": {
+      "de": "Spiegelnde Gewässer ...",
+      "hybrid": "Reflective waters...",
+      "en": "Reflective waters..."
+     }
     }
    ]
   },
@@ -9619,7 +12588,7 @@
    },
    "summary": {
     "de": "Zitadelle. Bosse: Graf Geonor und Geonor, der Verderbte Wolf.",
-    "hybrid": "Zitadelle. Bosse: Count Geonor und Geonor, the Putrid Wolf.",
+    "hybrid": "Citadel. Bosse: Count Geonor und Geonor, the Putrid Wolf.",
     "en": "Citadel. Bosses: Count Geonor and Geonor, the Putrid Wolf."
    },
    "aliases": [],
@@ -9677,9 +12646,9 @@
     "en": "The Jade Isles"
    },
    "summary": {
-    "de": "Zitadelle. Bosse: Manoki, der Auserwählte, Manoki, der Fieberhafte und Manoki, der Geschändete.",
-    "hybrid": "Zitadelle. Bosse: Manoki, the Chosen, Manoki, the Fevered und Manoki, the Defiled.",
-    "en": "Citadel. Bosses: Manoki, the Chosen, Manoki, the Fevered and Manoki, the Defiled."
+    "de": "Zitadelle. Bosse: Manoki, der Auserwählte, Manoki, der Fieberhafte und Manoki, der Geschändete. Gerücht: „Verrückter Häuptling ...“",
+    "hybrid": "Citadel. Bosse: Manoki, the Chosen, Manoki, the Fevered und Manoki, the Defiled. Gerücht: “Crazed Chieftain...”",
+    "en": "Citadel. Bosses: Manoki, the Chosen, Manoki, the Fevered and Manoki, the Defiled. Rumour: “Crazed Chieftain...”"
    },
    "aliases": [],
    "article": [
@@ -9687,6 +12656,11 @@
      "de": "„Valako hielt sie hier, um ihre Fähigkeiten für den Krieg zu perfektionieren ... doch das Blutfieber überkam sie.“",
      "hybrid": "„Valako hielt sie hier, um ihre Fähigkeiten für den Krieg zu perfektionieren ... doch das Blutfieber überkam sie.“",
      "en": "“Valako kept them here, to perfect their skills for war... but the Blood Fever consumed them.”"
+    },
+    {
+     "de": "Das Gerücht zu dieser Insel auf dem Atlas: „Verrückter Häuptling ...“",
+     "hybrid": "Das Gerücht zu dieser Insel auf dem Atlas: “Crazed Chieftain...”",
+     "en": "The island's rumour on the Atlas: “Crazed Chieftain...”"
     }
    ],
    "related": [
@@ -9712,6 +12686,18 @@
       "de": "65",
       "hybrid": "65",
       "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Gerücht",
+      "hybrid": "Rumour",
+      "en": "Rumour"
+     },
+     "value": {
+      "de": "Verrückter Häuptling ...",
+      "hybrid": "Crazed Chieftain...",
+      "en": "Crazed Chieftain..."
      }
     }
    ]
@@ -9886,7 +12872,7 @@
     },
     {
      "de": "In der Arena gewinnst und verlierst du keine Erfahrung. Wiederbelebungen sind unbegrenzt.",
-     "hybrid": "In der Arena gewinnst und verlierst du keine Erfahrung. Revives sind unbegrenzt.",
+     "hybrid": "In der Arena gewinnst und verlierst du keine Experience. Revives sind unbegrenzt.",
      "en": "Players cannot gain or lose experience in this arena. Revivals are unlimited."
     }
    ],
@@ -9974,6 +12960,69 @@
    ]
   },
   {
+   "id": "map.the-sanguar-sanctuary",
+   "slug": "map-the-sanguar-sanctuary",
+   "section": "maps",
+   "kind": "pinnacle",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Pinnacle-Arena",
+    "Pinnacle-Arena",
+    "Pinnacle arena"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Das Sanguar-Heiligtum",
+    "hybrid": "The Sanguar Sanctuary",
+    "en": "The Sanguar Sanctuary"
+   },
+   "summary": {
+    "de": "Pinnacle-Arena. Boss: Sevira, Herrscherin von Silas.",
+    "hybrid": "Pinnacle-Arena. Boss: Sevira, Sovereign of Silas.",
+    "en": "Pinnacle arena. Boss: Sevira, Sovereign of Silas."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Umgeben von den sich blutfärbenden Seen rückt seine Wiederauferstehung mit jeder vergangenen Schlacht näher.“",
+     "hybrid": "„Umgeben von den sich blutfärbenden Seen rückt seine Wiederauferstehung mit jeder vergangenen Schlacht näher.“",
+     "en": "“Surrounded by the rising crimson lakes, his revival nears with every passing battle.”"
+    },
+    {
+     "de": "Besiege alle drei Burgfürsten, um Zugang zu diesem Gebiet zu erhalten.",
+     "hybrid": "Besiege alle drei Castle Warlords, um Zugang zu diesem Gebiet zu erhalten.",
+     "en": "Defeat all three Castle Warlords to access this area."
+    }
+   ],
+   "related": [
+    "boss.sevira-sovereign-of-silas"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-the-sanguar-sanctuary",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/The_Sanguar_Sanctuary"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "80",
+      "hybrid": "80",
+      "en": "80"
+     }
+    }
+   ]
+  },
+  {
    "id": "map.the-silent-cave",
    "slug": "map-the-silent-cave",
    "section": "maps",
@@ -9995,7 +13044,7 @@
    },
    "summary": {
     "de": "Einzigartige Map.",
-    "hybrid": "Einzigartige Map.",
+    "hybrid": "Unique Map.",
     "en": "Unique map."
    },
    "aliases": [],
@@ -10056,7 +13105,7 @@
    },
    "summary": {
     "de": "Zitadelle. Bosse: Doryani, Königlicher Thaumaturg und Doryanis Triumph.",
-    "hybrid": "Zitadelle. Bosse: Doryani, Royal Thaumaturge und Doryani's Triumph.",
+    "hybrid": "Citadel. Bosse: Doryani, Royal Thaumaturge und Doryani's Triumph.",
     "en": "Citadel. Bosses: Doryani, Royal Thaumaturge and Doryani's Triumph."
    },
    "aliases": [],
@@ -10115,7 +13164,7 @@
    },
    "summary": {
     "de": "Einzigartige Map.",
-    "hybrid": "Einzigartige Map.",
+    "hybrid": "Unique Map.",
     "en": "Unique map."
    },
    "aliases": [],
@@ -10127,7 +13176,7 @@
     },
     {
      "de": "Wirkung: In Dunkelheit gehüllt. Enthält Omen-Altäre.",
-     "hybrid": "Wirkung: Shrouded in Darkness. Enthält Omen-Altäre.",
+     "hybrid": "Wirkung: Shrouded in Darkness. Enthält Omen Altars.",
      "en": "Effect: Shrouded in Darkness. Contains Omen Altars."
     }
    ],
@@ -10188,7 +13237,7 @@
     },
     {
      "de": "In der Arena gewinnst und verlierst du keine Erfahrung.",
-     "hybrid": "In der Arena gewinnst und verlierst du keine Erfahrung.",
+     "hybrid": "In der Arena gewinnst und verlierst du keine Experience.",
      "en": "Players cannot gain or lose experience in this arena."
     }
    ],
@@ -10251,7 +13300,7 @@
     },
     {
      "de": "In der Arena gewinnst und verlierst du keine Erfahrung. Wiederbelebungen sind unbegrenzt.",
-     "hybrid": "In der Arena gewinnst und verlierst du keine Erfahrung. Revives sind unbegrenzt.",
+     "hybrid": "In der Arena gewinnst und verlierst du keine Experience. Revives sind unbegrenzt.",
      "en": "Players cannot gain or lose experience in this arena. Revivals are unlimited."
     }
    ],
@@ -10364,6 +13413,82 @@
    ]
   },
   {
+   "id": "map.treacherous-dig-site",
+   "slug": "map-treacherous-dig-site",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Tückische Ausgrabungsstätte",
+    "hybrid": "Treacherous Dig Site",
+    "en": "Treacherous Dig Site"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Wüste und Gebirge. Boss: Bodom, die Verachtete Axt.",
+    "hybrid": "Endgame Mission in Desert und Mountains. Boss: Bodom, the Scorned Axe.",
+    "en": "Endgame mission in Desert and Mountains regions. Boss: Bodom, the Scorned Axe."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Wer aufhört zu graben, wird zu Mahlstein verarbeitet.“",
+     "hybrid": "„Wer aufhört zu graben, wird zu Mahlstein verarbeitet.“",
+     "en": "“Those who stop digging are made into mortar.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Wüste und Gebirge.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Desert und Mountains.",
+     "en": "Appears on the Atlas in these regions: Desert and Mountains."
+    }
+   ],
+   "related": [
+    "boss.bodom-the-scorned-axe"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-treacherous-dig-site",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Treacherous_Dig_Site"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Wüste und Gebirge",
+      "hybrid": "Desert und Mountains",
+      "en": "Desert and Mountains"
+     }
+    }
+   ]
+  },
+  {
    "id": "map.trenches",
    "slug": "map-trenches",
    "section": "maps",
@@ -10459,9 +13584,9 @@
     "en": "Untainted Paradise"
    },
    "summary": {
-    "de": "Einzigartige Map.",
-    "hybrid": "Einzigartige Map.",
-    "en": "Unique map."
+    "de": "Einzigartige Map. Gerücht: „Fast wie im Paradies.“",
+    "hybrid": "Unique Map. Gerücht: “Almost paradise.”",
+    "en": "Unique map. Rumour: “Almost paradise.”"
    },
    "aliases": [],
    "article": [
@@ -10471,8 +13596,13 @@
      "en": "“Life grows strong in this realm of plenty.”"
     },
     {
+     "de": "Das Gerücht zu dieser Insel auf dem Atlas: „Fast wie im Paradies.“",
+     "hybrid": "Das Gerücht zu dieser Insel auf dem Atlas: “Almost paradise.”",
+     "en": "The island's rumour on the Atlas: “Almost paradise.”"
+    },
+    {
      "de": "Wirkung: 200–400 % erhöhter Erfahrungsgewinn in deinen Maps. Monster lassen keine Gegenstände fallen.",
-     "hybrid": "Wirkung: 200–400 % erhöhter Erfahrungsgewinn in deinen Maps. Monster droppen keine Items.",
+     "hybrid": "Wirkung: 200–400 % erhöhte Experience in deinen Maps. Monster droppen keine Items.",
      "en": "Effect: 200–400% increased Experience gain in your Maps. Monsters drop no items."
     }
    ],
@@ -10495,6 +13625,18 @@
       "de": "65",
       "hybrid": "65",
       "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Gerücht",
+      "hybrid": "Rumour",
+      "en": "Rumour"
+     },
+     "value": {
+      "de": "Fast wie im Paradies.",
+      "hybrid": "Almost paradise.",
+      "en": "Almost paradise."
      }
     }
    ]
@@ -10762,7 +13904,7 @@
    },
    "summary": {
     "de": "Einzigartige Map.",
-    "hybrid": "Einzigartige Map.",
+    "hybrid": "Unique Map.",
     "en": "Unique map."
    },
    "aliases": [],
@@ -10774,7 +13916,7 @@
     },
     {
      "de": "Wirkung: 100–200 % erhöhte Seltenheit gefundener Gegenstände. Alle Truhen sind magisch oder selten.",
-     "hybrid": "Wirkung: 100–200 % erhöhte Rarity gefundener Items. Alle Truhen sind Magic oder Rare.",
+     "hybrid": "Wirkung: 100–200 % erhöhte Rarity gefundener Items. Alle Chests sind Magic oder Rare.",
      "en": "Effect: 100–200% increased Rarity of Items found. All Chests are Magic or Rare."
     }
    ],
@@ -10797,6 +13939,80 @@
       "de": "65",
       "hybrid": "65",
       "en": "65"
+     }
+    }
+   ]
+  },
+  {
+   "id": "map.vulnerable-colony",
+   "slug": "map-vulnerable-colony",
+   "section": "maps",
+   "kind": "map",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Endgame-Mission",
+    "Endgame Mission",
+    "Endgame mission"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "family": "mission",
+   "title": {
+    "de": "Verwundbare Kolonie",
+    "hybrid": "Vulnerable Colony",
+    "en": "Vulnerable Colony"
+   },
+   "summary": {
+    "de": "Endgame-Mission in Wald.",
+    "hybrid": "Endgame Mission in Forest.",
+    "en": "Endgame mission in Forest regions."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "„Nur wenig ist von den Menschen übrig geblieben, die einst hier lebten.“",
+     "hybrid": "„Nur wenig ist von den Menschen übrig geblieben, die einst hier lebten.“",
+     "en": "“Little remains of the people who once lived here.”"
+    },
+    {
+     "de": "Auf dem Atlas in diesen Gebieten: Wald.",
+     "hybrid": "Auf dem Atlas in diesen Gebieten: Forest.",
+     "en": "Appears on the Atlas in these regions: Forest."
+    }
+   ],
+   "related": [],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-map-vulnerable-colony",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Vulnerable_Colony"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Gebietsstufe",
+      "hybrid": "Area Level",
+      "en": "Area level"
+     },
+     "value": {
+      "de": "65",
+      "hybrid": "65",
+      "en": "65"
+     }
+    },
+    {
+     "label": {
+      "de": "Atlas-Regionen",
+      "hybrid": "Atlas-Regionen",
+      "en": "Atlas regions"
+     },
+     "value": {
+      "de": "Wald",
+      "hybrid": "Forest",
+      "en": "Forest"
      }
     }
    ]
@@ -10979,8 +14195,8 @@
    "aliases": [],
    "article": [
     {
-     "de": "„Skies as black as the wrathful water below.“",
-     "hybrid": "„Skies as black as the wrathful water below.“",
+     "de": "„Der Himmel war so schwarz wie das tosende Wasser darunter.“",
+     "hybrid": "„Der Himmel war so schwarz wie das tosende Wasser darunter.“",
      "en": "“Skies as black as the wrathful water below.”"
     },
     {
@@ -11454,6 +14670,139 @@
    ]
   },
   {
+   "id": "boss.amatili-the-blood-boiler",
+   "slug": "boss-amatili-the-blood-boiler",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Boss einer Endgame-Mission",
+    "Boss einer Endgame Mission",
+    "Endgame mission boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Amatili, die Blutwallende",
+    "hybrid": "Amatili, the Blood Boiler",
+    "en": "Amatili, the Blood Boiler"
+   },
+   "summary": {
+    "de": "Boss einer Endgame-Mission in Gnadenloser Stamm.",
+    "hybrid": "Boss einer Endgame Mission in Merciless Tribe.",
+    "en": "Endgame mission boss of Merciless Tribe."
+   },
+   "aliases": [
+    "Amatili"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Gnadenloser Stamm.",
+     "hybrid": "Kommt vor in Merciless Tribe.",
+     "en": "Found in Merciless Tribe."
+    }
+   ],
+   "related": [
+    "map.merciless-tribe"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-amatili-the-blood-boiler",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Amatili%2C_the_Blood_Boiler"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Humanoid",
+      "hybrid": "Humanoid",
+      "en": "Humanoid"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "200 %",
+      "hybrid": "200 %",
+      "en": "200%"
+     }
+    },
+    {
+     "label": {
+      "de": "Ausweichen",
+      "hybrid": "Evasion",
+      "en": "Evasion"
+     },
+     "value": {
+      "de": "+60 %",
+      "hybrid": "+60 %",
+      "en": "+60%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer 0 % · Kälte 45 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire 0 % · Cold 45 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire 0% · Cold 45% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "300 %",
+      "hybrid": "300 %",
+      "en": "300%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "1,5 s",
+      "hybrid": "1,5 s",
+      "en": "1.5 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    }
+   ]
+  },
+  {
    "id": "boss.anundr-the-sandworm",
    "slug": "boss-anundr-the-sandworm",
    "section": "maps",
@@ -11587,6 +14936,151 @@
    ]
   },
   {
+   "id": "boss.apokito-the-skin-flayer",
+   "slug": "boss-apokito-the-skin-flayer",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Boss einer Endgame-Mission",
+    "Boss einer Endgame Mission",
+    "Endgame mission boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Apokito, der Häuter",
+    "hybrid": "Apokito, the Skin Flayer",
+    "en": "Apokito, the Skin Flayer"
+   },
+   "summary": {
+    "de": "Boss einer Endgame-Mission in Gnadenloser Stamm.",
+    "hybrid": "Boss einer Endgame Mission in Merciless Tribe.",
+    "en": "Endgame mission boss of Merciless Tribe."
+   },
+   "aliases": [
+    "Apokito"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Gnadenloser Stamm.",
+     "hybrid": "Kommt vor in Merciless Tribe.",
+     "en": "Found in Merciless Tribe."
+    }
+   ],
+   "related": [
+    "map.merciless-tribe"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-apokito-the-skin-flayer",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Apokito%2C_the_Skin_Flayer"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Humanoid",
+      "hybrid": "Humanoid",
+      "en": "Humanoid"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "200 %",
+      "hybrid": "200 %",
+      "en": "200%"
+     }
+    },
+    {
+     "label": {
+      "de": "Energieschild",
+      "hybrid": "Energy Shield",
+      "en": "Energy shield"
+     },
+     "value": {
+      "de": "15 % des Lebens",
+      "hybrid": "15 % von Life",
+      "en": "15% of life"
+     }
+    },
+    {
+     "label": {
+      "de": "Ausweichen",
+      "hybrid": "Evasion",
+      "en": "Evasion"
+     },
+     "value": {
+      "de": "+33 %",
+      "hybrid": "+33 %",
+      "en": "+33%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer 0 % · Kälte 45 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire 0 % · Cold 45 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire 0% · Cold 45% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "300 %",
+      "hybrid": "300 %",
+      "en": "300%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "1,5 s",
+      "hybrid": "1,5 s",
+      "en": "1.5 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    }
+   ]
+  },
+  {
    "id": "boss.aurelian-the-grand-adjudicator",
    "slug": "boss-aurelian-the-grand-adjudicator",
    "section": "maps",
@@ -11703,6 +15197,139 @@
       "de": "0 s",
       "hybrid": "0 s",
       "en": "0 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    }
+   ]
+  },
+  {
+   "id": "boss.avalius-the-faithless",
+   "slug": "boss-avalius-the-faithless",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Boss einer Endgame-Mission",
+    "Boss einer Endgame Mission",
+    "Endgame mission boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Avalius, der Ungläubige",
+    "hybrid": "Avalius, the Faithless",
+    "en": "Avalius, the Faithless"
+   },
+   "summary": {
+    "de": "Boss einer Endgame-Mission in Verwahrloster Leuchtturm.",
+    "hybrid": "Boss einer Endgame Mission in Neglected Lighthouse.",
+    "en": "Endgame mission boss of Neglected Lighthouse."
+   },
+   "aliases": [
+    "Avalius"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Verwahrloster Leuchtturm.",
+     "hybrid": "Kommt vor in Neglected Lighthouse.",
+     "en": "Found in Neglected Lighthouse."
+    }
+   ],
+   "related": [
+    "map.neglected-lighthouse"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-avalius-the-faithless",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Avalius%2C_the_Faithless"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Untot",
+      "hybrid": "Undead",
+      "en": "Undead"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "350 %",
+      "hybrid": "350 %",
+      "en": "350%"
+     }
+    },
+    {
+     "label": {
+      "de": "Rüstung",
+      "hybrid": "Armour",
+      "en": "Armour"
+     },
+     "value": {
+      "de": "+50 %",
+      "hybrid": "+50 %",
+      "en": "+50%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer 0 % · Kälte 90 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire 0 % · Cold 90 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire 0% · Cold 90% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "288 %",
+      "hybrid": "288 %",
+      "en": "288%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "1,695 s",
+      "hybrid": "1,695 s",
+      "en": "1.695 s"
      }
     },
     {
@@ -11993,6 +15620,139 @@
       "de": "1,5 s",
       "hybrid": "1,5 s",
       "en": "1.5 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    }
+   ]
+  },
+  {
+   "id": "boss.bodom-the-scorned-axe",
+   "slug": "boss-bodom-the-scorned-axe",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Boss einer Endgame-Mission",
+    "Boss einer Endgame Mission",
+    "Endgame mission boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Bodom, die Verachtete Axt",
+    "hybrid": "Bodom, the Scorned Axe",
+    "en": "Bodom, the Scorned Axe"
+   },
+   "summary": {
+    "de": "Boss einer Endgame-Mission in Tückische Ausgrabungsstätte.",
+    "hybrid": "Boss einer Endgame Mission in Treacherous Dig Site.",
+    "en": "Endgame mission boss of Treacherous Dig Site."
+   },
+   "aliases": [
+    "Bodom"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Tückische Ausgrabungsstätte.",
+     "hybrid": "Kommt vor in Treacherous Dig Site.",
+     "en": "Found in Treacherous Dig Site."
+    }
+   ],
+   "related": [
+    "map.treacherous-dig-site"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-bodom-the-scorned-axe",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Bodom%2C_the_Scorned_Axe"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Humanoid",
+      "hybrid": "Humanoid",
+      "en": "Humanoid"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    },
+    {
+     "label": {
+      "de": "Rüstung",
+      "hybrid": "Armour",
+      "en": "Armour"
+     },
+     "value": {
+      "de": "+40 %",
+      "hybrid": "+40 %",
+      "en": "+40%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer 0 % · Kälte 0 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire 0 % · Cold 0 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire 0% · Cold 0% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "325 %",
+      "hybrid": "325 %",
+      "en": "325%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "3,54 s",
+      "hybrid": "3,54 s",
+      "en": "3.54 s"
      }
     },
     {
@@ -12942,21 +16702,20 @@
     "en": "Core of the Blight"
    },
    "summary": {
-    "de": "Map-Boss in Katakomben und Keller.",
-    "hybrid": "Map-Boss in Catacombs und Mausoleum.",
-    "en": "Map boss of Catacombs and Mausoleum."
+    "de": "Map-Boss in Katakomben.",
+    "hybrid": "Map-Boss in Catacombs.",
+    "en": "Map boss of Catacombs."
    },
    "aliases": [],
    "article": [
     {
-     "de": "Kommt vor in: Katakomben und Keller.",
-     "hybrid": "Kommt vor in: Catacombs und Mausoleum.",
-     "en": "Found in Catacombs and Mausoleum."
+     "de": "Kommt vor in Katakomben.",
+     "hybrid": "Kommt vor in Catacombs.",
+     "en": "Found in Catacombs."
     }
    ],
    "related": [
-    "map.catacombs",
-    "map.mausoleum"
+    "map.catacombs"
    ],
    "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-core-of-the-blight",
    "links": [
@@ -13063,7 +16822,7 @@
    },
    "summary": {
     "de": "Zitadellen-Boss in Die Eisenzitadelle.",
-    "hybrid": "Zitadellen-Boss in The Iron Citadel.",
+    "hybrid": "Citadel-Boss in The Iron Citadel.",
     "en": "Citadel boss of The Iron Citadel."
    },
    "aliases": [],
@@ -13190,6 +16949,151 @@
      "de": "Uraltes Krisenfragment",
      "kind": "currency",
      "ref": "currency.ancient-crisis-fragment"
+    }
+   ]
+  },
+  {
+   "id": "boss.crizar-the-glacial-screech",
+   "slug": "boss-crizar-the-glacial-screech",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Boss einer Endgame-Mission",
+    "Boss einer Endgame Mission",
+    "Endgame mission boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Crizar, der Gletscherschrei",
+    "hybrid": "Crizar, the Glacial Screech",
+    "en": "Crizar, the Glacial Screech"
+   },
+   "summary": {
+    "de": "Boss einer Endgame-Mission in Unheilvoller Altar.",
+    "hybrid": "Boss einer Endgame Mission in Ominous Altar.",
+    "en": "Endgame mission boss of Ominous Altar."
+   },
+   "aliases": [
+    "Crizar"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Unheilvoller Altar.",
+     "hybrid": "Kommt vor in Ominous Altar.",
+     "en": "Found in Ominous Altar."
+    }
+   ],
+   "related": [
+    "map.ominous-altar"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-crizar-the-glacial-screech",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Crizar%2C_the_Glacial_Screech"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Biest",
+      "hybrid": "Beast",
+      "en": "Beast"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "288 %",
+      "hybrid": "288 %",
+      "en": "288%"
+     }
+    },
+    {
+     "label": {
+      "de": "Energieschild",
+      "hybrid": "Energy Shield",
+      "en": "Energy shield"
+     },
+     "value": {
+      "de": "11 % des Lebens",
+      "hybrid": "11 % von Life",
+      "en": "11% of life"
+     }
+    },
+    {
+     "label": {
+      "de": "Ausweichen",
+      "hybrid": "Evasion",
+      "en": "Evasion"
+     },
+     "value": {
+      "de": "+22 %",
+      "hybrid": "+22 %",
+      "en": "+22%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer −15 % · Kälte 90 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire −15 % · Cold 90 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire −15% · Cold 90% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "333 %",
+      "hybrid": "333 %",
+      "en": "333%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "1,5 s",
+      "hybrid": "1,5 s",
+      "en": "1.5 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
     }
    ]
   },
@@ -13337,7 +17241,7 @@
    },
    "summary": {
     "de": "Zitadellen-Boss in Die Steinzitadelle.",
-    "hybrid": "Zitadellen-Boss in The Stone Citadel.",
+    "hybrid": "Citadel-Boss in The Stone Citadel.",
     "en": "Citadel boss of The Stone Citadel."
    },
    "aliases": [],
@@ -13490,7 +17394,7 @@
    },
    "summary": {
     "de": "Zitadellen-Boss in Die Steinzitadelle.",
-    "hybrid": "Zitadellen-Boss in The Stone Citadel.",
+    "hybrid": "Citadel-Boss in The Stone Citadel.",
     "en": "Citadel boss of The Stone Citadel."
    },
    "aliases": [
@@ -13619,6 +17523,127 @@
      "de": "Verwittertes Krisenfragment",
      "kind": "currency",
      "ref": "currency.weathered-crisis-fragment"
+    }
+   ]
+  },
+  {
+   "id": "boss.eldra-warlord-of-rathmire",
+   "slug": "boss-eldra-warlord-of-rathmire",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Burgfürst",
+    "Castle Warlord",
+    "Castle Warlord"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Eldra, Kriegsfürstin von Rathmire",
+    "hybrid": "Eldra, Warlord of Rathmire",
+    "en": "Eldra, Warlord of Rathmire"
+   },
+   "summary": {
+    "de": "Burgfürst in Burg Rathmire.",
+    "hybrid": "Castle Warlord in Rathmire Castle.",
+    "en": "Castle Warlord of Rathmire Castle."
+   },
+   "aliases": [
+    "Eldra"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Burg Rathmire.",
+     "hybrid": "Kommt vor in Rathmire Castle.",
+     "en": "Found in Rathmire Castle."
+    }
+   ],
+   "related": [
+    "map.rathmire-castle"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-eldra-warlord-of-rathmire",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Eldra%2C_Warlord_of_Rathmire"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Humanoid",
+      "hybrid": "Humanoid",
+      "en": "Humanoid"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer 0 % · Kälte 0 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire 0 % · Cold 0 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire 0% · Cold 0% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "400 %",
+      "hybrid": "400 %",
+      "en": "400%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "2,4 s",
+      "hybrid": "2,4 s",
+      "en": "2.4 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
     }
    ]
   },
@@ -13911,7 +17936,7 @@
    },
    "summary": {
     "de": "Zitadellen-Boss in Die Eisenzitadelle.",
-    "hybrid": "Zitadellen-Boss in The Iron Citadel.",
+    "hybrid": "Citadel-Boss in The Iron Citadel.",
     "en": "Citadel boss of The Iron Citadel."
    },
    "aliases": [
@@ -14028,6 +18053,137 @@
      "de": "Uraltes Krisenfragment",
      "kind": "currency",
      "ref": "currency.ancient-crisis-fragment"
+    }
+   ]
+  },
+  {
+   "id": "boss.godwin-of-the-shattered-creed",
+   "slug": "boss-godwin-of-the-shattered-creed",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Boss einer Endgame-Mission",
+    "Boss einer Endgame Mission",
+    "Endgame mission boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Godwin vom Zerschmetterten Glauben",
+    "hybrid": "Godwin of the Shattered Creed",
+    "en": "Godwin of the Shattered Creed"
+   },
+   "summary": {
+    "de": "Boss einer Endgame-Mission in Edle Nekropole.",
+    "hybrid": "Boss einer Endgame Mission in Noble Necropolis.",
+    "en": "Endgame mission boss of Noble Necropolis."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "Kommt vor in Edle Nekropole.",
+     "hybrid": "Kommt vor in Noble Necropolis.",
+     "en": "Found in Noble Necropolis."
+    }
+   ],
+   "related": [
+    "map.noble-necropolis"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-godwin-of-the-shattered-creed",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Godwin_of_the_Shattered_Creed"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Konstrukt",
+      "hybrid": "Construct",
+      "en": "Construct"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "200 %",
+      "hybrid": "200 %",
+      "en": "200%"
+     }
+    },
+    {
+     "label": {
+      "de": "Rüstung",
+      "hybrid": "Armour",
+      "en": "Armour"
+     },
+     "value": {
+      "de": "+100 %",
+      "hybrid": "+100 %",
+      "en": "+100%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer 90 % · Kälte −15 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire 90 % · Cold −15 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire 90% · Cold −15% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "313 %",
+      "hybrid": "313 %",
+      "en": "313%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "2,355 s",
+      "hybrid": "2,355 s",
+      "en": "2.355 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
     }
    ]
   },
@@ -14970,6 +19126,139 @@
    ]
   },
   {
+   "id": "boss.ihemod-the-rattling-king",
+   "slug": "boss-ihemod-the-rattling-king",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Boss einer Endgame-Mission",
+    "Boss einer Endgame Mission",
+    "Endgame mission boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Ihemod, der Klapperkönig",
+    "hybrid": "Ihemod, the Rattling King",
+    "en": "Ihemod, the Rattling King"
+   },
+   "summary": {
+    "de": "Boss einer Endgame-Mission in Reich der Schlangen.",
+    "hybrid": "Boss einer Endgame Mission in Serpent Territory.",
+    "en": "Endgame mission boss of Serpent Territory."
+   },
+   "aliases": [
+    "Ihemod"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Reich der Schlangen.",
+     "hybrid": "Kommt vor in Serpent Territory.",
+     "en": "Found in Serpent Territory."
+    }
+   ],
+   "related": [
+    "map.serpent-territory"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-ihemod-the-rattling-king",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Ihemod%2C_the_Rattling_King"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Humanoid",
+      "hybrid": "Humanoid",
+      "en": "Humanoid"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "288 %",
+      "hybrid": "288 %",
+      "en": "288%"
+     }
+    },
+    {
+     "label": {
+      "de": "Rüstung",
+      "hybrid": "Armour",
+      "en": "Armour"
+     },
+     "value": {
+      "de": "+50 %",
+      "hybrid": "+50 %",
+      "en": "+50%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer 0 % · Kälte 0 % · Blitz 45 % · Chaos 0 %",
+      "hybrid": "Fire 0 % · Cold 0 % · Lightning 45 % · Chaos 0 %",
+      "en": "Fire 0% · Cold 0% · Lightning 45% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "283 %",
+      "hybrid": "283 %",
+      "en": "283%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "1,5 s",
+      "hybrid": "1,5 s",
+      "en": "1.5 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    }
+   ]
+  },
+  {
    "id": "boss.incarnation-of-death",
    "slug": "boss-incarnation-of-death",
    "section": "maps",
@@ -15275,9 +19564,9 @@
      "en": "Access: Waystone of tier 14 or higher, after revealing the Breach City on the Atlas."
     },
     {
-     "de": "Abstammungs-Unterstützungen: Eshs Tapferkeit.",
-     "hybrid": "Lineage Supports: Esh's Prowess.",
-     "en": "Lineage supports: Esh's Prowess."
+     "de": "Abstammungs-Unterstützungen: Eshs Tapferkeit und Tuls Lawine.",
+     "hybrid": "Lineage Supports: Esh's Prowess und Tul's Avalanche.",
+     "en": "Lineage supports: Esh's Prowess and Tul's Avalanche."
     }
    ],
    "related": [
@@ -15386,6 +19675,12 @@
      "de": "Eshs Tapferkeit",
      "kind": "support",
      "ref": "SupportEshsProwess"
+    },
+    {
+     "name": "Tul's Avalanche",
+     "de": "Tuls Lawine",
+     "kind": "support",
+     "ref": "SupportTulsAvalanche"
     }
    ]
   },
@@ -15430,9 +19725,9 @@
      "en": "Access: Waystone of tier 14 or higher, after revealing the Breach City on the Atlas."
     },
     {
-     "de": "Abstammungs-Unterstützungen: Tuls Lawine.",
-     "hybrid": "Lineage Supports: Tul's Avalanche.",
-     "en": "Lineage supports: Tul's Avalanche."
+     "de": "Abstammungs-Unterstützungen: Tuls Lawine und Eshs Tapferkeit.",
+     "hybrid": "Lineage Supports: Tul's Avalanche und Esh's Prowess.",
+     "en": "Lineage supports: Tul's Avalanche and Esh's Prowess."
     }
    ],
    "related": [
@@ -15541,6 +19836,12 @@
      "de": "Tuls Lawine",
      "kind": "support",
      "ref": "SupportTulsAvalanche"
+    },
+    {
+     "name": "Esh's Prowess",
+     "de": "Eshs Tapferkeit",
+     "kind": "support",
+     "ref": "SupportEshsProwess"
     }
    ]
   },
@@ -15567,7 +19868,7 @@
    },
    "summary": {
     "de": "Zitadellen-Boss in Die Kupferzitadelle.",
-    "hybrid": "Zitadellen-Boss in The Copper Citadel.",
+    "hybrid": "Citadel-Boss in The Copper Citadel.",
     "en": "Citadel boss of The Copper Citadel."
    },
    "aliases": [
@@ -15721,22 +20022,24 @@
     "en": "Karash, The Dune Dweller"
    },
    "summary": {
-    "de": "Map-Boss in Hochebene.",
-    "hybrid": "Map-Boss in Mesa.",
-    "en": "Map boss of Mesa."
+    "de": "Map-Boss in Hochebene und Lärmende Menagerie.",
+    "hybrid": "Map-Boss in Mesa und Raucous Menagerie.",
+    "en": "Map boss of Mesa and Raucous Menagerie."
    },
    "aliases": [
-    "Karash"
+    "Karash",
+    "Karash, der Dünenbewohner"
    ],
    "article": [
     {
-     "de": "Kommt vor in Hochebene.",
-     "hybrid": "Kommt vor in Mesa.",
-     "en": "Found in Mesa."
+     "de": "Kommt vor in: Hochebene und Lärmende Menagerie.",
+     "hybrid": "Kommt vor in: Mesa und Raucous Menagerie.",
+     "en": "Found in Mesa and Raucous Menagerie."
     }
    ],
    "related": [
-    "map.mesa"
+    "map.mesa",
+    "map.raucous-menagerie"
    ],
    "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-karash-the-dune-dweller",
    "links": [
@@ -15804,6 +20107,139 @@
       "de": "250 %",
       "hybrid": "250 %",
       "en": "250%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "1,5 s",
+      "hybrid": "1,5 s",
+      "en": "1.5 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    }
+   ]
+  },
+  {
+   "id": "boss.laukoto-warlord-of-morukoa",
+   "slug": "boss-laukoto-warlord-of-morukoa",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Burgfürst",
+    "Castle Warlord",
+    "Castle Warlord"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Laukoto, Kriegsfürst von Morukoa",
+    "hybrid": "Laukoto, Warlord of Morukoa",
+    "en": "Laukoto, Warlord of Morukoa"
+   },
+   "summary": {
+    "de": "Burgfürst in Burg Motukoa.",
+    "hybrid": "Castle Warlord in Morukoa Castle.",
+    "en": "Castle Warlord of Morukoa Castle."
+   },
+   "aliases": [
+    "Laukoto"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Burg Motukoa.",
+     "hybrid": "Kommt vor in Morukoa Castle.",
+     "en": "Found in Morukoa Castle."
+    }
+   ],
+   "related": [
+    "map.morukoa-castle"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-laukoto-warlord-of-morukoa",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Laukoto%2C_Warlord_of_Morukoa"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Humanoid",
+      "hybrid": "Humanoid",
+      "en": "Humanoid"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    },
+    {
+     "label": {
+      "de": "Rüstung",
+      "hybrid": "Armour",
+      "en": "Armour"
+     },
+     "value": {
+      "de": "+30 %",
+      "hybrid": "+30 %",
+      "en": "+30%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer 0 % · Kälte 0 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire 0 % · Cold 0 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire 0% · Cold 0% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "313 %",
+      "hybrid": "313 %",
+      "en": "313%"
      }
     },
     {
@@ -16269,7 +20705,7 @@
    },
    "summary": {
     "de": "Zitadellen-Boss in Die Jadeinseln.",
-    "hybrid": "Zitadellen-Boss in The Jade Isles.",
+    "hybrid": "Citadel-Boss in The Jade Isles.",
     "en": "Citadel boss of The Jade Isles."
    },
    "aliases": [
@@ -16442,7 +20878,7 @@
    },
    "summary": {
     "de": "Zitadellen-Boss in Die Jadeinseln.",
-    "hybrid": "Zitadellen-Boss in The Jade Isles.",
+    "hybrid": "Citadel-Boss in The Jade Isles.",
     "en": "Citadel boss of The Jade Isles."
    },
    "aliases": [
@@ -16615,7 +21051,7 @@
    },
    "summary": {
     "de": "Zitadellen-Boss in Die Jadeinseln.",
-    "hybrid": "Zitadellen-Boss in The Jade Isles.",
+    "hybrid": "Citadel-Boss in The Jade Isles.",
     "en": "Citadel boss of The Jade Isles."
    },
    "aliases": [
@@ -17033,6 +21469,139 @@
    ]
   },
   {
+   "id": "boss.medved-the-fallen-seer",
+   "slug": "boss-medved-the-fallen-seer",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Boss einer Expeditions-Insel",
+    "Boss einer Expedition-Insel",
+    "Expedition island boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Medved, der Gefallene Seher",
+    "hybrid": "Medved, the Fallen Seer",
+    "en": "Medved, the Fallen Seer"
+   },
+   "summary": {
+    "de": "Boss einer Expeditions-Insel in Weitläufiger Dschungel.",
+    "hybrid": "Boss einer Expedition-Insel in Sprawling Jungle.",
+    "en": "Expedition island boss of Sprawling Jungle."
+   },
+   "aliases": [
+    "Medved"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Weitläufiger Dschungel.",
+     "hybrid": "Kommt vor in Sprawling Jungle.",
+     "en": "Found in Sprawling Jungle."
+    }
+   ],
+   "related": [
+    "map.sprawling-jungle"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-medved-the-fallen-seer",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Medved%2C_the_Fallen_Seer"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Untot",
+      "hybrid": "Undead",
+      "en": "Undead"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "313 %",
+      "hybrid": "313 %",
+      "en": "313%"
+     }
+    },
+    {
+     "label": {
+      "de": "Rüstung",
+      "hybrid": "Armour",
+      "en": "Armour"
+     },
+     "value": {
+      "de": "+60 %",
+      "hybrid": "+60 %",
+      "en": "+60%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer 0 % · Kälte 0 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire 0 % · Cold 0 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire 0% · Cold 0% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "288 %",
+      "hybrid": "288 %",
+      "en": "288%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "1,5 s",
+      "hybrid": "1,5 s",
+      "en": "1.5 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    }
+   ]
+  },
+  {
    "id": "boss.meltwax-mockery-of-faith",
    "slug": "boss-meltwax-mockery-of-faith",
    "section": "maps",
@@ -17138,6 +21707,127 @@
       "de": "260 %",
       "hybrid": "260 %",
       "en": "260%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "1,5 s",
+      "hybrid": "1,5 s",
+      "en": "1.5 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    }
+   ]
+  },
+  {
+   "id": "boss.meslar-the-time-sworn",
+   "slug": "boss-meslar-the-time-sworn",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Boss einer Endgame-Mission",
+    "Boss einer Endgame Mission",
+    "Endgame mission boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Meslar, der Zeitgeschworene",
+    "hybrid": "Meslar, the Time Sworn",
+    "en": "Meslar, the Time Sworn"
+   },
+   "summary": {
+    "de": "Boss einer Endgame-Mission in Ausgetrocknete Zisterne.",
+    "hybrid": "Boss einer Endgame Mission in Dried Cistern.",
+    "en": "Endgame mission boss of Dried Cistern."
+   },
+   "aliases": [
+    "Meslar"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Ausgetrocknete Zisterne.",
+     "hybrid": "Kommt vor in Dried Cistern.",
+     "en": "Found in Dried Cistern."
+    }
+   ],
+   "related": [
+    "map.dried-cistern"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-meslar-the-time-sworn",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Meslar%2C_the_Time_Sworn"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Humanoid",
+      "hybrid": "Humanoid",
+      "en": "Humanoid"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "288 %",
+      "hybrid": "288 %",
+      "en": "288%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer 45 % · Kälte 0 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire 45 % · Cold 0 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire 45% · Cold 0% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "333 %",
+      "hybrid": "333 %",
+      "en": "333%"
      }
     },
     {
@@ -18158,6 +22848,405 @@
    ]
   },
   {
+   "id": "boss.olroth-origin-of-the-fall",
+   "slug": "boss-olroth-origin-of-the-fall",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Boss einer Expeditions-Insel",
+    "Boss einer Expedition-Insel",
+    "Expedition island boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Olroth, Ursprung des Falls",
+    "hybrid": "Olroth, Origin of the Fall",
+    "en": "Olroth, Origin of the Fall"
+   },
+   "summary": {
+    "de": "Boss einer Expeditions-Insel in Geheimnisvolle Insel.",
+    "hybrid": "Boss einer Expedition-Insel in Obscure Island.",
+    "en": "Expedition island boss of Obscure Island."
+   },
+   "aliases": [
+    "Olroth"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Geheimnisvolle Insel.",
+     "hybrid": "Kommt vor in Obscure Island.",
+     "en": "Found in Obscure Island."
+    }
+   ],
+   "related": [
+    "map.obscure-island"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-olroth-origin-of-the-fall",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Olroth%2C_Origin_of_the_Fall"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Untot",
+      "hybrid": "Undead",
+      "en": "Undead"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "352 %",
+      "hybrid": "352 %",
+      "en": "352%"
+     }
+    },
+    {
+     "label": {
+      "de": "Rüstung",
+      "hybrid": "Armour",
+      "en": "Armour"
+     },
+     "value": {
+      "de": "+80 %",
+      "hybrid": "+80 %",
+      "en": "+80%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer 0 % · Kälte 45 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire 0 % · Cold 45 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire 0% · Cold 45% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "300 %",
+      "hybrid": "300 %",
+      "en": "300%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "1,32 s",
+      "hybrid": "1,32 s",
+      "en": "1.32 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "300 %",
+      "hybrid": "300 %",
+      "en": "300%"
+     }
+    }
+   ]
+  },
+  {
+   "id": "boss.oswin-the-dread-warden",
+   "slug": "boss-oswin-the-dread-warden",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Boss einer Endgame-Mission",
+    "Boss einer Endgame Mission",
+    "Endgame mission boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Oswin, der Schreckenswächter",
+    "hybrid": "Oswin, the Dread Warden",
+    "en": "Oswin, the Dread Warden"
+   },
+   "summary": {
+    "de": "Boss einer Endgame-Mission in Befestigtes Gefängnis.",
+    "hybrid": "Boss einer Endgame Mission in Fortified Penitentiary.",
+    "en": "Endgame mission boss of Fortified Penitentiary."
+   },
+   "aliases": [
+    "Oswin"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Befestigtes Gefängnis.",
+     "hybrid": "Kommt vor in Fortified Penitentiary.",
+     "en": "Found in Fortified Penitentiary."
+    }
+   ],
+   "related": [
+    "map.fortified-penitentiary"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-oswin-the-dread-warden",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Oswin%2C_the_Dread_Warden"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Untot",
+      "hybrid": "Undead",
+      "en": "Undead"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "288 %",
+      "hybrid": "288 %",
+      "en": "288%"
+     }
+    },
+    {
+     "label": {
+      "de": "Rüstung",
+      "hybrid": "Armour",
+      "en": "Armour"
+     },
+     "value": {
+      "de": "+50 %",
+      "hybrid": "+50 %",
+      "en": "+50%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer 45 % · Kälte 90 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire 45 % · Cold 90 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire 45% · Cold 90% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "300 %",
+      "hybrid": "300 %",
+      "en": "300%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "2,175 s",
+      "hybrid": "2,175 s",
+      "en": "2.175 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    }
+   ]
+  },
+  {
+   "id": "boss.paron-the-suffering",
+   "slug": "boss-paron-the-suffering",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Boss einer Endgame-Mission",
+    "Boss einer Endgame Mission",
+    "Endgame mission boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Paron, der Leidende",
+    "hybrid": "Paron, the Suffering",
+    "en": "Paron, the Suffering"
+   },
+   "summary": {
+    "de": "Boss einer Endgame-Mission in Gemmling-Heiligtum.",
+    "hybrid": "Boss einer Endgame Mission in Gemling Sanctum.",
+    "en": "Endgame mission boss of Gemling Sanctum."
+   },
+   "aliases": [
+    "Paron"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Gemmling-Heiligtum.",
+     "hybrid": "Kommt vor in Gemling Sanctum.",
+     "en": "Found in Gemling Sanctum."
+    }
+   ],
+   "related": [
+    "map.gemling-sanctum"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-paron-the-suffering",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Paron%2C_the_Suffering"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Humanoid",
+      "hybrid": "Humanoid",
+      "en": "Humanoid"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    },
+    {
+     "label": {
+      "de": "Rüstung",
+      "hybrid": "Armour",
+      "en": "Armour"
+     },
+     "value": {
+      "de": "+75 %",
+      "hybrid": "+75 %",
+      "en": "+75%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer −15 % · Kälte 90 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire −15 % · Cold 90 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire −15% · Cold 90% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "300 %",
+      "hybrid": "300 %",
+      "en": "300%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "1,785 s",
+      "hybrid": "1,785 s",
+      "en": "1.785 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    }
+   ]
+  },
+  {
    "id": "boss.phya-sentinel-of-the-cradle",
    "slug": "boss-phya-sentinel-of-the-cradle",
    "section": "maps",
@@ -18727,6 +23816,137 @@
    ]
   },
   {
+   "id": "boss.ravaging-blightfiend",
+   "slug": "boss-ravaging-blightfiend",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Map-Boss",
+    "Map-Boss",
+    "Map boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Befallener Verwüsterdämon",
+    "hybrid": "Ravaging Blightfiend",
+    "en": "Ravaging Blightfiend"
+   },
+   "summary": {
+    "de": "Map-Boss in Mausoleum.",
+    "hybrid": "Map-Boss in Mausoleum.",
+    "en": "Map boss of Mausoleum."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "Kommt vor in Mausoleum.",
+     "hybrid": "Kommt vor in Mausoleum.",
+     "en": "Found in Mausoleum."
+    }
+   ],
+   "related": [
+    "map.mausoleum"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-ravaging-blightfiend",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Ravaging_Blightfiend"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "288 %",
+      "hybrid": "288 %",
+      "en": "288%"
+     }
+    },
+    {
+     "label": {
+      "de": "Energieschild",
+      "hybrid": "Energy Shield",
+      "en": "Energy shield"
+     },
+     "value": {
+      "de": "10 % des Lebens",
+      "hybrid": "10 % von Life",
+      "en": "10% of life"
+     }
+    },
+    {
+     "label": {
+      "de": "Rüstung",
+      "hybrid": "Armour",
+      "en": "Armour"
+     },
+     "value": {
+      "de": "+20 %",
+      "hybrid": "+20 %",
+      "en": "+20%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer −15 % · Kälte 45 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire −15 % · Cold 45 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire −15% · Cold 45% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "1,5 s",
+      "hybrid": "1,5 s",
+      "en": "1.5 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    }
+   ]
+  },
+  {
    "id": "boss.raynor-the-subjugator",
    "slug": "boss-raynor-the-subjugator",
    "section": "maps",
@@ -18843,6 +24063,139 @@
       "de": "1,665 s",
       "hybrid": "1,665 s",
       "en": "1.665 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    }
+   ]
+  },
+  {
+   "id": "boss.rek-tak-por-the-vile-tongued",
+   "slug": "boss-rek-tak-por-the-vile-tongued",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Boss einer Endgame-Mission",
+    "Boss einer Endgame Mission",
+    "Endgame mission boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Rek Tak Por, der Scharfzüngige",
+    "hybrid": "Rek Tak Por, the Vile Tongued",
+    "en": "Rek Tak Por, the Vile Tongued"
+   },
+   "summary": {
+    "de": "Boss einer Endgame-Mission in Versammlung der Nekromanten.",
+    "hybrid": "Boss einer Endgame Mission in Necromancer's Gathering.",
+    "en": "Endgame mission boss of Necromancer's Gathering."
+   },
+   "aliases": [
+    "Rek Tak Por"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Versammlung der Nekromanten.",
+     "hybrid": "Kommt vor in Necromancer's Gathering.",
+     "en": "Found in Necromancer's Gathering."
+    }
+   ],
+   "related": [
+    "map.necromancers-gathering"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-rek-tak-por-the-vile-tongued",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Rek_Tak_Por%2C_the_Vile_Tongued"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Humanoid",
+      "hybrid": "Humanoid",
+      "en": "Humanoid"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    },
+    {
+     "label": {
+      "de": "Energieschild",
+      "hybrid": "Energy Shield",
+      "en": "Energy shield"
+     },
+     "value": {
+      "de": "25 % des Lebens",
+      "hybrid": "25 % von Life",
+      "en": "25% of life"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer 0 % · Kälte 0 % · Blitz 45 % · Chaos 0 %",
+      "hybrid": "Fire 0 % · Cold 0 % · Lightning 45 % · Chaos 0 %",
+      "en": "Fire 0% · Cold 0% · Lightning 45% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "1,785 s",
+      "hybrid": "1,785 s",
+      "en": "1.785 s"
      }
     },
     {
@@ -19127,6 +24480,139 @@
    ]
   },
   {
+   "id": "boss.rithva-warlord-of-lazarin",
+   "slug": "boss-rithva-warlord-of-lazarin",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Burgfürst",
+    "Castle Warlord",
+    "Castle Warlord"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Rithva, Kriegsfürst von Lazarin",
+    "hybrid": "Rithva, Warlord of Lazarin",
+    "en": "Rithva, Warlord of Lazarin"
+   },
+   "summary": {
+    "de": "Burgfürst in Burg Lazarin.",
+    "hybrid": "Castle Warlord in Lazarin Castle.",
+    "en": "Castle Warlord of Lazarin Castle."
+   },
+   "aliases": [
+    "Rithva"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Burg Lazarin.",
+     "hybrid": "Kommt vor in Lazarin Castle.",
+     "en": "Found in Lazarin Castle."
+    }
+   ],
+   "related": [
+    "map.lazarin-castle"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-rithva-warlord-of-lazarin",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Rithva%2C_Warlord_of_Lazarin"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Humanoid",
+      "hybrid": "Humanoid",
+      "en": "Humanoid"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    },
+    {
+     "label": {
+      "de": "Ausweichen",
+      "hybrid": "Evasion",
+      "en": "Evasion"
+     },
+     "value": {
+      "de": "+20 %",
+      "hybrid": "+20 %",
+      "en": "+20%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer 0 % · Kälte 0 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire 0 % · Cold 0 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire 0% · Cold 0% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "1,5 s",
+      "hybrid": "1,5 s",
+      "en": "1.5 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    }
+   ]
+  },
+  {
    "id": "boss.rootgrasp-the-hateful-forest",
    "slug": "boss-rootgrasp-the-hateful-forest",
    "section": "maps",
@@ -19233,6 +24719,139 @@
       "de": "200 %",
       "hybrid": "200 %",
       "en": "200%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "1,5 s",
+      "hybrid": "1,5 s",
+      "en": "1.5 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    }
+   ]
+  },
+  {
+   "id": "boss.ryaldon-the-flaming-tyrant",
+   "slug": "boss-ryaldon-the-flaming-tyrant",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Boss einer Endgame-Mission",
+    "Boss einer Endgame Mission",
+    "Endgame mission boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Ryaldon, der Flammentyrann",
+    "hybrid": "Ryaldon, the Flaming Tyrant",
+    "en": "Ryaldon, the Flaming Tyrant"
+   },
+   "summary": {
+    "de": "Boss einer Endgame-Mission in Uneinnehmbare Festung.",
+    "hybrid": "Boss einer Endgame Mission in Impenetrable Fortress.",
+    "en": "Endgame mission boss of Impenetrable Fortress."
+   },
+   "aliases": [
+    "Ryaldon"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Uneinnehmbare Festung.",
+     "hybrid": "Kommt vor in Impenetrable Fortress.",
+     "en": "Found in Impenetrable Fortress."
+    }
+   ],
+   "related": [
+    "map.impenetrable-fortress"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-ryaldon-the-flaming-tyrant",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Ryaldon%2C_the_Flaming_Tyrant"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Biest",
+      "hybrid": "Beast",
+      "en": "Beast"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "313 %",
+      "hybrid": "313 %",
+      "en": "313%"
+     }
+    },
+    {
+     "label": {
+      "de": "Rüstung",
+      "hybrid": "Armour",
+      "en": "Armour"
+     },
+     "value": {
+      "de": "+80 %",
+      "hybrid": "+80 %",
+      "en": "+80%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer 90 % · Kälte −15 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire 90 % · Cold −15 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire 90% · Cold −15% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "500 %",
+      "hybrid": "500 %",
+      "en": "500%"
      }
     },
     {
@@ -19525,6 +25144,295 @@
       "de": "1,5 s",
       "hybrid": "1,5 s",
       "en": "1.5 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    }
+   ]
+  },
+  {
+   "id": "boss.sevira-sovereign-of-silas",
+   "slug": "boss-sevira-sovereign-of-silas",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "pinnacle",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Pinnacle-Boss",
+    "Pinnacle-Boss",
+    "Pinnacle boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Sevira, Herrscherin von Silas",
+    "hybrid": "Sevira, Sovereign of Silas",
+    "en": "Sevira, Sovereign of Silas"
+   },
+   "summary": {
+    "de": "Pinnacle-Boss in Das Sanguar-Heiligtum.",
+    "hybrid": "Pinnacle-Boss in The Sanguar Sanctuary.",
+    "en": "Pinnacle boss of The Sanguar Sanctuary."
+   },
+   "aliases": [
+    "Sevira"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Das Sanguar-Heiligtum.",
+     "hybrid": "Kommt vor in The Sanguar Sanctuary.",
+     "en": "Found in The Sanguar Sanctuary."
+    },
+    {
+     "de": "Zugang: In der Arena öffnen drei Siegelringe den Thronsaal: Seviras erstes, zweites und drittes Siegel.",
+     "hybrid": "Zugang: In der Arena öffnen drei Signet Rings den Throne Room: Sevira's First, Second und Third Signet.",
+     "en": "Access: in the arena three Signet Rings open the Throne Room: Sevira's First, Second and Third Signet."
+    }
+   ],
+   "related": [
+    "map.the-sanguar-sanctuary"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-sevira-sovereign-of-silas",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Sevira%2C_Sovereign_of_Silas"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Humanoid",
+      "hybrid": "Humanoid",
+      "en": "Humanoid"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "600 %",
+      "hybrid": "600 %",
+      "en": "600%"
+     }
+    },
+    {
+     "label": {
+      "de": "Ausweichen",
+      "hybrid": "Evasion",
+      "en": "Evasion"
+     },
+     "value": {
+      "de": "+33 %",
+      "hybrid": "+33 %",
+      "en": "+33%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer 0 % · Kälte 0 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire 0 % · Cold 0 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire 0% · Cold 0% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "300 %",
+      "hybrid": "300 %",
+      "en": "300%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "1,665 s",
+      "hybrid": "1,665 s",
+      "en": "1.665 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "300 %",
+      "hybrid": "300 %",
+      "en": "300%"
+     }
+    }
+   ],
+   "access": [
+    {
+     "name": "Sevira's First Signet",
+     "de": "Seviras erstes Siegel",
+     "kind": "currency",
+     "ref": "currency.seviras-first-signet"
+    },
+    {
+     "name": "Sevira's Second Signet",
+     "de": "Seviras zweites Siegel",
+     "kind": "currency",
+     "ref": "currency.seviras-second-signet"
+    },
+    {
+     "name": "Sevira's Third Signet",
+     "de": "Seviras drittes Siegel",
+     "kind": "currency",
+     "ref": "currency.seviras-third-signet"
+    }
+   ]
+  },
+  {
+   "id": "boss.sigbert-of-the-sullied-oath",
+   "slug": "boss-sigbert-of-the-sullied-oath",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Boss einer Endgame-Mission",
+    "Boss einer Endgame Mission",
+    "Endgame mission boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Sigbert vom Befleckten Eid",
+    "hybrid": "Sigbert of the Sullied Oath",
+    "en": "Sigbert of the Sullied Oath"
+   },
+   "summary": {
+    "de": "Boss einer Endgame-Mission in Edle Nekropole.",
+    "hybrid": "Boss einer Endgame Mission in Noble Necropolis.",
+    "en": "Endgame mission boss of Noble Necropolis."
+   },
+   "aliases": [],
+   "article": [
+    {
+     "de": "Kommt vor in Edle Nekropole.",
+     "hybrid": "Kommt vor in Noble Necropolis.",
+     "en": "Found in Noble Necropolis."
+    }
+   ],
+   "related": [
+    "map.noble-necropolis"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-sigbert-of-the-sullied-oath",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Sigbert_of_the_Sullied_Oath"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Konstrukt",
+      "hybrid": "Construct",
+      "en": "Construct"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "200 %",
+      "hybrid": "200 %",
+      "en": "200%"
+     }
+    },
+    {
+     "label": {
+      "de": "Rüstung",
+      "hybrid": "Armour",
+      "en": "Armour"
+     },
+     "value": {
+      "de": "+100 %",
+      "hybrid": "+100 %",
+      "en": "+100%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer −15 % · Kälte 90 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire −15 % · Cold 90 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire −15% · Cold 90% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "313 %",
+      "hybrid": "313 %",
+      "en": "313%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "2,325 s",
+      "hybrid": "2,325 s",
+      "en": "2.325 s"
      }
     },
     {
@@ -21452,14 +27360,14 @@
     "en": "The Heinous Violation"
    },
    "summary": {
-    "de": "Map-Boss in Platz.",
+    "de": "Map-Boss in Stadtplatz.",
     "hybrid": "Map-Boss in Plaza.",
     "en": "Map boss of Plaza."
    },
    "aliases": [],
    "article": [
     {
-     "de": "Kommt vor in Platz.",
+     "de": "Kommt vor in Stadtplatz.",
      "hybrid": "Kommt vor in Plaza.",
      "en": "Found in Plaza."
     }
@@ -21606,7 +27514,7 @@
     },
     {
      "de": "Aus dem Nichts fällt nur auf Schwierigkeit 4. Seit 1.0 fällt Käferstich nicht mehr vom König, sondern in Akt 2.",
-     "hybrid": "From Nothing droppt nur auf Schwierigkeit 4. Seit 1.0 droppt Beetlebite nicht mehr vom König, sondern in Akt 2.",
+     "hybrid": "From Nothing droppt nur auf Schwierigkeit 4. Seit 1.0 droppt Beetlebite nicht mehr vom King, sondern in Act 2.",
      "en": "From Nothing drops only at difficulty 4. Since 1.0 Beetlebite no longer drops from the King; it drops in Act 2."
     }
    ],
@@ -21934,14 +27842,14 @@
     "en": "The Rabid King"
    },
    "summary": {
-    "de": "Map-Boss in Jauchegrube.",
+    "de": "Map-Boss in Faulbecken.",
     "hybrid": "Map-Boss in Septic.",
     "en": "Map boss of Septic."
    },
    "aliases": [],
    "article": [
     {
-     "de": "Kommt vor in Jauchegrube.",
+     "de": "Kommt vor in Faulbecken.",
      "hybrid": "Kommt vor in Septic.",
      "en": "Found in Septic."
     }
@@ -21957,6 +27865,18 @@
     }
    ],
    "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Biest",
+      "hybrid": "Beast",
+      "en": "Beast"
+     }
+    },
     {
      "label": {
       "de": "Leben",
@@ -23077,7 +28997,7 @@
    },
    "summary": {
     "de": "Boss einer einzigartigen Map in Schiffbruch.",
-    "hybrid": "Boss einer einzigartigen Map in Castaway.",
+    "hybrid": "Boss einer Unique Map in Castaway.",
     "en": "Unique map boss of Castaway."
    },
    "aliases": [],
@@ -23452,6 +29372,151 @@
       "de": "250 %",
       "hybrid": "250 %",
       "en": "250%"
+     }
+    }
+   ]
+  },
+  {
+   "id": "boss.uhtred-the-stardrinker",
+   "slug": "boss-uhtred-the-stardrinker",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Boss einer Expeditions-Insel",
+    "Boss einer Expedition-Insel",
+    "Expedition island boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Uhtred, der Sternentrinker",
+    "hybrid": "Uhtred, the Stardrinker",
+    "en": "Uhtred, the Stardrinker"
+   },
+   "summary": {
+    "de": "Boss einer Expeditions-Insel in Abgelegener Tempel.",
+    "hybrid": "Boss einer Expedition-Insel in Secluded Temple.",
+    "en": "Expedition island boss of Secluded Temple."
+   },
+   "aliases": [
+    "Uhtred"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Abgelegener Tempel.",
+     "hybrid": "Kommt vor in Secluded Temple.",
+     "en": "Found in Secluded Temple."
+    }
+   ],
+   "related": [
+    "map.secluded-temple"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-uhtred-the-stardrinker",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Uhtred%2C_the_Stardrinker"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Dämon",
+      "hybrid": "Demon",
+      "en": "Demon"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "375 %",
+      "hybrid": "375 %",
+      "en": "375%"
+     }
+    },
+    {
+     "label": {
+      "de": "Energieschild",
+      "hybrid": "Energy Shield",
+      "en": "Energy shield"
+     },
+     "value": {
+      "de": "15 % des Lebens",
+      "hybrid": "15 % von Life",
+      "en": "15% of life"
+     }
+    },
+    {
+     "label": {
+      "de": "Rüstung",
+      "hybrid": "Armour",
+      "en": "Armour"
+     },
+     "value": {
+      "de": "+50 %",
+      "hybrid": "+50 %",
+      "en": "+50%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer 0 % · Kälte 45 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire 0 % · Cold 45 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire 0% · Cold 45% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "280 %",
+      "hybrid": "280 %",
+      "en": "280%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "1,5 s",
+      "hybrid": "1,5 s",
+      "en": "1.5 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "300 %",
+      "hybrid": "300 %",
+      "en": "300%"
      }
     }
    ]
@@ -23961,6 +30026,127 @@
       "de": "6 s",
       "hybrid": "6 s",
       "en": "6 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    }
+   ]
+  },
+  {
+   "id": "boss.vasya-the-mistbound",
+   "slug": "boss-vasya-the-mistbound",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Boss einer Endgame-Mission",
+    "Boss einer Endgame Mission",
+    "Endgame mission boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Vasya, die Nebelgebundene",
+    "hybrid": "Vasya, the Mistbound",
+    "en": "Vasya, the Mistbound"
+   },
+   "summary": {
+    "de": "Boss einer Endgame-Mission in Gemeinde der Verlorenen.",
+    "hybrid": "Boss einer Endgame Mission in Commune of the Lost.",
+    "en": "Endgame mission boss of Commune of the Lost."
+   },
+   "aliases": [
+    "Vasya"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Gemeinde der Verlorenen.",
+     "hybrid": "Kommt vor in Commune of the Lost.",
+     "en": "Found in Commune of the Lost."
+    }
+   ],
+   "related": [
+    "map.commune-of-the-lost"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-vasya-the-mistbound",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Vasya%2C_the_Mistbound"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Humanoid",
+      "hybrid": "Humanoid",
+      "en": "Humanoid"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer 0 % · Kälte 0 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire 0 % · Cold 0 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire 0% · Cold 0% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "1,5 s",
+      "hybrid": "1,5 s",
+      "en": "1.5 s"
      }
     },
     {
@@ -24571,6 +30757,151 @@
       "de": "1,5 s",
       "hybrid": "1,5 s",
       "en": "1.5 s"
+     }
+    },
+    {
+     "label": {
+      "de": "Erfahrung",
+      "hybrid": "Experience",
+      "en": "Experience"
+     },
+     "value": {
+      "de": "250 %",
+      "hybrid": "250 %",
+      "en": "250%"
+     }
+    }
+   ]
+  },
+  {
+   "id": "boss.vorana-last-to-fall",
+   "slug": "boss-vorana-last-to-fall",
+   "section": "maps",
+   "kind": "boss",
+   "bossKind": "map",
+   "role": "gold",
+   "topic": "gold",
+   "topicLabel": [
+    "Boss einer Expeditions-Insel",
+    "Boss einer Expedition-Insel",
+    "Expedition island boss"
+   ],
+   "mechanic": false,
+   "patch": "1.0",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Vorana, Letzte der Gefallenen",
+    "hybrid": "Vorana, Last to Fall",
+    "en": "Vorana, Last to Fall"
+   },
+   "summary": {
+    "de": "Boss einer Expeditions-Insel in Trostlose Steilküste.",
+    "hybrid": "Boss einer Expedition-Insel in Mournful Cliffside.",
+    "en": "Expedition island boss of Mournful Cliffside."
+   },
+   "aliases": [
+    "Vorana"
+   ],
+   "article": [
+    {
+     "de": "Kommt vor in Trostlose Steilküste.",
+     "hybrid": "Kommt vor in Mournful Cliffside.",
+     "en": "Found in Mournful Cliffside."
+    }
+   ],
+   "related": [
+    "map.mournful-cliffside"
+   ],
+   "url": "https://buildschmiede.de/lexikon/?thema=maps#begriff-boss-vorana-last-to-fall",
+   "links": [
+    {
+     "label": "PoE2DB",
+     "url": "https://poe2db.tw/de/Vorana%2C_Last_to_Fall"
+    }
+   ],
+   "facts": [
+    {
+     "label": {
+      "de": "Monsterart",
+      "hybrid": "Monsterart",
+      "en": "Monster type"
+     },
+     "value": {
+      "de": "Untot",
+      "hybrid": "Undead",
+      "en": "Undead"
+     }
+    },
+    {
+     "label": {
+      "de": "Leben",
+      "hybrid": "Life",
+      "en": "Life"
+     },
+     "value": {
+      "de": "313 %",
+      "hybrid": "313 %",
+      "en": "313%"
+     }
+    },
+    {
+     "label": {
+      "de": "Rüstung",
+      "hybrid": "Armour",
+      "en": "Armour"
+     },
+     "value": {
+      "de": "+50 %",
+      "hybrid": "+50 %",
+      "en": "+50%"
+     }
+    },
+    {
+     "label": {
+      "de": "Ausweichen",
+      "hybrid": "Evasion",
+      "en": "Evasion"
+     },
+     "value": {
+      "de": "+40 %",
+      "hybrid": "+40 %",
+      "en": "+40%"
+     }
+    },
+    {
+     "label": {
+      "de": "Widerstände",
+      "hybrid": "Resistances",
+      "en": "Resistances"
+     },
+     "value": {
+      "de": "Feuer 0 % · Kälte 45 % · Blitz 0 % · Chaos 0 %",
+      "hybrid": "Fire 0 % · Cold 45 % · Lightning 0 % · Chaos 0 %",
+      "en": "Fire 0% · Cold 45% · Lightning 0% · Chaos 0%"
+     }
+    },
+    {
+     "label": {
+      "de": "Schaden",
+      "hybrid": "Damage",
+      "en": "Damage"
+     },
+     "value": {
+      "de": "288 %",
+      "hybrid": "288 %",
+      "en": "288%"
+     }
+    },
+    {
+     "label": {
+      "de": "Angriffszeit",
+      "hybrid": "Attack Time",
+      "en": "Attack time"
+     },
+     "value": {
+      "de": "1,455 s",
+      "hybrid": "1,455 s",
+      "en": "1.455 s"
      }
     },
     {

@@ -6,7 +6,7 @@ from functools import lru_cache
 import re
 import unicodedata
 
-from poe2_lexicon import base_items, catalogue, german_stat_translations
+from poe2_lexicon import base_items, catalogue, german_stat_translations, public_name, public_stats, website_bases
 
 
 @dataclass
@@ -66,7 +66,7 @@ CATEGORIES = {
     "life-flasks": ("Lebensfläschchen", "Life flasks", ("flask",), "life_flask", "flasks"),
     "mana-flasks": ("Manafläschchen", "Mana flasks", ("flask",), "mana_flask", "flasks"),
     "waystones": ("Wegsteine", "Waystones", (), "", "waystones"),
-    "tablets": ("Tablets", "Tablets", (), "", "tablets"),
+    "tablets": ("Tafeln", "Tablets", (), "", "tablets"),
     "relics": ("Relikte", "Relics", (), "", ""),
     "league": ("Liga-Mechaniken", "League mechanics", (), "", "league"),
     "corruption": ("Verderbnis", "Corruption", (), "", "corruption"),
@@ -90,6 +90,7 @@ DB_GROUPS = {
     "traptool": "Traps", "focus": "Foci", "quiver": "Quivers", "buckler": "Bucklers", "amulet": "Amulets",
     "ring": "Rings", "belt": "Belts", "life-flasks": "Life_Flasks", "mana-flasks": "Mana_Flasks", "charms": "Charms",
 }
+FLASK_CATEGORIES = {CATEGORIES[key][3]: key for key in ("life-flasks", "mana-flasks", "charms")}
 DB_ARMOUR = {"body": "Body_Armours", "helmet": "Helmets", "gloves": "Gloves", "boots": "Boots", "shield": "Shields"}
 PROFILE_TAG = re.compile(r"((?:str|dex|int)(?:_(?:str|dex|int))*)_(?:armour|shield)$")
 JEWEL_PROFILE = re.compile(r"(?:Time-Lost_)?(?:Ruby|Emerald|Sapphire|Diamond)$")
@@ -99,20 +100,46 @@ TAG_LABELS = dict(zip(QUICK_TAGS, ("Leben", "Mana", "Schaden", "Angriff", "Zaube
                                    "Energieschild", "Ausweichen", "Widerstand", "Feuer", "Kälte", "Blitz", "Chaos",
                                    "Physisch", "Elementar", "Tempo", "Attribute", "Kritisch", "Kreaturen")))
 TAG_LABELS.update(block="Block", ailment="Beeinträchtigung", resource="Ressource", gem="Gemme")
+# The game's other tags: (German, English and Hybrid).
+MORE_TAGS = {
+    "elemental_damage": ("Elementarschaden", "Elemental damage"),
+    "elemental_resistance": ("Elementarwiderstand", "Elemental resistance"),
+    "fire_resistance": ("Feuerwiderstand", "Fire resistance"), "cold_resistance": ("Kältewiderstand", "Cold resistance"),
+    "lightning_resistance": ("Blitzwiderstand", "Lightning resistance"),
+    "chaos_resistance": ("Chaoswiderstand", "Chaos resistance"), "caster_damage": ("Zauberschaden", "Spell damage"),
+    "caster_speed": ("Zaubergeschwindigkeit", "Cast speed"), "caster_critical": ("Kritische Zauber", "Critical spells"),
+    "minion_damage": ("Kreaturenschaden", "Minion damage"), "minion_speed": ("Kreaturengeschwindigkeit", "Minion speed"),
+    "minion_resistance": ("Kreaturenwiderstand", "Minion resistance"), "skill": ("Fertigkeit", "Skill"),
+    "flask": ("Fläschchen", "Flask"), "life_flask": ("Lebensfläschchen", "Life flask"), "charm": ("Phiole", "Charm"),
+    "bleed": ("Bluten", "Bleeding"), "flat_life_regen": ("Lebensregeneration", "Life regeneration"),
+    "power_charge": ("Energie-Ladung", "Power charge"), "frenzy_charge": ("Raserei-Ladung", "Frenzy charge"),
+    "endurance_charge": ("Widerstands-Ladung", "Endurance charge"), "drop": ("Beute", "Drops"),
+    "dot_multi": ("Schaden über Zeit", "Damage over time"), "unveiled_mod": ("Enthüllt", "Unveiled"),
+    "upgraded_corruption_mod": ("Verderbt", "Corrupted"), "amanamu_mod": ("Amanamu", "Amanamu"),
+    "kurgal_mod": ("Kurgal", "Kurgal"), "ulaman_mod": ("Ulaman", "Ulaman"),
+    "conquerors_karui_mod": ("Karui", "Karui"), "conquerors_ezomyte_mod": ("Ezomyten", "Ezomyte"),
+    "conquerors_vampire_mod": ("Vampir", "Vampire"), "conquerors_maraketh_mod": ("Maraketh", "Maraketh"),
+}
+# Marks of the game's own bookkeeping, nothing a player looks for.
+INTERNAL_TAGS = frozenset({
+    "default", "mutatedunique_vaal", "unmutatable", "has_attack_mod", "red_herring", "green_herring", "blue_herring",
+    "heart_unique_jewel_prefix", "heart_unique_jewel_suffix", "historic_abyss_jewel_1", "historic_abyss_jewel_2",
+    "watcher_abyss_suffix", "kulemak_abyss_special_prefix", "chaos_warband", "earth_elemental",
+})
 SIDES = {"Prefix": ("Präfixe", "Prefixes"), "Suffix": ("Suffixe", "Suffixes"), "Other": ("Weitere Mods", "Other modifiers")}
 POOLS = {
     "equipment": ("Ausrüstung", "Equipment"), "league": ("Liga-Mechaniken", "League mechanics"),
     "essence": ("Essenzen", "Essences"), "unveiling": ("Enthüllte Mods", "Unveiled modifiers"),
-    "corruption": ("Verderbnis", "Corruption"), "tablets": ("Tablets", "Tablets"), "waystones": ("Wegsteine", "Waystones"),
-    "jewels": ("Juwelen", "Jewels"), "flasks": ("Fläschchen", "Flasks"), "charms": ("Charms", "Charms"), "runes": ("Runen", "Runes"),
+    "corruption": ("Verderbnis", "Corruption"), "tablets": ("Tafeln", "Tablets"), "waystones": ("Wegsteine", "Waystones"),
+    "jewels": ("Juwelen", "Jewels"), "flasks": ("Fläschchen", "Flasks"), "charms": ("Phiolen", "Charms"), "runes": ("Runen", "Runes"),
     "coins": ("Prosperos Münzen", "Prospero's Coins"),
 }
 SECTIONS = {
     "Prefix": ("Basispräfixe", "Base prefixes"), "Suffix": ("Basissuffixe", "Base suffixes"),
-    "desecrated": ("Entweihung", "Desecrated modifiers"), "abyss": ("Abgrund (Abyss)", "Abyss"),
-    "breach": ("Riss (Breach)", "Breach"), **POOLS,
+    "desecrated": ("Entweihung", "Desecrated modifiers"), "abyss": ("Abgrund", "Abyss"),
+    "breach": ("Breach", "Breach"), **POOLS,
 }
-AFFIX_SORT = {"name": ("Name A–Z", "Name A–Z"), "level": ("Itemlevel ↓", "Item level ↓"),
+AFFIX_SORT = {"name": ("Name A–Z", "Name A–Z"), "level": ("Gegenstandsstufe ↓", "Item level ↓"),
               "tier": ("Tier (T1 zuerst)", "Tier (T1 first)"), "weight": ("Rollgewicht ↓", "Roll weight ↓")}
 ITEM_SORT = {"name": AFFIX_SORT["name"], "requirement": ("Stufenanforderung ↓", "Required level ↓")}
 QUERY_EXPANSIONS = {
@@ -153,6 +180,8 @@ def _pretty(key):
 
 
 def tag_label(key, language):
+    if key in MORE_TAGS:
+        return MORE_TAGS[key][language != "de"]
     labels = catalogue().get("affixUi", {}).get("tagLabels", {}).get(key, {})
     if label := labels.get(language):
         return label
@@ -189,7 +218,8 @@ def _mods():
                   _searchable((row["id"], row["name"], row.get("de"), row["group"], *row["stats"],
                                *(row.get("statsDe") or (translations.get(line, "") for line in row["stats"])),
                                *row["bases"], *row["tags"], *(tag_label(key, "de") for key in row["tags"]),
-                               *(tag_label(key, "en") for key in row["tags"])))) for row in catalogue()["mods"])
+                               *(tag_label(key, "en") for key in row["tags"])))) for row in catalogue()["mods"]
+                 if not row.get("gone"))
 
 
 @lru_cache(maxsize=1)
@@ -247,7 +277,7 @@ def options(filters, language):
     options["database"] = tuple((key, record[locale]) for key, record in profiles.items())
     options["pool"] = tuple((key, POOLS.get(key, (_pretty(key),) * 2)[ui_locale]) for key in sorted({pool for _, pool, _, _ in _mods()}))
     options["side"] = tuple((key, labels[ui_locale]) for key, labels in SIDES.items())
-    options["tag"] = tuple(sorted(((key, tag_label(key, language)) for key in _all_tags(item_view)), key=lambda entry: (_fold(entry[1]), entry[0])))
+    options["tag"] = tuple(sorted(((key, tag_label(key, language)) for key in _all_tags(item_view) if key not in INTERNAL_TAGS), key=lambda entry: (_fold(entry[1]), entry[0])))
     options["sort"] = tuple((key, labels[ui_locale]) for key, labels in (ITEM_SORT if item_view else AFFIX_SORT).items())
     return options
 
@@ -255,9 +285,15 @@ def options(filters, language):
 def profile_keys(filters, profiles):
     if filters.database in profiles:
         return (filters.database,)
-    base = base_items().get(filters.base, {})
+    # Item cards carry the website's key of a base: the 0.5 name where 1.0 renamed it (Arcane Dirk, now Charged Dirk).
+    base = base_items().get(filters.base) or website_bases().get(filters.base, {})
     category = filters.category or base.get("type", "")
     tags = base.get("tags", ())
+    if category == "flask":
+        # A base of life flasks, mana flasks and charms alike; its tag tells which (FLASK_CATEGORIES).
+        category = next((key for tag, key in FLASK_CATEGORIES.items() if tag in tags), category)
+    if category == "staff" and "warstaff" in tags:
+        category = "warstaff"  # The base type of a quarterstaff is "staff" as well.
     armour = DB_ARMOUR.get(base.get("type") or category)
     profile = filters.profile or next((tag for tag in tags if PROFILE_TAG.fullmatch(tag)), "")
     if armour and profile:
@@ -338,6 +374,11 @@ def _variant(ident, name, stats, tags, level, tier, weight, **details):
             "weights": (), "bases": (), "excluded": (), "condition": "", "guaranteed": False, **details}
 
 
+def _says_something(name, ident, stats):
+    """False for a row the game keeps for itself: engine notes instead of text, an identifier instead of a name."""
+    return bool(stats or public_name(name, ident))
+
+
 def _representative(variants):
     return min(variants, key=lambda row: (row["tier"] or float("inf"), -row["level"]))
 
@@ -393,7 +434,9 @@ def _profile_results(filters, words, language, keys):
                     if words and not _matches(_searchable((*names_en, *names_de, *stats_en, *stats_de, *tags, section)), words):
                         continue
                     name_choices = names_de if locale == 0 and names_de else names_en
-                    stats = stats_de if locale == 0 and stats_de else stats_en
+                    stats = public_stats(stats_de if locale == 0 and stats_de else stats_en)
+                    if not _says_something(next(iter(name_choices), ""), ident, stats):
+                        continue
                     signature = (tier, level, tuple(names_en), tuple(names_de), tuple(stats_en), tuple(stats_de), tuple(tags), weight, ident)
                     group = section, section_en, pool, side, family
                     relevance[group] = min(relevance.get(group, (1, 1)), _relevance(words, (*stats_en, *stats_de)))
@@ -460,6 +503,9 @@ def _mod_results(filters, words, language):
         if possible and not any((rule := _rule(row, tags)) and rule[1] > 0 for tags in possible):
             continue
         stats = (row.get("statsDe") or [translations.get(line, line) for line in row["stats"]]) if language == "de" else None
+        stats = public_stats(stats or row["stats"])
+        if not _says_something(row["name"], row["id"], stats):
+            continue
         key = (row["category"], pool, side, row["group"] or row["id"])
         if key not in groups:
             sections[_section(row, pool, side)].append(key)
@@ -467,7 +513,7 @@ def _mod_results(filters, words, language):
             german = row.get("statsDe") or [german_stat_translations().get(line, "") for line in row["stats"]]
             relevance[key] = min(relevance.get(key, (1, 1)), _relevance(words, (*row["stats"], *german)))
         name = (row.get("de") if language == "de" else None) or row["name"]
-        groups[key].append(_variant(row["id"], name, stats or row["stats"], row["tags"], row["level"], None, None,
+        groups[key].append(_variant(row["id"], name, stats, row["tags"], row["level"], None, None,
                                     source=row.get("source", ""), matching_rule=matched, weights=tuple(row.get("weights", ())),
                                     bases=tuple(row["bases"]), excluded=tuple(row.get("excluded", ())), condition=row.get("condition", "")))
     results = []

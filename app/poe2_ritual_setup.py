@@ -109,7 +109,7 @@ def _replace_tablet(setup, index, tablet):
 def _require_slot(setup, index):
     if not 0 <= index < min(slot_count(setup), len(setup.tablets)):
         raise SetupError((
-            "Dieser Tafelplatz ist für die Karte nicht verfügbar.",
+            "Dieser Tafelplatz ist für die Map nicht verfügbar.",
             "Dieser Tablet-Slot ist für die Map nicht verfügbar.",
             "This tablet slot is unavailable on the map.",
         ))
@@ -178,7 +178,7 @@ def _summary(goal, available, ritual_count, tribute, cheaper, extra_rerolls, ome
         )
     if not ritual_count:
         return (
-            "Lege eine Ritual-Tafel ein, damit ein Ritual auf der Karte garantiert ist.",
+            "Lege eine Ritual-Tafel ein, damit ein Ritual auf der Map garantiert ist.",
             "Lege ein Ritual Tablet ein, damit Ritual auf der Map garantiert ist.",
             "Add a Ritual Tablet to guarantee the encounter on the map.",
         )
@@ -283,7 +283,7 @@ def _investment_notes(goal, tribute, cheaper, extra_rerolls, omen_chance, deferr
         )
     if goal == "tier-zero":
         yield (
-            "Teure Tafeln brauchen mehrere Karten Budget. Ein Tier-0-Fund kann lange ausbleiben.",
+            "Teure Tafeln brauchen das Budget für mehrere Maps. Ein Tier-0-Fund kann lange ausbleiben.",
             "Teure Tablets brauchen Budget für mehrere Maps. Ein Tier-0-Fund kann lange ausbleiben.",
             "Budget for several maps when using expensive tablets. A Tier 0 drop may take a long time.",
         )
@@ -312,13 +312,13 @@ def evaluate(setup, goal=None, atlas_data=None):
     notes = []
     if any(tablet.kind for tablet in setup.tablets[available:]):
         notes.append((
-            "Gesperrte Plätze zählen nicht. Prüfe die Wegstein-Mods und die Kartenoptionen.",
+            "Gesperrte Plätze zählen nicht. Prüfe die Wegstein-Mods und die Map-Optionen.",
             "Gesperrte Slots zählen nicht. Prüfe die Waystone-Mods und die Map-Optionen.",
             "Locked slots do not apply. Check the Waystone modifiers and map options.",
         ))
     if setup.precursor and not setup.city:
         notes.append((
-            "Die zusätzliche Tafel von „Geschichte der Wegbereiter“ gibt es nur auf Stadtkarten.",
+            "Die zusätzliche Tafel von „Geschichte der Wegbereiter“ gibt es nur auf Stadt-Maps.",
             "Das zusätzliche Tablet von History of the Precursors gibt es nur auf City Maps.",
             "The extra tablet of History of the Precursors works on City maps only.",
         ))
@@ -333,7 +333,7 @@ def evaluate(setup, goal=None, atlas_data=None):
                                        freedom, setup.rite))
     if len(ritual) > 1:
         notes.append((
-            "Mehr als eine Ritual-Tafel kann einen zusätzlichen Altar hinzufügen, wenn die Karte Platz hat.",
+            "Mehr als eine Ritual-Tafel kann einen zusätzlichen Altar hinzufügen, wenn die Map Platz hat.",
             "Mehr als ein Ritual Tablet kann einen zusätzlichen Altar hinzufügen, wenn die Map Platz hat.",
             "More than one Ritual Tablet can add an altar if the map has room.",
         ))

@@ -1,18 +1,23 @@
-"""Read the Companion release feed and stage a verified update download."""
+"""Read the Companion release feed, confirm a package with the GitHub release and stage its download.
+
+The website feed names the new package with its size and SHA-256. A package only installs itself when the immutable
+GitHub release of that version holds a file with the same size and digest, so a compromised website alone cannot
+ship a different program. Without that confirmation the Runbook offers the download.
+"""
 
 from __future__ import annotations
 
-from base64 import b64decode
 from dataclasses import dataclass
 from hashlib import sha256
 import json
 from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
-from time import monotonic, time
+from time import monotonic
+from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, Request
 
-from poe2_overlay_version import BUILD_LABEL
+from poe2_overlay_version import BUILD_LABEL, VERSION
 from poe2_website_connection import website_opener
 
 
@@ -25,6 +30,11 @@ MAX_FEED_BYTES = 128 * 1024
 MAX_PACKAGE_BYTES = 512 * 1024 * 1024
 MAX_DOWNLOAD_SECONDS = 600
 BLOCK_BYTES = 256 * 1024
+GITHUB_RELEASE = "https://api.github.com/repos/wo0t-sys22/PoE2-Buildschmiede-Runbook/releases/tags/"
+MAX_RELEASE_BYTES = 512 * 1024
+# Names in the GitHub release, as tools/build_release.py, build_appimage.py and the setup build write them.
+SETUP_ASSET = re.compile(r"Buildschmiede-Runbook-[A-Za-z0-9._-]{1,100}-Setup\.exe")
+APPIMAGE_ASSET = re.compile(r"Buildschmiede-Runbook-[A-Za-z0-9._-]{1,100}\.AppImage")
 
 
 class UpdateError(ValueError):
@@ -39,17 +49,10 @@ class UpdatePackage:
 
 
 @dataclass(frozen=True)
-class SignedMetadata:
-    payload: bytes
-    signature: bytes
-
-
-@dataclass(frozen=True)
 class UpdateRelease:
     build: int
     version: str
     packages: dict[str, UpdatePackage]
-    signed: SignedMetadata | None = None
 
 
 def release_label(version: str) -> str:
@@ -58,6 +61,21 @@ def release_label(version: str) -> str:
     while len(parts) > 2 and parts[-1] == "0":
         parts.pop()
     return "v." + ".".join(parts)
+
+
+def version_key(version: str) -> tuple[int, ...]:
+    """2.3, 2.3.0 and 2.3.0.0 compare equal; 2.3.1 is newer than all three."""
+    parts = [int(part) for part in version.split(".")]
+    while parts and parts[-1] == 0:
+        parts.pop()
+    return tuple(parts)
+
+
+def newer_version(version: str) -> bool:
+    try:
+        return version_key(version) > version_key(VERSION)
+    except ValueError:
+        return False
 
 
 def parse_release(data: object) -> UpdateRelease:
@@ -84,18 +102,8 @@ def parse_release(data: object) -> UpdateRelease:
         available[platform] = UpdatePackage(url, size, digest)
     if not available:
         raise UpdateError("The release has no supported packages")
-
-    signed = None
-    envelope = data.get("signed")
-    if isinstance(envelope, dict):
-        try:
-            payload = b64decode(envelope.get("payload", ""), validate=True)
-            signature = b64decode(envelope.get("signature", ""), validate=True)
-            if payload and signature and len(payload) + len(signature) <= MAX_FEED_BYTES:
-                signed = SignedMetadata(payload, signature)
-        except (TypeError, ValueError):
-            pass
-    return UpdateRelease(build, version, available, signed)
+    # An older feed may still carry a signed envelope ("signed"); since 2.3 the GitHub release vouches instead.
+    return UpdateRelease(build, version, available)
 
 
 class _DirectDownloads(HTTPRedirectHandler):
@@ -121,41 +129,35 @@ def check_for_update(installed_build: int) -> UpdateRelease | None:
     return release if release.build > installed_build else None
 
 
-def _verified_release(payload: bytes, signature: bytes, pin: str, installed_build: int) -> UpdateRelease | None:
-    from plattform.companion_update_signature import verify_signature
-
-    if len(payload) + len(signature) > MAX_FEED_BYTES or not payload or not signature:
+def github_asset(release: UpdateRelease, package: UpdatePackage, name: re.Pattern) -> str | None:
+    """Name of the file in the immutable GitHub release of the feed's version (tag v.2.3 for 2.3.0) that matches
+    name and has the package's exact size and SHA-256, else None."""
+    # GitHub confirms the version (its tag), not the feed's build number. Only a strictly newer version installs, so a
+    # forged feed cannot roll an installation back to an older genuine release (review 22.12.2026).
+    if not newer_version(release.version):
         return None
-    try:
-        data = json.loads(payload)
-        release = parse_release(data)
-        expires = data.get("expires")
-        if type(expires) is not int or expires <= time() or release.build <= installed_build:
-            return None
-        if not verify_signature(payload, signature, pin):
-            return None
-        return release
-    except (OSError, ValueError):
+    tag = release_label(release.version)
+    with _download(GITHUB_RELEASE + quote(tag), timeout=8, media_type="application/vnd.github+json") as response:
+        raw = response.read(MAX_RELEASE_BYTES + 1)
+    if len(raw) > MAX_RELEASE_BYTES:
         return None
-
-
-def authorize_setup(payload: bytes, signature: bytes, pinned_sha256: str, installed_build: int) -> dict | None:
-    """Used by the Windows helper to re-authorize installation before executing Setup."""
-    release = _verified_release(payload, signature, pinned_sha256, installed_build)
-    package = release.packages.get("windows-setup") if release else None
-    if package is None:
+    data = json.loads(raw)
+    assets = data.get("assets") if isinstance(data, dict) else None
+    if (not isinstance(assets, list) or data.get("tag_name") != tag or data.get("immutable") is not True
+            or data.get("draft") is not False):
         return None
-    return {"build": release.build, "version": release.version, "bytes": package.size, "sha256": package.sha256}
+    for asset in assets:
+        if (isinstance(asset, dict) and isinstance(asset.get("name"), str) and name.fullmatch(asset["name"])
+                and asset.get("state") == "uploaded" and type(asset.get("size")) is int
+                and asset["size"] == package.size and asset.get("digest") == f"sha256:{package.sha256}"):
+            return asset["name"]
+    return None
 
 
-def verified_setup(release: UpdateRelease, pin: str, installed_build: int) -> UpdatePackage | None:
-    if release.signed is None:
-        return None
-    signed_release = _verified_release(release.signed.payload, release.signed.signature, pin, installed_build)
-    if (signed_release is None or signed_release.build != release.build
-            or signed_release.version != release.version or signed_release.packages != release.packages):
-        return None
-    return signed_release.packages.get("windows-setup")
+def verified_setup(release: UpdateRelease) -> UpdatePackage | None:
+    """The feed's Windows setup once the GitHub release confirms it, else None for the manual download."""
+    package = release.packages.get("windows-setup")
+    return package if package is not None and github_asset(release, package, SETUP_ASSET) else None
 
 
 def stage_download(package: UpdatePackage, directory: Path, *, prefix: str, suffix: str) -> Path:

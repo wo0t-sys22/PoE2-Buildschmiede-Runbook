@@ -1,4 +1,4 @@
-"""The Crafting helper of the Runbook search: a short page that leads to the crafting workbench.
+"""The page of the Runbook search behind the crafting workbench, the former Crafting helper: it leads there.
 
 The search hit opens the workbench itself (`poe2_lookup_view._pick_lookup`); this page stays beside it with the
 workbench and the website's workbench. The old pickers for item type, base, level and state were taken out on
@@ -9,8 +9,10 @@ from dataclasses import dataclass
 import logging
 import webbrowser
 
+from poe2_language import pair_text
 
-TITLE = ("Crafting-Helfer", "Crafting Helper")
+
+TITLE = ("Crafting-Werkbank", "Crafting workbench")
 
 
 @dataclass
@@ -27,33 +29,30 @@ class _CraftingView:
         self.window = window
         self.parent = parent
         self.language = window.app.language
-        self.px = window.layout.px
 
     def text(self, german, english):
-        return english if self.language == "en" else german
-
-    def button(self, label, action, *, icon):
-        padding = self.px(7), self.px(5)
-        wrap = self.px(250)
-        button = self.window._lookup_tile(self.parent, (label, icon, None, action), padding=padding, wrap=wrap,
-                                          icon_size=19, points=10, new_tab=False)
-        self.window._fit_lookup_label(button, padding[0], wrap)
-        button.pack(fill="x", pady=(0, self.px(4)))
+        return pair_text(german, english, self.language)
 
     def draw(self):
-        self.window.pack_message(self.parent, self.text(*TITLE), tone="gold", points=14)
-        opener = getattr(self.window.app, "open_crafting_window", None)
-        if opener is not None:
-            self.button(self.text("Crafting-Werkbank öffnen", "Open crafting workbench"), opener, icon="tools")
-        self.button(self.text("Crafting-Werkbank auf der Website ↗", "Crafting workbench on the website ↗"),
-                    self.open_website, icon="external")
-        self.window.pack_message(self.parent, self.text(
+        from poe2_build_choice_ui import PageParts
+        from poe2_tools import tool_band
+
+        window = self.window
+        tool_band(window, self.parent, "crafting", self.text(*TITLE), self.text(
             "In der Werkbank wählst du eine Basis, setzt Seltenheit und Mods oder übernimmst ein Item aus dem Spiel "
-            "(Strg+C) und probierst Orbs und Omens aus. Der Crafting-Helfer schlägt Schritte zu deinem Wunschaffix "
-            "vor.",
+            "(Strg+C) und probierst Orbs und Omens aus. Sie schlägt dir Schritte zu deinem Wunschaffix vor.",
             "In the workbench you choose a base, set rarity and modifiers or take an item from the game (Ctrl+C) and "
-            "try orbs and omens. The crafting helper suggests steps towards your wanted modifier."),
-            tone="muted", points=10)
+            "try orbs and omens. It suggests steps towards your wanted modifier."))
+        parts = PageParts(window, self.parent, self.language)
+        card = parts.card()
+        card.body.guide_card_color = card.fill
+        window.pack_message(card.body, self.text("Basis wählen, Mods setzen, Orbs und Omens ausprobieren.",
+                                                 "Choose a base, set modifiers, try orbs and omens."), points=11, padding=4)
+        opener = getattr(window.app, "open_crafting_window", None)
+        if opener is not None:
+            parts.main_button(card, self.text("Crafting-Werkbank öffnen", "Open crafting workbench"), opener)
+        parts.pill(card.body, self.text("Crafting-Werkbank im Web ↗", "Crafting workbench on the web ↗"),
+                   self.open_website).pack(fill="x", padx=window.layout.px(5), pady=(0, window.layout.px(5)))
 
     def open_website(self):
         from poe2_item_actions import crafter_page

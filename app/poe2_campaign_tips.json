@@ -75,6 +75,8 @@
     "G3_9": "The Molten Vault",
     "G3_12": "Temple of Kopec",
     "IncursionHub": "Vaal Ruins",
+    "IncursionTemple": "Atziri's Temple",
+    "IncursionTemplePresent": "Lost Temple",
     "MapHideoutShoreline_Claimable": "Shoreline Hideout",
     "G4_1_2": "Volcanic Warrens",
     "G4_3_2": "Singing Caverns",
@@ -195,7 +197,7 @@
       "campsiteTip": "Halte nach dem Mysterious Campsite Ausschau. Dort findest du einen Uncut Skill Gem (Stufe 1).",
       "areaRewards": [
         "Mysterious Campsite in Clearfell · Uncut Skill Gem (Stufe 1)",
-        "Beira of the Rotten Pack · dauerhaft +10 % Kälteresistenz"
+        "Beira of the Rotten Pack · dauerhaft +10 % Cold Resistance"
       ],
       "act": "Act 1",
       "zone": "Clearfell",
@@ -210,14 +212,14 @@
       "status": "reference",
       "confidence": "Quellenstand",
       "mandatory": true,
-      "note": "Im ersten HC-Lauf Beira für +10 % Kälteresistenz mitnehmen. Mud Burrow lohnt sich bei Gem-Bedarf.",
+      "note": "Im ersten HC-Lauf Beira für +10 % Cold Resistance mitnehmen. Mud Burrow lohnt sich bei Gem-Bedarf.",
       "veteranText": "Waypoint aktivieren. Weltkarte (U) prüfen und am Gebietsrand Richtung The Grelwood laufen.",
       "highlight": "The Grelwood"
     },
     {
       "id": "a1-clearfell-beira",
       "compactSteps": [
-        "Beira → Wolfskopf benutzen → +10 % Kälteresistenz"
+        "Beira → Wolfskopf benutzen → +10 % Cold Resistance"
       ],
       "act": "Act 1",
       "zone": "Clearfell",
@@ -225,8 +227,8 @@
         "clearfell"
       ],
       "exactZone": true,
-      "cue": "Beira für Kälteresistenz",
-      "instruction": "Achte auf vereiste Baumstämme. Dort findest du Beira of the Rotten Pack. Besiege sie und benutze den Head of the Winter Wolf für dauerhaft +10 % Kälteresistenz.",
+      "cue": "Beira für Cold Resistance",
+      "instruction": "Achte auf vereiste Baumstämme. Dort findest du Beira of the Rotten Pack. Besiege sie und benutze den Head of the Winter Wolf für dauerhaft +10 % Cold Resistance.",
       "target": "+10 % Cold Resistance",
       "kind": "Permanenter Bonus",
       "status": "reference",
@@ -757,7 +759,7 @@
       ],
       "exactZone": true,
       "cue": "Eingang zum Anwesen",
-      "instruction": "Zum Ogham Manor durchlaufen. Jetzt Kälteresistenz und Life Flask für Geonor prüfen.",
+      "instruction": "Zum Ogham Manor durchlaufen. Jetzt Cold Resistance und Life Flask für Geonor prüfen.",
       "target": "Ogham Manor",
       "kind": "Fortschritt",
       "status": "reference",
@@ -765,7 +767,7 @@
       "mandatory": true,
       "note": "Der Galgen beim Checkpoint ist ein optionaler Support-Gem-Stopp.",
       "veteranText": "Zum Manor. Vor Geonor Cold Res und Life Flask prüfen.",
-      "highlight": "Kälteresistenz und Life Flask"
+      "highlight": "Cold Resistance und Life Flask"
     },
     {
       "id": "a1-candlemass",
@@ -1221,16 +1223,16 @@
         "buried shrines"
       ],
       "exactZone": true,
-      "cue": "Resistenzring für die nächste Hürde",
-      "instruction": "Das Elemental Shrine bei Bedarf nutzen und einen Ring für die fehlende Elementarresistenz wählen.",
+      "cue": "Widerstandsring für die nächste Hürde",
+      "instruction": "Das Elemental Shrine bei Bedarf nutzen und einen Ring für die fehlende Elemental Resistance wählen.",
       "target": "Ruby, Sapphire oder Topaz Ring",
       "kind": "Gear-Abstecher",
       "status": "reference",
       "confidence": "Quellenstand",
       "mandatory": false,
       "source": "PoE2DB · Act 2",
-      "note": "Fehlt Blitzresistenz für Jamanra, prüfe den Topaz Ring. Für Azarians Feuerflächen kann Ruby helfen.",
-      "highlight": "Ring für die fehlende Elementarresistenz"
+      "note": "Fehlt Lightning Resistance für Jamanra, prüfe den Topaz Ring. Für Azarians Feuerflächen kann Ruby helfen.",
+      "highlight": "Ring für die fehlende Elemental Resistance"
     },
     {
       "id": "a2-titans-seals",
@@ -1432,7 +1434,7 @@
         "spires of deshar"
       ],
       "exactZone": true,
-      "cue": "Garukhan-Schrein für Blitzresistenz",
+      "cue": "Garukhan-Schrein für Lightning Resistance",
       "instruction": "Den Schrein der Sisters of Garukhan anklicken.",
       "target": "+10 % Lightning Resistance",
       "kind": "Permanenter Bonus",
@@ -2024,10 +2026,46 @@
       "confidence": "Quellenstand",
       "mandatory": false,
       "source": "https://domistae.github.io/poe2-leveling/poe2_act3_guide.html",
-      "cue": "Tempelkonsole → verbundenen Weg legen → Tempel betreten",
-      "instruction": "Benutze die Tempelkonsole, um einen verbundenen Weg für deinen ersten Tempelbesuch zu legen. Die Kampagnenroute kannst du über den Waypoint wieder aufnehmen.",
+      "cue": "Temple Console → verbundenen Weg legen → Tempel betreten",
+      "instruction": "Benutze die Temple Console, um einen verbundenen Weg für deinen ersten Tempelbesuch zu legen. Die Kampagnenroute kannst du über den Waypoint wieder aufnehmen.",
       "target": "Temple Console",
-      "veteranText": "Tempelkonsole → verbundenen Weg legen → Tempel betreten"
+      "veteranText": "Temple Console → verbundenen Weg legen → Tempel betreten"
+    },
+    {
+      "id": "a3-atziris-temple",
+      "act": "Act 3",
+      "zone": "Atziri's Temple",
+      "zoneMatch": [
+        "atziri's temple"
+      ],
+      "exactZone": true,
+      "cue": "Werkbänke benutzen → Vaal-Ruinen → Wegpunkt",
+      "instruction": "Benutze jede Werkbank, bevor du gehst: Beim Verlassen verschwinden Räume. Das Bronzewerk verbessert Ausrüstung, die Blutrote Halle verdirbt Gegenstände für immer. Setz die Kampagne danach über den Wegpunkt der Vaal-Ruinen fort.",
+      "target": "Atziri's Temple",
+      "kind": "Optionales Ziel",
+      "status": "reference",
+      "confidence": "im Run prüfen",
+      "mandatory": false,
+      "veteranText": "Werkbänke benutzen → Vaal-Ruinen → Wegpunkt",
+      "source": "Spielclient 1.0.1.1 · WorldAreas, Incursion2Rooms, ClientStrings"
+    },
+    {
+      "id": "a3-lost-temple",
+      "act": "Act 3",
+      "zone": "Lost Temple",
+      "zoneMatch": [
+        "lost temple"
+      ],
+      "exactZone": true,
+      "cue": "Werkbänke benutzen → Vaal-Ruinen → Wegpunkt",
+      "instruction": "Benutze jede Werkbank, bevor du gehst: Beim Verlassen verschwinden Räume. Setz die Kampagne danach über den Wegpunkt der Vaal-Ruinen fort.",
+      "target": "Lost Temple",
+      "kind": "Optionales Ziel",
+      "status": "reference",
+      "confidence": "im Run prüfen",
+      "mandatory": false,
+      "veteranText": "Werkbänke benutzen → Vaal-Ruinen → Wegpunkt",
+      "source": "Spielclient 1.0.1.1 · WorldAreas, Incursion2Rooms, ClientStrings"
     },
     {
       "id": "a3-imperilled-encampment",
@@ -2168,10 +2206,10 @@
       "confidence": "Quellenstand",
       "mandatory": true,
       "source": "https://domistae.github.io/poe2-leveling/poe2_act4_guide.html",
-      "cue": "Krutog → Questmarker prüfen → Kingsmarch",
-      "instruction": "Besiege Krutog, Lord of Kin im Thronsaal. Wenn ein Weapon Piece oder Matikis Käfig markiert ist, erledige das Ziel vor der Rückkehr nach Kingsmarch.",
+      "cue": "Krutog → Matikis Käfig → Kingsmarch",
+      "instruction": "Besiege Krutog, Lord of Kin im Thronsaal und öffne dort Matikis Käfig. Wenn ein Weapon Piece markiert ist, nimm es vor der Rückkehr nach Kingsmarch mit.",
       "target": "Kingsmarch",
-      "veteranText": "Krutog → Questmarker prüfen → Kingsmarch"
+      "veteranText": "Krutog → Matikis Käfig → Kingsmarch"
     },
     {
       "id": "a4-kedge-map",
@@ -2240,10 +2278,10 @@
       "confidence": "Quellenstand",
       "mandatory": true,
       "source": "https://domistae.github.io/poe2-leveling/poe2_act4_guide.html",
-      "cue": "Diamora → Verhüllter oder Matikis Käfig, falls markiert → Schiff",
-      "instruction": "Besiege Diamora, Song of Death. Sprich mit dem Verhüllten, wenn er erscheint, und öffne Matikis Käfig, falls er hier markiert ist. Kehre zum Schiff zurück und wähle die nächste Insel anhand der Questmarker.",
+      "cue": "Diamora → Verhüllter, falls er erscheint → Schiff",
+      "instruction": "Besiege Diamora, Song of Death. Sprich mit dem Verhüllten, wenn er erscheint. Kehre zum Schiff zurück und wähle die nächste Insel anhand der Questmarker.",
       "target": "Kingsmarch",
-      "veteranText": "Diamora → Verhüllter oder Matikis Käfig, falls markiert → Schiff"
+      "veteranText": "Diamora → Verhüllter, falls er erscheint → Schiff"
     },
     {
       "id": "a4-prison",
@@ -2587,7 +2625,7 @@
       ],
       "exactZone": true,
       "cue": "Vorbereitung → Truppen → Moricar, der Höllenwächter → Schatzkammerschlüssel",
-      "instruction": "Bereite dich auf die Schlacht vor. Besiege die feindlichen Truppen und ihren Kommandanten Moricar, den Höllenwächter. Sprich danach mit Varric. Heb den Schatzkammerschlüssel auf und plündere damit die Schatzkammer. Als Belohnung von Varric wählst du Blutkupfer oder Blutleder.",
+      "instruction": "Bereite dich auf die Schlacht vor. Besiege die feindlichen Truppen und ihren Kommandanten Moricar, den Höllenwächter. Sprich danach mit Varric. Heb den Schatzkammerschlüssel auf und plündere damit die Schatzkammer. Als Belohnung von Varric wählst du Sanguarharz oder Sanguarfaden.",
       "target": "Treasury",
       "kind": "Optionales Ziel",
       "status": "reference",
@@ -5085,6 +5123,132 @@
       "mandatory": true,
       "note": "Prüfe vor dem Kampf deine Regeneration und Resistenzen.",
       "highlight": "nach dem Kampf mit ihm"
+    },
+    {
+      "id": "a1-clearfell-exit",
+      "compactSteps": [
+        "Waypoint · The Mud Burrow",
+        "Optional: Mysterious Campsite → Uncut Skill Gem I",
+        "Weltkarte (U) → Gebietsrand → The Grelwood"
+      ],
+      "campsiteTip": "Halte nach dem Mysterious Campsite Ausschau. Dort findest du einen Uncut Skill Gem (Stufe 1).",
+      "areaRewards": [
+        "Mysterious Campsite in Clearfell · Uncut Skill Gem (Stufe 1)",
+        "Beira of the Rotten Pack · dauerhaft +10 % Kälteresistenz"
+      ],
+      "act": "Act 1",
+      "zone": "Clearfell",
+      "zoneMatch": [
+        "clearfell"
+      ],
+      "exactZone": true,
+      "cue": "Weiter nach The Grelwood",
+      "instruction": "Aktiviere den Waypoint beim Eingang zu The Mud Burrow. Schau auf der Weltkarte (U), in welcher Richtung The Grelwood liegt. Folge dem Gebietsrand in diese Richtung, um das nächste Gebiet zu erreichen.",
+      "target": "Grelwood",
+      "kind": "Fortschritt",
+      "status": "reference",
+      "confidence": "Quellenstand",
+      "mandatory": true,
+      "note": "Im ersten HC-Lauf Beira für +10 % Kälteresistenz mitnehmen. Mud Burrow lohnt sich bei Gem-Bedarf.",
+      "veteranText": "Waypoint aktivieren. Weltkarte (U) prüfen und am Gebietsrand Richtung The Grelwood laufen.",
+      "highlight": "The Grelwood"
+    },
+    {
+      "id": "a1-clearfell-beira",
+      "compactSteps": [
+        "Beira → Wolfskopf benutzen → +10 % Kälteresistenz"
+      ],
+      "act": "Act 1",
+      "zone": "Clearfell",
+      "zoneMatch": [
+        "clearfell"
+      ],
+      "exactZone": true,
+      "cue": "Beira für Kälteresistenz",
+      "instruction": "Achte auf vereiste Baumstämme. Dort findest du Beira of the Rotten Pack. Besiege sie und benutze den Head of the Winter Wolf für dauerhaft +10 % Kälteresistenz.",
+      "target": "+10 % Cold Resistance",
+      "kind": "Permanenter Bonus",
+      "status": "reference",
+      "confidence": "Quellenstand",
+      "mandatory": false,
+      "note": "Guter HC-Stopp vor Geonor. Setz im Run-Log einen Haken für den benutzten Reward.",
+      "veteranText": "Beira töten, Kopf benutzen → +10 % Cold Res.",
+      "highlight": "Head of the Winter Wolf benutzen"
+    },
+    {
+      "id": "a1-ramparts",
+      "act": "Act 1",
+      "zone": "Manor Ramparts",
+      "zoneMatch": [
+        "manor ramparts"
+      ],
+      "exactZone": true,
+      "cue": "Eingang zum Anwesen",
+      "instruction": "Zum Ogham Manor durchlaufen. Jetzt Kälteresistenz und Life Flask für Geonor prüfen.",
+      "target": "Ogham Manor",
+      "kind": "Fortschritt",
+      "status": "reference",
+      "confidence": "Quellenstand",
+      "mandatory": true,
+      "note": "Der Galgen beim Checkpoint ist ein optionaler Support-Gem-Stopp.",
+      "veteranText": "Zum Manor. Vor Geonor Cold Res und Life Flask prüfen.",
+      "highlight": "Kälteresistenz und Life Flask"
+    },
+    {
+      "id": "a2-buried-offering",
+      "act": "Act 2",
+      "zone": "Buried Shrines",
+      "zoneMatch": [
+        "buried shrines"
+      ],
+      "exactZone": true,
+      "cue": "Resistenzring für die nächste Hürde",
+      "instruction": "Das Elemental Shrine bei Bedarf nutzen und einen Ring für die fehlende Elementarresistenz wählen.",
+      "target": "Ruby, Sapphire oder Topaz Ring",
+      "kind": "Gear-Abstecher",
+      "status": "reference",
+      "confidence": "Quellenstand",
+      "mandatory": false,
+      "source": "PoE2DB · Act 2",
+      "note": "Fehlt Blitzresistenz für Jamanra, prüfe den Topaz Ring. Für Azarians Feuerflächen kann Ruby helfen.",
+      "highlight": "Ring für die fehlende Elementarresistenz"
+    },
+    {
+      "id": "a2-garukhan",
+      "act": "Act 2",
+      "zone": "Spires of Deshar",
+      "zoneMatch": [
+        "spires of deshar"
+      ],
+      "exactZone": true,
+      "cue": "Garukhan-Schrein für Blitzresistenz",
+      "instruction": "Den Schrein der Sisters of Garukhan anklicken.",
+      "target": "+10 % Lightning Resistance",
+      "kind": "Permanenter Bonus",
+      "status": "reference",
+      "confidence": "Quellenstand",
+      "mandatory": false,
+      "note": "Sinnvoll vor Jamanra. Prüfe den Wert beim nächsten Gear-Wechsel.",
+      "veteranText": "Garukhan-Schrein anklicken → +10 % Lightning Res.",
+      "highlight": "Schrein der Sisters of Garukhan"
+    },
+    {
+      "id": "a3-vaal-ruins",
+      "act": "Act 3",
+      "zone": "Vaal Ruins",
+      "zoneMatch": [
+        "vaal ruins"
+      ],
+      "exactZone": true,
+      "kind": "Optionales Ziel",
+      "status": "reference",
+      "confidence": "Quellenstand",
+      "mandatory": false,
+      "source": "https://domistae.github.io/poe2-leveling/poe2_act3_guide.html",
+      "cue": "Tempelkonsole → verbundenen Weg legen → Tempel betreten",
+      "instruction": "Benutze die Tempelkonsole, um einen verbundenen Weg für deinen ersten Tempelbesuch zu legen. Die Kampagnenroute kannst du über den Waypoint wieder aufnehmen.",
+      "target": "Temple Console",
+      "veteranText": "Tempelkonsole → verbundenen Weg legen → Tempel betreten"
     }
   ]
 }

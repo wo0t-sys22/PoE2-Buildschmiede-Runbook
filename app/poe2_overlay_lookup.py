@@ -1,5 +1,5 @@
 from collections import Counter, defaultdict
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from itertools import chain
 import re
@@ -10,13 +10,15 @@ from poe2_affix_catalog import AffixFilters, CATEGORIES as AFFIX_CATEGORIES, POO
 from poe2_language import CATALOG, LANGUAGES, boss_text, display_label, ui_text
 from poe2_build_editorial import BUILD_TOPICS, editorial_lines, plain_guide_text, stage_view
 from poe2_lexicon_explain import template_texts, term_summary
-from poe2_lexicon import (AFFIX_SIDES, CURRENCY_FAMILIES, FEATURED_TRADE_ITEMS, GERMAN_ITEM_TYPES, GROUPS,
+from poe2_lexicon import (AFFIX_SIDES, CURRENCY_FAMILIES, FEATURED_TRADE_ITEMS, FORMER_GERMAN, GERMAN_ITEM_TYPES, GROUPS,
                           ITEM_KINDS, LINEAGE_GEM_LABELS, MECHANICS_LABELS, NODE_KINDS, TOPICS,
-                          affix_applies, affix_rows, affix_weight_rule, bundled_lexicon, catalogue,
+                          affix_applies, affix_rows, affix_weight_rule, bundled_lexicon, catalogue, display_stats,
                           gem_tags, german_stat_translations, is_lineage_support, league_guides, lexicon_item_available, lineage_sources,
                           entry_status_scopes, node_rows, profile_rows, public_name, public_stats)
-from poe2_r18_features import BASE_DIR, GUIDE, localized, read_json
+from poe2_places import place_id
+from poe2_r18_features import BASE_DIR, GUIDE, TERM_CATALOG, localized, read_json, term_labels
 from poe2_respec import RESPEC
+from poe2_spectre import unbound_name
 from poe2_website_content import localized_text
 
 CATEGORIES = {
@@ -35,6 +37,8 @@ CATEGORIES = {
     "overlay-menu": ("Runbook-Menü", "Runbook-Menü", "Runbook menu"),
 }
 GAME_SETTINGS_GUIDE = "game-settings-guide"
+# What every tool answers to in the search, beside its own names.
+TOOL_WORDS = ("Tool", "Tools", "Werkzeug", "Werkzeuge")
 SHORTCUT_TOPICS = {
     "hud": (("Runbook", "Runbook", "Runbook"), "brand", "#a0ee7d"),
     "game": (("Im Spiel", "Ingame", "In game"), "quest", "#8eb6ff"),
@@ -58,7 +62,7 @@ GUIDE_TIPS = (
         "/grundlagen/lootfilter-gegenstaende/", "filterblade",
         ("Auto-Adjust", "Strictness", "NeverSink", "Beutefilter", "Loot Filter"),
         (
-            ("Wähle PoE 2, öffne Auto-Adjust for build und übernimm deine Charakterklasse. Für die ersten Karten ist Semi-Strict ein Ausgangspunkt.",
+            ("Wähle PoE 2, öffne Auto-Adjust for build und übernimm deine Charakterklasse. Für die ersten Maps ist Semi-Strict ein Ausgangspunkt.",
              "Wähle PoE 2, öffne Auto-Adjust for build und übernimm deine Charakterklasse. Für die ersten Maps ist Semi-Strict ein Ausgangspunkt.",
              "Select PoE 2, open Auto-Adjust for build and apply your character class. Semi-Strict is a starting point for early maps."),
             ("Beispiel für eine Hexe: Prüfe in Simulate auf deiner Gebietsstufe normale Gebundene Sandalen und eine Hoheitliche Sphäre. Sind die Sandalen ausgeblendet, ändere ihre Regel in Customize und prüfe beide Funde erneut.",
@@ -70,22 +74,22 @@ GUIDE_TIPS = (
         ),
     ),
     (
-        ("Aufstiegspunkte 1–8", "Aufstiegspunkte 1–8", "Ascendancy points 1–8"),
+        ("Aszendenzpunkte 1–8", "Ascendancy Points 1–8", "Ascendancy points 1–8"),
         "/grundlagen/aufstiegspunkte/", "punktestand",
         ("Ascendancy", "Sekhemas", "Trial of Chaos", "Trialmaster", "Aszendenzpunkte"),
         (
-            ("Zähle alle verdienten Aufstiegspunkte mit, auch die bereits vergebenen.",
+            ("Zähle alle verdienten Aszendenzpunkte mit, auch die bereits vergebenen.",
              "Zähle alle verdienten Ascendancy Points mit, auch die bereits vergebenen.",
              "Count all your earned Ascendancy points, including those already spent."),
             ("0 → 2: Besiege Balbala und absolviere mit ihrer Barya das erste Stockwerk der Prüfung der Sekhemas.",
              "0 → 2: Besiege Balbala und absolviere mit ihrer Barya den ersten Floor im Trial of the Sekhemas.",
              "0 → 2: Defeat Balbala and use her Barya to clear the first floor of the Trial of the Sekhemas."),
-            ("2 → 4: Spiele die vier Räume des Quest-Ultimatums aus den Feuchtlanden der Chimären oder das zweite Stockwerk der Sekhemas mit einer Dschinn-Barya ab Gebietsstufe 45.",
-             "2 → 4: Spiele die vier Trials des Quest-Ultimatums aus den Chimeral Wetlands oder den zweiten Floor der Sekhemas mit einer Djinn Barya ab Area Level 45.",
-             "2 → 4: Clear the four rooms of the Chimeral quest Ultimatum, or clear Sekhemas floor two with an area-level-45+ Djinn Barya."),
-            ("4 → 6: Dschinn-Barya ab Gebietsstufe 60, drei Stockwerke. 6 → 8: Dschinn-Barya ab Gebietsstufe 75, vier Stockwerke einschließlich Zarokh. Prüfe vor dem Start die Punktezeile des Schlüssels.",
-             "4 → 6: Djinn Barya ab Area Level 60, drei Floors. 6 → 8: Djinn Barya ab Area Level 75, vier Floors inklusive Zarokh. Prüfe vor dem Start die Punktezeile des Schlüssels.",
-             "4 → 6: Area-level-60+ Djinn Barya, three floors. 6 → 8: Area-level-75+ Djinn Barya, four floors including Zarokh. Check the key's points line before you start."),
+            ("2 → 4: Spiele die vier Räume des Quest-Ultimatums aus den Feuchtlanden der Chimären (Akt 3).",
+             "2 → 4: Spiele die vier Trials des Quest-Ultimatums aus den Chimeral Wetlands (Akt 3).",
+             "2 → 4: Clear the four rooms of the quest Ultimatum from the Chimeral Wetlands (Act 3)."),
+            ("4 → 8: Du hast die Wahl. Sekhemas: Djinn-Barya mit drei Stockwerken, dann mit vier einschließlich Zarokh. Chaos: Inschrift des Ultimatums mit zehn Prüfungen, danach der Prüfungsmeister. Prüfe vor dem Start die Punktezeile des Schlüssels.",
+             "4 → 8: Du hast die Wahl. Sekhemas: Djinn Barya mit drei Floors, dann mit vier inklusive Zarokh. Chaos: Inscribed Ultimatum mit zehn Trials, danach der Trialmaster. Prüfe vor dem Start die Punktezeile des Schlüssels.",
+             "4 → 8: Your choice. Sekhemas: a Djinn Barya with three floors, then one with four including Zarokh. Chaos: an Inscribed Ultimatum with ten trials, then the Trialmaster. Check the key's points line before you start."),
         ),
     ),
 )
@@ -296,11 +300,13 @@ UNCUT_CURRENCY_ID = re.compile(r"currency\.uncut-(skill|spirit|support)-gem(?:-l
 ENTRY_TYPE_SCOPES = {"active", "affix", "atlas", "base", "currency", "endgame", "item",
                      "league", "lineage", "passive", "skill", "support", "tablet", "terms", "unique", "waystone"}
 GEM_ATTRIBUTE_BADGES = {
-    "str": ("STR", "#f18b82"),
+    "str": ("Str", "#f18b82"),
     "dex": ("Dex", "#a0e885"),
     "int": ("Int", "#8eb6ff"),
 }
 CONSTRUCT_STATUS = {
+    # The client names one monster category per boss, and it is Construct.
+    "confirmed": ("Bestätigt", "Bestätigt", "Confirmed"),
     "candidate": ("Kandidat", "Kandidat", "Candidate"),
     "review": ("Prüffall", "Prüffall", "Needs review"),
     "conflicting": ("Widersprüchliche Berichte", "Widersprüchliche Berichte", "Conflicting reports"),
@@ -330,6 +336,7 @@ def search_text(value):
 def warm_search_catalogue(language, website):
     """Fill the caches behind the HUD search. The first build takes over a second."""
     from poe2_build_loadout import warm_asset_indexes
+    from poe2_build_terms import gem_names
 
     for _ in lexicon_search_entries(language, website):
         pass
@@ -338,6 +345,8 @@ def warm_search_catalogue(language, website):
     warm_asset_indexes()
     # The first currency article otherwise builds the standard texts on the Tk thread: about 300 ms.
     template_texts()
+    # And the first page of a build the names of all gems: about 30 ms.
+    gem_names(language)
 
 
 _FEATURED_CURRENCY_RANKS = {
@@ -433,6 +442,8 @@ class LookupEntry:
     scopes: frozenset[str] = frozenset()
     artwork: str = ""
     league: str = ""
+    # The market price shown beside a search hit: (search key, categories that can hold it), poe2_market.priced_hits.
+    price: tuple = field(default=(), compare=False)
 
 
 def make(category, title, target=None, details=(), aliases=(), content=(), *,
@@ -529,7 +540,7 @@ def editorial_entries(language):
             url = f'https://buildschmiede.de/lexikon/?{query}#konstrukt-{row["slug"]}'
             target = {"id": row["slug"], "url": url}
             details = (row["boss_en"], evidence, row["detail"][language], condition,
-                       "0.5.x · " + maps["geprueft_am"])
+                       maps["patch"] + " · " + maps["geprueft_am"])
             entries.append(make("constructs", title, target, details, aliases,
                                 (maps["gegenstand"]["de"], maps["gegenstand"]["en"],
                                  *row["detail"].values(), "Konstrukt Construct")))
@@ -567,17 +578,34 @@ def _atlas_key(value):
     return "".join(character for character in value if character.isalnum())
 
 
-def atlas_map_entry(website, zone, area_id=""):
+# German names of two maps in the client's area list (WorldAreas) that differ from the Atlas's own, which the maps
+# carry: the log writes these.
+LOG_MAP_NAMES = {"einöde": "map.deserted", "vaalstadt": "map.vaal-city"}
+
+
+def atlas_map_entry(website, zone, area_id="", level=None):
     """The lexicon id of the Atlas map an area is, by its name in the client's language. One German name can be two
     maps (Klippe is Bluff and Cliffside): the client's area id (MapBluff) then tells which; without it, none.
     A map that is not in the game yet leads to the map the game shows instead ("playsAs", patch 1.0.0c: the German
-    client still calls MapAcademy Akademie, the English one Epitaph)."""
+    client still calls MapAcademy Akademie, the English one Epitaph). A place that is no map (poe2_places) is told by
+    its area id and level."""
+    if (place := place_id(area_id, level)) in website:
+        return place
     wanted = _atlas_key(zone)
     if not wanted:
         return None
-    found = [entry for entry in website.values() if entry.get("section") == "maps" and entry.get("kind") != "boss"
+    if (named := LOG_MAP_NAMES.get(wanted)) in website:
+        return named
+    found = [entry for entry in website.values() if entry.get("section") == "maps" and entry.get("kind") not in ("boss", "place")
              and any(_atlas_key(name) == wanted
                      for name in (*entry.get("title", {}).values(), *(entry.get("aliases") or ())) if name)]
+    if not found:
+        # The log only names an area one returns to. Two pages share the Precursor Tower: the usual ones, not the
+        # first of the quest.
+        named = [entry for entry in website.values() if entry.get("kind") == "place"
+                 and any(_atlas_key(name) == wanted for names in (entry["title"], *entry.get("areaNames", {}).values())
+                         for name in names.values())]
+        return max(named, key=lambda entry: len(entry["areas"]))["id"] if named else None
     if len(found) > 1:
         own = _atlas_key(re.sub(r"^Map", "", area_id or ""))
         found = [entry for entry in found if own and _atlas_key(entry["title"].get("en")) == own]
@@ -611,6 +639,8 @@ def published_terms(language, website):
         else:
             content = [text for paragraph in entry.get("article", ()) for text in paragraph.values()]
             content.extend((entry.get("summary") or {}).values())
+            for fold in (entry.get("place") or {}).get("folds", ()):
+                content.extend(text for row in fold["rows"] for part in ("title", "text") for text in row.get(part, {}).values())
             if location := locations.get(entry["id"]):
                 supports = catalogue()["supports"]
                 for drop in location["drops"]:
@@ -628,7 +658,7 @@ def catalogue_entries(language, group):
     if group == "nodes":
         lineage = lineage_sources()
         for kind, ident, row, positions in node_rows(data):
-            title = row.get("de") or row["name"] if german else row["name"]
+            title = unbound_name(row.get("de") or row["name"] if german else row["name"])
             labels = LINEAGE_GEM_LABELS if kind == "support" and is_lineage_support(row) else NODE_KINDS[kind]
             label = display_label(labels, language)
             details = (label, "Originalname") if german and not row.get("de") else (label,)
@@ -643,7 +673,8 @@ def catalogue_entries(language, group):
                     location = lineage.locations[location_id]
                     words.extend(location["title"].values())
                     words.extend(location.get("aliases", ()))
-            aliases = (public_name(alias, ident) for alias in (row["name"], row.get("de"), *row.get("aliases", ())))
+            aliases = (public_name(alias, ident) for alias in
+                       (row["name"], row.get("de"), *row.get("aliases", ()), FORMER_GERMAN.get(ident)))
             entries.append(make("lexicon", title, {
                 "group": group, "facet": kind, "ident": ident, "row": row, "positions": positions,
             }, details, aliases, words))
@@ -653,7 +684,9 @@ def catalogue_entries(language, group):
                 continue
             if row.get("referenceOnly"):
                 row = {**row, "referenceOnly": False}
-            title = row.get("de") or row["name"] if german else row["name"]
+            # name10: the 1.0 name of a unique the catalogue keys by its older one (Infernoclasp -> Molten Tenet).
+            name = row.get("name10") or row["name"]
+            title = row.get("de") or name if german else name
             kind = row.get("kind", "base")
             properties = row.get("item", {})
             item_type = properties.get("type")
@@ -661,12 +694,13 @@ def catalogue_entries(language, group):
             stats = public_stats((*row.get("stats", ()), *row.get("variants", ()), properties.get("implicit", "")))
             content = (*stats, *(german_stat_translations().get(stat, "") for stat in stats),
                        *(row.get("description") or {}).values())
-            aliases = (row["name"], row.get("de") or "", row.get("base") or "", *row.get("aliases", ()))
+            aliases = (row["name"], row.get("de") or "", row.get("base") or "", *row.get("aliases", ()),
+                       FORMER_GERMAN.get(row.get("gameId"), ""))
             details = (subtitle, "Originalname") if german and not row.get("de") else (subtitle,)
             if kind == "currency":
                 family = row.get("currencyFamily")
                 if family in CURRENCY_FAMILIES and family != "Currency":
-                    details += (family if language == "en" else CURRENCY_FAMILIES[family],)
+                    details += (CURRENCY_FAMILIES[family] if language == "de" else family,)
                     content += (family, CURRENCY_FAMILIES[family])
             entries.append(make("lexicon", title, {"group": group, "facet": kind, "row": row},
                                 details, aliases, content, league=item_league(kind, row)))
@@ -681,9 +715,30 @@ def lineage_support_entries(language):
             if entry.target["facet"] == "support" and entry.target["ident"] in ids}
 
 
+_website_terms, _terms_and_items = {}, {}  # language: (the lexicon, what it gave)
+
+
+def _kept(cache, build, language, website):
+    """What a whole lexicon gives, kept as long as the Runbook has the same one: every letter of a search and every
+    change of list built all its terms again (night run 24.12.2026)."""
+    known = cache.get(language)
+    if known is None or known[0] is not website:
+        known = cache[language] = website, build(language, website)
+    return known[1]
+
+
+def website_terms(language, website):
+    """published_terms of the whole lexicon. Use published_terms itself for a few entries in a dict of their own."""
+    return _kept(_website_terms, lambda *whole: tuple(published_terms(*whole)), language, website)
+
+
 def lexicon_terms_and_items(language, website):
     """Merge a currency's public catalogue row with its editorial article."""
-    terms = tuple(published_terms(language, website))
+    return _kept(_terms_and_items, _merged_terms_and_items, language, website)
+
+
+def _merged_terms_and_items(language, website):
+    terms = website_terms(language, website)
     articles = {search_text(entry.target["row"]["title"]["en"]): entry
                 for entry in terms if entry.target["row"].get("topic") == "currency"
                 and entry.target["row"]["title"].get("en")}
@@ -701,7 +756,7 @@ def lexicon_terms_and_items(language, website):
                                 keywords=entry.keywords + " " + article.keywords,
                                 aliases=tuple(dict.fromkeys((*entry.aliases, *article.aliases))))
         items.append(entry)
-    return [entry for entry in terms if entry.target["row"]["id"] not in used], items
+    return tuple(entry for entry in terms if entry.target["row"]["id"] not in used), tuple(items)
 
 
 def lexicon_search_entries(language, website):
@@ -747,6 +802,22 @@ def _affix_equipment_names():
     return tuple(sorted(aliases.items(), key=lambda pair: (-len(pair[0]), pair[0])))
 
 
+def _ladder(variants):
+    """How many tiers of a family can roll."""
+    return len({row.level for row in variants if row.weight is not None and row.weight > 0})
+
+
+def _general_ladders(groups):
+    """{family: tiers} for a line that others only narrow down: "+1 to Level of all Spell Skills" ranks with the longest
+    ladder of "all Chaos Spell Skills" and its like on the same items, although its own is shorter."""
+    lines = [(key, section[1], frozenset(re.findall(r"[a-z]+", variants[0].stats_en[0].casefold())), associations.keys(), count)
+             for key, (variants, associations) in groups.items() if (section := key[0])[1] in {"Base Prefix", "Base Suffix"}
+             and variants[0].stats_en and (count := _ladder(variants)) > 1]
+    return {key: longest for key, section, words, items, count in lines if (longest := max(
+        (other for _, side, more, where, other in lines if side == section and words < more and items & where),
+        default=0)) >= count}
+
+
 def _profile_entries(data, language, profile_ids, excluded_ids=()):
     german = language == "de"
     known_names = _modifier_names_by_id()
@@ -763,8 +834,9 @@ def _profile_entries(data, language, profile_ids, excluded_ids=()):
             groups[key] = (variants, {})
         groups[key][1][names, urls] = None
 
-    for (section, _, _), (variants, associations) in groups.items():
-        first = variants[0]
+    general = _general_ladders(groups)
+    for key, (variants, associations) in groups.items():
+        section, first = key[0], variants[0]
         original = first.stats_en or first.names_en
         translated = first.stats_de or first.names_de
         translation = translated if german else ()
@@ -783,12 +855,12 @@ def _profile_entries(data, language, profile_ids, excluded_ids=()):
         side = next((side for side in ("Prefix", "Suffix") if section[1].endswith(side)), "Other")
         categories = frozenset(category for names, urls in associations
                                if (category := _affix_profile_categories().get((*names, *urls))))
-        tiers = {row.level for row in variants if row.weight is not None and row.weight > 0}
-        base = section[1] in {"Base Prefix", "Base Suffix"} and bool(tiers)
+        tiers = _ladder(variants)
+        base = section[1] in {"Base Prefix", "Base Suffix"} and tiers > 0
         equipment = any(equipment_types.intersection(AFFIX_CATEGORIES[cat][2]) for cat in categories)
         # All rows remain searchable. Ordinary equipment rolls are the first choice
         # among equally relevant stats; a long tier ladder wins over a niche effect.
-        priority = ((1 if equipment else 2), -len(tiers)) if base else (3, 0)
+        priority = ((1 if equipment else 2), -general.get(key, tiers), key not in general) if base else (3, 0)
         words = [text for row in variants for text in
                  (*row.names_en, *row.names_de, *row.stats_en, *row.stats_de, *row.tags)]
         words.extend(name for names, _ in associations for name in names)
@@ -879,10 +951,38 @@ def shortcut_entries(language, hotkeys):
         yield make("shortcuts", label, target="hud", details=(key,), aliases=names,
                    favorite_ref=("shortcuts", "hud", next(iter(aliases), label)))
     for row in GUIDE.get("hotkeys", ()):
+        if row.get("verify"):
+            continue  # a key nobody has checked in the client yet
         key = row["key"]
         yield make("shortcuts", localized(row, language), target="game", details=(ui_text(key, language),),
                    aliases=(row["de"], row["en"], key, ui_text(key, "en")),
                    favorite_ref=("shortcuts", "game", row["en"], key))
+
+
+@lru_cache(maxsize=1)
+def _term_spellings():
+    """All names of each quest item, boss and permanent bonus: the labels, the forms in a sentence, the former names."""
+    spellings = (chain(term.get("aliases", ()), term.get("routeAliases", ()),
+                       *(term_labels(term, language) for language in LANGUAGES))
+                 for term in TERM_CATALOG.values() if term["role"] in ("quest", "gold", "mod"))
+    rows = (tuple(dict.fromkeys(filter(None, map(search_text, names)))) for names in spellings)
+    return tuple((names, frozenset(name.partition(" ")[0] for name in names)) for names in rows if len(names) > 1)
+
+
+def with_term_names(texts):
+    """The texts and every other name of the terms they show. A quest item or a boss that took over the name of the
+    client is still found by the former one: "Schiffspapiere" leads to the page that now says "Bootscharter"."""
+    texts = tuple(filter(None, texts))
+    shown = f" {search_text(' '.join(texts))} "
+    words = set(shown.split())
+    others = []
+    for names, firsts in _term_spellings():
+        if words.isdisjoint(firsts):
+            continue
+        missing = [name for name in names if f" {name} " not in shown]
+        if len(missing) < len(names):
+            others += missing
+    return *texts, *others
 
 
 def lookup_entries(language, campaign, companion, hotkeys, mode, website=None, *, search_catalogue=False, menus=()):
@@ -897,45 +997,54 @@ def lookup_entries(language, campaign, companion, hotkeys, mode, website=None, *
     yield from editorial_entries(language)
 
     for act, area, title, names, content in campaign:
-        yield make("campaign", title, target=(act, area), aliases=names, content=content)
+        yield make("campaign", title, target=(act, area), aliases=names, content=with_term_names(content))
 
     for boss in companion.get("bosses", ()):
         title = boss_text(boss, language)["name"]
         variants = [boss_text(boss, lang) for lang in LANGUAGES]
         names = [name for fields in variants for name in (fields["name"], fields["zone"], fields["act"])]
         notes = [fields.get(key, "") for fields in variants for key in ("quick", "reward", "prep", "plan")]
-        yield make("boss", title, target=boss, aliases=(*names, *boss.get("aliases", ())), content=notes)
+        # The zones stay as they are: the name of an area leads to the area first.
+        former = with_term_names(fields["name"] for fields in variants)
+        yield make("boss", title, target=boss, aliases=(*names, *former, *boss.get("aliases", ())),
+                   content=with_term_names(notes))
 
     yield from shortcut_entries(language, hotkeys)
 
-    yield make("tools", localized(RESPEC["title"], language), target="respec",
-               aliases=(*RESPEC["title"].values(), *RESPEC["keywords"]))
-    yield make("tools", "Crafting Helper" if language == "en" else "Crafting-Helfer",
-               target="crafting-helper", aliases=("Crafting-Helfer", "Crafting Helper", "Herstellung"))
+    # Each tool under the name of its tile in the tab "Tools" (poe2_tools); its longer or older names still find it.
+    yield make("tools", "Umskillen" if language == "de" else "Respec", target="respec",
+               aliases=(*RESPEC["title"].values(), *RESPEC["keywords"], *TOOL_WORDS))
+    yield make("tools", "Crafting workbench" if language == "en" else "Crafting-Werkbank",
+               target="crafting-helper", aliases=("Crafting-Helfer", "Crafting Helper", "Crafting-Werkbank",
+                                                  "Crafting workbench", "Werkbank", "Workbench", "Herstellung",
+                                                  *TOOL_WORDS))
     yield make("tools", "PoE 2 Regex Tool" if language == "en" else "PoE 2 Regex-Tool", target="regex",
-               aliases=("Regex", "Regex-Tool", "Regular Expression", "Regulärer Ausdruck"),
+               aliases=("Regex", "Regex-Tool", "Regular Expression", "Regulärer Ausdruck", *TOOL_WORDS),
                content=("Händler", "Lager", "Vendor", "Stash", "Wegsteine", "Waystones", "Tablets", "Relikte", "Relics"))
     yield make("tools", "Affixes & Modifiers" if language == "en" else "Affixe & Modifikatoren", target="affixes",
                aliases=("Affixe", "Affixes", "Affix-Datenbank", "Affix database", "Crafting-Tags", "Crafting tags", "Modpools",
-                        "Mod pools", "Rollgewicht", "Roll weight", "Itemlevel", "Gegenstandsstufe"))
-    yield make("tools", "Web Build Planner ↗" if language == "en" else "Build-Planer auf der Website ↗",
-               target="build-planner-web", aliases=("Build Planner", "Build-Planer", "Web-Planer", "Passive Tree", "Passivbaum"))
+                        "Mod pools", "Rollgewicht", "Roll weight", "Itemlevel", "Gegenstandsstufe", *TOOL_WORDS))
+    yield make("tools", "Web planner ↗" if language == "en" else "Web-Planer ↗",
+               target="build-planner-web", aliases=("Build Planner", "Build-Planer", "Web-Planer", "Web planner",
+                                                    "Web Build Planner", "Build-Planer auf der Website", "Passive Tree",
+                                                    "Passivbaum", *TOOL_WORDS))
     yield make("tools", "PoB2 converter" if language == "en" else "PoB2-Konverter", target="pob-converter",
                aliases=("PoB2-Konverter", "PoB2 converter", "Path of Building", "PoB", "PoB-Code", "PoB code",
-                        "Konverter", "Converter", "Umwandeln", "Convert"),
+                        "Konverter", "Converter", "Umwandeln", "Convert", *TOOL_WORDS),
                content=("Mobalytics", "poe.ninja", "Build Planner", "Export", "Loadout"))
     for key, titles in AFFIX_TIPS.items():
         yield make("tips", display_label(titles, language), target=key,
                    aliases=(*titles, "Affix-Guide", "Affix guide"))
     for tip in GUIDE.get("tips", ()):
         yield make("tips", localized(tip["title"], language), details=(localized(tip["body"], language),),
-                   aliases=tuple(tip["title"].values()), content=tuple(tip["body"].values()),
+                   aliases=tuple(tip["title"].values()),
+                   content=with_term_names((*tip["title"].values(), *tip["body"].values())),
                    favorite_ref=("tips", "guide", tip.get("id") or tip["title"]["en"]))
     for ident, tip in CATALOG.get("townTipPool", {}).items():
         text = localized(tip.get(mode, {}), language)
         if text:
             content = [row[lang] for row in tip.values() for lang in LANGUAGES if lang in row]
-            yield make("tips", text.split(". ", 1)[0].removesuffix("."), details=(text,), content=content,
+            yield make("tips", text.split(". ", 1)[0].removesuffix("."), details=(text,), content=with_term_names(content),
                        favorite_ref=("tips", "town", ident))
 
     for build in companion.get("builds", ()):
@@ -975,7 +1084,8 @@ def atlas_entries(language):
             title = translations.get(language, {}).get(label, label)
             if tab == "device" and row.get("aliases") and language == "de":
                 title = row["aliases"][0]
-            aliases = (*(table.get(label, label) for table in translations.values()), *row.get("aliases", ()))
+            aliases = (*(table.get(label, label) for table in translations.values()), *row.get("aliases", ()),
+                       *row.get("search_aliases", ()))
             target = {"tab": tab, "page_title": title}
             if row.get("experimental"):
                 target["experimental"] = True
@@ -1049,6 +1159,61 @@ def lookup_kind(entry):
     return group
 
 
+_DASHES = str.maketrans("‑–—", "---")
+
+
+def group_affixes(matches, language):
+    """The matches in their order, affixes with the same text as one group (Fabi, 22.12.2026, L289): the same line
+    belongs to several families, such as those of rings, of armour and of jewels, each with its own article, and some
+    write their range with a hyphen, others with a dash. The game data keep a few lines twice, as an old and a new
+    record of the same unique; the one with more tiers stays. A build guide's page of one topic is one hit, too, with
+    its phases below it: "Skillrotation" of one build filled a whole page of hits."""
+    groups = {}
+    for index, entry in enumerate(matches):
+        affix = entry.category == "lexicon" and entry.target.get("group") in {"pools", "affixes"}
+        groups.setdefault(entry.title.casefold().translate(_DASHES) if affix else
+                          (entry.target[0], entry.target[2]) if entry.category == "build-section" else index,
+                          []).append(entry)
+    for text, group in groups.items():
+        if len(group) > 1 and group[0].category == "lexicon":
+            families = {}
+            for entry in sorted(group, key=lambda entry: -len(entry.target["rows"])):
+                families.setdefault(affix_family(entry, language), entry)
+            groups[text] = [entry for entry in group if entry in families.values()]
+    return list(groups.values())
+
+
+def same_named_values(matches, language):
+    """{id(entry): its values} for the passives among the matches that share their name with another one: several nodes
+    of the tree are called "Minion Fire Resistance", and only what they grant tells them apart."""
+    named = defaultdict(list)
+    for entry in matches:
+        if (entry.category == "lexicon" and entry.target.get("group") == "nodes"
+                and entry.target.get("facet") not in {"skill", "support"} and entry.target["row"].get("stats")):
+            named[entry.title.casefold()].append(entry)
+    return {id(entry): " · ".join(" ".join(line.split()) for line in display_stats(
+                entry.target["row"]["stats"], language, german=entry.target["row"].get("statsDe") or ()))
+            for entries in named.values() if len(entries) > 1 for entry in entries}
+
+
+def affix_family(entry, language):
+    """What tells the hits of one group apart. A build's page: its phase. Affixes with the same text: the items they
+    roll on or their source, the kind of affix, and for the rest the first one's name with the item levels."""
+    if entry.category == "build-section":
+        return entry.details[-1] or entry.details[1], "", ""  # its phase
+    profiles = entry.target.get("profiles", ())
+    names = tuple(dict.fromkeys(name.partition("(")[0].rstrip() for name, _ in profiles))
+    levels = [row["level"] if isinstance(row, dict) else row.level for row in entry.target["rows"]]
+    span = f"{min(levels)}–{max(levels)}" if min(levels) != max(levels) else str(levels[0])
+    title = ", ".join(names[:3]) + (f" +{len(names) - 3}" if len(names) > 3 else "") if names else entry.details[0]
+    kind = entry.target.get("section") or entry.details[-1 if len(entry.details) == 1 else 1]
+    first = entry.target["rows"][0]
+    label = _raw_modifier_names(first)[language != "de"] if isinstance(first, dict) else next(
+        iter(first.names_de if language == "de" and first.names_de else first.names_en), "")
+    return title, kind, " · ".join(filter(None, (
+        label, display_label(("Gegenstandsstufe", "Itemlevel", "Item level"), language) + " " + span)))
+
+
 def lookup_tag(entry, language):
     """Describe a result in the local vocabulary, including its Lexicon section."""
     kind = lookup_kind(entry)
@@ -1069,7 +1234,7 @@ def _lexicon_titles(category, target):
         titles = record.get("title", {})
         return titles.get("de"), titles.get("en")
     if group in {"items", "nodes"}:
-        return record.get("de"), record.get("name")
+        return unbound_name(record.get("de")), unbound_name(record.get("name"))
     return target.get("titles", ("", ""))
 
 
@@ -1168,6 +1333,21 @@ def _fuzzy_name(words, name, *, partial=False):
             # A short last word can have a missing and a wrong letter when the rest of the name is exact.
             return 2, len(candidates) - len(words), offset
     return None
+
+
+def _has_text(entry, text):
+    """Whether the text stands in the entry at all: its keywords hold the name and the aliases (make)."""
+    return text in entry.keywords or any([text in name for name in entry.localized_names])
+
+
+def _intact_parts(words):
+    """Texts of which a name that _fuzzy_name accepts has at least one. It takes one wrong word, so one of the first
+    two is right. In a single word a wrong, missing or extra letter leaves one half as it is, and two swapped letters
+    do as well unless they meet in the middle: the third text has them swapped back."""
+    if len(words) > 1:
+        return words[:2]
+    word, middle = words[0], len(words[0]) // 2
+    return word[:middle], word[middle:], word[:middle - 1] + word[middle] + word[middle - 1]
 
 
 def _matched_entries(ranked, limit):
@@ -1471,32 +1651,6 @@ def _search_scope_aliases(complete):
     return _gem_scope_names() | SCOPE_NAMES
 
 
-def search_filter_selected(query, scope):
-    if not query.strip():
-        return ""
-    _, _, included, excluded, _ = _search_terms(query, complete=True)
-    return "!" if scope in excluded else "#" if scope in included else ""
-
-
-def toggle_search_filter(query, scope, operator="#"):
-    value, phrase, included, _, tokens = _search_terms(query, complete=True)
-    if not phrase and not tokens and included == {"lineage"} and scope == "lineage":
-        return "" if operator == "#" else "!lineage"
-    selected = False
-    parts = []
-    start = 0
-    for typed_operator, key, first, last in tokens:
-        if key == scope:
-            selected |= typed_operator == operator
-            parts.append(value[start:first])
-            start = last
-    parts.append(value[start:])
-    if not selected:
-        parts.append(operator + scope.replace(" ", "-"))
-    updated = " ".join(" ".join(parts).split())
-    return updated if len(updated) <= QUERY_LIMIT else value
-
-
 def _with_related_league(matches, entries, limit):
     articles = [entry for entry in matches if entry.category == "lexicon"]
     if len(articles) != 1 or (limit is not None and len(matches) >= limit) or "currency" not in _entry_scopes(articles[0]):
@@ -1670,7 +1824,11 @@ def _search_ranked_entries(entries, phrase, limit, complete, context):
         return _matched_names(ranked, limit)
 
     ranked, guide_text = [], []
+    # Every way to match below needs each word of the phrase; one look for the longest passes over most entries.
+    longest = max(words, key=len)
     for entry in entries:
+        if not _has_text(entry, longest):
+            continue
         scores = [match for name, priority in _search_names(entry, complete)
                   if (match := _name_match(phrase, needle, tokens, prefix, name, priority, complete)) is not None]
         if scores:
@@ -1684,7 +1842,10 @@ def _search_ranked_entries(entries, phrase, limit, complete, context):
         return _with_related_league(rank_results(ranked + guide_text), entries, limit)
 
     if any(len(word) >= 4 for word in words):
+        intact = _intact_parts(words)
         for entry in entries:
+            if not any([_has_text(entry, part) for part in intact]):
+                continue
             scores = [(*match, priority) for name, priority in _search_names(entry, complete)
                       if (match := _fuzzy_name(words, name, partial=complete and entry.category == "market")) is not None]
             if scores:
@@ -1698,6 +1859,8 @@ def _search_ranked_entries(entries, phrase, limit, complete, context):
     if len(phrase) < 3:
         return []
     for entry in entries:
+        if longest not in entry.keywords:
+            continue
         content = f" {entry.keywords} "
         if needle in content:
             ranked.append(((0,), entry))

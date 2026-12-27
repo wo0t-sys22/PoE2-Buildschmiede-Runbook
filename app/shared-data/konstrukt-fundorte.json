@@ -4,17 +4,18 @@
   "titel": "Wo finde ich Konstrukt-Bosse für Wirkungsvollen Flüssigen Groll?",
   "spiel": "Path of Exile 2",
   "quellfolie": 38,
-  "stand": "0.5-Reihe, einschließlich Abgleich mit 0.5.5",
-  "geprueft_am": "2026-11-26",
+  "patch": "1.0",
+  "stand": "1.0, geprüft am Spielclient 1.0.0.5.3 (WorldAreas, MonsterVarieties)",
+  "geprueft_am": "2026-12-22",
   "gegenstand": {
     "de": "Wirkungsvoller Flüssiger Groll",
     "en": "Potent Liquid Contempt",
     "spiel_id": "EndgameDistilledEmotion3",
     "quelle": "https://poe2db.tw/de/Potent_Liquid_Contempt"
   },
-  "hinweis_de": "Die Community nennt 15 Karten, deren Bosse in den Spieldaten das Merkmal „construct“ tragen. Der Delirium-Atlas nennt für einzigartige Gegner der Kategorie Konstrukt 5 % Chance auf Wirkungsvollen Flüssigen Groll im aktiven Nebel. Für Stausee und Schmiede melden Spieler Melancholie. Im Begräbnismoor steht derselbe Boss wie im Stausee. Die Einträge zeigen, was pro Karte belegt ist.",
-  "hinweis_hybrid": "Die Liste zeigt 15 Community-Kandidaten mit dem Tag „construct“. Die Atlas-Passive gibt einzigartigen Constructs im Delirium Fog 5 % Chance auf Potent Liquid Contempt. In Reservoir und Forge berichten Spieler von Melancholy. Burial Bog teilt seinen Boss mit Reservoir. Prüfe bei der Auswahl den Status jeder Map.",
-  "hinweis_en": "The list covers 15 community suggestions whose bosses carry a construct tag. The Atlas notable grants a 5% chance for unique enemies in the Construct category to drop Potent Liquid Contempt when killed in active fog. Players report Melancholy in Reservoir and Forge. Burial Bog shares its boss with Reservoir. Each entry states what the available evidence supports.",
+  "hinweis_de": "Bei diesen 14 Maps zählt der Boss als Konstrukt. Die Passive „Du jagst mir keine Angst mehr ein!“ gibt einzigartigen Konstrukten im aktiven Delirium-Nebel 5 % Chance auf Wirkungsvollen Flüssigen Groll. Auch andere Maps können solche Bosse haben.",
+  "hinweis_hybrid": "Bei diesen 14 Maps zählt der Boss als Construct. Die Passive „You can't scare me anymore!“ gibt Unique Constructs im aktiven Delirium Fog 5 % Chance auf Potent Liquid Contempt. Auch andere Maps können solche Bosse haben.",
+  "hinweis_en": "The boss of these 14 maps counts as a Construct. The notable “You can't scare me anymore!” gives unique Constructs killed in active Delirium fog a 5% chance to drop Potent Liquid Contempt. Other maps can have such a boss as well.",
   "regel": {
     "passive_de": "Du jagst mir keine Angst mehr ein!",
     "passive_en": "You can't scare me anymore!",
@@ -26,18 +27,16 @@
       "https://poe2database.com/passives/you-cant-scare-me-anymore",
       "https://poe2db.tw/us/Monster_Category"
     ],
-    "nachweisgrenze": "Das Spielglossar ordnet jedem Monster genau eine Monsterkategorie zu. Ein Monster kann mehrere allgemeine Tags tragen. Die Kartenbelegung und der Tag „construct“ ergeben deshalb zunächst einen Kandidaten. Die genaue Zuordnung zur Dropregel und ein konkreter Contempt-Drop für den jeweiligen Boss sind getrennte Nachweise."
+    "nachweisgrenze": "Jedes Monster hat genau eine Monsterkategorie, auch wenn es mehrere allgemeine Tags trägt. Der 1.0-Client nennt sie je Monster (MonsterVarieties, MonsterCategory). Damit steht fest, für welchen Boss die Dropregel gilt. Ein einzelner Contempt-Fund je Boss ist davon getrennt und nicht belegt."
   },
   "versionsnotiz": {
     "patch": "0.5.5",
     "detail": "Der Nebel eines Großen Spiegels breitet sich auf zehn Karten aus. Für die Kartenauswahl ist weiter der Tod des passenden Gegners im Nebel maßgeblich. Die Zahl der betroffenen Karten sagt nichts über die Dropchance aus.",
     "quelle": "https://www.pathofexile.com/forum/view-thread/4000864",
-    "vor_1_0_pruefen": [
-      "Karte und Boss",
-      "Für die Atlas-Passive wirksame Monsterkategorie",
-      "Zurechenbare Funde mit Boss, Patch und aktivem Nebel",
-      "Freischaltung und Text der Passiven"
-    ]
+    "geprueft_1_0": {
+      "client": "1.0.0.5.3",
+      "ergebnis": "Karte, Boss und Monsterkategorie stimmen bei 14 Karten. Gewimmel (Swarm) entfällt: Sein Boss ist in 1.0 Gorian, die sich bewegende Erde, eine Bestie."
+    }
   },
   "herkunft": {
     "auswahl": "0.5 Game Guide.pptx, Folie 38. Die Reihenfolge folgt dem Deck.",
@@ -52,16 +51,16 @@
         "befund": "Die Beschreibung des SSF-Varashta-Guides zu 0.5.5 nennt dieselben 15 Suchbegriffe. Eine Übernahme aus derselben Quelle ist möglich."
       }
     ],
-    "umfang": "Alle 15 Vorschläge von Folie 38 geprüft. Die Liste beansprucht keine Vollständigkeit für sämtliche Atlasgebiete oder Spezialbegegnungen."
+    "umfang": "Alle 15 Vorschläge von Folie 38 geprüft, 14 gelten in 1.0. Die Liste beansprucht keine Vollständigkeit für sämtliche Atlasgebiete oder Spezialbegegnungen."
   },
   "karten": [
     {
       "quellbezeichnung": "Assembly",
       "karte_en": "The Assembly",
-      "karte_de": "Die Fertigungsanlage",
+      "karte_de": "Fertigungsanlage",
       "boss_en": "Tetzcatl, the Blazing Guardian",
       "gepruefter_tag": "construct",
-      "status": "Kandidat · Konstrukt-Tag belegt",
+      "status": "Bestätigt · Monsterkategorie Konstrukt im 1.0-Client",
       "quellen": {
         "karte_boss": "https://poe2db.tw/us/The_Assembly",
         "suchbegriff_im_monsterregister": "Tetzcatl, the Blazing Guardian",
@@ -71,11 +70,11 @@
       },
       "dropnachweis": "Kein eindeutig diesem Kartenboss zugeordneter Contempt-Fund in den geprüften Quellen.",
       "slug": "the-assembly",
-      "evidence_class": "candidate",
+      "evidence_class": "confirmed",
       "detail": {
-        "de": "Karte, Boss und Konstrukt-Merkmal sind belegt. Ein diesem Boss zugeordneter Fund von Groll muss noch bestätigt werden.",
-        "hybrid": "Die Quellen belegen Map, Boss und construct-Tag. Ein diesem Boss zugeordneter Contempt-Drop ist noch offen.",
-        "en": "The sources document the map, boss and construct tag. A Contempt drop specifically attributed to this boss is still unverified."
+        "de": "Der Boss zählt als Konstrukt. Damit gilt für ihn die Chance auf Groll aus der Passiven.",
+        "hybrid": "Der Boss zählt als Construct. Damit gilt für ihn die Contempt-Chance der Passive.",
+        "en": "This boss counts as a Construct, so the passive’s Contempt chance applies."
       }
     },
     {
@@ -84,7 +83,7 @@
       "karte_de": "Begräbnismoor",
       "boss_en": "Grudgelash, Vile Thorn",
       "gepruefter_tag": "construct",
-      "status": "Prüffall · gleicher Boss wie in Reservoir",
+      "status": "Bestätigt · Monsterkategorie Konstrukt im 1.0-Client",
       "quellen": {
         "karte_boss": "https://poe2db.tw/us/Burial_Bog",
         "suchbegriff_im_monsterregister": "Grudgelash, Vile Thorn",
@@ -98,13 +97,13 @@
         ]
       },
       "dropnachweis": "Kein eindeutig diesem Kartenboss zugeordneter Contempt-Fund in den geprüften Quellen.",
-      "einordnung": "Hier erscheint ebenfalls Grudgelash. Die beiden Melancholy-Beobachtungen stammen ausdrücklich aus Reservoir. Sie sind ein Grund, Burial Bog vor einer Farmempfehlung gesondert zu testen.",
+      "einordnung": "Der Boss zählt als Konstrukt. Damit gilt für ihn die Chance auf Groll aus der Passiven.",
       "slug": "burial-bog",
-      "evidence_class": "review",
+      "evidence_class": "confirmed",
       "detail": {
-        "de": "Hier erscheint ebenfalls Grudgelash. Die beiden Melancholy-Beobachtungen stammen ausdrücklich aus Reservoir. Sie sind ein Grund, Burial Bog vor einer Farmempfehlung gesondert zu testen.",
-        "hybrid": "Hier steht derselbe Boss wie in Reservoir. Die beiden Berichte über Melancholy stammen aus Reservoir. Für Burial Bog fehlt ein eigener Fundbeleg.",
-        "en": "This map shares its boss with Reservoir. Both Melancholy reports concern Reservoir. A drop from this boss in Burial Bog still needs confirmation."
+        "de": "Der Boss zählt als Konstrukt. Damit gilt für ihn die Chance auf Groll aus der Passiven.",
+        "hybrid": "Der Boss zählt als Construct. Damit gilt für ihn die Contempt-Chance der Passive.",
+        "en": "This boss counts as a Construct, so the passive’s Contempt chance applies."
       }
     },
     {
@@ -113,7 +112,7 @@
       "karte_de": "Purpurküste",
       "boss_en": "Volkhar, the Emberborn",
       "gepruefter_tag": "construct",
-      "status": "Kandidat · Konstrukt-Tag belegt",
+      "status": "Bestätigt · Monsterkategorie Konstrukt im 1.0-Client",
       "quellen": {
         "karte_boss": "https://poe2db.tw/us/Crimson_Shores",
         "suchbegriff_im_monsterregister": "Volkhar, the Emberborn",
@@ -122,11 +121,11 @@
       },
       "dropnachweis": "Kein eindeutig diesem Kartenboss zugeordneter Contempt-Fund in den geprüften Quellen.",
       "slug": "crimson-shores",
-      "evidence_class": "candidate",
+      "evidence_class": "confirmed",
       "detail": {
-        "de": "Karte, Boss und Konstrukt-Merkmal sind belegt. Ein diesem Boss zugeordneter Fund von Groll muss noch bestätigt werden.",
-        "hybrid": "Die Quellen belegen Map, Boss und construct-Tag. Ein diesem Boss zugeordneter Contempt-Drop ist noch offen.",
-        "en": "The sources document the map, boss and construct tag. A Contempt drop specifically attributed to this boss is still unverified."
+        "de": "Der Boss zählt als Konstrukt. Damit gilt für ihn die Chance auf Groll aus der Passiven.",
+        "hybrid": "Der Boss zählt als Construct. Damit gilt für ihn die Contempt-Chance der Passive.",
+        "en": "This boss counts as a Construct, so the passive’s Contempt chance applies."
       }
     },
     {
@@ -135,7 +134,7 @@
       "karte_de": "Beinhaus",
       "boss_en": "Meltwax, Mockery of Faith",
       "gepruefter_tag": "construct",
-      "status": "Kandidat · Konstrukt-Tag belegt",
+      "status": "Bestätigt · Monsterkategorie Konstrukt im 1.0-Client",
       "quellen": {
         "karte_boss": "https://poe2db.tw/us/Crypt",
         "suchbegriff_im_monsterregister": "Meltwax, Mockery of Faith",
@@ -144,11 +143,11 @@
       },
       "dropnachweis": "Kein eindeutig diesem Kartenboss zugeordneter Contempt-Fund in den geprüften Quellen.",
       "slug": "crypt",
-      "evidence_class": "candidate",
+      "evidence_class": "confirmed",
       "detail": {
-        "de": "Karte, Boss und Konstrukt-Merkmal sind belegt. Ein diesem Boss zugeordneter Fund von Groll muss noch bestätigt werden.",
-        "hybrid": "Die Quellen belegen Map, Boss und construct-Tag. Ein diesem Boss zugeordneter Contempt-Drop ist noch offen.",
-        "en": "The sources document the map, boss and construct tag. A Contempt drop specifically attributed to this boss is still unverified."
+        "de": "Der Boss zählt als Konstrukt. Damit gilt für ihn die Chance auf Groll aus der Passiven.",
+        "hybrid": "Der Boss zählt als Construct. Damit gilt für ihn die Contempt-Chance der Passive.",
+        "en": "This boss counts as a Construct, so the passive’s Contempt chance applies."
       }
     },
     {
@@ -157,7 +156,7 @@
       "karte_de": "Schmiede",
       "boss_en": "Vastweld, the Colossal Guardian",
       "gepruefter_tag": "construct",
-      "status": "Widersprüchlich · ein Melancholy-Bericht",
+      "status": "Bestätigt · Monsterkategorie Konstrukt im 1.0-Client",
       "quellen": {
         "karte_boss": "https://poe2db.tw/us/Forge",
         "suchbegriff_im_monsterregister": "Vastweld, the Colossal Guardian",
@@ -169,13 +168,13 @@
         ]
       },
       "dropnachweis": "Kein eindeutig diesem Kartenboss zugeordneter Contempt-Fund in den geprüften Quellen.",
-      "einordnung": "Ein Spieler meldet aus Forge Melancholy. Vastweld trägt die Tags construct und humanoid. Eine Contempt-Zuordnung für den regulären Kartenboss ist offen.",
+      "einordnung": "Der Boss zählt als Konstrukt. Damit gilt für ihn die Chance auf Groll aus der Passiven.",
       "slug": "forge",
-      "evidence_class": "conflicting",
+      "evidence_class": "confirmed",
       "detail": {
-        "de": "Ein Spieler meldet aus Forge Melancholy. Vastweld trägt die Tags construct und humanoid. Eine Contempt-Zuordnung für den regulären Kartenboss ist offen.",
-        "hybrid": "Ein Spieler meldet Melancholy aus Forge. Vastweld trägt die Tags construct und humanoid. Ob dieser Boss auch Contempt fallen lässt, ist offen.",
-        "en": "One player reported Melancholy in Forge. Vastweld has both construct and humanoid tags. Whether he can also drop Contempt remains open."
+        "de": "Der Boss zählt als Konstrukt. Damit gilt für ihn die Chance auf Groll aus der Passiven.",
+        "hybrid": "Der Boss zählt als Construct. Damit gilt für ihn die Contempt-Chance der Passive.",
+        "en": "This boss counts as a Construct, so the passive’s Contempt chance applies."
       }
     },
     {
@@ -184,7 +183,7 @@
       "karte_de": "Gewächshaus",
       "boss_en": "Rootgrasp, the Hateful Forest",
       "gepruefter_tag": "construct",
-      "status": "Kandidat · Konstrukt-Tag belegt",
+      "status": "Bestätigt · Monsterkategorie Konstrukt im 1.0-Client",
       "quellen": {
         "karte_boss": "https://poe2db.tw/us/Greenhouse",
         "suchbegriff_im_monsterregister": "Rootgrasp, the Hateful Forest",
@@ -194,11 +193,11 @@
       },
       "dropnachweis": "Kein eindeutig diesem Kartenboss zugeordneter Contempt-Fund in den geprüften Quellen.",
       "slug": "greenhouse",
-      "evidence_class": "candidate",
+      "evidence_class": "confirmed",
       "detail": {
-        "de": "Karte, Boss und Konstrukt-Merkmal sind belegt. Ein diesem Boss zugeordneter Fund von Groll muss noch bestätigt werden.",
-        "hybrid": "Die Quellen belegen Map, Boss und construct-Tag. Ein diesem Boss zugeordneter Contempt-Drop ist noch offen.",
-        "en": "The sources document the map, boss and construct tag. A Contempt drop specifically attributed to this boss is still unverified."
+        "de": "Der Boss zählt als Konstrukt. Damit gilt für ihn die Chance auf Groll aus der Passiven.",
+        "hybrid": "Der Boss zählt als Construct. Damit gilt für ihn die Contempt-Chance der Passive.",
+        "en": "This boss counts as a Construct, so the passive’s Contempt chance applies."
       }
     },
     {
@@ -207,7 +206,7 @@
       "karte_de": "Hoher Gipfel",
       "boss_en": "Oloton, the Remorseless",
       "gepruefter_tag": "construct",
-      "status": "Prüffall · mehrere Merkmale",
+      "status": "Bestätigt · Monsterkategorie Konstrukt im 1.0-Client",
       "quellen": {
         "karte_boss": "https://poe2db.tw/us/Lofty_Summit",
         "suchbegriff_im_monsterregister": "Oloton, the Remorseless",
@@ -216,13 +215,13 @@
         "merkmale_boss": "https://poe2db.tw/us/Tags"
       },
       "dropnachweis": "Kein eindeutig diesem Kartenboss zugeordneter Contempt-Fund in den geprüften Quellen.",
-      "einordnung": "Oloton trägt die Tags construct und humanoid. In den geprüften Quellen fehlt ein konkreter Contempt-Fund dieses Bosses.",
+      "einordnung": "Der Boss zählt als Konstrukt. Damit gilt für ihn die Chance auf Groll aus der Passiven.",
       "slug": "lofty-summit",
-      "evidence_class": "review",
+      "evidence_class": "confirmed",
       "detail": {
-        "de": "Oloton trägt die Tags construct und humanoid. In den geprüften Quellen fehlt ein konkreter Contempt-Fund dieses Bosses.",
-        "hybrid": "Oloton trägt die Tags construct und humanoid. Welche Monster Category für die Atlas Passive zählt, ist offen.",
-        "en": "Oloton carries both construct and humanoid tags. The monster category used by the Atlas passive still needs verification."
+        "de": "Der Boss zählt als Konstrukt. Damit gilt für ihn die Chance auf Groll aus der Passiven.",
+        "hybrid": "Der Boss zählt als Construct. Damit gilt für ihn die Contempt-Chance der Passive.",
+        "en": "This boss counts as a Construct, so the passive’s Contempt chance applies."
       }
     },
     {
@@ -231,7 +230,7 @@
       "karte_de": "Überwucherter Wald",
       "boss_en": "Tetzcatl, the Blazing Guardian",
       "gepruefter_tag": "construct",
-      "status": "Kandidat · Konstrukt-Tag belegt",
+      "status": "Bestätigt · Monsterkategorie Konstrukt im 1.0-Client",
       "quellen": {
         "karte_boss": "https://poe2db.tw/us/Overgrown",
         "suchbegriff_im_monsterregister": "Tetzcatl, the Blazing Guardian",
@@ -241,11 +240,11 @@
       },
       "dropnachweis": "Kein eindeutig diesem Kartenboss zugeordneter Contempt-Fund in den geprüften Quellen.",
       "slug": "overgrown",
-      "evidence_class": "candidate",
+      "evidence_class": "confirmed",
       "detail": {
-        "de": "Karte, Boss und Konstrukt-Merkmal sind belegt. Ein diesem Boss zugeordneter Fund von Groll muss noch bestätigt werden.",
-        "hybrid": "Die Quellen belegen Map, Boss und construct-Tag. Ein diesem Boss zugeordneter Contempt-Drop ist noch offen.",
-        "en": "The sources document the map, boss and construct tag. A Contempt drop specifically attributed to this boss is still unverified."
+        "de": "Der Boss zählt als Konstrukt. Damit gilt für ihn die Chance auf Groll aus der Passiven.",
+        "hybrid": "Der Boss zählt als Construct. Damit gilt für ihn die Contempt-Chance der Passive.",
+        "en": "This boss counts as a Construct, so the passive’s Contempt chance applies."
       }
     },
     {
@@ -254,7 +253,7 @@
       "karte_de": "Schlucht",
       "boss_en": "Tetzcatl, the Blazing Guardian",
       "gepruefter_tag": "construct",
-      "status": "Kandidat · Konstrukt-Tag belegt",
+      "status": "Bestätigt · Monsterkategorie Konstrukt im 1.0-Client",
       "quellen": {
         "karte_boss": "https://poe2db.tw/us/Ravine",
         "suchbegriff_im_monsterregister": "Tetzcatl, the Blazing Guardian",
@@ -263,11 +262,11 @@
       },
       "dropnachweis": "Kein eindeutig diesem Kartenboss zugeordneter Contempt-Fund in den geprüften Quellen.",
       "slug": "ravine",
-      "evidence_class": "candidate",
+      "evidence_class": "confirmed",
       "detail": {
-        "de": "Karte, Boss und Konstrukt-Merkmal sind belegt. Ein diesem Boss zugeordneter Fund von Groll muss noch bestätigt werden.",
-        "hybrid": "Die Quellen belegen Map, Boss und construct-Tag. Ein diesem Boss zugeordneter Contempt-Drop ist noch offen.",
-        "en": "The sources document the map, boss and construct tag. A Contempt drop specifically attributed to this boss is still unverified."
+        "de": "Der Boss zählt als Konstrukt. Damit gilt für ihn die Chance auf Groll aus der Passiven.",
+        "hybrid": "Der Boss zählt als Construct. Damit gilt für ihn die Contempt-Chance der Passive.",
+        "en": "This boss counts as a Construct, so the passive’s Contempt chance applies."
       }
     },
     {
@@ -276,7 +275,7 @@
       "karte_de": "Stausee",
       "boss_en": "Grudgelash, Vile Thorn",
       "gepruefter_tag": "construct",
-      "status": "Widersprüchlich · zwei Melancholy-Berichte",
+      "status": "Bestätigt · Monsterkategorie Konstrukt im 1.0-Client",
       "quellen": {
         "karte_boss": "https://poe2db.tw/us/Reservoir",
         "suchbegriff_im_monsterregister": "Grudgelash, Vile Thorn",
@@ -288,13 +287,13 @@
         ]
       },
       "dropnachweis": "Kein eindeutig diesem Kartenboss zugeordneter Contempt-Fund in den geprüften Quellen.",
-      "einordnung": "Zwei Spieler berichten für Reservoir von Melancholy, einer mehrfach. Grudgelash trägt die Tags construct, humanoid und undead. Für Contempt hier als Farmziel zurückstellen. Ob dieser Boss außerdem Contempt fallen lassen kann, bleibt offen.",
+      "einordnung": "Der Boss zählt als Konstrukt. Damit gilt für ihn die Chance auf Groll aus der Passiven.",
       "slug": "reservoir",
-      "evidence_class": "conflicting",
+      "evidence_class": "confirmed",
       "detail": {
-        "de": "Zwei Spieler berichten für Reservoir von Melancholy, einer mehrfach. Grudgelash trägt die Tags construct, humanoid und undead. Für Contempt hier als Farmziel zurückstellen. Ob dieser Boss außerdem Contempt fallen lassen kann, bleibt offen.",
-        "hybrid": "Zwei Spieler melden Melancholy in Reservoir. Grudgelash trägt die Tags construct, humanoid und undead. Für einen gezielten Contempt-Farm fehlt ein bestätigter Fund.",
-        "en": "Two players reported Melancholy in Reservoir. Grudgelash carries construct, humanoid and undead tags. A Contempt drop from this boss has yet to be verified."
+        "de": "Der Boss zählt als Konstrukt. Damit gilt für ihn die Chance auf Groll aus der Passiven.",
+        "hybrid": "Der Boss zählt als Construct. Damit gilt für ihn die Contempt-Chance der Passive.",
+        "en": "This boss counts as a Construct, so the passive’s Contempt chance applies."
       }
     },
     {
@@ -303,7 +302,7 @@
       "karte_de": "Rosttal",
       "boss_en": "Gozen, Rebellious Rustlord",
       "gepruefter_tag": "construct",
-      "status": "Kandidat · Konstrukt-Tag belegt",
+      "status": "Bestätigt · Monsterkategorie Konstrukt im 1.0-Client",
       "quellen": {
         "karte_boss": "https://poe2db.tw/us/Rustbowl",
         "suchbegriff_im_monsterregister": "Gozen, Rebellious Rustlord",
@@ -312,11 +311,11 @@
       },
       "dropnachweis": "Kein eindeutig diesem Kartenboss zugeordneter Contempt-Fund in den geprüften Quellen.",
       "slug": "rustbowl",
-      "evidence_class": "candidate",
+      "evidence_class": "confirmed",
       "detail": {
-        "de": "Karte, Boss und Konstrukt-Merkmal sind belegt. Ein diesem Boss zugeordneter Fund von Groll muss noch bestätigt werden.",
-        "hybrid": "Die Quellen belegen Map, Boss und construct-Tag. Ein diesem Boss zugeordneter Contempt-Drop ist noch offen.",
-        "en": "The sources document the map, boss and construct tag. A Contempt drop specifically attributed to this boss is still unverified."
+        "de": "Der Boss zählt als Konstrukt. Damit gilt für ihn die Chance auf Groll aus der Passiven.",
+        "hybrid": "Der Boss zählt als Construct. Damit gilt für ihn die Contempt-Chance der Passive.",
+        "en": "This boss counts as a Construct, so the passive’s Contempt chance applies."
       }
     },
     {
@@ -325,7 +324,7 @@
       "karte_de": "Spinnenwald",
       "boss_en": "Rootgrasp, the Hateful Forest",
       "gepruefter_tag": "construct",
-      "status": "Kandidat · Konstrukt-Tag belegt",
+      "status": "Bestätigt · Monsterkategorie Konstrukt im 1.0-Client",
       "quellen": {
         "karte_boss": "https://poe2db.tw/us/Spider_Woods",
         "suchbegriff_im_monsterregister": "Rootgrasp, the Hateful Forest",
@@ -335,11 +334,11 @@
       },
       "dropnachweis": "Kein eindeutig diesem Kartenboss zugeordneter Contempt-Fund in den geprüften Quellen.",
       "slug": "spider-woods",
-      "evidence_class": "candidate",
+      "evidence_class": "confirmed",
       "detail": {
-        "de": "Karte, Boss und Konstrukt-Merkmal sind belegt. Ein diesem Boss zugeordneter Fund von Groll muss noch bestätigt werden.",
-        "hybrid": "Die Quellen belegen Map, Boss und construct-Tag. Ein diesem Boss zugeordneter Contempt-Drop ist noch offen.",
-        "en": "The sources document the map, boss and construct tag. A Contempt drop specifically attributed to this boss is still unverified."
+        "de": "Der Boss zählt als Konstrukt. Damit gilt für ihn die Chance auf Groll aus der Passiven.",
+        "hybrid": "Der Boss zählt als Construct. Damit gilt für ihn die Contempt-Chance der Passive.",
+        "en": "This boss counts as a Construct, so the passive’s Contempt chance applies."
       }
     },
     {
@@ -348,7 +347,7 @@
       "karte_de": "Steppe",
       "boss_en": "Gozen, Rebellious Rustlord",
       "gepruefter_tag": "construct",
-      "status": "Kandidat · Konstrukt-Tag belegt",
+      "status": "Bestätigt · Monsterkategorie Konstrukt im 1.0-Client",
       "quellen": {
         "karte_boss": "https://poe2db.tw/us/Steppe",
         "suchbegriff_im_monsterregister": "Gozen, Rebellious Rustlord",
@@ -357,11 +356,11 @@
       },
       "dropnachweis": "Kein eindeutig diesem Kartenboss zugeordneter Contempt-Fund in den geprüften Quellen.",
       "slug": "steppe",
-      "evidence_class": "candidate",
+      "evidence_class": "confirmed",
       "detail": {
-        "de": "Karte, Boss und Konstrukt-Merkmal sind belegt. Ein diesem Boss zugeordneter Fund von Groll muss noch bestätigt werden.",
-        "hybrid": "Die Quellen belegen Map, Boss und construct-Tag. Ein diesem Boss zugeordneter Contempt-Drop ist noch offen.",
-        "en": "The sources document the map, boss and construct tag. A Contempt drop specifically attributed to this boss is still unverified."
+        "de": "Der Boss zählt als Konstrukt. Damit gilt für ihn die Chance auf Groll aus der Passiven.",
+        "hybrid": "Der Boss zählt als Construct. Damit gilt für ihn die Contempt-Chance der Passive.",
+        "en": "This boss counts as a Construct, so the passive’s Contempt chance applies."
       }
     },
     {
@@ -370,7 +369,7 @@
       "karte_de": "Schwefelkavernen",
       "boss_en": "The Bone Colossus",
       "gepruefter_tag": "construct",
-      "status": "Prüffall · mehrere Merkmale und zwei Bosse",
+      "status": "Bestätigt · Monsterkategorie Konstrukt im 1.0-Client",
       "quellen": {
         "karte_boss": "https://poe2db.tw/us/Sulphuric_Caverns",
         "suchbegriff_im_monsterregister": "The Bone Colossus",
@@ -380,35 +379,13 @@
         "zweiter_boss": "https://poe2db.tw/us/Lord_of_the_Pit"
       },
       "dropnachweis": "Kein eindeutig diesem Kartenboss zugeordneter Contempt-Fund in den geprüften Quellen.",
-      "einordnung": "The Bone Colossus trägt die Tags beast, construct und undead. Der zweite Boss, Lord of the Pit, trägt human und humanoid. Die wirksame Kategorie des Knochenkolosses und ein Contempt-Fund bei diesem Gegner bleiben offen.",
+      "einordnung": "Der Knochenkoloss zählt als Konstrukt. Damit gilt für ihn die Chance auf Groll aus der Passiven. Der zweite Boss, Fürst der Grube, ist ein Humanoid und kann Melancholie geben.",
       "slug": "sulphuric-caverns",
-      "evidence_class": "review",
+      "evidence_class": "confirmed",
       "detail": {
-        "de": "The Bone Colossus trägt die Tags beast, construct und undead. Der zweite Boss, Lord of the Pit, trägt human und humanoid. Die wirksame Kategorie des Knochenkolosses und ein Contempt-Fund bei diesem Gegner bleiben offen.",
-        "hybrid": "In dieser Map gibt es zwei Bosse. The Bone Colossus trägt beast, construct und undead als Tags. Lord of the Pit trägt human und humanoid. Die Drop-Kategorie für The Bone Colossus ist offen.",
-        "en": "This map has two bosses. The Bone Colossus carries beast, construct and undead tags. Lord of the Pit carries human and humanoid tags. The category applied to the Bone Colossus for this drop is unverified."
-      }
-    },
-    {
-      "quellbezeichnung": "Swarm",
-      "karte_en": "Swarm",
-      "karte_de": "Gewimmel",
-      "boss_en": "Volkhar, the Emberborn",
-      "gepruefter_tag": "construct",
-      "status": "Kandidat · Konstrukt-Tag belegt",
-      "quellen": {
-        "karte_boss": "https://poe2db.tw/us/Swarm",
-        "suchbegriff_im_monsterregister": "Volkhar, the Emberborn",
-        "lokalisierung": "https://poe2db.tw/de/Waystones",
-        "merkmale_boss": "https://poe2db.tw/us/Tags"
-      },
-      "dropnachweis": "Kein eindeutig diesem Kartenboss zugeordneter Contempt-Fund in den geprüften Quellen.",
-      "slug": "swarm",
-      "evidence_class": "candidate",
-      "detail": {
-        "de": "Karte, Boss und Konstrukt-Merkmal sind belegt. Ein diesem Boss zugeordneter Fund von Groll muss noch bestätigt werden.",
-        "hybrid": "Die Quellen belegen Map, Boss und construct-Tag. Ein diesem Boss zugeordneter Contempt-Drop ist noch offen.",
-        "en": "The sources document the map, boss and construct tag. A Contempt drop specifically attributed to this boss is still unverified."
+        "de": "Der Knochenkoloss zählt als Konstrukt. Damit gilt für ihn die Chance auf Groll aus der Passiven. Der zweite Boss, Fürst der Grube, ist ein Humanoid und kann Melancholie geben.",
+        "hybrid": "The Bone Colossus zählt als Construct. Damit gilt für ihn die Contempt-Chance der Passive. Der zweite Boss, Lord of the Pit, ist Humanoid und kann Melancholy geben.",
+        "en": "The Bone Colossus counts as a Construct, so the passive’s Contempt chance applies. The second boss, Lord of the Pit, is a Humanoid and can drop Melancholy."
       }
     }
   ]

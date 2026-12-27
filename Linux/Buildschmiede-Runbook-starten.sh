@@ -71,7 +71,8 @@ log="$app/userdata/start.log"
         "${XDG_SESSION_TYPE:-?} DISPLAY=$DISPLAY"
 } >>"$log" 2>/dev/null
 
-"$python" -B "$app/poe2_standalone_overlay.py" "$@" 2>>"$log"
+# The compiled modules stay beside the settings: without them every start compiles all of them again (0.7 s).
+"$python" -X pycache_prefix="$app/userdata/cache/pyc" "$app/poe2_standalone_overlay.py" "$@" 2>>"$log"
 status=$?
 if [ "$status" -ne 0 ]; then
     say "Das Runbook wurde mit Fehler $status beendet.

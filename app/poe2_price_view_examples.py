@@ -99,6 +99,9 @@ class _ExampleApp:
 class _Example:
     """Mixed into a view: the example ring against the made-up listings, placed beside the tutorial."""
     TAKES_FOCUS = False
+    # The tutorial explains the price; its example has no crafting card behind a switch.
+    SHOWS_MODES = False
+    KEEPS_PLACE = False
     # Called by the view's "Ausführlich" button: the tutorial shows the detailed view in its place.
     on_detailed = None
     fitted = None
@@ -144,14 +147,9 @@ class _Example:
         window, px = self.window, self.px
         if isinstance(self, ToastView):
             if self.fitted is None:
-                window.update_idletasks()
-                width = max(px(260), self.form.winfo_reqwidth())
-                self.canvas.itemconfigure(self.contents, width=width)
-                window.update_idletasks()
-                self.canvas.configure(height=self.form.winfo_reqheight(), width=width)
-                self.fitted = (width, self.form.winfo_reqheight())
+                self.fitted = self.notice_size()
             return self.fitted
-        width = px(self.WIDTH)
+        width = self.wanted_width()
         if room is not None:
             # Narrower beside a tutorial on a small screen, but never squeezed below a usable width.
             width = min(width, max(room, px(380)))

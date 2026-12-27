@@ -7,7 +7,7 @@
   "last_patch_considered": "1.0.0c",
   "patch": "1.0.0c",
   "patchStatus": "verified",
-  "checked_on": "2026-12-18",
+  "checked_on": "2026-12-22",
   "client_version": "1.0.0.5.2",
   "one_point_zero_status": "Questziele, Belohnungen und Spieltexte aus dem Client 1.0.0.5.2 (Patch 1.0.0c) und den GGG-Patchnotes 1.0.0. Nicht belegte Angaben stehen je Schritt unter open.",
   "integration": {
@@ -23,7 +23,7 @@
     {
       "id": "core-tree-1-0",
       "text": {
-        "de": "1.0 baut den Kern-Atlasbaum neu auf: 75 Punkte füllen ihn ganz. Punkte kommen nur noch aus Karten mit Symbol in der Festung und aus Questzielen. Die Regel, nach der Festungskarten für dich abgeschlossen wurden, entfällt.",
+        "de": "1.0 baut den Kern-Atlasbaum neu auf: 75 Punkte füllen ihn ganz. Punkte kommen nur noch aus Maps mit Symbol in der Festung und aus Questzielen. Die Regel, nach der Festungs-Maps für dich abgeschlossen wurden, entfällt.",
         "en": "1.0 rebuilds the Core Atlas Tree: 75 points fill it completely. Points now come only from maps with icons in the fortress and from quest objectives. Fortress maps are no longer completed for you.",
         "hybrid": "1.0 baut den Core Atlas Tree neu auf: 75 Punkte füllen ihn ganz. Punkte kommen nur noch aus Maps mit Icon in der Fortress und aus Quest-Zielen. Die Regel, nach der Fortress-Maps für dich abgeschlossen wurden, entfällt."
       },
@@ -97,19 +97,19 @@
             "hybrid": "Doryanis erster Waystone"
           },
           "text": {
-            "de": "Reise über die Weltkarte zur Zikkurat-Zuflucht und sprich mit Doryani. Nimm das Buch der Spezialisierung und benutze es. Dann soll der Kartenapparat getestet werden: Nimm Doryanis Wegstein, öffne damit eine Karte, schließe sie ab und sprich wieder mit ihm.",
+            "de": "Reise über die Weltkarte zur Zikkurat-Zuflucht und sprich mit Doryani. Nimm das Buch der Spezialisierung und benutze es. Dann soll der Kartenapparat getestet werden: Nimm Doryanis Wegstein, öffne damit eine Map, schließe sie ab und sprich wieder mit ihm.",
             "en": "Travel to the Ziggurat Refuge via the World Map and speak to Doryani. Take the Book of Specialisation and use it. Doryani then wants the Map Device tested: take his Waystone, open a map with it, complete the map and speak to him again.",
-            "hybrid": "Reise über die World Map zum Ziggurat Refuge und sprich mit Doryani. Nimm das Book of Specialisation und benutze es. Dann testest du das Map Device: Nimm Doryanis Waystone, öffne damit eine Map, schließe sie ab und sprich wieder mit ihm."
+            "hybrid": "Reise über die Weltkarte zum Ziggurat Refuge und sprich mit Doryani. Nimm das Book of Specialisation und benutze es. Dann testest du das Map Device: Nimm Doryanis Waystone, öffne damit eine Map, schließe sie ab und sprich wieder mit ihm."
           },
           "short": {
-            "de": "Zikkurat-Zuflucht → Buch der Spezialisierung → Doryanis Wegstein → erste Karte abschließen.",
+            "de": "Zikkurat-Zuflucht → Buch der Spezialisierung → Doryanis Wegstein → erste Map abschließen.",
             "en": "Ziggurat Refuge → Book of Specialisation → Doryani’s Waystone → complete your first map.",
             "hybrid": "Ziggurat Refuge → Book of Specialisation → Doryanis Waystone → erste Map abschließen."
           },
           "where": {
             "de": "Zikkurat-Zuflucht (Weltkarte von Akt 6), Kartenapparat",
             "en": "Ziggurat Refuge (Act 6 World Map), Map Device",
-            "hybrid": "Ziggurat Refuge (World Map von Akt 6), Map Device"
+            "hybrid": "Ziggurat Refuge (Weltkarte von Akt 6), Map Device"
           },
           "reward": {
             "de": "Buch der Spezialisierung (zwei Waffenset-Fertigkeitspunkte) und ein Wegstein",
@@ -120,7 +120,7 @@
             {
               "kind": "tip",
               "text": {
-                "de": "Welche Karte du öffnest, gibt die Quest nicht vor. Doryani will nur sehen, dass der Kartenapparat funktioniert.",
+                "de": "Welche Map du öffnest, gibt die Quest nicht vor. Doryani will nur sehen, dass der Kartenapparat funktioniert.",
                 "en": "The quest does not ask for a particular map. Doryani only wants to see that the Map Device works.",
                 "hybrid": "Welche Map du öffnest, gibt die Quest nicht vor. Doryani will nur sehen, dass das Map Device funktioniert."
               }
@@ -151,7 +151,7 @@
             "hybrid": "Der erste Precursor Tower"
           },
           "text": {
-            "de": "Reise zum Wegbereiter-Turm, schließe die Karte ab und sprich mit Doryani. Aktiviere das Wegbereiter-Leuchtfeuer. Reise dann zur Uralten Pforte: Rufe Doryani herbei, finde und betätige vier Hebel, erreiche die zentrale Plattform und aktiviere das Leuchtfeuer. Erkunde danach den Brennenden Monolithen und sprich mit Doryani.",
+            "de": "Reise zum Wegbereiter-Turm, schließe die Map ab und sprich mit Doryani. Aktiviere das Wegbereiter-Leuchtfeuer. Reise dann zur Uralten Pforte: Rufe Doryani herbei, finde und betätige vier Hebel, erreiche die zentrale Plattform und aktiviere das Leuchtfeuer. Erkunde danach den Brennenden Monolithen und sprich mit Doryani.",
             "en": "Travel to the Precursor Tower, complete the map and speak to Doryani. Activate the Precursor Beacon. Then travel to the Ancient Gateway: summon Doryani, find and use four levers, reach the central platform and activate the beacon. Explore the Burning Monolith next and speak to Doryani.",
             "hybrid": "Reise zum Precursor Tower, schließe die Map ab und sprich mit Doryani. Aktiviere den Precursor Beacon. Reise dann zum Ancient Gateway: Rufe Doryani herbei, betätige vier Levers, erreiche die zentrale Plattform und aktiviere den Beacon. Erkunde danach den Burning Monolith und sprich mit Doryani."
           },
@@ -337,7 +337,7 @@
             {
               "kind": "tip",
               "text": {
-                "de": "Punkte im Richter-Atlasbaum gibt es für den Abschluss des Brennenden Monolithen, auf höheren Schwierigkeitsgraden zusätzliche. Du musst dafür Kartenbesitzer sein.",
+                "de": "Punkte im Richter-Atlasbaum gibt es für den Abschluss des Brennenden Monolithen, auf höheren Schwierigkeitsgraden zusätzliche. Du musst dafür Map-Besitzer sein.",
                 "en": "Arbiter Atlas tree points come from completing the Burning Monolith, with extra points on higher difficulties. You must be the map owner.",
                 "hybrid": "Punkte im Arbiter Atlas Tree gibt es für den Abschluss des Burning Monolith, auf höheren Difficulties zusätzliche. Du musst dafür Map Owner sein."
               }
@@ -393,7 +393,7 @@
             {
               "kind": "warn",
               "text": {
-                "de": "Seit 1.0 können die Hallen scheitern: Stirbst du, kannst du die Karte nicht wiederholen.",
+                "de": "Seit 1.0 können die Hallen scheitern: Stirbst du, kannst du die Map nicht wiederholen.",
                 "en": "Since 1.0 the Halls can be failed: if you die, you cannot repeat the map.",
                 "hybrid": "Seit 1.0 können die Halls scheitern: Stirbst du, kannst du die Map nicht wiederholen."
               }
@@ -448,7 +448,7 @@
             {
               "kind": "warn",
               "text": {
-                "de": "Seit 1.0 können die Hallen scheitern: Stirbst du, kannst du die Karte nicht wiederholen.",
+                "de": "Seit 1.0 können die Hallen scheitern: Stirbst du, kannst du die Map nicht wiederholen.",
                 "en": "Since 1.0 the Halls can be failed: if you die, you cannot repeat the map.",
                 "hybrid": "Seit 1.0 können die Halls scheitern: Stirbst du, kannst du die Map nicht wiederholen."
               }
@@ -638,6 +638,11 @@
             "en": "The Immured Fury’s area",
             "hybrid": "Das Gebiet der Immured Fury"
           },
+          "reward": {
+            "de": "Neue Meisterstufe: ein Atlasmeister-Punkt und eine weitere Reihe Optionen",
+            "en": "A new master level: one Atlas Master point and another row of options",
+            "hybrid": "Neue Master-Stufe: ein Atlas Master Point und eine weitere Reihe Options"
+          },
           "tips": [
             {
               "kind": "tip",
@@ -648,17 +653,12 @@
               }
             }
           ],
-          "open": [
-            {
-              "de": "Eine Questbelohnung nennt der Client für diese Reihe nicht.",
-              "en": "The client lists no quest reward for this questline.",
-              "hybrid": "Einen Quest-Reward nennt der Client für diese Reihe nicht."
-            }
-          ],
+          "open": [],
           "image": "",
           "sources": [
             "journal-atlas-doryani",
-            "ggg100"
+            "ggg100",
+            "ggg050"
           ]
         }
       ]
@@ -701,17 +701,21 @@
             "en": "Hilda’s Campsite on the Atlas",
             "hybrid": "Hilda’s Campsite auf dem Atlas"
           },
-          "tips": [],
-          "open": [
+          "tips": [
             {
-              "de": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5.",
-              "en": "The position on the 1.0 Atlas is not confirmed. The previous direction dates from 0.5.",
-              "hybrid": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5."
+              "kind": "tip",
+              "text": {
+                "de": "Das Lager liegt laut GGG etwas südwestlich deines Startpunkts auf dem Atlas.",
+                "en": "According to GGG, the camp lies slightly south-west of your starting location on the Atlas.",
+                "hybrid": "Hilda’s Campsite liegt laut GGG etwas südwestlich deines Startpunkts auf dem Atlas."
+              }
             }
           ],
+          "open": [],
           "image": "",
           "sources": [
-            "journal-atlas-hilda"
+            "journal-atlas-hilda",
+            "ggg050"
           ]
         },
         {
@@ -735,9 +739,14 @@
             "hybrid": "Vier Great Beasts → nach jeder Hilda im Hideout oder Camp."
           },
           "where": {
-            "de": "Die Orte, die Hilda für jede Bestie nennt",
-            "en": "The places Hilda names for each beast",
-            "hybrid": "Die Orte, die Hilda für jede Beast nennt"
+            "de": "Maps mit der Markierung „Große Bestie“ auf dem Atlas",
+            "en": "Maps marked “Great Beast” on the Atlas",
+            "hybrid": "Maps mit der Markierung „Great Beast“ auf dem Atlas"
+          },
+          "reward": {
+            "de": "Je Bestie Hildas Gunst: ein Atlasmeister-Punkt",
+            "en": "Hilda’s Favour for each beast: one Atlas Master point",
+            "hybrid": "Je Beast Hilda’s Favour: ein Atlas Master Point"
           },
           "tips": [
             {
@@ -749,13 +758,7 @@
               }
             }
           ],
-          "open": [
-            {
-              "de": "Wo die einzelnen Bestien auf dem 1.0-Atlas liegen und welche Belohnung die Reihe gibt, nennt der Client nicht.",
-              "en": "The client names neither where each beast sits on the 1.0 Atlas nor a reward for the questline.",
-              "hybrid": "Wo die einzelnen Beasts auf dem 1.0-Atlas liegen und welchen Reward die Reihe gibt, nennt der Client nicht."
-            }
-          ],
+          "open": [],
           "image": "",
           "sources": [
             "journal-atlas-hilda"
@@ -791,7 +794,7 @@
             "hybrid": "Sealed Vault"
           },
           "text": {
-            "de": "Untersuche das Versiegelte Gewölbe und schließe die Karte ab. Dort warten Ytzara, Blutorakel, und Maztli, Fleischformer. Sprich danach mit Jado in deinem Versteck.",
+            "de": "Untersuche das Versiegelte Gewölbe und schließe die Map ab. Dort warten Ytzara, Blutorakel, und Maztli, Fleischformer. Sprich danach mit Jado in deinem Versteck.",
             "en": "Investigate the Sealed Vault and complete the map. Ytzara, Blood Oracle, and Maztli, Flesh-Shaper, wait inside. Then speak to Jado in your hideout.",
             "hybrid": "Untersuche den Sealed Vault und schließe die Map ab. Dort warten Ytzara, Blood Oracle, und Maztli, Flesh-Shaper. Sprich danach mit Jado im Hideout."
           },
@@ -809,7 +812,7 @@
             {
               "kind": "tip",
               "text": {
-                "de": "Den Zugang öffnest du, indem du in einer verbundenen Karte ein Gefäß von Estazunti findest und aktivierst.",
+                "de": "Den Zugang öffnest du, indem du in einer verbundenen Map ein Gefäß von Estazunti findest und aktivierst.",
                 "en": "To open it, find and activate a Vessel of Estazunti in one of the connected maps.",
                 "hybrid": "Den Zugang öffnest du, indem du in einer verbundenen Map ein Vessel of Estazunti findest und aktivierst."
               }
@@ -817,23 +820,26 @@
             {
               "kind": "warn",
               "text": {
-                "de": "Seit 1.0 kann das Gewölbe scheitern: Stirbst du, kannst du die Karte nicht wiederholen.",
+                "de": "Seit 1.0 kann das Gewölbe scheitern: Stirbst du, kannst du die Map nicht wiederholen.",
                 "en": "Since 1.0 the Sealed Vault can be failed: if you die, you cannot repeat the map.",
                 "hybrid": "Seit 1.0 kann der Vault scheitern: Stirbst du, kannst du die Map nicht wiederholen."
               }
-            }
-          ],
-          "open": [
+            },
             {
-              "de": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5.",
-              "en": "The position on the 1.0 Atlas is not confirmed. The previous direction dates from 0.5.",
-              "hybrid": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5."
+              "kind": "tip",
+              "text": {
+                "de": "Laut GGG beginnt Jados Questreihe mit einer Anomalie-Map nahe deinem Startpunkt auf dem Atlas.",
+                "en": "According to GGG, Jado’s questline starts with an anomaly map near your starting location on the Atlas.",
+                "hybrid": "Laut GGG beginnt Jados Questline mit einer Anomaly Map nahe deinem Startpunkt auf dem Atlas."
+              }
             }
           ],
+          "open": [],
           "image": "",
           "sources": [
             "journal-atlas-jado",
-            "ggg100"
+            "ggg100",
+            "ggg050"
           ]
         },
         {
@@ -847,12 +853,12 @@
             "hybrid": "Übrige Anomalies"
           },
           "text": {
-            "de": "Schließe die übrigen drei Karten in beliebiger Reihenfolge ab und sprich nach jeder mit Jado im Versteck: Die Jadeinseln (Manoki, der Auserwählte), das Heilige Reservoir (Zahmir, der Klingenherrscher) und das Verfallene Herrenhaus (Varloch, der Aschfahle Fürst, und Avelyne, die Verwelkte Rose).",
+            "de": "Schließe die übrigen drei Maps in beliebiger Reihenfolge ab und sprich nach jeder mit Jado im Versteck: Die Jadeinseln (Manoki, der Auserwählte), das Heilige Reservoir (Zahmir, der Klingenherrscher) und das Verfallene Herrenhaus (Varloch, der Aschfahle Fürst, und Avelyne, die Verwelkte Rose).",
             "en": "Complete the remaining three maps in any order and speak to Jado in your hideout after each: The Jade Isles (Manoki, the Chosen), Sacred Reservoir (Zahmir, the Blade Sovereign) and Derelict Mansion (Varloch, the Ashen Lord, and Avelyne, the Withered Rose).",
             "hybrid": "Schließe die übrigen drei Maps in beliebiger Reihenfolge ab und sprich nach jeder mit Jado im Hideout: The Jade Isles (Manoki, the Chosen), Sacred Reservoir (Zahmir, the Blade Sovereign) und Derelict Mansion (Varloch, the Ashen Lord, und Avelyne, the Withered Rose)."
           },
           "short": {
-            "de": "Jadeinseln, das Heilige Reservoir und das Verfallene Herrenhaus → nach jeder Karte Jado im Versteck.",
+            "de": "Jadeinseln, das Heilige Reservoir und das Verfallene Herrenhaus → nach jeder Map Jado im Versteck.",
             "en": "Jade Isles, Sacred Reservoir, Derelict Mansion → Jado in your hideout after each.",
             "hybrid": "Jade Isles, Sacred Reservoir, Derelict Mansion → jeweils Jado im Hideout."
           },
@@ -861,27 +867,27 @@
             "en": "The Jade Isles, Sacred Reservoir, Derelict Mansion",
             "hybrid": "The Jade Isles, Sacred Reservoir, Derelict Mansion"
           },
+          "reward": {
+            "de": "Je Map eine neue Meisterstufe: ein Atlasmeister-Punkt und eine weitere Reihe Optionen",
+            "en": "A new master level for each map: one Atlas Master point and another row of options",
+            "hybrid": "Je Map eine neue Master-Stufe: ein Atlas Master Point und eine weitere Reihe Options"
+          },
           "tips": [
             {
               "kind": "warn",
               "text": {
-                "de": "Seit 1.0 können alle drei Karten scheitern: Stirbst du, kannst du sie nicht wiederholen.",
+                "de": "Seit 1.0 können alle drei Maps scheitern: Stirbst du, kannst du sie nicht wiederholen.",
                 "en": "Since 1.0 all three maps can be failed: if you die, you cannot repeat them.",
                 "hybrid": "Seit 1.0 können alle drei Maps scheitern: Stirbst du, kannst du sie nicht wiederholen."
               }
             }
           ],
-          "open": [
-            {
-              "de": "Eine Questbelohnung nennt der Client für diese Reihe nicht.",
-              "en": "The client lists no quest reward for this questline.",
-              "hybrid": "Einen Quest-Reward nennt der Client für diese Reihe nicht."
-            }
-          ],
+          "open": [],
           "image": "",
           "sources": [
             "journal-atlas-jado",
-            "ggg100"
+            "ggg100",
+            "ggg050"
           ]
         }
       ]
@@ -932,7 +938,7 @@
             "hybrid": "Madox befreien → Delirium Mirror → Withered Willow → Madox."
           },
           "where": {
-            "de": "Eine Karte mit Deliriumspiegel, danach die Verwelkte Weide",
+            "de": "Eine Map mit Deliriumspiegel, danach die Verwelkte Weide",
             "en": "A map with a Delirium Mirror, then The Withered Willow",
             "hybrid": "Eine Map mit Delirium Mirror, danach die Withered Willow"
           },
@@ -940,23 +946,26 @@
             {
               "kind": "tip",
               "text": {
-                "de": "Punkte im Delirium-Atlasbaum bekommst du für Karten nahe der Verwelkten Weide. Jeder Sieg über den Endboss der Mechanik bringt 3 weitere Punkte, wenn du Besitzer des Gebiets bist.",
+                "de": "Punkte im Delirium-Atlasbaum bekommst du für Maps nahe der Verwelkten Weide. Jeder Sieg über den Endboss der Mechanik bringt 3 weitere Punkte, wenn du Besitzer des Gebiets bist.",
                 "en": "You earn points in the Delirium Atlas tree by completing maps near the Withered Willow. Each defeat of the pinnacle boss adds 3 more points while you are the area owner.",
                 "hybrid": "Punkte im Delirium Atlas Tree bekommst du für Maps nahe der Withered Willow. Jeder Kill des Pinnacle Boss bringt 3 weitere Punkte, wenn du Area Owner bist."
               }
-            }
-          ],
-          "open": [
+            },
             {
-              "de": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5.",
-              "en": "The position on the 1.0 Atlas is not confirmed. The previous direction dates from 0.5.",
-              "hybrid": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5."
+              "kind": "tip",
+              "text": {
+                "de": "Laut GGG liegt die Verwelkte Weide südwestlich deines Startpunkts auf dem Atlas.",
+                "en": "According to GGG, The Withered Willow lies south-west of your starting location on the Atlas.",
+                "hybrid": "Laut GGG liegt die Withered Willow südwestlich deines Startpunkts auf dem Atlas."
+              }
             }
           ],
+          "open": [],
           "image": "",
           "sources": [
             "journal-atlas-delirium",
-            "client-points"
+            "client-points",
+            "ggg050"
           ]
         },
         {
@@ -980,7 +989,7 @@
             "hybrid": "Delirium Tablet → fünf Delirious Map Bosses → Madox."
           },
           "where": {
-            "de": "Beliebige Karten mit Delirium",
+            "de": "Beliebige Maps mit Delirium",
             "en": "Any maps with Delirium",
             "hybrid": "Beliebige Maps mit Delirium"
           },
@@ -993,7 +1002,7 @@
             {
               "kind": "tip",
               "text": {
-                "de": "Setze die Tafel von Madox gleich ein: Sie bringt Delirium in deine Karten, und nur deliriöse Bosse zählen.",
+                "de": "Setze die Tafel von Madox gleich ein: Sie bringt Delirium in deine Maps, und nur deliriöse Bosse zählen.",
                 "en": "Slot Madox’s tablet right away: it brings Delirium to your maps, and only Delirious bosses count.",
                 "hybrid": "Setze das Tablet von Madox gleich ein: Es bringt Delirium in deine Maps, und nur Delirious Bosses zählen."
               }
@@ -1095,7 +1104,7 @@
             "hybrid": "Grand Mirror → Twinned Bosses → Strange Mirror → Madox."
           },
           "where": {
-            "de": "Eine Karte mit Großem Spiegel",
+            "de": "Eine Map mit Großem Spiegel",
             "en": "A map with a Grand Mirror",
             "hybrid": "Eine Map mit Grand Mirror"
           },
@@ -1103,7 +1112,7 @@
             {
               "kind": "tip",
               "text": {
-                "de": "Bis 1.0 zeigte das Kartenziel hier fälschlich „Alle seltenen Monster töten“. Richtig ist: Großen Spiegel untersuchen.",
+                "de": "Bis 1.0 zeigte das Map-Ziel hier fälschlich „Alle seltenen Monster töten“. Richtig ist: Großen Spiegel untersuchen.",
                 "en": "Before 1.0 the map objective wrongly read “Kill all Rare Monsters”. The real objective is to investigate the Grand Mirror.",
                 "hybrid": "Bis 1.0 zeigte das Map-Ziel hier fälschlich „Kill all Rare Monsters“. Richtig ist: Grand Mirror untersuchen."
               }
@@ -1211,17 +1220,17 @@
             "hybrid": "Aoife in Caer Tarth"
           },
           "text": {
-            "de": "Sprich mit Aoife und schließe alle Rituale in einer Karte ab. Reise dann nach Caer Tarth und sprich dort wieder mit Aoife.",
+            "de": "Sprich mit Aoife und schließe alle Rituale in einer Map ab. Reise dann nach Caer Tarth und sprich dort wieder mit Aoife.",
             "en": "Speak to Aoife and complete all Rituals in a map. Then travel to Caer Tarth and speak to Aoife again.",
             "hybrid": "Sprich mit Aoife und schließe alle Rituals einer Map ab. Reise dann nach Caer Tarth und sprich dort wieder mit Aoife."
           },
           "short": {
-            "de": "Aoife → alle Rituale einer Karte → Caer Tarth.",
+            "de": "Aoife → alle Rituale einer Map → Caer Tarth.",
             "en": "Aoife → all Rituals in a map → Caer Tarth.",
             "hybrid": "Aoife → alle Rituals einer Map → Caer Tarth."
           },
           "where": {
-            "de": "Eine Karte mit Ritualen, danach Caer Tarth",
+            "de": "Eine Map mit Ritualen, danach Caer Tarth",
             "en": "A map with Rituals, then Caer Tarth",
             "hybrid": "Eine Map mit Rituals, danach Caer Tarth"
           },
@@ -1229,7 +1238,7 @@
             {
               "kind": "tip",
               "text": {
-                "de": "Tribut aus mehreren Ritualen einer Karte sammelt sich. Manche Belohnungen zeigen sich erst nach mehreren Ritualen, darum lohnt es sich oft, erst am letzten Altar einzukaufen.",
+                "de": "Tribut aus mehreren Ritualen einer Map sammelt sich. Manche Belohnungen zeigen sich erst nach mehreren Ritualen, darum lohnt es sich oft, erst am letzten Altar einzukaufen.",
                 "en": "Tribute from several Rituals in a map adds up. Some rewards only appear after several Rituals, so it often pays to shop at the last altar.",
                 "hybrid": "Tribute aus mehreren Rituals einer Map sammelt sich. Manche Rewards zeigen sich erst nach mehreren Rituals, darum lohnt es sich oft, erst am letzten Altar einzukaufen."
               }
@@ -1237,23 +1246,26 @@
             {
               "kind": "tip",
               "text": {
-                "de": "Punkte im Ritual-Atlasbaum bekommst du für Karten nahe Caer Tarth. Jeder Sieg über den Endboss der Mechanik bringt 3 weitere Punkte, wenn du Besitzer des Gebiets bist.",
+                "de": "Punkte im Ritual-Atlasbaum bekommst du für Maps nahe Caer Tarth. Jeder Sieg über den Endboss der Mechanik bringt 3 weitere Punkte, wenn du Besitzer des Gebiets bist.",
                 "en": "You earn points in the Ritual Atlas tree by completing maps near Caer Tarth. Each defeat of the pinnacle boss adds 3 more points while you are the area owner.",
                 "hybrid": "Punkte im Ritual Atlas Tree bekommst du für Maps nahe Caer Tarth. Jeder Kill des Pinnacle Boss bringt 3 weitere Punkte, wenn du Area Owner bist."
               }
-            }
-          ],
-          "open": [
+            },
             {
-              "de": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5.",
-              "en": "The position on the 1.0 Atlas is not confirmed. The previous direction dates from 0.5.",
-              "hybrid": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5."
+              "kind": "tip",
+              "text": {
+                "de": "Laut GGG liegt Caer Tarth westlich deines Startpunkts auf dem Atlas.",
+                "en": "According to GGG, Caer Tarth lies west of your starting location on the Atlas.",
+                "hybrid": "Laut GGG liegt Caer Tarth westlich deines Startpunkts auf dem Atlas."
+              }
             }
           ],
+          "open": [],
           "image": "",
           "sources": [
             "journal-atlas-ritual",
-            "client-points"
+            "client-points",
+            "ggg050"
           ]
         },
         {
@@ -1277,7 +1289,7 @@
             "hybrid": "Tribute opfern → Audience with the King → Crux of Nothingness → King in the Mists → Caer Tarth."
           },
           "where": {
-            "de": "Rituale in Karten, Caer Tarth, Kern des Nichts",
+            "de": "Rituale in Maps, Caer Tarth, Kern des Nichts",
             "en": "Rituals in maps, Caer Tarth, Crux of Nothingness",
             "hybrid": "Rituals in Maps, Caer Tarth, Crux of Nothingness"
           },
@@ -1330,17 +1342,17 @@
             "hybrid": "Rite of the Nameless"
           },
           "text": {
-            "de": "Setze den Kopf des Königs auf das unvollständige Abbild in Caer Tarth. Wähle am Abbild fünf Karten für den Ritus der Namenlosen und schließe dort die Rituale ab. Bring die fünf Teile zum Abbild, aktiviere es, vollziehe den Ritus, erkunde die Dunkelheit und besiege den Bodach.",
+            "de": "Setze den Kopf des Königs auf das unvollständige Abbild in Caer Tarth. Wähle am Abbild fünf Maps für den Ritus der Namenlosen und schließe dort die Rituale ab. Bring die fünf Teile zum Abbild, aktiviere es, vollziehe den Ritus, erkunde die Dunkelheit und besiege den Bodach.",
             "en": "Place the Head of the King on the Incomplete Effigy in Caer Tarth. Use the effigy to select five maps for the Rite of the Nameless and complete the Rituals there. Bring the five parts to the effigy, activate it, perform the rite, explore the Darkness and defeat the Bodach.",
             "hybrid": "Setze den Head of the King auf das Incomplete Effigy in Caer Tarth. Wähle am Effigy fünf Maps für den Rite of the Nameless und schließe dort die Rituals ab. Bring die fünf Teile zum Effigy, aktiviere es, vollziehe den Rite, erkunde die Darkness und besiege den Bodach."
           },
           "short": {
-            "de": "Kopf aufs Abbild → fünf Karten → fünf Teile → Ritus → Bodach.",
+            "de": "Kopf aufs Abbild → fünf Maps → fünf Teile → Ritus → Bodach.",
             "en": "Head on the effigy → five maps → five parts → rite → Bodach.",
             "hybrid": "Head aufs Effigy → fünf Maps → fünf Teile → Rite → Bodach."
           },
           "where": {
-            "de": "Caer Tarth und die fünf gewählten Karten",
+            "de": "Caer Tarth und die fünf gewählten Maps",
             "en": "Caer Tarth and the five selected maps",
             "hybrid": "Caer Tarth und die fünf gewählten Maps"
           },
@@ -1414,7 +1426,7 @@
             "hybrid": "Ailith → Breach stabilisieren → Monastery of the Keepers → Wombgift am Genesis Tree."
           },
           "where": {
-            "de": "Eine Karte mit Riss, danach das Kloster der Hüter",
+            "de": "Eine Map mit Riss, danach das Kloster der Hüter",
             "en": "A map with a Breach, then the Monastery of the Keepers",
             "hybrid": "Eine Map mit Breach, danach das Monastery of the Keepers"
           },
@@ -1435,23 +1447,26 @@
             {
               "kind": "tip",
               "text": {
-                "de": "Punkte im Riss-Atlasbaum bekommst du für Karten nahe dem Kloster der Hüter. Jeder Sieg über den Endboss der Mechanik bringt 3 weitere Punkte, wenn du Besitzer des Gebiets bist.",
+                "de": "Punkte im Riss-Atlasbaum bekommst du für Maps nahe dem Kloster der Hüter. Jeder Sieg über den Endboss der Mechanik bringt 3 weitere Punkte, wenn du Besitzer des Gebiets bist.",
                 "en": "You earn points in the Breach Atlas tree by completing maps near the Monastery of the Keepers. Each defeat of the pinnacle boss adds 3 more points while you are the area owner.",
                 "hybrid": "Punkte im Breach Atlas Tree bekommst du für Maps nahe dem Monastery of the Keepers. Jeder Kill des Pinnacle Boss bringt 3 weitere Punkte, wenn du Area Owner bist."
               }
-            }
-          ],
-          "open": [
+            },
             {
-              "de": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5.",
-              "en": "The position on the 1.0 Atlas is not confirmed. The previous direction dates from 0.5.",
-              "hybrid": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5."
+              "kind": "tip",
+              "text": {
+                "de": "Laut GGG liegt das Kloster der Hüter südlich deines Startpunkts auf dem Atlas.",
+                "en": "According to GGG, the Monastery of the Keepers lies south of your starting location on the Atlas.",
+                "hybrid": "Laut GGG liegt das Monastery of the Keepers südlich deines Startpunkts auf dem Atlas."
+              }
             }
           ],
+          "open": [],
           "image": "",
           "sources": [
             "journal-atlas-breach",
-            "client-points"
+            "client-points",
+            "ggg050"
           ]
         },
         {
@@ -1465,9 +1480,9 @@
             "hybrid": "Ailiths Breachstone"
           },
           "text": {
-            "de": "Nimm die Riss-Tafel von Ailith und stabilisiere fünf Risse, das Questlog zählt bis 5/5 mit. Sprich im Kloster mit Ailith und nimm den Riss-Stein. Decke damit die Riss-Stadt auf, reise zur Schwarmkolonie, verbrenne die Verteidigung der Schwarmgeborenen und beschütze Ailith.",
-            "en": "Take the Breach Tablet from Ailith and stabilise five Breaches; the quest log counts to 5/5. Speak to Ailith in the Monastery and take the Breachstone. Use it to reveal the Breach city, travel to the Hive Colony, burn the Hiveborn defences and defend Ailith.",
-            "hybrid": "Nimm das Breach Tablet von Ailith und stabilisiere fünf Breaches, das Questlog zählt bis 5/5 mit. Sprich im Monastery mit Ailith und nimm den Breachstone. Decke damit die Breach City auf, reise zur Hive Colony, verbrenne die Hiveborn-Verteidigung und beschütze Ailith."
+            "de": "Nimm die Riss-Tafel von Ailith und stabilisiere fünf Risse, das Questlog zählt mit. Sprich im Kloster mit Ailith und nimm den Riss-Stein. Decke damit die Riss-Stadt auf, reise zur Schwarmkolonie, verbrenne die Verteidigung der Schwarmgeborenen und beschütze Ailith.",
+            "en": "Take the Breach Tablet from Ailith and stabilise five Breaches; the quest log keeps count. Speak to Ailith in the Monastery and take the Breachstone. Use it to reveal the Breach city, travel to the Hive Colony, burn the Hiveborn defences and defend Ailith.",
+            "hybrid": "Nimm das Breach Tablet von Ailith und stabilisiere fünf Breaches, das Questlog zählt mit. Sprich im Monastery mit Ailith und nimm den Breachstone. Decke damit die Breach City auf, reise zur Hive Colony, verbrenne die Hiveborn-Verteidigung und beschütze Ailith."
           },
           "short": {
             "de": "Riss-Tafel → fünf Risse → Riss-Stein → Riss-Stadt → Schwarmkolonie.",
@@ -1475,32 +1490,34 @@
             "hybrid": "Breach Tablet → fünf Breaches → Breachstone → Breach City → Hive Colony."
           },
           "where": {
-            "de": "Karten mit Rissen, Kloster der Hüter, Schwarmkolonie",
+            "de": "Maps mit Rissen, Kloster der Hüter, Schwarmkolonie",
             "en": "Maps with Breaches, Monastery of the Keepers, Hive Colony",
             "hybrid": "Maps mit Breaches, Monastery of the Keepers, Hive Colony"
           },
           "reward": {
-            "de": "Riss-Tafel, Riss-Stein, 5 Riss-Splitter",
-            "en": "Breach Tablet, Breachstone, 5 Breach Splinters",
-            "hybrid": "Breach Tablet, Breachstone, 5 Breach Splinters"
+            "de": "Riss-Tafel, Riss-Stein",
+            "en": "Breach Tablet, Breachstone",
+            "hybrid": "Breach Tablet, Breachstone"
           },
           "tips": [
             {
               "kind": "tip",
               "text": {
-                "de": "Setze die Riss-Tafel gleich ein: Sie bringt Risse in deine Karten.",
+                "de": "Setze die Riss-Tafel gleich ein: Sie bringt Risse in deine Maps.",
                 "en": "Slot the Breach Tablet right away: it brings Breaches to your maps.",
                 "hybrid": "Setze das Breach Tablet gleich ein: Es bringt Breaches in deine Maps."
               }
-            }
-          ],
-          "open": [
+            },
             {
-              "de": "An welchem Questschritt die 5 Riss-Splitter kommen, zeigen die Spieldaten nicht.",
-              "en": "The game files do not show at which step the 5 Breach Splinters are handed out.",
-              "hybrid": "An welchem Questschritt die 5 Breach Splinters kommen, zeigen die Spieldaten nicht."
+              "kind": "tip",
+              "text": {
+                "de": "Im Lauf dieser Questreihe bekommst du auch 5 Riss-Splitter.",
+                "en": "You also receive 5 Breach Splinters during this questline.",
+                "hybrid": "Im Lauf dieser Questline bekommst du auch 5 Breach Splinters."
+              }
             }
           ],
+          "open": [],
           "image": "",
           "sources": [
             "journal-atlas-breach"
@@ -1588,9 +1605,9 @@
             "hybrid": "Well of Souls"
           },
           "text": {
-            "de": "Sprich mit der Lauernden Kreatur und erreiche den Brunnen der Seelen. Schließe dort die nördlichen Abgründigen Wunden.",
-            "en": "Speak to the Lurking Creature and reach the Well of Souls. Close the northern Abyssal Wounds.",
-            "hybrid": "Sprich mit der Lurking Creature und erreiche den Well of Souls. Schließe dort die nördlichen Abyssal Wounds."
+            "de": "Sprich mit der Lauernden Kreatur und erreiche den Brunnen der Seelen. Schließe danach die nördlichen Abgründigen Wunden.",
+            "en": "Speak to the Lurking Creature and reach the Well of Souls. Then close the northern Abyssal Wounds.",
+            "hybrid": "Sprich mit der Lurking Creature und erreiche den Well of Souls. Schließe danach die nördlichen Abyssal Wounds."
           },
           "short": {
             "de": "Lauernde Kreatur → Brunnen der Seelen → nördliche Wunden schließen.",
@@ -1606,27 +1623,29 @@
             {
               "kind": "tip",
               "text": {
-                "de": "Am Brunnen der Seelen enthüllst du auch verschleierte Gegenstände: Dort zeigt sich ihr entweihter Modifikator.",
-                "en": "The Well of Souls also reveals the Desecrated Modifier on veiled items.",
-                "hybrid": "Am Well of Souls enthüllst du auch Veiled Items: Dort zeigt sich ihr Desecrated Modifier."
+                "de": "Am Brunnen der Seelen enthüllst du auch den verhüllten entweihten Modifikator eines Gegenstands.",
+                "en": "The Well of Souls also reveals an item’s Unrevealed Desecrated Modifier.",
+                "hybrid": "Am Well of Souls enthüllst du auch den Unrevealed Desecrated Modifier eines Items."
               }
             },
             {
               "kind": "tip",
               "text": {
-                "de": "Punkte im Abgrund-Atlasbaum bekommst du für Karten nahe dem Brunnen der Seelen. Jeder Sieg über den Endboss der Mechanik bringt 3 weitere Punkte, wenn du Besitzer des Gebiets bist.",
+                "de": "Punkte im Abgrund-Atlasbaum bekommst du für Maps nahe dem Brunnen der Seelen. Jeder Sieg über den Endboss der Mechanik bringt 3 weitere Punkte, wenn du Besitzer des Gebiets bist.",
                 "en": "You earn points in the Abyss Atlas tree by completing maps near the Well of Souls. Each defeat of the pinnacle boss adds 3 more points while you are the area owner.",
                 "hybrid": "Punkte im Abyss Atlas Tree bekommst du für Maps nahe dem Well of Souls. Jeder Kill des Pinnacle Boss bringt 3 weitere Punkte, wenn du Area Owner bist."
               }
-            }
-          ],
-          "open": [
+            },
             {
-              "de": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5.",
-              "en": "The position on the 1.0 Atlas is not confirmed. The previous direction dates from 0.5.",
-              "hybrid": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5."
+              "kind": "tip",
+              "text": {
+                "de": "Ist der Brunnen der Seelen freigeschaltet, reist du mit einem Klick auf sein Symbol dorthin.",
+                "en": "Once unlocked, click the Well of Souls icon to travel there.",
+                "hybrid": "Ist der Well of Souls freigeschaltet, reist du mit einem Klick auf sein Symbol dorthin."
+              }
             }
           ],
+          "open": [],
           "image": "",
           "sources": [
             "journal-atlas-abyss",
@@ -1784,20 +1803,23 @@
                 "en": "Expedition Atlas tree points come from defeating Expedition bosses. The 1.0 cut to pinnacle points does not affect Expedition.",
                 "hybrid": "Punkte im Expedition Atlas Tree gibt es für Kills von Expedition Bosses. Die Kürzung der Pinnacle-Punkte in 1.0 betrifft Expedition nicht."
               }
-            }
-          ],
-          "open": [
+            },
             {
-              "de": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5.",
-              "en": "The position on the 1.0 Atlas is not confirmed. The previous direction dates from 0.5.",
-              "hybrid": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5."
+              "kind": "tip",
+              "text": {
+                "de": "Laut GGG liegen die Ruinen von Königsmark südöstlich deines Startpunkts auf dem Atlas.",
+                "en": "According to GGG, the Ruins of Kingsmarch lie south-east of your starting location on the Atlas.",
+                "hybrid": "Laut GGG liegen die Ruins of Kingsmarch südöstlich deines Startpunkts auf dem Atlas."
+              }
             }
           ],
+          "open": [],
           "image": "",
           "sources": [
             "journal-atlas-expedition",
             "client-points",
-            "ggg100"
+            "ggg100",
+            "ggg050"
           ]
         },
         {
@@ -1964,24 +1986,27 @@
             {
               "kind": "tip",
               "text": {
-                "de": "Punkte im Tempel-Atlasbaum bekommst du für Karten nahe den Vaal-Ruinen. Jeder Sieg über den Endboss der Mechanik bringt 3 weitere Punkte, wenn du Besitzer des Gebiets bist.",
+                "de": "Punkte im Tempel-Atlasbaum bekommst du für Maps nahe den Vaal-Ruinen. Jeder Sieg über den Endboss der Mechanik bringt 3 weitere Punkte, wenn du Besitzer des Gebiets bist.",
                 "en": "You earn points in the Temple Atlas tree by completing maps near the Vaal Ruins. Each defeat of the pinnacle boss adds 3 more points while you are the area owner.",
                 "hybrid": "Punkte im Temple Atlas Tree bekommst du für Maps nahe den Vaal Ruins. Jeder Kill des Pinnacle Boss bringt 3 weitere Punkte, wenn du Area Owner bist."
               }
-            }
-          ],
-          "open": [
+            },
             {
-              "de": "Den Ort „Lira Vaal“ aus 0.5 führt der 1.0-Client nicht mehr. Die Lage auf dem Atlas ist nicht belegt.",
-              "en": "The 0.5 location “Lira Vaal” is no longer in the 1.0 client. The position on the Atlas is not confirmed.",
-              "hybrid": "Den Ort „Lira Vaal“ aus 0.5 führt der 1.0-Client nicht mehr. Die Lage auf dem Atlas ist nicht belegt."
+              "kind": "tip",
+              "text": {
+                "de": "Laut GGG liegt Atziris Tempel nordöstlich deines Startpunkts auf dem Atlas.",
+                "en": "According to GGG, Atziri’s Temple lies north-east of your starting location on the Atlas.",
+                "hybrid": "Laut GGG liegt Atziri’s Temple nordöstlich deines Startpunkts auf dem Atlas."
+              }
             }
           ],
+          "open": [],
           "image": "",
           "sources": [
             "journal-atlas-temple",
             "client-temple",
-            "client-points"
+            "client-points",
+            "ggg050"
           ]
         },
         {
@@ -2076,19 +2101,21 @@
             {
               "kind": "tip",
               "text": {
-                "de": "Vor 1.0 gab ein Fehler pro Atziri-Sieg zu viele Atlaspunkte von Schicksal der Vaal. GGG hat das in 1.0 behoben.",
+                "de": "Vor 1.0 konnte ein Fehler pro Atziri-Sieg zu viele Atlaspunkte von Schicksal der Vaal geben. GGG hat das in 1.0 behoben.",
                 "en": "Before 1.0 a bug could grant too many Fate of the Vaal Atlas passives per Atziri kill. GGG fixed this in 1.0.",
-                "hybrid": "Vor 1.0 gab ein Bug pro Atziri-Kill zu viele Fate of the Vaal Atlas Passives. GGG hat das in 1.0 behoben."
+                "hybrid": "Vor 1.0 konnte ein Bug pro Atziri-Kill zu viele Fate of the Vaal Atlas Passives geben. GGG hat das in 1.0 behoben."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Jeder Sieg über Atziri als Endboss bringt 3 Punkte im Tempel-Atlasbaum, wenn du Besitzer des Gebiets bist.",
+                "en": "Each defeat of Atziri as the pinnacle boss grants 3 Temple Atlas tree points while you are the area owner.",
+                "hybrid": "Jeder Kill von Atziri als Pinnacle Boss bringt 3 Punkte im Temple Atlas Tree, wenn du Area Owner bist."
               }
             }
           ],
-          "open": [
-            {
-              "de": "Die Quest endet laut Client damit, dass du die Vaal-Katastrophe nicht aufhalten konntest. Eine Belohnung außer dem Gewölbe nennt der Client nicht.",
-              "en": "Per the client, the quest ends with you failing to stop the Vaal Cataclysm. It lists no reward besides the Vault.",
-              "hybrid": "Die Quest endet laut Client damit, dass du den Vaal Cataclysm nicht aufhalten konntest. Einen Reward außer dem Vault nennt der Client nicht."
-            }
-          ],
+          "open": [],
           "image": "",
           "sources": [
             "journal-atlas-temple",
@@ -2109,6 +2136,16 @@
         "de": "Patchnotes 1.0.0",
         "en": "Patch notes 1.0.0",
         "hybrid": "Patchnotes 1.0.0"
+      }
+    },
+    "ggg050": {
+      "publisher": "Grinding Gear Games",
+      "label": "Patch 0.5.0 – Lage der Questorte auf dem Atlas, Atlasmeister",
+      "url": "https://www.pathofexile.com/forum/view-thread/3932540",
+      "short": {
+        "de": "Patchnotes 0.5.0",
+        "en": "Patch notes 0.5.0",
+        "hybrid": "Patchnotes 0.5.0"
       }
     },
     "client-points": {

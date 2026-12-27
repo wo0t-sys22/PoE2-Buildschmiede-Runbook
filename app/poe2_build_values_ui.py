@@ -4,12 +4,14 @@ import tkinter as tk
 from tkinter import ttk
 
 from poe2_blueprint_calc import REASONS, STAT_GROUPS, STAT_NAMES, STATUS_LABELS, reason_text, resolve_stats
+from poe2_blueprint_data import number_text as number
 from poe2_build_import_interface_controls import Pill, RoundCard, Switch
 from poe2_build_import_interface_crafting import _BuildImportDialog
 from poe2_build_loadout import slot_label
 from poe2_lexicon import catalogue
 from poe2_overlay_controls import AutoHideScrollbar
 from poe2_overlay_theme_art import mix_color, theme_family
+from poe2_tree_versions import tree_catalogue
 
 PENALTIES = ("", "0", "-10", "-20", "-30", "-40", "-50", "-60")
 # Always listed, also while open. Other stats only when they are not zero.
@@ -29,18 +31,20 @@ STAT_COLORS = {"life": "#ce7775", "mana": "#7798d1", "spirit": "#d5bb79", "spiri
 OPEN_COLOR = "#d9a35b"
 
 
-def number(value, language):
-    """Up to two decimals, German with a comma."""
-    if isinstance(value, float) and not value.is_integer():
-        text = f"{value:.2f}".rstrip("0").rstrip(".")
-    else:
-        text = str(int(value))
-    return text.replace(".", ",") if language == "de" else text
+def reckoned_setup(interface):
+    """The setup of the open phase as it is reckoned: as a page of the Blueprint planner like in its reading view."""
+    setup, index = interface.setup, getattr(interface, "phase", -1)
+    if getattr(interface, "host", None) is None:
+        return setup
+    from poe2_blueprint_data import reckoned
+    from poe2_build_import_interface import phase_level
+
+    return reckoned(setup, phase_level(interface.build["phases"][index]) if index >= 0 else None)
 
 
 def phase_reading(interface, weapon_set=1):
-    """The setup of the open phase, with the phase's act for the quest rewards as the website passes it."""
-    setup = interface.setup
+    """The values of the open phase, with the phase's act for the quest rewards as the website passes it."""
+    setup = reckoned_setup(interface)
     phase = interface.build["phases"][interface.phase] if getattr(interface, "phase", -1) >= 0 else {}
     section = phase.get("guideSection") or setup.get("phaseSection")
     return resolve_stats({**setup, "phaseSection": section} if section else setup, weapon_set)
@@ -136,7 +140,7 @@ class BuildValues(_BuildImportDialog):
 
     @property
     def calculation(self):
-        setup = self.interface.setup
+        setup = reckoned_setup(self.interface)
         plan = setup.get("blueprintPlan")
         return plan.get("calculation", {}) if isinstance(plan, dict) and isinstance(plan.get("calculation"), dict) \
             else {}
@@ -189,7 +193,7 @@ class BuildValues(_BuildImportDialog):
             calc.pop("combat", None)
         self.show_values()
 
-    def where(self, where):
+    def where(self, where, labelled=False):
         """The source of an open or inactive value in words: item slot, stat names or area, never a raw key."""
         side = 0 if self.lang == "de" else 1
         kind, _, rest = str(where).partition(":")
@@ -202,6 +206,9 @@ class BuildValues(_BuildImportDialog):
             stat = STAT_NAMES.get(rest) or STAT_NAMES.get("max-" + rest)
             return f"{WHERE[kind][side]} · {stat[side]}" if stat else WHERE[kind][side]
         label = WHERE.get(kind)
+        if kind in ("node", "gem", "quest"):
+            # By name, never by the calculator's number; an inactive source has its name behind it anyway.
+            return (not labelled and self.source_name(kind, rest)) or label[side]
         if label:
             return f"{label[side]} {rest}".strip()
         if where in AREAS:
@@ -210,6 +217,17 @@ class BuildValues(_BuildImportDialog):
         if parts and all(part in STAT_NAMES for part in parts):
             return " / ".join(STAT_NAMES[part][side] for part in parts)
         return STAT_NAMES[where][side] if where in STAT_NAMES else str(where)
+
+    def source_name(self, kind, ident):
+        """What the player calls a passive, skill or reward the calculator knows by number."""
+        if kind == "node":
+            record = tree_catalogue()["nodes"].get(ident, {})
+            return (record.get("de") if self.lang == "de" else "") or record.get("name") or ""
+        if kind == "gem":
+            info = next((row for row in self.result["skills"] if str(row.get("index")) == ident), {})
+            german = (catalogue()["skills"].get(info.get("id")) or {}).get("de") if self.lang == "de" else ""
+            return german or info.get("name") or ""
+        return ""
 
     def reading(self):
         return phase_reading(self.interface, int(self.weapon_set.get()))
@@ -256,7 +274,7 @@ class BuildValues(_BuildImportDialog):
     def show_values(self):
         lang, de = self.lang, self.lang == "de"
         colors, px = self.colors, self.looks.px
-        result = self.reading()
+        result = self.result = self.reading()
         display, status = result["display"], result["status"]
         for value, pill in self.set_pills.items():
             pill.set_tone("selected" if value == self.weapon_set.get() else "plain")
@@ -264,7 +282,7 @@ class BuildValues(_BuildImportDialog):
             child.destroy()
         self.lines = []
         open_count = len(result["open"])
-        state = STATUS_LABELS["partial" if open_count else "computed"][0 if de else 1]
+        state = STATUS_LABELS["partial" if open_count else "computed"][lang == "en"]
         subtitle = " · ".join(filter(None, (self.interface.phase_caption(), f"PoE 2 {result['patch']}",
                                             self.text("Waffenset ", "Weapon set ") + ("II" if result["set"] == 2
                                                                                       else "I"), state)))
@@ -294,7 +312,6 @@ class BuildValues(_BuildImportDialog):
         wide.grid(row=1, column=0, columnspan=2, sticky="ew")
         skills = [info for info in result["skills"] if info.get("projectile") or info.get("reservation") or
                   info.get("dot")]
-        projectile = False
         if skills:
             card = self.card(wide, self.text("Fertigkeiten", "Skills"))
             card.pack(fill="x", pady=(0, px(10)))
@@ -306,7 +323,6 @@ class BuildValues(_BuildImportDialog):
                                            f"reserves {info['reservation']} Spirit"))
                 shot = info.get("projectile")
                 if shot:
-                    projectile = True
                     parts.append(f"{shot['low']}–{shot['high']}, Ø {number(shot['hit'], lang)}, "
                                  f"{number(shot['rate'], lang)}/s")
                     if shot.get("dps") is not None:
@@ -321,24 +337,22 @@ class BuildValues(_BuildImportDialog):
                 self.value_row(card.body, f"{name or info['name']}",
                                self.text(f"Stufe {info['level']}", f"Level {info['level']}"), note=" · ".join(parts))
         if result["inactive"]:
-            card = self.card(wide, self.text("Im Szenario nicht aktiv", "Inactive in this scenario"))
+            card = self.card(wide, self.text("Zählt gerade nicht mit", "Not counted right now"))
             card.pack(fill="x", pady=(0, px(10)))
             for entry in result["inactive"]:
                 hint = self.hint(entry)
-                self.text_row(card.body, f"{self.where(entry['where'])} · {entry['label']}" +
+                self.text_row(card.body, f"{self.where(entry['where'], True)} · {entry['label']}" +
                               (f" · {hint}" if hint else ""), color=colors.muted)
         if result["open"]:
             card = self.card(wide, self.text("Noch offen", "Still open"), color=OPEN_COLOR)
             card.pack(fill="x", pady=(0, px(10)))
-            for entry in result["open"]:
-                self.text_row(card.body, f"{self.where(entry['where'])} · {reason_text(entry, lang)}")
+            for line in dict.fromkeys(f"{self.where(entry['where'])} · {reason_text(entry, lang)}"
+                                      for entry in result["open"]):
+                self.text_row(card.body, line)
         notes = []
         if any(state == "partial" for state in status.values()):
-            notes.append(self.text("≈ Teilrechnung: Für diesen Wert fehlen noch Angaben, siehe „Noch offen“.",
-                                   "≈ Partial: this value still misses inputs, see “Still open”."))
-        if projectile:
-            notes.append(self.text("Projektil-DPS rechnet mit genau einem Treffer pro Anwendung.",
-                                   "Projectile DPS assumes exactly one hit per use."))
+            notes.append(self.text("≈ Hier fehlen noch Werte, siehe „Noch offen“.",
+                                   "≈ Values are still missing here, see “Still open”."))
         for note in notes:
             tk.Label(wide, text=note, bg=colors.shell, fg=colors.muted, anchor="w", justify="left",
                      font=(self.family, 9)).pack(fill="x", pady=(px(2), 0))
@@ -361,7 +375,7 @@ class BuildValues(_BuildImportDialog):
         name = name_de if de else name_en
         value = display.get(key)
         if value is None:
-            self.value_row(body, name, STATUS_LABELS["pending"][0 if de else 1], color=STAT_COLORS.get(key),
+            self.value_row(body, name, STATUS_LABELS["pending"][self.lang == "en"], color=STAT_COLORS.get(key),
                            value_color=mix_color(colors.muted, colors.card, .15))
             return
         text = number(value, lang) + unit.replace("%", " %" if de else "%")
@@ -374,7 +388,7 @@ class BuildValues(_BuildImportDialog):
         state = status.get(key)
         spoken = ""
         if state and state != "computed":
-            spoken = STATUS_LABELS[state][0 if de else 1]
+            spoken = STATUS_LABELS[state][self.lang == "en"]
             if state == "partial":
                 text = "≈ " + text
             else:

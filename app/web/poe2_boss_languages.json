@@ -658,7 +658,7 @@
       },
       "name": "Der König in den Nebeln",
       "reward": "+30 Wille",
-      "rewardText": "Benutze den Blühenden Gemmenschädel für dauerhaft +30 Wille und eine ungeschnittene Wille-Gemme (Stufe 4)."
+      "rewardText": "Benutze den Gemmenüberwachsenen Schädel für dauerhaft +30 Wille und eine ungeschnittene Wille-Gemme (Stufe 4)."
     },
     "de_review": "client_pending",
     "hybrid": {
@@ -811,7 +811,7 @@
         {
           "name": "Eiskäfig",
           "tell": "Zwei Frostwände schließen sich vor der Klinge.",
-          "answer": "Vor dem Schwertschlag durch eine Wand rollen."
+          "answer": "Vor dem Schwertschlag durch eine Mauer rollen."
         },
         {
           "name": "Gedicht im Nebel",
@@ -1419,7 +1419,7 @@
         "whirling-assault": "Frostwelle draußen vom Flächenrand. Sturmglocke erst in Angriffsreichweite auf sauberem Boden."
       },
       "name": "Tor Gul, der Schänder",
-      "reward": "Sprich in der Karawane mit Asala, um zum Schlachtschiff zu reisen."
+      "reward": "Sprich in der Karawane mit Asala, um zur Festungskarawane zu reisen."
     },
     "de_review": "client_pending"
   },
@@ -1671,7 +1671,7 @@
       },
       "name": "Ignagduk, die Moorhexe",
       "reward": "+30 Wille",
-      "rewardText": "Benutze den Verrottenden Gemmenschädel für dauerhaft +30 Wille. Nimm die Ungeschnittene Wille-Gemme (Stufe 10) mit."
+      "rewardText": "Benutze den Gemmenbefallenen Schädel für dauerhaft +30 Wille. Nimm die Ungeschnittene Wille-Gemme (Stufe 10) mit."
     },
     "de_review": "client_pending",
     "hybrid": {
@@ -1877,7 +1877,7 @@
         "whirling-assault": "Glocke und Schadensspitze für die Rückkehr auf trockenen Boden aufheben."
       },
       "name": "Mektul, der Schmiedemeister",
-      "reward": "Bring den Hammer von Kamasa zu Oswald. Er schaltet die Umschmiedewerkbank frei.",
+      "reward": "Bring den Hammer von Kamasa zu Oswald. Er schaltet die Schmiedemeister-Werkbank frei.",
       "afterFight": ""
     },
     "de_review": "client_pending"
@@ -2160,7 +2160,7 @@
       "prep": "",
       "plan": "Watch the floor as you move from head to tail. The poison pools stay in place when the chimera turns.",
       "build_tips": {
-        "whirling-assault": "Place the bell beside the grounded boss and leave a dodge route open."
+        "whirling-assault": "Place the bell beside Uxmal after the slam and leave a dodge route open."
       },
       "attacks": [
         {
@@ -2193,7 +2193,7 @@
       ],
       "plan": "Beobachte beim Wechsel zwischen Kopf und Schwanz auch den Boden. Die Giftpfützen bleiben liegen, wenn die Chimäre sich umdreht.",
       "build_tips": {
-        "whirling-assault": "Glocke nur neben dem gelandeten Boss setzen. Die nächste Ausweichroute offen halten."
+        "whirling-assault": "Setze die Glocke erst nach dem Schmetterschlag neben Uxmal und halte die nächste Ausweichroute frei."
       },
       "name": "Uxmal, der Bestienfürst",
       "reward": ""
@@ -2348,7 +2348,7 @@
     "en": {
       "quick": "Wait for all three slams. Leave sulphite patches early.",
       "window": "",
-      "reward": "After the fight, check the quest marker on this island for a weapon fragment or Matiki’s cage.",
+      "reward": "Open Matiki’s cage in the throne room after the fight. If a weapon fragment is marked, take it with you.",
       "prep": "",
       "plan": "Draw him away from the sulphite pools. Eating from them adds eruptions to his stomping march.",
       "build_tips": {
@@ -2398,7 +2398,7 @@
         "whirling-assault": "Glocke auf freiem Boden und nur bei ruhigem Boss setzen."
       },
       "name": "Krutog, Herrscher der Kin",
-      "reward": "Folge nach dem Sieg dem Questmarker auf dieser Insel. Er kann zum Waffenfragment oder zu Matikis Käfig führen."
+      "reward": "Öffne nach dem Sieg im Thronsaal Matikis Käfig. Ist ein Waffenteil markiert, nimm es mit."
     },
     "de_review": "client_pending"
   },
@@ -2454,7 +2454,7 @@
     "en": {
       "quick": "Keep moving when the wings beat. Look for a clear landing.",
       "window": "",
-      "reward": "After the fight, check the quest marker on this island for a weapon fragment or Matiki’s cage.",
+      "reward": "If a weapon fragment is marked after the fight, take it with you. The quest rewards a ring of your choice and a level 12 Uncut Skill Gem.",
       "prep": "",
       "plan": "Circle along one flank. Directly behind the bird, its backward sweep can catch you with blood projectiles.",
       "build_tips": {
@@ -2493,8 +2493,8 @@
       "build_tips": {
         "whirling-assault": "Glocke erst setzen, wenn das Ziel den Boden erreicht hat."
       },
-      "name": "Geißel des Himmels",
-      "reward": "Folge nach dem Sieg dem Questmarker auf dieser Insel. Er kann zum Waffenfragment oder zu Matikis Käfig führen."
+      "name": "Schrecken der Lüfte",
+      "reward": "Ist nach dem Sieg ein Waffenteil markiert, nimm es mit. Als Questbelohnung gibt es einen Ring nach Wahl und eine ungeschnittene Fertigkeitengemme (Stufe 12)."
     },
     "de_review": "client_pending"
   },
@@ -2552,7 +2552,7 @@
     "en": {
       "quick": "Break line of sight during her song. Avoid bubbles and geysers.",
       "window": "",
-      "reward": "After the fight, check the quest marker on this island for a weapon fragment or Matiki’s cage.",
+      "reward": "If a weapon fragment is marked after the fight, take it with you. The quest rewards a level 12 Uncut Skill Gem.",
       "prep": "",
       "plan": "Move along the ring and bait the geysers close together. That leaves a longer stretch clear for her song.",
       "build_tips": {
@@ -2602,7 +2602,7 @@
         "whirling-assault": "Wirbelnder Angriff für den freien Ringabschnitt. Glocke nach ihrem Auftauchen am Rand setzen."
       },
       "name": "Diamora, Lied des Todes",
-      "reward": "Folge nach dem Sieg dem Questmarker auf dieser Insel. Er kann zum Waffenfragment oder zu Matikis Käfig führen."
+      "reward": "Ist nach dem Sieg ein Waffenteil markiert, nimm es mit. Als Questbelohnung gibt es eine ungeschnittene Fertigkeitengemme (Stufe 12)."
     },
     "de_review": "client_pending"
   },
@@ -2610,7 +2610,7 @@
     "en": {
       "quick": "Healing → use the ballista. Wait out the ice spikes and final stomp.",
       "window": "",
-      "reward": "After the fight, check the quest marker on this island for a weapon fragment or Matiki’s cage.",
+      "reward": "If a weapon fragment is marked after the fight, take it with you. The quest rewards an amulet of your choice and a level 12 Uncut Skill Gem.",
       "prep": "",
       "plan": "Locate the ballistas around the edge as you enter so you can reach the nearest one quickly when he starts healing.",
       "build_tips": {
@@ -2660,7 +2660,7 @@
         "whirling-assault": "Mit einem kurzen Angriff eröffnen, solange der nächste Bodenbereich frei bleibt."
       },
       "name": "Der Gefangene",
-      "reward": "Folge nach dem Sieg dem Questmarker auf dieser Insel. Er kann zum Waffenfragment oder zu Matikis Käfig führen."
+      "reward": "Ist nach dem Sieg ein Waffenteil markiert, nimm es mit. Als Questbelohnung gibt es ein Amulett nach Wahl und eine ungeschnittene Fertigkeitengemme (Stufe 12)."
     },
     "de_review": "client_pending"
   },

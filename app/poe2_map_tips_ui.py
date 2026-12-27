@@ -19,6 +19,8 @@ from threading import Thread
 import tkinter as tk
 import webbrowser
 
+from poe2_farm_steps import whole_words
+from poe2_hud_cards import fit_font
 from poe2_item_sheet import ItemSheet
 from poe2_map_tips import (ASKED_RATINGS, DROP_REPORTS, LOW_REPORTS, MANY_LABELS, MAX_DROP_REPORTS, NOTE_LIMIT,
                            RATING_LABELS, RATING_STEPS, RATINGS, REGION_LABELS, REPORT_LABELS, REPORT_PHRASES,
@@ -26,7 +28,7 @@ from poe2_map_tips import (ASKED_RATINGS, DROP_REPORTS, LOW_REPORTS, MANY_LABELS
                            tier_reading, tip_worth)
 from poe2_market import format_price, market_category_for, market_unit_art
 from poe2_overlay_base import INFO, MUTED, SUCCESS
-from poe2_overlay_controls import FlowRow, PATCH_STATUS, watch
+from poe2_overlay_controls import FlowRow, PATCH_STATUS, round_off, watch
 from poe2_overlay_theme_art import mix_color
 from poe2_round_art import (RoundPill, arrow_disc, art_lead, as_font, disc_icon, fit_pill, photo_banner,
                             photo_disc, photo_size, pill_button, pill_image, pill_with_art)
@@ -50,13 +52,13 @@ DROP_PILLS = {"runes": ("Runen", "Runes", "Runes"), "waystones": ("Wegsteine", "
               "items": ("Besonderes Item", "Besonderes Item", "Special item"),
               "bases": ("Bestimmte Basen", "Bestimmte Bases", "Certain bases"),
               "strongboxes": ("Tresore", "Strongboxes", "Strongboxes")}
-ATLAS_LINK = ("Im Atlas-Baum zeigen ›", "Im Atlas Tree zeigen ›", "Show in the Atlas tree ›")
+ATLAS_LINK = ("Im Atlasbaum zeigen ›", "Im Atlas Tree zeigen ›", "Show in the Atlas tree ›")
 # The hover card of an Atlas region on the map's header card.
 REGION_TEXT = {
     "count": ("Atlas-Region mit {count} Maps.", "Atlas-Region mit {count} Maps.", "Atlas region of {count} maps."),
-    "nodes": ("Im Atlas-Baum: {names}.", "Im Atlas Tree: {names}.", "In the Atlas tree: {names}."),
+    "nodes": ("Im Atlasbaum: {names}.", "Im Atlas Tree: {names}.", "In the Atlas tree: {names}."),
     "own": ("Davon in deinem Baum: {names}.", "Davon in deinem Tree: {names}.", "In your tree: {names}."),
-    "click": ("Klick zeigt sie im Atlas-Baum.", "Klick zeigt sie im Atlas Tree.", "Click to see them in the Atlas tree."),
+    "click": ("Klick zeigt sie im Atlasbaum.", "Klick zeigt sie im Atlas Tree.", "Click to see them in the Atlas tree."),
     # The Breach Stronghold is no landscape: a map of it counts only once a Breach Stronghold is revealed on the Atlas
     # (client EndgameMapBiomes "BreachCity", boss area Hive Colony; Fabi, 18.12.2026: "Das sagt mir gar nichts").
     "breach": ("Riss-Festung", "Breach Stronghold", "Breach Stronghold"),
@@ -79,8 +81,8 @@ NODE_TEXT = {
     "pick": ("Du wählst einen dieser Boni", "Du wählst einen dieser Boni", "You pick one of these bonuses"),
     "picked": ("gewählt", "gewählt", "picked"),
 }
-# Lines of a node that make the monsters stronger, by the client's English line (Fabi, 18.12.2026: the four lines of
-# Desert Adept said nothing to him; what you get and what gets harder stand apart).
+# Lines of a node that make the monsters stronger, by the client's English line (Fabi, 18.12.2026: four lines in a row
+# said nothing to him; what you get and what gets harder stand apart).
 HARDER_LINE = re.compile(r"Toughness|Effectiveness|Monster Damage|Damage of Monsters|Monsters deal", re.I)
 HARDER_COLOR = "#d9a35b"
 REGION_PHRASE = {"de": re.compile(r"\s+(?:in|für) [\wÄÖÜäöüß]+-Gebiet(?:en|e)?\b"),
@@ -103,6 +105,7 @@ SECTION_ART = {"bonuses": ("topics/atlas-tree-button.png", "atlas_tree"), "playe
 SECTION_ICON = 30
 # One gap between the parts of a card: heading and first row, row and row, the last row and the way to the tree.
 CARD_GAP = 6
+FOLDED_CARDS = ("bonuses", "players")  # the cards whose heading folds them away: "Atlas-Boni", "Spieler sagen"
 MAP_SHOTS = Path(__file__).resolve().parent / "images" / "maps"
 # A boss's picture from the game, images/bosses/<its lexicon id without "boss.">.png: a square screenshot, cut round in
 # its bar (Fabi, 18.12.2026). Without one the bar shows the boss sign.
@@ -370,15 +373,15 @@ def _sheet(view, parent):
 
 
 def round_pill(view, parent, text, action, color, *, primary=False, points=9, padx=10, pady=4):
-    """A round pill of Design C (the hideout tip's actions). Colour B (Fabi, 18.12.2026): the main one filled in
-    the theme's main-button colour (the website's sand) with dark ink, the others in the dark blue of buttons
-    (theme.active), none with a ring."""
+    """A round pill of Design C (the hideout tip's actions): the main one filled in the theme's main-button colour
+    (the website's sand) with dark ink, the others in the grey of all buttons (Fabi, 22.12.2026), none with a ring."""
     px, theme = view.layout.px, view.theme
     if primary:
         color = getattr(theme, "primary_color", "") or color
         tint, ink, hover = color, mix_color(color, "#000000", .8), mix_color(color, "#ffffff", .14)
     else:
-        tint, ink, hover = theme.active, theme.text, mix_color(theme.active, theme.text, .12)
+        rest = theme.button_color
+        tint, ink, hover = rest, theme.text, mix_color(rest, theme.text, .12)
     button = tk.Button(parent, text=text, command=action, font=view.ui_font(points, "bold"), fg=ink,
                        activeforeground=ink)
     pill_button(button, tint, hover=hover, padx=px(padx), pady=px(pady))
@@ -522,7 +525,8 @@ def _map_hero(view, row, tip, language, title, action):
     disc.pack(side="left", padx=(0, px(10)))
     names = tk.Frame(hero, bg=fill, cursor=cursor)
     names.pack(side="left", fill="x", expand=True)
-    name = tk.Label(names, text=f"{title} ›", anchor="w", bg=fill, fg=theme.text, cursor=cursor,
+    title = f"{title}\u00a0›"  # the arrow stays with the last word
+    name = tk.Label(names, text=title, anchor="w", justify="left", bg=fill, fg=theme.text, cursor=cursor,
                     font=view.title_font(15, "bold"), bd=0, padx=0, pady=0)
     name.pack(fill="x")
     kind = ["Atlas map" if language == "en" else "Atlas-Map"]
@@ -531,9 +535,17 @@ def _map_hero(view, row, tip, language, title, action):
     regions = [label(REGION_LABELS[region], language) for region in tip.get("regions", ()) if region in REGION_LABELS]
     if regions:
         kind.append(", ".join(regions[:2]))
-    kind_label = tk.Label(names, text=" · ".join(kind), anchor="w", bg=fill, fg=MUTED, cursor=cursor,
+    kind_label = tk.Label(names, text=" · ".join(kind), anchor="w", justify="left", bg=fill, fg=MUTED, cursor=cursor,
                           font=view.ui_font(9), bd=0, padx=0, pady=0)
     kind_label.pack(fill="x")
+
+    def wrap(event):
+        room = max(1, event.width)
+        font = fit_font(name, view.title_font, 15, title, room)
+        name.configure(wraplength=room, font=font, text=whole_words(name, font, title, room))
+        kind_label.configure(wraplength=room)
+
+    names.bind("<Configure>", wrap, add="+")
     if action:
         for widget in (hero, disc, names, name, kind_label):
             widget.bind("<ButtonRelease-1>", lambda _event: action(), add="+")
@@ -639,6 +651,12 @@ def map_screenshot(map_id):
     return shots[0] if shots else None
 
 
+def mostly_pictured(shots):
+    """Whether a list of maps shows its photos: with one here and there the names jumped in and out."""
+    shots = [bool(shot) for shot in shots]
+    return 2 * sum(shots) >= len(shots)
+
+
 # How the screenshot meets the card's line (Fabi, 18.12.2026: the line stopped halfway down): "frei" drops the line
 # of the header card and lets the picture run into its fill, "rahmen" draws the line on over the picture.
 BANNER_LOOK = "rahmen"
@@ -658,7 +676,7 @@ def area_banner(view, parent, area_id):
     if not shots or not photo_size(parent, shots[0]):
         return None
     px = view.layout.px
-    surface = view.card_shell(parent, fill=view.theme.control, border=view.theme.edge, radius=px(12), inset=px(3))
+    surface = view.card_shell(parent, radius=px(12), inset=px(3))
     surface.body.guide_card_color = surface.fill
     surface.area_id = area_id
     surface.pack(fill="x", pady=(0, px(6)))
@@ -690,7 +708,8 @@ def shot_banner(view, surface, shots, key, margin=4):
         look = {}
         fill = surface._hex(surface.fill)
         if BANNER_LOOK == "rahmen":
-            look["edge"] = (surface._hex(surface.border), surface.border_inset)
+            if surface.border:  # the cards have no line since 23.12.2026
+                look["edge"] = (surface._hex(surface.border), surface.border_inset)
         elif fill:
             look["fade"] = (fill, max(px(18), height // 5))
             if surface._hex(surface.border) != fill:
@@ -782,7 +801,14 @@ def boss_bar(view, sheet, boss, language, action):
                     font=view.title_font(13, "bold"), bd=0, padx=0, pady=0)
     name.pack(fill="x")
     # No "Map-Boss" under the name: the red name and the picture say it (Fabi, 18.12.2026); the picture grows instead.
-    names.bind("<Configure>", lambda event: name.configure(wraplength=max(1, event.width)), add="+")
+    def wrap(event):
+        room = max(1, event.width)
+        # "Wegbereiter-Raffinierer" goes on below behind its hyphen where the HUD is narrow; a long word without one
+        # gets smaller letters instead of a break in it.
+        font = fit_font(name, view.title_font, 13, boss.title.replace("-", "- "), room)
+        name.configure(wraplength=room, font=font, text=whole_words(name, font, boss.title, room))
+
+    names.bind("<Configure>", wrap, add="+")
     detail = tk.Frame(surface.body, bg=fill)
     detail.guide_card_color = fill
     size = view._icon_pixels(22)
@@ -975,7 +1001,7 @@ def _node_row(view, parent, tree, ident, region, state, language, level, *, chos
     many it offers), the region, whether the own tree holds it. Opened (Fabi, 18.12.2026: "Was sind das für 4
     Schnipsel?"): what you get and what gets harder apart, a Mastery's bonuses to pick from, the node's name and the
     way to it in the tree."""
-    from poe2_atlas_tree import game_language
+    from poe2_atlas_tree import game_language, region_line
     node = tree.nodes[ident]
     game = game_language(language)
     choices = node.get("choices") or ()
@@ -985,7 +1011,8 @@ def _node_row(view, parent, tree, ident, region, state, language, level, *, chos
     elif choices:
         title = label(NODE_TEXT["choices"], language).format(count=len(choices))
     else:
-        title = (_node_lines(node, game) or [("", False)])[0][0]
+        lines = _node_lines(node, game) or [("", False)]
+        title = lines[min(region_line(node, region), len(lines) - 1)][0]
     tip = {"id": f"atlas-node-{ident}", "regions": [region], "level": node.get("level"), "supply": None}
 
     def detail(holder):
@@ -1091,8 +1118,15 @@ def _bonus_row(view, parent, tip, state, node, tree, language, level, *, title=N
                          cursor="hand2") if where else None
     if row.where is not None:
         row.where.pack(fill="x")
-    texts.bind("<Configure>", lambda event: [label_.configure(wraplength=max(1, event.width))
-                                              for label_ in (row.title, row.where) if label_ is not None], add="+")
+    words = {label_: label_.cget("text").replace(" %", "\u00a0%") for label_ in (row.title, row.where) if label_ is not None}
+
+    def wrap(event):
+        # A word wider than the row, such as "Erfahrungspunkte" at large type, goes on below behind a hyphen.
+        room = max(1, event.width - 2)  # a label keeps a pixel free on each side
+        for label_, said in words.items():
+            label_.configure(wraplength=room, text=whole_words(label_, label_.cget("font"), said, room))
+
+    texts.bind("<Configure>", wrap, add="+")
     holder = tk.Frame(inner, bg=tone)
     holder.guide_card_color = tone
 
@@ -1165,20 +1199,43 @@ def players_card(view, sheet, map_id, tips_store, language, report, level=None):
     return card
 
 
+def closed_cards(view):
+    """The folded cards of the map page, for every map: kept in the settings ("map_cards_closed"), so a restart shows
+    them as they were left. Without an app that saves (previews, tests) only in the view."""
+    app = getattr(view, "app", None)
+    if getattr(app, "save_preferences", None) is None:
+        return set(view.__dict__.get("map_cards_closed") or ())
+    saved = (getattr(app, "prefs", None) or {}).get("map_cards_closed")
+    return {key for key in FOLDED_CARDS if key in saved} if isinstance(saved, (list, tuple)) else set()
+
+
+def keep_closed_cards(view, closed):
+    save = getattr(getattr(view, "app", None), "save_preferences", None)
+    if save is None:
+        view.map_cards_closed = set(closed)
+    else:
+        save(map_cards_closed=sorted(closed))
+
+
 def _foldable(view, card, key):
     """The heading folds the card's content away and back (Fabi, 18.12.2026: "sollte immer einklappbar sein"); the
-    choice holds for every map while the Runbook runs. Both start open."""
+    choice holds for every map and stays after a restart (closed_cards). Both start open."""
     px = view.layout.px
     head, body = card.sheet_heading.master, card.sheet_body
-    closed = view.__dict__.setdefault("map_cards_closed", set())
     fill = head.cget("bg")
     size = view._icon_pixels(18)
     chevron = tk.Label(head, bg=fill, bd=0, cursor="hand2")
     right = [widget for widget in head.pack_slaves() if widget.pack_info().get("side") == "right"]
     chevron.pack(side="right", padx=(px(6), 0), **({"before": right[0]} if right else {}))
+    # The heading takes what the chip and the chevron leave, and a second line where that is too narrow (23.12.2026:
+    # at 150 % "1 von 15 aktiv" lost its round ends).
+    title = card.sheet_heading
+    title.pack_forget()
+    title.pack(side="left", fill="x", expand=True)
+    title.bind("<Configure>", lambda event: title.configure(wraplength=max(1, event.width)), add="+")
 
     def draw():
-        opened = key not in closed
+        opened = key not in closed_cards(view)
         ground = mix_color(fill, view.theme.text, .1)
         image = arrow_disc(head, size, -1 if opened else 1, ground, ground, view.theme.text)
         chevron.configure(image=image)
@@ -1191,7 +1248,7 @@ def _foldable(view, card, key):
         card.folded = not opened
 
     def toggle(_event=None):
-        closed.symmetric_difference_update({key})
+        keep_closed_cards(view, closed_cards(view) ^ {key})
         draw()
 
     # Each part of the heading is a click target of its own: "Melden ›" beside them keeps its own click.
@@ -1374,6 +1431,7 @@ def render_map_report(view, sheet, map_id, ask=()):
                      readonlybackground=field, disabledforeground=mix_color(theme.text, fill, .45),
                      highlightbackground=mix_color(fill, theme.edge, .8),
                      highlightcolor=mix_color(theme.active, theme.text, .15))
+    round_off(entry, px(8))
     entry.card_backdrop_color = theme.control
     entry.pack(fill="x", padx=px(4), ipady=px(3))
     # The HUD takes the keyboard only while the player types here.
@@ -1492,6 +1550,12 @@ def render_map_report(view, sheet, map_id, ask=()):
     return card
 
 
+def _map_disc(view, parent, map_id):
+    """The map's own screenshot for its line in the search; without one the line has no disc."""
+    shot = map_screenshot(map_id)
+    return photo_disc(parent, shot, view._icon_pixels(26)) if shot else None
+
+
 def render_supply_group(view, parent, supply, query=""):
     """The search group "Maps with many …" for a search of a supply or a base: the maps first, then a hint how the
     data grows."""
@@ -1509,8 +1573,8 @@ def render_supply_group(view, parent, supply, query=""):
     box.rows, box.supply = rows, supply
     for map_id, tip in rows:
         title = map_title(view, map_id)
-        row, _ = view.lookup_row(box, title, lambda map_id=map_id: open_map_card(view, map_id), "endgame", NEUTRAL,
-                                 subtitle=tip_text(tip, language), **row_badge(tip, language))
+        row, _ = view.lookup_row(box, title, lambda map_id=map_id: open_map_card(view, map_id), "", NEUTRAL,
+                                 image=_map_disc(view, box, map_id), subtitle=tip_text(tip, language), **row_badge(tip, language))
         row.tip = tip
     for rule in tips_store.general(supply)[:2]:
         tip = {"supply": supply, "text": rule["text"], "badge": "verified", "source": rule["source"], "count": 0,
@@ -1573,8 +1637,8 @@ def render_map_query_group(view, parent, query):
         many = len(tips) > 1
         title = (("Tips · " if many else "Tip · ") if language == "en" else ("Tipps · " if many else "Tipp · ")
                  ) + map_title(view, map_id)
-        row, _ = view.lookup_row(box, title, lambda map_id=map_id: open_map_card(view, map_id), "endgame", NEUTRAL,
-                                 subtitle=" · ".join(tip_tag(tip, language) for tip in tips),
+        row, _ = view.lookup_row(box, title, lambda map_id=map_id: open_map_card(view, map_id), "", NEUTRAL,
+                                 image=_map_disc(view, box, map_id), subtitle=" · ".join(tip_tag(tip, language) for tip in tips),
                                  **row_badge(tips[0], language))
         row.tips = tips
         box.rows += [(map_id, tip) for tip in tips]
@@ -1642,8 +1706,9 @@ def render_hub_tip(view, parent, zone_key):
     actions = FlowRow(body, bg=fill, gap=px(6))
     actions.guide_card_color = fill
     actions.pack(fill="x", padx=px(4), pady=(px(4), px(2)))
+    # Grey: the page's one main button stands at its foot (Fabi, 22.12.2026).
     round_pill(view, actions, "To the map card ›" if english else "Zur Map-Karte ›", lambda: open_map_card(view, map_id),
-               view.theme.accent, primary=True)
+               view.theme.accent)
     fewer_label = ("Fewer tips" if english else "Weniger Tipps") if tip_frequency(view.app.prefs) == "often" else (
         "No more tips" if english else "Keine Tipps mehr")
     round_pill(view, actions, fewer_label, fewer, MUTED)

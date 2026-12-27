@@ -37,6 +37,7 @@
    "Eigene Wirkung je Ausrüstung: Körperrüstung, Stiefel und Helm.",
    "Eigene Wirkung je Ausrüstung: Rüstung und Kampfwaffe.",
    "Eigene Wirkung je Ausrüstung: Rüstung, Stab, Zauberstab und Kampfwaffe.",
+   "Eigene Wirkung je Ausrüstung: Rüstung, Zauberwaffe und Kampfwaffe.",
    "Eigene Wirkung je Ausrüstung: Stiefel, Handschuhe und Helm.",
    "Ein Fragment oder Schlüssel im Endspielkatalog.",
    "Ein Kern für den Zugang zum Schiedsrichter der Göttlichkeit im Atlas.",
@@ -76,6 +77,7 @@
    "Nimm den Schlüssel mit in die Prüfung der Sekhemas. Er öffnet dort eine Truhe derselben Art, die ohne Schlüssel verschlossen bleibt.",
    "Nutze das Flussmittel auf einer Kalguurischen Fertigkeitengemme, um sie auf die Stufe aus dem Namen zu heben. Prüfe vorher, ob dein Charakter die Anforderungen der neuen Stufe erfüllt.",
    "Nutze das Flussmittel, wenn deine Widerstände schief verteilt sind, zum Beispiel zu viel Kälte und zu wenig Feuer. Es wandelt die genannten Widerstandsmodifikatoren eines Gegenstands in die Art aus der Wirkung um. Die übrigen Modifikatoren bleiben unverändert.",
+   "Nutze das Flussmittel, wenn deine Widerstände schief verteilt sind, zum Beispiel zu viel Kälte und zu wenig Feuer. Es wandelt einen der genannten Widerstandsmodifikatoren in die Art aus der Wirkung um. Hat der Gegenstand mehrere davon, ist zufällig, welcher. Die übrigen Modifikatoren bleiben unverändert.",
    "Nutze den Katalysator auf einem Juwel, dessen wichtigste Modifikatoren zu ihm passen. Seine Qualität verstärkt nur diese Modifikatoren. Andere Qualität auf dem Gegenstand wird dabei ersetzt.",
    "Nutze den Katalysator auf einem Ring oder Amulett, dessen wichtigste Modifikatoren zu ihm passen. Seine Qualität verstärkt nur diese Modifikatoren. Andere Qualität auf dem Gegenstand wird dabei ersetzt.",
    "Nutze den Knochen auf einem seltenen Gegenstand mit einem freien Modifikatorplatz. Er fügt einen verhüllten entweihten Modifikator hinzu. Am Brunnen der Seelen deckst du ihn auf und wählst aus mehreren Optionen.",
@@ -111,6 +113,9 @@
    "Rüstung und Kampfwaffe: Wandelt 20% der Anforderungen in Geschick um",
    "Rüstung und Kampfwaffe: Wandelt 20% der Anforderungen in Intelligenz um",
    "Rüstung und Kampfwaffe: Wandelt 20% der Anforderungen in Stärke um",
+   "Rüstung und Kampfwaffe: Wandelt 40% der Anforderungen in Geschick um",
+   "Rüstung und Kampfwaffe: Wandelt 40% der Anforderungen in Intelligenz um",
+   "Rüstung und Kampfwaffe: Wandelt 40% der Anforderungen in Stärke um",
    "Rüstung, Zauberwaffe und Kampfwaffe: +15 zu Geschick",
    "Rüstung, Zauberwaffe und Kampfwaffe: +15 zu Intelligenz",
    "Rüstung, Zauberwaffe und Kampfwaffe: +15 zu Stärke",
@@ -170,6 +175,7 @@
    "Zauberstab: Nach dem Verbrauch von 200 Mana wird Eure nächste Pflanzen-Fertigkeit überwachsen sein; Verbunden: Raubt 1% des maximalen Lebens, wenn Ihr einen Zauber wirkt",
    "Zauberstab: Sämtlicher erlittener Schaden umgeht den Runenschutz; Runenschutz-Regenerationsrate ist verdoppelt; Verbunden: 12% erhöhter maximaler Runenschutz",
    "Zauberwaffe: 40% weniger Manaregenerations-Rate; Manawiederherstellung durch Regeneration wird auch auf den Runenschutz angewendet; Verbunden: 20% erhöhte Runenschutz-Regenerationsrate, wenn Ihr kürzlich einen kritischen Treffer gelandet habt",
+   "Zauberwaffe: 60% weniger Manaregenerations-Rate; Manawiederherstellung durch Regeneration wird auch auf den Runenschutz angewendet; Verbunden: 20% erhöhte Runenschutz-Regenerationsrate, wenn Ihr kürzlich einen kritischen Treffer gelandet habt",
    "Zauberwaffe: Erhaltet 15% des maximalen Lebens als extra maximalen Runenschutz; 15% weniger maximales Leben; Verbunden: +1% zu allen maximalen Elementarwiderständen bei vollem Runenschutz",
    "Zepter: Kreaturen in Eurer Präsenz haben Ansturm, während Ihr bei niedrigem Runenschutz seid; Verbunden: Der Schaden von Gegnern, die Euch treffen, ist ungünstig, wenn; Verbunden: Euer Runenschutz kürzlich beschädigt wurde",
    "Zepter: Stellt 3% des maximalen Runenschutzes wieder her, wenn eine Eurer wiederbelebenden Kreaturen getötet wird; Verbunden: Stellt 3% des maximalen Lebens wieder her, wenn eine Eurer Kreaturen wiederbelebt wird",
@@ -247,6 +253,7 @@
    "Nimm den Key mit in den Trial of the Sekhemas. Er öffnet dort eine Truhe derselben Art, die ohne Key verschlossen bleibt.",
    "Nutze das Flussmittel auf einer Kalguurischen Fertigkeitengemme, um sie auf die Stufe aus dem Namen zu heben. Prüfe vorher, ob dein Charakter die Anforderungen der neuen Stufe erfüllt.",
    "Nutze das Flussmittel, wenn deine Widerstände schief verteilt sind, zum Beispiel zu viel Kälte und zu wenig Feuer. Es wandelt die genannten Widerstandsmodifikatoren eines Gegenstands in die Art aus der Wirkung um. Die übrigen Modifikatoren bleiben unverändert.",
+   "Nutze das Flussmittel, wenn deine Widerstände schief verteilt sind, zum Beispiel zu viel Kälte und zu wenig Feuer. Es wandelt einen der genannten Widerstandsmodifikatoren in die Art aus der Wirkung um. Hat der Gegenstand mehrere davon, ist zufällig, welcher. Die übrigen Modifikatoren bleiben unverändert.",
    "Nutze den Katalysator auf einem Juwel, dessen wichtigste Modifikatoren zu ihm passen. Seine Qualität verstärkt nur diese Modifikatoren. Andere Qualität auf dem Gegenstand wird dabei ersetzt.",
    "Nutze den Katalysator auf einem Ring oder Amulett, dessen wichtigste Modifikatoren zu ihm passen. Seine Qualität verstärkt nur diese Modifikatoren. Andere Qualität auf dem Gegenstand wird dabei ersetzt.",
    "Nutze den Knochen auf einem seltenen Gegenstand mit einem freien Modifikatorplatz. Er fügt einen verhüllten Desecrated Modifier hinzu. Am Well of Souls deckst du ihn auf und wählst aus mehreren Optionen.",
@@ -282,6 +289,9 @@
    "Rüstung und Kampfwaffe: Wandelt 20% der Anforderungen in Geschick um",
    "Rüstung und Kampfwaffe: Wandelt 20% der Anforderungen in Intelligenz um",
    "Rüstung und Kampfwaffe: Wandelt 20% der Anforderungen in Stärke um",
+   "Rüstung und Kampfwaffe: Wandelt 40% der Anforderungen in Geschick um",
+   "Rüstung und Kampfwaffe: Wandelt 40% der Anforderungen in Intelligenz um",
+   "Rüstung und Kampfwaffe: Wandelt 40% der Anforderungen in Stärke um",
    "Sammle 300 Splitter für den Zugang. Plane danach eine Karte mit der erforderlichen Delirium-Stufe ein, statt die Splitter selbst am Map Device einzusetzen.",
    "Schild: 50% erhöhte Lebensregenerations-Rate; Verbunden: Regeneriert 50 Leben pro Sekunde",
    "Schwert: 20% verringerter Malus auf die Movement Speed, wenn Ihr die Bereitschaftshaltung benutzt, während Ihr in Bewegung seid; Verbunden: Schwert-Fertigkeiten, die in der Bereitschaftshaltung benutzt werden, haben 10% Chance, geechot zu werden",
@@ -326,6 +336,7 @@
    "A core used to reach the Arbiter of Divinity on the Atlas.",
    "A currency item in the Path of Exile 2 item catalogue.",
    "A different effect in each kind of gear: Armour and Martial Weapon.",
+   "A different effect in each kind of gear: Armour, Caster Weapon and Martial Weapon.",
    "A different effect in each kind of gear: Armour, Staff, Wand and Martial Weapon.",
    "A different effect in each kind of gear: Body Armour, Boots and Gloves.",
    "A different effect in each kind of gear: Body Armour, Boots and Helmet.",
@@ -339,6 +350,9 @@
    "Armour and Martial Weapon: Convert 20% of Requirements to Dexterity",
    "Armour and Martial Weapon: Convert 20% of Requirements to Intelligence",
    "Armour and Martial Weapon: Convert 20% of Requirements to Strength",
+   "Armour and Martial Weapon: Convert 40% of Requirements to Dexterity",
+   "Armour and Martial Weapon: Convert 40% of Requirements to Intelligence",
+   "Armour and Martial Weapon: Convert 40% of Requirements to Strength",
    "Armour, Caster Weapon and Martial Weapon: +15 to Dexterity",
    "Armour, Caster Weapon and Martial Weapon: +15 to Intelligence",
    "Armour, Caster Weapon and Martial Weapon: +15 to Strength",
@@ -369,6 +383,7 @@
    "Buckler and Shield: +4 to Stun Threshold per 10 maximum Runic Ward; Bonded: 15% increased Stun buildup while Shapeshifted",
    "Buckler: Curse Enemies with Enfeeble on Block; Bonded: 100% increased Block chance against Projectiles",
    "Caster Weapon: 40% less Mana Regeneration Rate; Mana Recovery from Regeneration is also applied to Runic Ward; Bonded: 20% increased Runic Ward Regeneration Rate if you've dealt a Critical Hit Recently",
+   "Caster Weapon: 60% less Mana Regeneration Rate; Mana Recovery from Regeneration is also applied to Runic Ward; Bonded: 20% increased Runic Ward Regeneration Rate if you've dealt a Critical Hit Recently",
    "Caster Weapon: Gain 15% of maximum Life as Extra maximum Runic Ward; 15% less maximum Life; Bonded: +1% to all Maximum Elemental Resistances while on full Runic Ward",
    "Check the Atlas and Genesis Tree for the next component. An intermediate material does not open the encounter directly.",
    "Check the effect for the intended item and whether the augment is socket-bound. Compare it with the rune you would replace.",
@@ -468,6 +483,7 @@
    "Use the catalyst on a jewel whose most important modifiers match it. Its quality only enhances those modifiers. Any other quality on the item is replaced.",
    "Use the catalyst on a ring or amulet whose most important modifiers match it. Its quality only enhances those modifiers. Any other quality on the item is replaced.",
    "Use the flux on a Kalguuran Skill Gem to raise it to the level in its name. Check first that your character meets the requirements of the new level.",
+   "Use the flux when your resistances are unbalanced, for example too much cold and too little fire. It converts one of the listed resistance modifiers into the type under Effect. If the item has several of them, which one is random. All other modifiers stay unchanged.",
    "Use the flux when your resistances are unbalanced, for example too much cold and too little fire. It converts the listed resistance modifiers on an item into the type under Effect. All other modifiers stay unchanged.",
    "Use the gem to unlock a Support Gem of this level. You choose it when you use it. Pick one that fits one of your skills.",
    "Use the gem to unlock a new skill or to raise an existing one to this level. You choose the new skill when you use it. Save high-level gems for skills you plan to keep for a long time.",
@@ -584,9 +600,9 @@
     }
    },
    "currency.ancient-concentrated-liquid-fear": {
-    "game": "sha256:2c9e80f4319d8f4a",
+    "game": "sha256:1fb0d8e39519d353",
     "patch": "0.5.5f",
-    "checked": "2026-12-09",
+    "checked": "2026-12-25",
     "terms": {
      "de": [
       "website.area-of-effect",
@@ -706,23 +722,24 @@
     }
    },
    "currency.blazing-flux": {
-    "game": "sha256:7d2bb090ae4d77ce",
+    "game": "sha256:7ab0f185fa2c805d",
     "patch": "0.5.5f",
-    "checked": "2026-12-08",
+    "checked": "2026-12-25",
     "terms": {
      "de": [
       "modifier.fire_resistance",
+      "modifier.lightning_resistance",
       "website.cold"
      ],
      "hybrid": [
       "modifier.fire_resistance",
+      "modifier.lightning_resistance",
       "website.cold"
      ],
      "en": [
       "modifier.fire_resistance",
       "modifier.lightning_resistance",
-      "website.cold",
-      "website.damage-conversion"
+      "website.cold"
      ]
     }
    },
@@ -818,31 +835,34 @@
     }
    },
    "currency.chilling-flux": {
-    "game": "sha256:0be49708a046d93a",
+    "game": "sha256:bac4f2a752aa02ef",
     "patch": "0.5.5f",
-    "checked": "2026-12-08",
+    "checked": "2026-12-25",
     "terms": {
      "de": [
       "modifier.cold_resistance",
+      "modifier.lightning_resistance",
       "website.fire",
       "website.lightning"
      ],
      "hybrid": [
       "modifier.cold_resistance",
+      "modifier.lightning_resistance",
       "website.fire",
       "website.lightning"
      ],
      "en": [
       "modifier.cold_resistance",
+      "modifier.lightning_resistance",
       "website.fire",
       "website.lightning"
      ]
     }
    },
    "currency.concentrated-liquid-fear": {
-    "game": "sha256:f50933a3b31160fd",
+    "game": "sha256:404e0bed69c8b999",
     "patch": "0.5.5f",
-    "checked": "2026-12-08",
+    "checked": "2026-12-25",
     "terms": {
      "de": [
       "website.jewels"
@@ -884,22 +904,25 @@
     }
    },
    "currency.crackling-flux": {
-    "game": "sha256:2700cb778adab8fb",
+    "game": "sha256:b43652d9aba6acf2",
     "patch": "0.5.5f",
-    "checked": "2026-12-08",
+    "checked": "2026-12-25",
     "terms": {
      "de": [
       "modifier.cold_resistance",
-      "website.fire"
+      "website.fire",
+      "website.resistance"
      ],
      "hybrid": [
       "modifier.cold_resistance",
-      "website.fire"
+      "website.fire",
+      "website.resistance"
      ],
      "en": [
       "modifier.cold_resistance",
       "website.fire",
-      "website.lightning"
+      "website.lightning",
+      "website.resistance"
      ]
     }
    },
@@ -1005,6 +1028,25 @@
      "en": [
       "website.citadel",
       "website.the-burning-monolith"
+     ]
+    }
+   },
+   "currency.fracturing-orb": {
+    "game": "sha256:a3888c5d637ae203",
+    "patch": "0.5.5f",
+    "checked": "2026-12-23",
+    "terms": {
+     "de": [
+      "website.desecrated-modifier",
+      "website.modifier"
+     ],
+     "hybrid": [
+      "website.desecrated-modifier",
+      "website.modifier"
+     ],
+     "en": [
+      "rare.rare",
+      "website.modifier"
      ]
     }
    },
@@ -1366,9 +1408,9 @@
     }
    },
    "currency.omen-of-amelioration": {
-    "game": "sha256:18ac3a846b4f8662",
+    "game": "sha256:fbf51274e37e40e5",
     "patch": "0.5.5f",
-    "checked": "2026-12-08",
+    "checked": "2026-12-25",
     "terms": {
      "de": [],
      "hybrid": [],
@@ -1611,9 +1653,9 @@
     }
    },
    "currency.omen-of-dextral-crystallisation": {
-    "game": "sha256:f79b4ff051952860",
+    "game": "sha256:2a86d5807166d85f",
     "patch": "0.5.5f",
-    "checked": "2026-12-08",
+    "checked": "2026-12-25",
     "terms": {
      "de": [
       "currency.essence",
@@ -1854,9 +1896,9 @@
     }
    },
    "currency.omen-of-refreshment": {
-    "game": "sha256:cd1679a0e25a0da3",
+    "game": "sha256:fd4ad4d20d522e91",
     "patch": "0.5.5f",
-    "checked": "2026-12-08",
+    "checked": "2026-12-25",
     "terms": {
      "de": [
       "equipment.charm",
@@ -2028,9 +2070,9 @@
     }
    },
    "currency.omen-of-sinistral-crystallisation": {
-    "game": "sha256:62bff8c848385151",
+    "game": "sha256:d8b81488fac2884c",
     "patch": "0.5.5f",
-    "checked": "2026-12-08",
+    "checked": "2026-12-25",
     "terms": {
      "de": [
       "currency.essence",
@@ -2181,9 +2223,9 @@
     }
    },
    "currency.omen-of-the-hunt": {
-    "game": "sha256:538de165e9bb04a7",
+    "game": "sha256:7c32843e06e60db3",
     "patch": "0.5.5f",
-    "checked": "2026-12-08",
+    "checked": "2026-12-25",
     "terms": {
      "de": [
       "website.azmeri-spirit"
@@ -3228,6 +3270,28 @@
      ]
     }
    },
+   "Guiding Palm": {
+    "game": "sha256:71bd659a1ad1a39e",
+    "patch": "0.5.5f",
+    "checked": "2026-12-22",
+    "terms": {
+     "de": [
+      "website.cold",
+      "website.fire",
+      "website.lightning"
+     ],
+     "hybrid": [
+      "website.cold",
+      "website.fire",
+      "website.lightning"
+     ],
+     "en": [
+      "website.cold",
+      "website.fire",
+      "website.lightning"
+     ]
+    }
+   },
    "Irradiated Tablet": {
     "game": "sha256:ee5040acd4ffcf78",
     "patch": "0.5.5f",
@@ -4223,14 +4287,10 @@
    "WhirlingSlashPlayer": {
     "game": "sha256:73ae0838e1f6b389",
     "patch": "0.5.5f",
-    "checked": "2026-12-08",
+    "checked": "2026-12-23",
     "terms": {
-     "de": [
-      "skill.twister"
-     ],
-     "hybrid": [
-      "skill.twister"
-     ],
+     "de": [],
+     "hybrid": [],
      "en": []
     }
    }

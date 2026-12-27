@@ -1,8 +1,8 @@
 {
   "schema": "buildschmiede.lexicon-choices.v1",
   "patch": "1.0",
-  "checked": "2026-12-09",
-  "note": "Random choices of a unique that the catalogue only shows as an index, such as Legacy of (1-14). Names and effects come from the item's PoE2DB page in both languages.",
+  "checked": "2026-12-22",
+  "note": "Random choices of a unique that the catalogue only shows as an index, such as Legacy of (1-14), or rolls from its own pool. A choice without a name is just its effect. Names and effects come from the item's PoE2DB page in both languages.",
   "uniques": {
     "Mageblood": {
       "source": "https://poe2db.tw/us/Mageblood",
@@ -49,6 +49,41 @@
         {"en": "Legacy of Topaz", "de": "Vermächtnis des Topas",
          "effect": {"en": "+60% to Lightning Resistance and +5% to Maximum Lightning Resistance",
                     "de": "+60% zu Blitzwiderstand und +5% zu maximalem Blitzwiderstand"}}
+      ]
+    },
+    "Morior Invictus": {
+      "source": "https://poe2db.tw/us/Morior_Invictus",
+      "heading": {
+        "de": "Boni pro belegter Fassung",
+        "hybrid": "Boni pro belegtem Socket",
+        "en": "Bonuses per Socket filled"
+      },
+      "note": {
+        "de": "Morior Invictus würfelt drei dieser Boni.",
+        "hybrid": "Morior Invictus würfelt drei dieser Mods.",
+        "en": "Morior Invictus rolls three of these."
+      },
+      "choices": [
+        {"effect": {"en": "+(5-7) to all Attributes per Socket filled",
+                    "de": "+(5-7) zu allen Attributen pro belegter Fassung"}},
+        {"effect": {"en": "+(8-10)% to all Elemental Resistances per Socket filled",
+                    "de": "+(8-10)% zu allen Elementarwiderständen pro belegter Fassung"}},
+        {"effect": {"en": "+(45-60) to maximum Life per Socket filled",
+                    "de": "+(45-60) zu maximalem Leben pro belegter Fassung"}},
+        {"effect": {"en": "+(50-60) to maximum Mana per Socket filled",
+                    "de": "+(50-60) zu maximalem Mana pro belegter Fassung"}},
+        {"effect": {"en": "+(10-13)% to Chaos Resistance per Socket filled",
+                    "de": "+(10-13)% zu Chaoswiderstand pro belegter Fassung"}},
+        {"effect": {"en": "(9-12)% increased Global Armour, Evasion and Energy Shield per Socket filled",
+                    "de": "(9-12)% erhöhte Rüstung, Ausweichwert und Energieschild pro gefüllter Fassung"}},
+        {"effect": {"en": "(8-12) Life Regeneration per second per Socket filled",
+                    "de": "(8-12) Lebensregeneration pro Sekunde pro belegter Fassung"}},
+        {"effect": {"en": "Hits against you have (15-20)% reduced Critical Damage Bonus per Socket filled",
+                    "de": "Treffer gegen Euch haben (15-20)% verringerten Bonus für kritische Treffer pro belegter Fassung"}},
+        {"effect": {"en": "+(10-14) to Spirit per Socket filled",
+                    "de": "+(10-14) zu Wille pro belegter Fassung"}},
+        {"effect": {"en": "+(70-90) to Stun Threshold per Socket filled",
+                    "de": "+(70-90) zu Betäubungsschwelle pro belegter Fassung"}}
       ]
     }
   }

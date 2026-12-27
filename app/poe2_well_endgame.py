@@ -38,13 +38,21 @@ TEXT = {
     "quest_name": ("Macht des Abgrunds", "Abyssal Power", "Abyssal Power"),
     "helper": ("Brunnen-Helfer", "Brunnen-Helfer", "Well helper"),
     "helper_text": (
-        "Item in den Brunnen legen, „Enthüllen“ klicken, dann Alt+R: Der Helfer liest die 3 Angebote und zeigt, "
+        "Item in den Brunnen legen, „Enthüllen“ klicken, dann {hotkey}: Der Helfer liest die 3 Angebote und zeigt, "
         "welches sich lohnt.",
-        "Item in den Well legen, „Reveal“ klicken, dann Alt+R: Der Helfer liest die 3 Angebote und zeigt, welches "
+        "Item in den Well legen, „Reveal“ klicken, dann {hotkey}: Der Helfer liest die 3 Angebote und zeigt, welches "
         "sich lohnt.",
-        "Put the item in the well, click \"Reveal\", then Alt+R: the helper reads the 3 offers and shows which one "
+        "Put the item in the well, click \"Reveal\", then {hotkey}: the helper reads the 3 offers and shows which one "
         "pays."),
-    "helper_pill": ("Alt+R · Angebote lesen", "Alt+R · Angebote lesen", "Alt+R · read offers"),
+    # Where no key reads the offers (Linux): the helper opens from the price check, {hotkey} its key.
+    "helper_by_hand": (
+        "Maus auf das Item im Brunnen, {hotkey}: Der Helfer geht auf. „Enthüllen“ klicken und die 3 Angebote im Helfer "
+        "anklicken, er zeigt, welches sich lohnt.",
+        "Maus auf das Item im Well, {hotkey}: Der Helfer geht auf. „Reveal“ klicken und die 3 Angebote im Helfer "
+        "anklicken, er zeigt, welches sich lohnt.",
+        "Point at the item in the well and press {hotkey}: the helper opens. Click \"Reveal\", then pick the 3 offers in "
+        "the helper, it shows which one pays."),
+    "helper_pill": ("{hotkey} · Angebote lesen", "{hotkey} · Angebote lesen", "{hotkey} · read offers"),
     "hide_tip": ("Tipp nicht mehr anzeigen", "Tipp nicht mehr anzeigen", "Don't show this tip"),
     "market": ("Marktlage", "Marktlage", "Market"),
     "heart": ("Herz des Abgrunds", "Heart of the Well", "Heart of the Well"),
@@ -68,7 +76,7 @@ TEXT = {
     "yesterday": ("Marktpreise von gestern, {time}", "Marktpreise von gestern, {time}",
                   "Market prices of yesterday, {time}"),
     "day": ("Marktpreise vom {day}, {time}", "Marktpreise vom {day}, {time}", "Market prices of {day}, {time}"),
-    "prices": ("Abyss-Preise ›", "Abyss-Preise ›", "Abyss prices ›"),
+    "prices": ("Abgrund-Preise ›", "Abyss-Preise ›", "Abyss prices ›"),
     "campaign": ("Kampagnenseite ›", "Kampagnenseite ›", "Campaign page ›"),
 }
 LANGUAGES = ("de", "hybrid", "en")

@@ -1,27 +1,23 @@
 """Self-update and application menu entry of the Linux AppImage.
 
 The website feed names the new AppImage with its size and SHA-256. The running file is only replaced when the
-immutable GitHub release of that version holds an AppImage with the same size and digest, so a compromised
-website alone cannot ship a different program. Without that confirmation the Runbook offers the download.
+immutable GitHub release of that version holds an AppImage with the same size and digest
+(poe2_companion_update.github_asset, shared with the Windows setup). Without that confirmation the Runbook offers
+the download.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-import json
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
-from urllib.parse import quote
 
-from poe2_companion_update import UpdateError, UpdatePackage, UpdateRelease, _download, stage_download
+from poe2_companion_update import (APPIMAGE_ASSET, UpdateError, UpdatePackage, UpdateRelease, github_asset,
+                                   stage_download)
 
 
-GITHUB_RELEASE = "https://api.github.com/repos/wo0t-sys22/PoE2-Buildschmiede-Runbook/releases/tags/"
-MAX_RELEASE_BYTES = 512 * 1024
-ASSET_NAME = re.compile(r"Buildschmiede-Runbook-[A-Za-z0-9._-]{1,100}\.AppImage")
 DESKTOP_ID = "buildschmiede-runbook-appimage"
 ICON = Path(__file__).resolve().parents[1] / "web" / "images" / "buildschmiede-runbook.png"
 MAX_DESKTOP_BYTES = 64 * 1024
@@ -60,30 +56,9 @@ def running_appimage(environ=os.environ) -> Path | None:
     return path if value and path.is_absolute() and is_appimage(path) else None
 
 
-def release_tag(version: str) -> str:
-    """GitHub tag of a feed version: 0.5.0 -> v.0.5, 0.3.1 -> v.0.3.1."""
-    major, minor, patch = version.split(".")
-    return f"v.{major}.{minor}" if patch == "0" else f"v.{major}.{minor}.{patch}"
-
-
 def confirmed_asset(release: UpdateRelease, package: UpdatePackage) -> str | None:
     """Name of the AppImage in the immutable GitHub release with the feed's exact size and digest."""
-    tag = release_tag(release.version)
-    with _download(GITHUB_RELEASE + quote(tag), timeout=8, media_type="application/vnd.github+json") as response:
-        raw = response.read(MAX_RELEASE_BYTES + 1)
-    if len(raw) > MAX_RELEASE_BYTES:
-        return None
-    data = json.loads(raw)
-    assets = data.get("assets") if isinstance(data, dict) else None
-    if (not isinstance(assets, list) or data.get("tag_name") != tag or data.get("immutable") is not True
-            or data.get("draft") is not False):
-        return None
-    for asset in assets:
-        if (isinstance(asset, dict) and isinstance(asset.get("name"), str) and ASSET_NAME.fullmatch(asset["name"])
-                and asset.get("state") == "uploaded" and type(asset.get("size")) is int
-                and asset["size"] == package.size and asset.get("digest") == f"sha256:{package.sha256}"):
-            return asset["name"]
-    return None
+    return github_asset(release, package, APPIMAGE_ASSET)
 
 
 def verified_update(release: UpdateRelease, environ=os.environ) -> AppImageUpdate | None:

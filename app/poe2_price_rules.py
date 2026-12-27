@@ -12,7 +12,7 @@ without lures (poe2_price_verdict.assess), in Divine Orbs at the exchange rate o
 
     evidence = dps_evidence("weapon.dagger", "pdps", 480)
     evidence.factor          # 11.3: physical DPS daggers start 11 times higher than total DPS daggers of that DPS
-    evidence.text("de")      # "Trade, 19.12.: Dolche ab 540 Phys-DPS ab 34 Div, ab 540 Gesamt-DPS ab 3 Div …"
+    evidence.text("de")      # "Dolche ab 540 Phys-DPS starten bei 34 Div, ab 540 Gesamt-DPS bei 3 Div (Stand 19.12.)."
 """
 
 from __future__ import annotations
@@ -24,6 +24,8 @@ import gzip
 import json
 import math
 from pathlib import Path
+
+from poe2_language import pair_text
 
 RULES_PATH = Path(__file__).with_name("poe2_price_rules.json")
 # Flat added attack damage (trade stat ids, 1.0): physical, fire, cold and lightning.
@@ -43,6 +45,8 @@ CLASS_NAMES = {
     "armour.boots": ("Stiefel", "Boots"), "armour.helmet": ("Helme", "Helmets"),
     "armour.chest": ("Körperrüstungen", "Body Armours"), "armour.focus": ("Fokusse", "Foci"),
     "weapon.wand": ("Zauberstäbe", "Wands"), "weapon.staff": ("Stäbe", "Staves"),
+    "jewel": ("Juwelen", "Jewels"), "armour.shield": ("Schilde", "Shields"),
+    "armour.buckler": ("Faustschilde", "Bucklers"),
 }
 DPS_NAMES = {"pdps": ("Phys-DPS", "physical DPS"), "edps": ("Ele-DPS", "elemental DPS"),
              "dps": ("Gesamt-DPS", "total DPS")}
@@ -63,7 +67,8 @@ class Evidence:
     rule: dict
 
     def text(self, language="de"):
-        return rule_text(self.rule, language, self.checked)
+        words = rule_text(self.rule, language, self.checked)
+        return pair_text(words, words, language)
 
 
 @lru_cache(maxsize=1)
@@ -74,8 +79,9 @@ def _data():
         return {}
 
 
-# A rule seen this many days before the file's newest night speaks less surely; past STALE it is left out (R11:
-# markets move, a night run merges older nights' probes it did not search again).
+# A rule seen this many days ago speaks less surely; past STALE it is left out (R11: markets move, a night run merges
+# older nights' probes it did not search again). Counted to today, so the file of an old Runbook ages, too (L96); to
+# the file's newest night where the computer's clock is behind it.
 AGING, STALE = 14, 30
 LOWER = {"hoch": "mittel", "mittel": "niedrig", "niedrig": "niedrig"}
 
@@ -87,10 +93,16 @@ def _day(text):
         return None
 
 
+def _today():
+    return date.today()
+
+
 def rules():
     """Every rule of the file, as dicts; aged ones a step less sure, stale ones left out."""
     data = _data()
     newest = _day(data.get("checked", ""))
+    if newest and (today := _today()):
+        newest = max(newest, today)
     found = []
     for rule in data.get("rules", ()):
         if not isinstance(rule, dict):
@@ -143,36 +155,27 @@ def price_short(value, language, per_divine=None, chaos_per_divine=None):
 
 def _price(value, language, per_divine=None, chaos_per_divine=None):
     """A floor in Divine Orbs as a short price at the night's rates, as the price check writes a price
-    (poe2_market.readable_divines, Fabi 19.12.2026): Div from one, below that Chaos from one, below that Ex. A night
-    that kept no Chaos rate (before 19.12.2026) writes Exalted Orbs below one Divine Orb, as before."""
-    from poe2_market import readable_divines
-    from poe2_price_summary import price_text
+    (poe2_price_summary.shown_price): Div from one, below that Chaos from one, below that Ex, always in a number that
+    keeps the price ("10 Ex", not "1 Chaos" for 1,43). A night that kept no Chaos rate (before 19.12.2026) writes
+    Exalted Orbs below one Divine Orb, as before."""
+    from poe2_price_summary import price_text, shown_price
     data = _data()
     if not per_divine:
         per_divine, chaos_per_divine = data.get("exalted_per_divine"), data.get("chaos_per_divine")
-    amount, unit = readable_divines(value, {"Exalted Orb": float(per_divine or 0),
-                                            "Chaos Orb": float(chaos_per_divine or 0)})
+    rates = {"Divine Orb": 1, "Exalted Orb": per_divine, "Chaos Orb": chaos_per_divine}
+    amount, unit = shown_price(value, "Divine Orb", {name: 1 / float(rate) for name, rate in rates.items() if rate})
     return f"{price_text(amount, language, unit)} {SHORT[unit]}"
 
 
-def _factor(value, language):
-    text = f"{float(value):.1f}"
-    return text.replace(".", ",") if language != "en" else text
-
-
 def rule_text(rule, language="de", when=""):
-    """The sentence of a rule: what the two searches found, with the night it was seen."""
+    """The sentence of a rule: what the two searches found and the day it was seen. How the runs worked it out stays
+    out of the Runbook (Fabi, 22.12.2026: "keine internen Rechenkernerklärungen"); a tolerance has no sentence."""
     english = language == "en"
     name = _class_name(rule["category"], language)
     date = _date(when or rule.get("checked") or checked(), language)
     kind = rule["kind"]
     if kind == "tolerance":
-        median, usual = _factor(rule["median"], language), _factor(rule["median_usual"], language)
-        if english:
-            return (f"Recomputed with the night's {rule['listings']} listings of {name}: within ±{rule['value']}% the "
-                    f"price lay a median {median} times off, within ±10% {usual} times (Trade, {date}).")
-        return (f"Mit den {rule['listings']} Angeboten der Nacht nachgerechnet ({name}): mit ±{rule['value']} % lag "
-                f"der Preis im Mittel um das {median}-Fache daneben, mit ±10 % um das {usual}-Fache (Trade, {date}).")
+        return ""
     if kind == "probe":
         # Another session's search (rechenkern-auftraege.json): its own words and its floor (review, 19.12.2026).
         about, floor, total = rule.get("about") or rule.get("key", ""), _price(rule["floor"], language), rule.get("total")
@@ -180,9 +183,7 @@ def rule_text(rule, language="de", when=""):
             return f"{about}: from {floor} ({rule.get('count', 0)} of {total} listings, Trade, {date})."
         return f"{about}: ab {floor} ({rule.get('count', 0)} von {total} Angeboten, Trade, {date})."
     floor, against = _price(rule["floor"], language), _price(rule["floor_against"], language)
-    count = min(rule.get("count", 0), rule.get("count_against", 0))
-    listings = (f"{count} listings each" if english else f"je {count} Angebote") if count else ""
-    source = (f"Trade, {date}" if date else "Trade") + (f", {listings}" if listings else "")
+    source = (f"as of {date}" if english else f"Stand {date}") if date else "Trade"
     if kind == "dps":
         value = rule["value"]
         with_name, against_name = (DPS_NAMES[rule["stat"]][english], DPS_NAMES[rule["against"]][english])
@@ -262,6 +263,13 @@ def dps_evidence(category, key, value=None):
     if value is not None:
         found = [rule for rule in found if float(value) >= BELOW * float(rule["value"])][-1:]
     return _evidence(found[0]) if found else None
+
+
+def dps_drives(category, key, value, least):
+    """Whether any level the item's `value` reaches (BELOW) found `key` raising the class's price by `least` or more."""
+    return any(rule.get("kind") == "dps" and rule.get("category") == category and rule.get("stat") == key
+               and _acting(rule) and float(value or 0) >= BELOW * float(rule["value"])
+               and float(rule.get("factor") or 0) >= least for rule in rules())
 
 
 def flat_evidence(category, have):
@@ -456,13 +464,18 @@ def kombi_rules(category, strong=1.0):
             and _acting(rule) and float(rule.get("factor") or 0) >= strong]
 
 
+def _needed(rule):
+    """How many modifiers a combination asks for: "three of these" counts three (a jewel's, 22.12.2026)."""
+    return sum(need.get("count", 1) for need in rule.get("need") or ())
+
+
 def kombi_evidence(category, values, strong=1.0):
     """(Evidence, filter ids) of the furthest step of the class's combination chains that the item meets and that a
     night run found raising the price at least `strong`-fold, None if none."""
     best = None
     for rule in kombi_rules(category, strong):
         idents = kombi_met(rule, values)
-        if idents and (best is None or (len(rule["need"]), rule["floor"]) > (len(best[0]["need"]), best[0]["floor"])):
+        if idents and (best is None or (_needed(rule), rule["floor"]) > (_needed(best[0]), best[0]["floor"])):
             best = (rule, idents)
     return (_evidence(best[0]), best[1]) if best else None
 

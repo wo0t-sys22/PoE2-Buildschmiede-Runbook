@@ -171,10 +171,10 @@ def decode(text):
     text = "".join((text or "").split())
     compressed = text.startswith(PREFIX)
     if not compressed and not text.startswith(LEGACY_PREFIX):
-        raise ContentError("Diese Blueprint-Version wird nicht unterstützt.")
+        raise ContentError("Diese Blueprint-Version wird nicht unterstützt.", reason="newer")
     encoded = text[len(PREFIX):]
     if not encoded or len(text) > LIMIT or not re.fullmatch(r"[A-Za-z0-9_-]+", encoded):
-        raise ContentError("Der Blueprint-Code ist ungültig.")
+        raise ContentError("Der Blueprint-Code ist ungültig.", reason="cut")
     try:
         data = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))
         document = json.loads((_gunzip(data) if compressed else data).decode("utf-8"))
@@ -192,7 +192,7 @@ def decode(text):
     except ContentError:
         raise
     except (ValueError, binascii.Error, zlib.error, UnicodeError, RecursionError, AttributeError) as error:
-        raise ContentError("Der Blueprint-Code ist unvollständig oder beschädigt.") from error
+        raise ContentError("Der Blueprint-Code ist unvollständig oder beschädigt.", reason="cut") from error
     return document
 
 
@@ -217,11 +217,28 @@ def _page(path):
     with website_response(HTTPSConnection, SITE, None, "GET", path, timeout=TIMEOUT,
                           headers={"Accept": "text/html", "User-Agent": f"Buildschmiede-Runbook/{BUILD_LABEL}"}) as response:
         body = response.read(MAX_BYTES + 1)
-    if response.status == 404:
-        raise ContentError("Der Kurzlink ist abgelaufen oder wurde zurückgezogen.")
-    if response.status != 200 or len(body) > MAX_BYTES:
-        raise ContentError(f"Der Kurzlink konnte nicht gelesen werden (HTTP {response.status}).")
+    if response.status in (404, 410):
+        raise ContentError("Der Kurzlink ist abgelaufen oder wurde zurückgezogen.", reason="gone")
+    if response.status != 200:
+        raise ContentError(f"Der Kurzlink konnte nicht gelesen werden (HTTP {response.status}).", reason="busy")
+    if len(body) > MAX_BYTES:
+        raise ContentError("Die Seite hinter dem Kurzlink ist zu groß.")
     return body.decode("utf-8", "replace")
+
+
+def fetch_short_link(key):
+    """`page` for read, with the page behind a short link already asked for: this call waits for the website and may
+    run beside the Tk loop, the reading then does not. An error comes back when the page is read."""
+    try:
+        body, error = _page(f"/b/{key}/"), None
+    except (OSError, HTTPException, ValueError) as problem:
+        body, error = "", problem
+
+    def page(_path):
+        if error is not None:
+            raise error
+        return body
+    return page
 
 
 def read_short_link(key, *, page=_page):
@@ -229,9 +246,10 @@ def read_short_link(key, *, page=_page):
     try:
         match = SEED.search(page(f"/b/{key}/"))
     except (OSError, HTTPException) as error:
-        raise ContentError("Die Website ist nicht erreichbar.") from error
+        raise ContentError("Die Website ist nicht erreichbar.", reason="busy") from error
     if not match:
-        raise ContentError("Auf der Kurzlink-Seite steht kein Build.")
+        # A maintenance page or a page that broke off: an expired link answers 404.
+        raise ContentError("Auf der Kurzlink-Seite steht kein Build.", reason="busy")
     try:
         # WordPress writes the seed with JSON_HEX_TAG and friends: plain JSON with < escapes.
         build = json.loads(match[1])

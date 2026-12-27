@@ -50,7 +50,7 @@ def gem_color(ident):
 
 
 @lru_cache(maxsize=3)
-def _names(language):
+def gem_names(language):
     names = defaultdict(set)
     for kind in ("skills", "supports"):
         for ident, row in catalogue()[kind].items():
@@ -84,7 +84,7 @@ def _names(language):
 
 def gem_spans(text, language, preferred=()):
     """Yield (start, end, ID). Only phase context may resolve duplicate names or tiers."""
-    names, pattern = _names(language)
+    names, pattern = gem_names(language)
     for match in pattern.finditer(text):
         name = match[0]
         candidates = names[term_key(name)]

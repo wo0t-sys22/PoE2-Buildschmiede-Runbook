@@ -25,7 +25,8 @@ from poe2_language import display_label
 DATA_PATH = Path(__file__).with_name("poe2_atlas_tree.json")
 FORMAT_VERSION = "1.0"
 MAIN_TREE = "atlas"
-TREE_ORDER = ("atlas", "breach", "delirium", "ritual", "expedition", "abyss", "temple")
+# As the tabs of the game's Atlas stand (feedback on the 2.3 beta, 24.12.2026).
+TREE_ORDER = ("atlas", "breach", "expedition", "delirium", "ritual", "abyss", "temple")
 # A choice node whose own line only asks for a pick: the picked option is its whole effect.
 PROMPT = re.compile(r"^(Select|Wählt)\b")
 NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
@@ -238,9 +239,6 @@ class AtlasAllocation:
     def __eq__(self, other):
         return isinstance(other, AtlasAllocation) and (self.nodes, self.choices) == (other.nodes, other.choices)
 
-    def can_allocate(self, ident):
-        return ident not in self.tree.start_ids and self.tree.path(self.nodes, ident) is not None
-
     def allocate(self, ident):
         """Pick a node with the shortest way to it; returns the added nodes."""
         if ident in self.tree.start_ids:
@@ -405,6 +403,27 @@ def summed_lines(allocation, language, tree=None):
     return sorted(result, key=lambda line: line.count == 1)
 
 
+def line_changes(before, after, language, tree=None):
+    """What another allocation does differently, in numbers: [(kind, text)] with "more"/"less" ("10 → 15 % mehr …"),
+    "new" and "gone" for a whole line; the changed numbers first."""
+    old, new = ({NUMBER.sub("#", line.text): line.text for line in summed_lines(allocation, language, tree)}
+                for allocation in (before, after))
+    changes = []
+    for template in [*old, *(each for each in new if each not in old)]:
+        first, second = old.get(template), new.get(template)
+        if first == second:
+            continue
+        if second is None or first is None:
+            changes.append(("gone" if second is None else "new", first or second))
+            continue
+        pairs = list(zip(NUMBER.findall(first), NUMBER.findall(second)))
+        values = iter(one if one == other else f"{one} → {other}" for one, other in pairs)
+        rises = sum(float(other.replace(",", ".")) - float(one.replace(",", ".")) for one, other in pairs) > 0
+        changes.append(("more" if rises else "less", re.sub("#", lambda _: next(values), template)))
+    order = ("less", "more", "gone", "new")
+    return sorted(changes, key=lambda change: order.index(change[0]))
+
+
 @dataclass(frozen=True)
 class Tag:
     key: str
@@ -428,7 +447,7 @@ TAGS = (
     _tag("exiles", ("Abtrünnige Verbannte", "Rogue Exiles", "Rogue Exiles"), r"Rogue Exile"),
     _tag("exceptional", ("Außergewöhnliche Gegenstände", "Exceptional Items", "Exceptional Items"), r"Exceptional"),
     _tag("monsters", ("Mehr Monster", "Mehr Monster", "More monsters"),
-         r"Pack Size|increased (Magic|Rare) Monsters|Additional Rare Monster|Duplicated|additional packs"
+         r"Pack Size|increased (Magic|Rare) Monsters|Additional Rare Monster|Duplicated|additional packs?\b"
          r"|number of Monster Packs"),
     _tag("experience", ("Erfahrung", "Experience", "Experience"), r"Experience"),
     _tag("shrines", ("Schreine", "Shrines", "Shrines"), r"Shrine"),
@@ -486,6 +505,8 @@ class Goal:
     tree: str = MAIN_TREE
     icon: str = ""  # an art reference of the Runbook's packs
     links: tuple = ()  # (kind, target) pairs: where the goal goes on in the Runbook
+    avoid: tuple = ()  # nodes that harm the goal: no plan of it takes them, not even with every point
+    last: tuple = ()  # nodes that harm it for now: a plan takes them with its very last points
 
 
 GOALS = (
@@ -548,6 +569,26 @@ GOALS = (
           Key("63810", ("44036", "19189", "25867", "40217", "19943", "20541", "11305", "46407")),
           Key("26988", ("3847", "61637", "6806", "41202", "26213", "47094", "21630"))),
          ("essences",), icon="currency/currency-d2afe5cf8ea2296f.webp"),
+    # Two large parts of the tree had no goal (Fabi, 23.12.2026: are all there, and the best ones?).
+    Goal("bosses", ("Kartenbosse", "Map Bosses", "Map Bosses"), ("Kartenbosse", "Map Bosses", "Map Bosses"),
+         ("Kartenbosse lassen mehr und seltenere Gegenstände fallen, dazu mehr mächtige Kartenbosse und Bosse, die "
+          "seltene Monster ersetzen.",
+          "Map Bosses droppen mehr und bessere Items, dazu mehr Powerful Map Bosses und Bosse, die Rare Monsters "
+          "ersetzen.",
+          "Map Bosses drop more and rarer items, plus more Powerful Map Bosses and bosses in place of Rare "
+          "Monsters."),
+         (Key("1621", (), 3), Key("56668", (), 3), Key("26077", (), 2), Key("9735", (), 2), Key("28472"),
+          Key("23554")),
+         ("bosses",), icon="atlas/tablet-overseer.webp"),
+    Goal("spirits", ("Azmeri-Geister", "Azmeri Spirits", "Azmeri Spirits"),
+         ("Azmeri-Geister", "Azmeri Spirits", "Azmeri Spirits"),
+         ("Deutlich mehr und stärkere Azmeri-Geister. Besessene Monster lassen öfter Götzen und Riten der Passage "
+          "fallen.",
+          "Deutlich mehr und stärkere Azmeri Spirits. Possessed Monsters droppen öfter Idols und Rites of Passage.",
+          "Far more and stronger Azmeri Spirits. Possessed Monsters drop Idols and Rites of Passage more often."),
+         (Key("38378", (), 3), Key("9447", (), 3), Key("47897", (), 2), Key("55675", ("3229",), 2),
+          Key("47296", (), 2), Key("26531", ("28601",)), Key("36527", ("26814",)), Key("62781"), Key("41094")),
+         ("spirits",), icon="atlas/tree/37"),
 )
 GOAL_BY_KEY = {goal.key: goal for goal in GOALS}
 # The planning mode in the goal row: no goal, one plans the tree freely. The game's pencil (FourIconEdit from the
@@ -570,12 +611,16 @@ LOGBOOK_NODES = ("5892", "9360", "9419", "17995", "18339", "18733", "22997", "37
                  "63183")
 DESTABILISATION_NODES = ("9667", "14166", "16576", "18741", "24536", "28832", "29154", "46849", "50279", "56570",
                          "57157", "57669", "59707", "60900", "62081", "62361", "64039", "65378")
+# What else the full Temple tree of the snake holds. The Lost Architect (1126) stays out: it comes last, once the
+# temple stands (Fubgun, 24.12.2026). Loyal Gatekeepers (20479) comes by itself; named here it tied the snake to the
+# Atlas goal Essences.
+TEMPLE_REST_NODES = ("13222", "16211", "18154", "20160", "20973", "32210", "40651", "48293", "56804")
 DEPTH_NODES = ("3240", "4414", "13563", "13784", "15399", "15444", "26230", "34344", "35886", "39054", "49887",
                "53378", "57107", "59654", "59726", "62471", "62943")
 
 
-def _league(tree, key, labels, topics, summaries, keys, icon, links=()):
-    return Goal(key, labels, topics, summaries, keys, (), tree, icon, links)
+def _league(tree, key, labels, topics, summaries, keys, icon, links=(), avoid=(), last=()):
+    return Goal(key, labels, topics, summaries, keys, (), tree, icon, links, avoid, last)
 
 
 # Goals of the league trees, each from its nodes' own lines in the client (1.0.0c): the weight says how much a node
@@ -641,7 +686,7 @@ LEAGUE_GOALS = (
             "currency/f03aeb77215b285b54913d63961b209841e3d5306acbd115e7c526a62edb2dc8.webp"),
     _league("delirium", "delirium-fog", ("Nebel ausbreiten", "Fog ausbreiten", "Spread the Fog"),
             ("den Nebel auf dem Atlas", "den Fog auf dem Atlas", "the Fog on the Atlas"),
-            ("Der Nebel breitet sich auf 4 Karten mehr aus. Darin manifestieren seltene Monster immer "
+            ("Der Nebel breitet sich auf 4 Maps mehr aus. Darin manifestieren seltene Monster immer "
              "Delirium-Dämonen, dazu 50 % mehr zerbrechende Spiegel.",
              "Der Fog breitet sich auf 4 Maps mehr aus. Darin manifestieren Rare Monsters immer Delirium Demons, "
              "dazu 50 % mehr Fracturing Mirrors.",
@@ -660,7 +705,7 @@ LEAGUE_GOALS = (
              "Shards in the Fog."),
             (Key("41958", (), 3), Key("2311", (), 3), Key("62042", (), 2)),
             "atlas/tablet-overseer.webp"),
-    _league("ritual", "ritual-omens", ("Omen-Farm", "Omen-Farm", "Omen farm"),
+    _league("ritual", "ritual-omens", ("Omen", "Omens", "Omens"),
             ("Omen aus Ritualen", "Omens aus Rituals", "Omens from Rituals"),
             ("8 % Chance auf das Ritual der Königin mit 10 zusätzlichen Omen, ein Würfeln mehr, 20 % kostenloses "
              "Würfeln und Aufbewahren für 50 % weniger Tribut.",
@@ -670,11 +715,10 @@ LEAGUE_GOALS = (
              "for 50% less Tribute."),
             (Key("62860", (), 3), Key("62548", (), 3), Key("50899", (), 2), Key("15208", (), 2),
              Key("20223", ("26717",), 2), *_keys(TRIBUTE_NODES)),
-            "currency/f4eec75e635e331746119d9a996de2578bea6cc58e9667934d08a1b5ab75f687.webp",
-            (("preset", "ritual-farming"),)),
+            "currency/f4eec75e635e331746119d9a996de2578bea6cc58e9667934d08a1b5ab75f687.webp"),
     _league("ritual", "ritual-uniques", ("Uniques & König", "Uniques & King", "Uniques & King"),
             ("einzigartige Gegenstände und den König", "Uniques und den King", "Uniques and the King"),
-            ("Schneller zur Audienz mit dem König. Der Ritus der Namenlosen hält eine Karte länger und kann wertvolle "
+            ("Schneller zur Audienz mit dem König. Der Ritus der Namenlosen hält eine Map länger und kann wertvolle "
              "einzigartige Gegenstände anbieten.",
              "Schneller zur Audience with the King. Der Rite of the Nameless hält eine Map länger und kann wertvolle "
              "Uniques anbieten.",
@@ -682,8 +726,7 @@ LEAGUE_GOALS = (
              "Unique Items."),
             (Key("58461", (), 3), Key("50796", (), 3), Key("64959", (), 2), Key("62996", (), 2), Key("58867", (), 2),
              Key("60870"), Key("17452"), Key("39561", ("9267", "53136", "19267", "12943", "62842"))),
-            "currency/5cdbee72759fc412db3d0e8209f30cec2d41a3600eb3ebe25506f7b9d10543fd.webp",
-            (("preset", "ritual-farming"),)),
+            "currency/5cdbee72759fc412db3d0e8209f30cec2d41a3600eb3ebe25506f7b9d10543fd.webp"),
     _league("ritual", "ritual-tribute", ("Mehr Tribut", "Mehr Tribute", "More Tribute"),
             ("Tribut", "Tribute", "Tribute"),
             ("5 % mehr Tribut je kleinem Knoten, mehr magische und seltene wiederbelebte Monster und eine zusätzliche "
@@ -754,7 +797,7 @@ LEAGUE_GOALS = (
              "hat einen Desecrated Modifier.",
              "25% higher chance of Ancient Desecrated Currency. Tier 5 rare equipment from Abyssal monsters has a "
              "Desecrated Modifier."),
-            (Key("41515", (), 3), Key("59874", (), 2), Key("43912"), Key("4357"), Key("25524", ("48280",))),
+            (Key("41515", (), 3), Key("59874", ("4446",), 2), Key("43912"), Key("4357"), Key("25524", ("48280",))),
             "currency/80aae5d0ccc4bedcde6fe092f948d0a4cc095d2329ed5db3e9cc4c818d6cc505.webp"),
     _league("abyss", "abyss-depths", ("Abgründige Tiefen", "Abyssal Depths", "Abyssal Depths"),
             ("Abgründige Tiefen", "Abyssal Depths", "Abyssal Depths"),
@@ -765,51 +808,48 @@ LEAGUE_GOALS = (
              "A 10% higher chance of Abyssal Depths per small node. In level 78+ areas they can hold a boss."),
             (Key("64878", (), 3), Key("3570", (), 2), Key("43434"), *_keys(DEPTH_NODES)),
             "atlas/abyss.webp"),
-    _league("temple", "temple-currency", ("Tempelwährung", "Temple Currency", "Temple currency"),
-            ("Tempelwährung", "Temple Currency", "Temple currency"),
-            ("Tempelwährung wird mit 15 % Chance verdoppelt, Atziris Gewölbe enthält zusätzlich Tempelwährung und "
-             "eingeschränkte Räume haben mehr Truhen.",
-             "Temple Currency wird mit 15 % Chance dupliziert, Atziri's Vault enthält zusätzlich Temple Currency und "
-             "Restricted Rooms haben mehr Chests.",
-             "Temple Currency has a 15% chance to be duplicated, Atziri's Vault holds extra Temple Currency and "
-             "Restricted Rooms have more chests."),
-            (Key("13222", (), 3), Key("6151", ("18647",), 3), Key("40651", (), 2), Key("56804", (), 2),
-             Key("48293")),
-            "currency/93f18bd54180487fae6e6ec71d8b5ea9c5e6d9d8687feac4186498d6f27fd2cb.webp"),
-    _league("temple", "temple-medallions", ("Medaillons", "Medallions", "Medallions"),
-            ("Medaillons", "Medallions", "Medallions"),
-            ("35 % mehr Medaillons, Zantipis Medaillon von einzigartigen Monstern im Tempel und ein Medaillon "
-             "zusätzlich in Atziris Gewölbe.",
-             "35 % mehr Medallions, Zantipi's Medallion von Unique Monsters im Temple und ein Medallion zusätzlich in "
-             "Atziri's Vault.",
-             "35% more Medallions, Zantipi's Medallion from unique monsters in the Temple and an extra Medallion in "
-             "Atziri's Vault."),
-            (Key("50623", (), 3), Key("1126", (), 2), Key("6151", ("51460",), 2)),
-            "atlas/atziris-temple.webp"),
-    _league("temple", "temple-atziri", ("Atziri-Uniques", "Atziri Uniques", "Atziri Uniques"),
-            ("Atziris einzigartige Gegenstände", "Atziris Uniques", "Atziri's Uniques"),
-            ("Atziris Gewölbe lässt ein Opfergewand fallen und enthält einen weiteren einzigartigen Gegenstand. "
-             "Vaal-Leuchtfeuer können einzigartige Vaal-Monster bringen.",
-             "Atziri's Vault droppt eine Sacrificial Regalia und enthält ein weiteres Unique. Vaal Beacons können "
-             "Vaal Unique Monsters bringen.",
-             "Atziri's Vault drops a Sacrificial Regalia and holds one more Unique Item. Vaal Beacons can add Vaal "
-             "unique monsters."),
-            (Key("20973", (), 3), Key("6151", ("49129", "39372"), 3), Key("20160"), Key("16211")),
-            "currency/4bf2ab85a0d103a53e0e7e0bb50fc469a353b33abde9af60e2a79f82e3a9a3f2.webp"),
-    _league("temple", "temple-rooms", ("Raum-Ausbau", "Room Upgrades", "Room upgrades"),
-            ("den Ausbau der Tempelräume", "Room Upgrades", "room upgrades"),
-            ("Tempelräume bis Level 4, 10 % stärkere Raum-Modifikatoren, 15 % mehr für Räume mit 4 angrenzenden "
-             "Räumen und 1 % weniger Destabilisierung je kleinem Knoten.",
-             "Temple Rooms bis Level 4, 10 % stärkere Room Modifiers, 15 % mehr für Rooms mit 4 angrenzenden "
-             "Rooms und 1 % weniger Destabilisation pro Small Node.",
-             "Temple rooms up to level 4, 10% stronger room modifiers, 15% more for rooms with 4 adjacent rooms and "
-             "1% less Destabilisation per small node."),
-            (Key("9471", (), 3), Key("14731", (), 2), Key("62606", (), 2), Key("2270"), Key("32210"), Key("63159"),
-             *_keys(DESTABILISATION_NODES)),
-            "atlas/tree/38"),
+    # The temple has two ways to play it and no more (Fabi, 27.12.2026), each a farming strategy of its own
+    # (poe2_farming_strategies.json): the straight road to Atziri and the snake of rooms.
+    _league("temple", "temple-rush", ("Atziri-Rush", "Atziri Rush", "Atziri Rush"),
+            ("Atziris Gewölbe", "Atziri's Vault", "Atziri's Vault"),
+            ("Eine gerade Straße zu Atziri und ihr Gewölbe so oft wie möglich: Es enthält zusätzlich Tempelwährung, "
+             "Tempelwährung wird mit 15 % Chance verdoppelt.",
+             "Eine gerade Straße zu Atziri und ihr Vault so oft wie möglich: Es enthält zusätzlich Temple Currency, "
+             "Temple Currency wird mit 15 % Chance dupliziert.",
+             "A straight road to Atziri and her Vault as often as you can: it holds extra Temple Currency, which has a "
+             "15% chance to be duplicated."),
+            (Key("63159", (), 3), Key("20973", (), 2), Key("6151", ("18647",), 3), Key("13222", (), 3),
+             Key("50623", (), 2), Key("40651"), Key("56804")),
+            "currency/4bf2ab85a0d103a53e0e7e0bb50fc469a353b33abde9af60e2a79f82e3a9a3f2.webp", avoid=("1126",)),
+    _league("temple", "temple-snake", ("Schlange", "Snake", "Snake"),
+            ("die Schlange aus Tempelräumen", "die Snake aus Temple Rooms", "the snake of Temple rooms"),
+            ("Alle Räume in einer langen Kette bis zum Architekten: Räume bis Level 4, stärkere Raum-Modifikatoren und "
+             "1 % weniger Destabilisierung je kleinem Knoten.",
+             "Alle Rooms in einer langen Kette bis zum Architect: Rooms bis Level 4, stärkere Room Modifiers und 1 % "
+             "weniger Destabilisation pro Small Node.",
+             "Every room in one long chain up to the Architect: rooms up to level 4, stronger room modifiers and 1% "
+             "less Destabilisation per small node."),
+            (Key("9471", (), 3), Key("14731", (), 2), Key("62606", (), 2), Key("50623", (), 2), Key("2270", (), 2),
+             Key("63159"), *_keys(DESTABILISATION_NODES), Key("6151"), *_keys(TEMPLE_REST_NODES, .5)),
+            "topics/temple/golemworks.png", last=("1126",)),
 )
 ALL_GOALS = GOALS + LEAGUE_GOALS
+STRATEGY_GOALS = frozenset({"abyss-omens", "abyss-depths"})  # the strategy "Abyss Depths Farm" plans both
+# What a choice node takes where the goal does not say: Ulaman, whose monsters get the most from Effectiveness (Steve's
+# cheat sheet for 1.0, as in the strategies), not the first of the list.
+USUAL_OPTIONS = {"965": "21135"}
 GOAL_BY_KEY = {goal.key: goal for goal in ALL_GOALS}
+# Goals of earlier versions a profile may still name, and the goal that took their place.
+RENAMED_GOALS = {"temple-currency": "temple-rush", "temple-medallions": "temple-rush", "temple-atziri": "temple-rush",
+                 "temple-rooms": "temple-snake"}
+
+
+def known_goal(key):
+    """The key of today's goal for a saved one: its own, the one that took its place, else ""."""
+    key = RENAMED_GOALS.get(key, key) if isinstance(key, str) else ""
+    return key if key in GOAL_BY_KEY else ""
+
+
 # Where each league goes on in the Runbook: its Lexicon entry, its maps and its pinnacle arena. Its tablets show in
 # the Map Device strip beside the goal (poe2_device_strip).
 LEAGUE_LINKS = {
@@ -886,8 +926,10 @@ REGION_WORDS = {
     "Desert": r"\bDesert Areas\b", "Forest": r"\bForest Areas\b", "Grassland": r"\bGrass Areas\b",
     "Mountains": r"\bMountain Areas\b", "Swamp": r"\bSwamp Areas\b",
     "Water": r"\bWater Areas\b|\bOcean and Island Areas\b", "Island": r"\bIsland Areas\b",
-    "Ezomyte City": r"\bCity Areas\b|\bEzomyte Cities\b", "Faridun City": r"\bCity Areas\b|\bFaridun Cities\b",
-    "Vaal City": r"\bCity Areas\b|\bVaal Cities\b",
+    # Not "Non-City Areas": such a line leaves the cities out.
+    "Ezomyte City": r"\b(?<!Non-)City Areas\b|\bEzomyte Cities\b",
+    "Faridun City": r"\b(?<!Non-)City Areas\b|\bFaridun Cities\b",
+    "Vaal City": r"\b(?<!Non-)City Areas\b|\bVaal Cities\b",
 }
 
 
@@ -908,9 +950,23 @@ def region_nodes(tree, region):
     return cache[region]
 
 
+def region_line(node, region):
+    """The index of the node's first line about the region: "Lord of the Runes" opens with the Ezomyte Cities, what it
+    gives a Faridun City stands in its second line. 0 where no line names the region."""
+    pattern = REGION_WORDS.get(region)
+    return next((index for index, line in enumerate(node.get("stats", {}).get("en", ()))
+                 if pattern and re.search(pattern, line)), 0)
+
+
 def goals_of(tree):
     """The goals of one sub-tree, in their order."""
     return tuple(goal for goal in ALL_GOALS if goal.tree == tree)
+
+
+def offered_goals(tree, chosen=""):
+    """The goals one can pick in a sub-tree. What a farming strategy covers from tree to tablets stands there only
+    (Fabi, 23.12.2026: the same farm stood twice, once with the old picks); a chosen goal always shows."""
+    return tuple(goal for goal in goals_of(tree) if goal.key not in STRATEGY_GOALS or goal.key == chosen)
 
 
 def goal_links(goal):
@@ -977,7 +1033,7 @@ def suggest(tree, goal):
     for ident in allocation.open_choices():
         options = [entry["id"] for entry in tree.nodes[ident]["choices"]]
         fits = [len(set(node_tags(tree, ident, option)) & set(goal.tags)) for option in options]
-        allocation.choices[ident] = options[fits.index(max(fits))]
+        allocation.choices[ident] = options[fits.index(max(fits))] if any(fits) else USUAL_OPTIONS.get(ident, options[0])
     return allocation
 
 
@@ -1020,7 +1076,7 @@ def choose_options(allocation, goal):
         options = tree.nodes[ident].get("choices")
         if options:
             option = best_option(tree, ident, goal)[0]
-            allocation.choices[ident] = option if option is not None else options[0]["id"]
+            allocation.choices[ident] = option if option is not None else USUAL_OPTIONS.get(ident, options[0]["id"])
 
 
 # What a node of the Atlas tree is worth to a goal: its key weight, or this much when it touches the goal's topics.
@@ -1046,12 +1102,12 @@ def goal_values(tree, goal):
 
 def _valuable(tree, goal, points):
     """The nodes with the most worth per point for a goal, way by way, as long as the points last."""
-    values = goal_values(tree, goal)
+    values, kept = goal_values(tree, goal), (*goal.avoid, *goal.last)
     nodes, left = set(), max(0, int(points))
     while left:
         best = None
         for target, steps in tree.paths_from(nodes, goal.tree).items():
-            if target not in values or len(steps) > left:
+            if target not in values or len(steps) > left or any(step in kept for step in steps):
                 continue
             gain = sum(values.get(step, 0) for step in steps)
             rank = (gain / len(steps), gain, -len(steps), -int(target))
@@ -1064,6 +1120,37 @@ def _valuable(tree, goal, points):
     return nodes
 
 
+def point_order(tree, nodes, subtree, values, last=()):
+    """The nodes of a planned sub-tree in the order one sets them in the game: from the start on, always the way with
+    the most worth per point first (values: node -> worth), what is worth nothing at the end. It rests on the planned
+    nodes alone, so it stays the same however many of them are set already; every node hangs on one before it. The nodes
+    of last (Goal.last) stand behind all others."""
+    late = [ident for ident in last if ident in nodes and tree.tree_of(ident) == subtree]
+    left = {ident for ident in nodes if tree.tree_of(ident) == subtree} - tree.start_ids - set(late)
+    done, order = {tree.starts[subtree]}, []
+    while left:
+        ways, queue = {ident: () for ident in done}, sorted(done, key=int)
+        for ident in queue:
+            for other in sorted(tree.links[ident], key=int):
+                if other in left and other not in ways:
+                    ways[other] = (*ways[ident], other)
+                    queue.append(other)
+        reached = [steps for steps in ways.values() if steps]
+        if not reached:
+            order += sorted(left, key=int)  # cut off from the start: nothing planned looks like this
+            break
+
+        def rank(steps):
+            gain = sum(values.get(step, 0) for step in steps)
+            return bool(values.get(steps[-1])), gain / len(steps), gain, -len(steps), -int(steps[-1])
+
+        best = max(reached, key=rank)
+        order += best
+        done.update(best)
+        left.difference_update(best)
+    return (*order, *late)
+
+
 def plan(tree, goal, budget=None):
     """The best sub-tree for a goal with this many points: with all of them only the options of the choice nodes
     differ. The allocation holds the goal's sub-tree only.
@@ -1074,15 +1161,21 @@ def plan(tree, goal, budget=None):
     allocation = AtlasAllocation(tree)
     if budget is None or budget >= tree.size(goal.tree):
         allocation.nodes = {ident for ident in tree.members(goal.tree) if ident not in tree.start_ids}
+        allocation.nodes.difference_update(goal.avoid)
     else:
         left = max(0, int(budget))
         allocation.nodes = _valuable(tree, goal, left)
         left -= len(allocation.nodes)
         # Points the goal cannot use go where they cost least, nodes with more topics first: in the game one
         # spends them all the same.
+        kept = {*goal.avoid, *goal.last}
         while left:
             paths = [(len(steps), -len(node_tags(tree, target)), int(target), steps)
-                     for target, steps in tree.paths_from(allocation.nodes, goal.tree).items() if len(steps) <= left]
+                     for target, steps in tree.paths_from(allocation.nodes, goal.tree).items()
+                     if len(steps) <= left and not any(step in kept for step in steps)]
+            if not paths and kept != set(goal.avoid):
+                kept = set(goal.avoid)
+                continue
             if not paths:
                 break
             steps = min(paths)[3]

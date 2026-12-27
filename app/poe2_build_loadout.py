@@ -5,6 +5,8 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from types import MappingProxyType
 
+from poe2_spectre import unbound_name
+
 
 SLOT_LABELS = {
     "main1": ("Haupthand I", "Mainhand I"), "off1": ("Nebenhand I", "Offhand I"),
@@ -174,7 +176,8 @@ def resolve_asset(kind, ref, language):
     if match is None:
         return Asset(ident, name or ident, kind, note=note)
     ident, row = match
-    label = _text(row.get("de" if language == "de" else "name")) or name or row.get("name") or ident
+    # "Spectre: {0}" is the gem without the monster it is bound to.
+    label = unbound_name(_text(row.get("de" if language == "de" else "name")) or name or row.get("name") or ident)
     icon = row.get("icon") or row.get("imageLocal") or row.get("image") or ""
     return Asset(ident, label, kind, icon, MappingProxyType(row), note)
 

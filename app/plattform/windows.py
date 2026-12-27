@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import ctypes as c
 from ctypes import wintypes as w
 import logging
@@ -14,13 +15,15 @@ from threading import Event, Thread
 from types import SimpleNamespace
 
 from plattform import (CLIPBOARD_IMAGE_MAX_BYTES, CLIPBOARD_IMAGE_MAX_PIXELS, PNG_SIGNATURE, FocusGate,
-                        clipboard_image_files, clipboard_image_png, game_boss_header_region, game_panel_header_height,
-                        is_poe2_window, is_poe_executable, panel_bitmap, topmost_toplevels)
+                        clipboard_image_files, clipboard_image_png, is_poe2_window, is_poe_executable, panel_bitmap,
+                        topmost_toplevels)
 from .windows_panel_ocr import WindowsPanelOCR
+from .windows_playstation import PlayStationPads
 from .windows_shell import CommandEvents, TrayIcon, set_jump_list
 from poe2_hotkeys import HUD_HOTKEYS, timer_bindings  # noqa: F401  (re-exported for older imports)
-from poe2_hotkeys import (HIDEOUT_ACTION, HIDEOUT_COMMAND, ITEM_COPY_ACTIONS, ITEM_COPY_RETRY_WAIT, ITEM_COPY_WAIT,
-                         HideoutHotkey, HotkeyRegistrationError, HotkeyUpdates, KEYPAD_ENTER, PAD_KEY, PAD_KNOWN,
+from poe2_hotkeys import (HIDEOUT_ACTION, HIDEOUT_COMMAND, ITEM_COPY_ACTIONS, ITEM_COPY_HANDS_WAIT,
+                         ITEM_COPY_RETRY_LATEST, ITEM_COPY_RETRY_WAIT, ITEM_COPY_WAIT, HideoutHotkey,
+                         HotkeyRegistrationError, HotkeyUpdates, ItemCopyHotkey, KEYPAD_ENTER, PAD_KEY, PAD_KNOWN,
                          PAD_MASK, PAD_TRIGGERS, PRICE_CLOSE_ACTION, PRICE_CLOSE_KEY, PadPresses, SYMBOL_KEY,
                          pad_close_pressed)
 from poe2_overlay_version import APP_NAME, BUILD, BUILD_LABEL, LEGACY_WINDOW_TITLES, running_guide_build
@@ -145,12 +148,15 @@ class XInputState(c.Structure):
 
 
 class ControllerReader:
-    """Buttons held on the XInput controllers: Xbox and compatible pads, PlayStation pads through a driver such as
-    DS4Windows. Steam Input probably translates only inside the game's own process (unchecked). Reading never takes
-    the buttons from the game. Empty slots are asked again only every few seconds, since XInput answers them slowly."""
+    """Buttons held on the controllers: Xbox and compatible pads through XInput, PlayStation pads through
+    windows_playstation. A driver such as DS4Windows makes an XInput pad of a PlayStation one: its buttons are then
+    the same ones twice. Reading never takes the buttons from the game. Empty slots are asked again only every few
+    seconds, since XInput answers them slowly."""
 
     TRIGGER_THRESHOLD = 30  # XINPUT_GAMEPAD_TRIGGER_THRESHOLD
+    STICK_PUSHED = 12000  # of 32767, well past XInput's own dead zones
     RESCAN = 2.0
+    stick = False  # a stick was pushed as the buttons were last read
 
     def __init__(self):
         self.get_state = None
@@ -160,11 +166,18 @@ class ControllerReader:
                 break
             except (OSError, AttributeError):
                 continue
+        self.playstation = PlayStationPads()
         self.connected = set()
         self.next_scan = 0.0
 
     def buttons(self):
-        """Mask of the buttons held on any controller (PAD_BUTTONS bits), None without XInput."""
+        """Mask of the buttons held on any controller (PAD_BUTTONS bits), None where none can be read."""
+        self.stick = False
+        masks = [mask for mask in (self._xinput(), self.playstation.buttons()) if mask is not None]
+        self.stick = self.stick or self.playstation.stick()
+        return masks[0] | masks[-1] if masks else None
+
+    def _xinput(self):
         if self.get_state is None:
             return None
         now = time.monotonic()
@@ -178,11 +191,60 @@ class ControllerReader:
             if self.get_state(slot, c.byref(state)) == 0:  # ERROR_SUCCESS
                 self.connected.add(slot)
                 held |= state.buttons
+                self.stick = self.stick or any(abs(way) > self.STICK_PUSHED for way in (
+                    state.thumb_lx, state.thumb_ly, state.thumb_rx, state.thumb_ry))
                 held |= PAD_TRIGGERS[0] if state.left_trigger > self.TRIGGER_THRESHOLD else 0
                 held |= PAD_TRIGGERS[1] if state.right_trigger > self.TRIGGER_THRESHOLD else 0
             else:
                 self.connected.discard(slot)
         return held & PAD_KNOWN
+
+
+class PlayerWatch:
+    """What the player does once the game got its Ctrl+C, over which the second one must not come (26.12.2026: with
+    its Ctrl held a click moves an item out of the stash or to the vendor, and the item under the mouse is another
+    one by then). look() is asked with every round of the hotkey thread."""
+
+    REACH = 20  # px the mouse may shake
+    OWN_KEYS = frozenset((0x11, 0xA2, 0x43))  # what the Runbook's own Ctrl+C pressed: Ctrl, its left one, C
+
+    def __init__(self, overlay, target):
+        self.overlay, self.target = overlay, target
+        self.start = overlay.pointer()
+        self.went_on = False
+        # What was held already as the copy went out, such as a key to talk: no sign, but nothing is sent over it.
+        self.held = {key for key, state in self._keys() if state & 0x8000}
+        self.buttons, self.stick = overlay.pad_buttons, overlay.pad_stick
+
+    def _keys(self):
+        # All of them in each round, so a key's "pressed since the last look" is from this watch's time.
+        return [(key, self.overlay.key_state(key)) for key in range(1, 255)]
+
+    def look(self, *, copying=False):
+        """True once the player went on: another item, a click, a key, a controller button or stick, another window.
+        copying: the Runbook holds its own Ctrl and C right now."""
+        point = self.overlay.pointer()
+        moved = self.start is None or point is None or max(
+            abs(now - then) for now, then in zip(point, self.start)) > self.REACH
+        down = set()
+        for key, state in self._keys():
+            if copying and key in self.OWN_KEYS:
+                continue
+            if state & 0x8000:
+                down.add(key)
+            elif state & 1 and key not in self.held and key not in self.OWN_KEYS:
+                down.add(key)  # pressed and let go between two looks
+        buttons, stick = self.overlay.pad_buttons, self.overlay.pad_stick
+        self.went_on = (self.went_on or moved or self.overlay.foreground_window() != self.target
+                        or bool(down - self.held) or bool(buttons & ~self.buttons) or stick and not self.stick)
+        self.held &= down
+        self.buttons &= buttons
+        self.stick = self.stick and stick
+        return self.went_on
+
+    def hands_off(self):
+        """Nothing is held at all, neither from before."""
+        return not (self.look() or self.held or self.buttons or self.stick)
 
 
 class WindowsOverlay:
@@ -198,22 +260,26 @@ class WindowsOverlay:
     TRANSPARENT_STYLE = 0x00000020
     NO_ACTIVATE = 0x08000000
     PASS_THROUGH = TRANSPARENT_STYLE | NO_ACTIVATE
-    game_panel_detection = True
-    boss_fight_detection = True
-    controller_panel_detection = True
     controller_hotkeys = True
     game_chat_hotkey = True
     runeshape_reading = True  # the hotkey reads the Runeshape book on screen (Windows OCR)
+    one_picture_per_press = False  # the book may take more (Fabi, 26.12.2026), over the stash and the Ritual none
+    _shared_picture = None  # {window: (width, height, picture)} within one_picture
+    own_windows_in_picture = True  # the picture is the screen's, with the Runbook's windows over the game
+    well_reading = True
     atlas_reading = True  # the Atlas tree page takes the own tree over from a picture of the game
+    companion_pids = frozenset()  # processes whose windows count as the Runbook's own (poe2_browser_window)
     price_close_active = False  # a price window is open: Escape and B close it, see set_price_close
     # Hotkeys another program registered first: the hotkey thread reads their keys' state instead, and both programs
     # act on the key (the Runeshape key's log names it).
     busy_hotkeys = frozenset()
     last_game = None  # the game window the last item check copied from
-    # Item copies where the game missed the first Ctrl+C, for Fabi's test before 2.1 (19.12.2026): how often the
-    # Runbook sent its second one, and how often that one copied the item. Both go to overlay_fehler.txt.
-    copy_misses = 0
+    # How often the Runbook sent a second Ctrl+C, and how often that one copied the item: then the game had missed the
+    # first (Fabi, 19.12.2026). Both go to overlay_fehler.txt with each item saved that way.
+    copy_retries = 0
     copy_rescues = 0
+    pad_buttons = 0
+    pad_stick = False  # as read with pad_buttons
     # (overlays, keys): only over and in PoE2 and the Runbook, see set_focus_rules. Off until the HUD sets them.
     focus_rules = (False, False)
     # (PoE2 or the Runbook in front, the window in front) as the hotkey thread last saw it; 0: none, a switch under way.
@@ -288,7 +354,6 @@ class WindowsOverlay:
         self.is_iconic = _bind(user, "IsIconic", w.BOOL, w.HWND)
         self.client_rect = _bind(user, "GetClientRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
         self.client_to_screen = _bind(user, "ClientToScreen", w.BOOL, w.HWND, c.POINTER(w.POINT))
-        self._panel_ocr = WindowsPanelOCR()
         self._book_ocr = None  # reads the Runeshape book (read_game_lines), started at its first use
         self.post_message = _bind(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
         self.create_event = _bind(kernel, "CreateEventW", w.HANDLE, c.c_void_p, w.BOOL, w.BOOL, w.LPCWSTR)
@@ -317,7 +382,7 @@ class WindowsOverlay:
         self.extra_hotkeys = {}
         self.hotkey_updates = HotkeyUpdates()
         self.item_copy_ready = Event()
-        self.item_copy_state = False
+        self.item_copy_state = self.item_copy_waiting = False
         self.wheel_target = None
         self.pad_buttons = 0  # held controller buttons as the hotkey thread last read them
         self._pad_capture = None  # reader for the options' hotkey fields, on the Tk thread
@@ -722,7 +787,7 @@ class WindowsOverlay:
         pid = w.DWORD()
         if not self.window_pid(hwnd, c.byref(pid)) or not pid.value:
             return None
-        if pid.value == os.getpid():
+        if pid.value == os.getpid() or pid.value in self.companion_pids:
             return "runbook"
         title = c.create_unicode_buffer(128)
         if (self.window_title(hwnd, title, len(title)) and is_poe2_window(title.value)
@@ -869,30 +934,49 @@ class WindowsOverlay:
             for ident in skipped:
                 self.register(None, ident, 0x4000, 0x0D)  # MOD_NOREPEAT
 
+    copy_retry = "send"  # what item_copy_retry said last
+
     def allow_item_copy(self):
+        self.copy_retry = "send"
         self.item_copy_ready.set()
+
+    def item_copy_retry(self, word):
+        self.copy_retry = word
 
     def set_price_close(self, active):
         self.price_close_active = bool(active)
 
-    def return_to_game(self):
+    noted_front = None
+
+    def note_game(self):
+        """Remembers the game while it is in front, for return_to_game without an item before it."""
+        front = self.foreground_window()
+        if front != self.noted_front:
+            self.noted_front = front
+            if front and self._front_kind(front) == "game":
+                self.last_game = front
+
+    def return_to_game(self, companion=False):
         """The price window of an item from the game closed: the game takes the keyboard back, which Windows would
-        otherwise hand to the HUD. Only while a Runbook window has it, never away from another program."""
+        otherwise hand to the HUD. Only while a Runbook window has it, never away from another program. companion:
+        only while the browser's window has it, whose page in the HUD closes."""
         game = self.last_game
-        if game and self._own_foreground() and self.is_window(game) and not self.is_iconic(game):
+        own = self._own_foreground(companion) and not (companion and self._own_foreground())
+        if game and own and self.is_window(game) and not self.is_iconic(game):
             self.set_foreground(game)
 
-    def _own_foreground(self):
+    def _own_foreground(self, companion=False):
         pid = w.DWORD()
         hwnd = self.foreground_window()
-        return bool(hwnd) and self.window_pid(hwnd, c.byref(pid)) != 0 and pid.value == os.getpid()
+        return bool(hwnd) and self.window_pid(hwnd, c.byref(pid)) != 0 and (
+            pid.value == os.getpid() or companion and pid.value in self.companion_pids)
 
     def _item_copy_target(self):
         """The game the item check copies from: the one in front, or, while its price window holds the keyboard,
         the game the last item came from. The copy then brings the game forward first."""
         if target := self._focused_game_chat():
             return target
-        if not self._own_foreground():
+        if not self._own_foreground(companion=True):
             return None
         game = self.last_game
         if game and self.price_close_active and self.is_window(game) and not self.is_iconic(game):
@@ -904,12 +988,25 @@ class WindowsOverlay:
     def clipboard_sequence(self):
         return int(self.clipboard_number())
 
+    item_copy_waiting = False
+    item_copy_reason = None
+
     def item_copy_busy(self):
         return self.item_copy_state
 
-    def _copy_game_item(self, target, registered, slow=False):
+    def item_copy_unsent(self):
+        return self.item_copy_waiting
+
+    def item_copy_failure(self):
+        return self.item_copy_reason
+
+    def _note_copy_failure(self, reason):
+        self.item_copy_reason = reason
+
+    def _copy_game_item(self, target, registered, watch=None):
         """Ctrl+C to the focused game, which copies the item under the mouse. Returns the clipboard's copy counter
-        from before, or None when the game was not in front. slow: the keys held longer (_press_copy)."""
+        from before, or None when the game was not in front. watch: the second try (_press_copy), sent only where the
+        player did nothing since the first one and holds nothing (PlayerWatch)."""
         if self.foreground_window() != target:
             return None
         before = self.clipboard_number()
@@ -917,58 +1014,84 @@ class WindowsOverlay:
         skipped = [ident for ident, (_, binding) in registered.items()
                    if binding == (2, 0x43) and self.unregister(None, ident)]
         try:
-            if self.foreground_window() != target:
+            if self.foreground_window() != target or watch is not None and not watch.hands_off():
                 return None
-            self._press_copy(slow)
+            if self._press_copy(watch) is False:
+                return None
         finally:
             for ident in skipped:
                 self.register(None, ident, 0x4000 | 2, 0x43)  # MOD_NOREPEAT | MOD_CONTROL
         return before
 
-    def _copy_missed(self):
-        self.copy_misses += 1
-        logging.info("Item-Kopie: Das Spiel hat das erste Strg+C verpasst, zweites gesendet (%d seit dem Start, "
-                     "%d davon mit dem zweiten kopiert).", self.copy_misses, self.copy_rescues)
-
     def _copy_rescued(self):
+        """Only now it is known that the game missed the first Ctrl+C: over no item neither of the two copies."""
         self.copy_rescues += 1
-        logging.info("Item-Kopie: Mit dem zweiten Strg+C kopiert (%d von %d seit dem Start).",
-                     self.copy_rescues, self.copy_misses)
+        logging.info("Item-Kopie: Das Spiel hat das erste Strg+C verpasst, das zweite hat kopiert (%d von %d zweiten "
+                     "Versuchen seit dem Start).", self.copy_rescues, self.copy_retries)
 
-    def _press_copy(self, slow=False):
+    def _press_copy(self, watch=None):
         """Ctrl+C as four key events with scan codes, a few milliseconds apart. In a single batch the game can
-        read Ctrl as already released when it handles the C, and then copies nothing. slow, for the second try: each
-        key held .12 s and Ctrl still down .12 s after the C, as a player's own Ctrl+C; at a vendor the game missed
-        both quick tries (HotteMaxx, 20.12.2026)."""
-        keys = ((0x11, 0), (0x43, 0), (0x43, 2), (0x11, 2))
-        for index, (key, flags) in enumerate(keys):
+        read Ctrl as already released when it handles the C, and then copies nothing. watch, for the second try: Ctrl
+        stays .12 s after the C went down, over a few slow frames of the game (at a vendor it missed both quick tries,
+        HotteMaxx, 20.12.2026), and not longer: a click meanwhile is one with Ctrl. Both are let go at once where the
+        player does something. False where that was before the C: then none went out. Whatever happens in between, no
+        key stays down."""
+        keys = ((0x11, 0, .03, .03), (0x43, 0, .03, .08), (0x43, 2, 0, .04), (0x11, 2, 0, 0))
+        down = []
+
+        def send(key, flags):
             event = (InputEvent * 1)(InputEvent(1, InputEvent.Payload(key=KeyInput(key, self.map_key(key, 0), flags))))
             self.send_input(1, event, c.sizeof(InputEvent))
-            if slow and index < len(keys) - 1:
-                time.sleep(.12)
-            elif flags == 0:
-                time.sleep(.03)
 
-    def capture_game_panel_headers(self, view):
-        _, _, _, width, height = view
-        heading_height = game_panel_header_height(height, include_secondary_line=True)
-        footer_height = round(height * .075)
-        frame = self._capture_game_regions(view, ((0, 0, width, heading_height),
-                                                  (0, height - footer_height, width, footer_height)))
-        if frame:
-            out_w, out_h, data = frame
-            return panel_bitmap(out_w, out_h, data), round(heading_height * out_w / width)
-        return None
+        try:
+            for key, flags, quick, patient in keys:
+                if watch is not None and key == 0x43 and not flags and watch.look(copying=True):
+                    return False
+                if not flags:
+                    down.append(key)
+                send(key, flags)
+                if flags:
+                    down.remove(key)
+                if watch is None:
+                    if quick:
+                        time.sleep(quick)
+                    continue
+                for _ in range(round(patient / .01)):
+                    if watch.look(copying=True):
+                        break
+                    time.sleep(.01)
+            return True
+        finally:
+            for key in reversed(down):
+                send(key, 2)
 
-    def capture_game_boss_header(self, view):
-        # Composited capture can include the Companion's own boss-guide title.
-        return self._capture_game_regions(view, (game_boss_header_region(*view[-2:]),),
-                                          include_layers=False, max_width=1536)
+    @contextmanager
+    def one_picture(self):
+        """Every capture within is cut from one picture per game window: the stash and the book of one press of the key."""
+        self._shared_picture = {}
+        try:
+            yield
+        finally:
+            self._shared_picture = None
 
-    def _capture_game_regions(self, view, regions, *, include_layers=True, max_width=3840, behind_own=False):
-        hwnd, screen_x, screen_y, _, _ = view
+    def _capture_game_area(self, view, area, max_width, *, behind_own=False):
+        hwnd, _, _, width, height = view
         if self.foreground_window() != hwnd and not (behind_own and self._own_foreground()):
             return None
+        shared = self._shared_picture
+        if shared is None:
+            return self._picture(view, area, max_width)
+        if hwnd not in shared:
+            shared[hwnd] = self._picture(view, (0, 0, width, height), width)
+        whole = shared[hwnd]
+        if whole is None or area == (0, 0, width, height) and max_width >= width:
+            return whole
+        return self._picture(view, area, max_width, whole)
+
+    def _picture(self, view, area, max_width, whole=None):
+        """(width, height, BGRA rows top-down) of the game's `area`, at most `max_width` wide: from the screen, or from
+        `whole`, a picture of the game's window taken before."""
+        _, screen_x, screen_y, _, _ = view
         user, gdi = c.WinDLL("user32"), c.WinDLL("gdi32")
         hdc, handle, integer = w.HDC, w.HANDLE, c.c_int
         get_dc = _bind(user, "GetDC", hdc, w.HWND)
@@ -982,107 +1105,88 @@ class WindowsOverlay:
         copy = _bind(gdi, "StretchBlt", w.BOOL, hdc, integer, integer, integer, integer, hdc,
                      integer, integer, integer, integer, w.DWORD)
         flush = _bind(gdi, "GdiFlush", w.BOOL)
-        # At 4K, rescaling a dark serif game title to half its size can erase thin strokes.
-        width = regions[0][2]
+        x, y, width, height = area
         out_w = min(width, max_width)
-        heights = [round(region[3] * out_w / width) for region in regions]
-        out_h = sum(heights)
+        out_h = round(height * out_w / width)
         screen = get_dc(None)
         if not screen:
             return None
-        memory = None
-        bitmap = None
-        old = None
-        try:
-            memory = create_dc(screen)
+        held = []  # (memory, bitmap, the bitmap it had before)
+
+        def canvas(wide, high):
+            """A picture in memory to draw on, and where its pixels are."""
+            pixels, memory = c.c_void_p(), create_dc(screen)
             if not memory:
-                return None
-            pixels = c.c_void_p()
-            header = c.create_string_buffer(struct.pack("<IiiHHIIiiII", 40, out_w, -out_h, 1, 32, 0, 0, 0, 0, 0, 0))
+                return None, None
+            header = c.create_string_buffer(struct.pack("<IiiHHIIiiII", 40, wide, -high, 1, 32, 0, 0, 0, 0, 0, 0))
             bitmap = dib(screen, header, 0, c.byref(pixels), None, 0)
-            if not bitmap or not pixels:
-                return None
-            old = select(memory, bitmap)
-            # SRCCOPY omits layered windows such as the HUD.
-            scale(memory, 4)  # HALFTONE
-            if old:
-                operations = (0x00CC0020, 0x40CC0020) if include_layers else (0x00CC0020,)
-                for operation in operations:
-                    out_y = 0
-                    for (x, y, region_w, region_h), out_height in zip(regions, heights):
-                        if not copy(memory, 0, out_y, out_w, out_height, screen, screen_x + x, screen_y + y,
-                                    region_w, region_h, operation):
-                            break
-                        out_y += out_height
-                    else:
-                        flush()
-                        data = c.string_at(pixels, out_w * out_h * 4)
-                        # A blank frame is common when the graphics driver withholds the game surface.
-                        if any(data[i:i+3] != data[:3] for i in range(0, out_w * heights[0] * 4, 4092)):
-                            return out_w, out_h, data
+            old = select(memory, bitmap) if bitmap and pixels else None
+            held.append((memory, bitmap, old))
+            return (memory, pixels) if old else (None, None)
+
+        try:
+            memory, pixels = canvas(out_w, out_h)
+            source, left, top = screen, screen_x + x, screen_y + y
+            if memory and whole is not None:
+                source, data = canvas(*whole[:2])
+                left, top = x, y
+                if source:
+                    c.memmove(data, whole[2], len(whole[2]))
+            if memory and source:
+                scale(memory, 4)  # HALFTONE
+                # Once layered windows such as the HUD stayed out of a SRCCOPY. The desktop is composed now, and they are
+                # on the picture (Fabi's stash scans, 25.12.2026: the HUD's button and an old note).
+                if copy(memory, 0, 0, out_w, out_h, source, left, top, width, height, 0x00CC0020):
+                    flush()
+                    data = c.string_at(pixels, out_w * out_h * 4)
+                    # A blank frame is common when the graphics driver withholds the game surface.
+                    if any(data[i:i+3] != data[:3] for i in range(0, len(data), 4092)):
+                        return out_w, out_h, data
             return None
         finally:
-            if old:
-                select(memory, old)
-            if bitmap:
-                delete(bitmap)
-            if memory:
+            for memory, bitmap, old in held:
+                if old:
+                    select(memory, old)
+                if bitmap:
+                    delete(bitmap)
                 delete_dc(memory)
             release_dc(None, screen)
 
-    def read_game_panel_headers(self, image):
-        bitmap, heading_height = image
-        return self._panel_ocr.read(bitmap, heading_height)
-
-    def read_game_boss_header(self, bitmap):
-        return self._panel_ocr.read(bitmap, 0)
-
-    def stop_game_panel_reader(self):
-        self._panel_ocr.close()
-
-    def capture_game_book(self, view):
+    def capture_game_book(self, view, area=None):
         """The game picture without the Runbook's layered windows (HUD, chips, notes), for read_game_lines; None
         while neither the game nor a Runbook window is in front (game_book_view) or the driver withholds the game's
         picture. Wide pictures shrink to BOOK_MAX_WIDTH: the book's lines stay large enough to read and the OCR stays
-        fast."""
+        fast. area: only this part of the game (x, y, width, height), such as the Atlas tree's counter, which a wide
+        screen shrunk as a whole would make too small to read."""
         _, screen_x, screen_y, width, height = view
-        frame = self._capture_game_regions(view, ((0, 0, width, height),), include_layers=False,
-                                           max_width=BOOK_MAX_WIDTH, behind_own=True)
+        left, top, width, height = area or (0, 0, width, height)
+        frame = self._capture_game_area(view, (left, top, width, height), BOOK_MAX_WIDTH, behind_own=True)
         if not frame:
             return None
         out_w, out_h, data = frame
-        return panel_bitmap(out_w, out_h, data), screen_x, screen_y, width / out_w
+        return panel_bitmap(out_w, out_h, data), screen_x + left, screen_y + top, width / out_w
+
+    def screen_drawn(self):
+        """Waits until the desktop is drawn anew, twice to be sure (some 20 ms): a window just closed is then gone from
+        the next picture of the game."""
+        try:
+            flush = _bind(c.WinDLL("dwmapi"), "DwmFlush", c.c_long)
+            if not flush():
+                flush()
+        except (AttributeError, OSError):
+            logging.debug("DwmFlush fehlt.", exc_info=True)
 
     def capture_game_screen(self, view, height=1080):
-        """The whole game picture without the Runbook's own windows, scaled to about `height` pixels high (never
-        enlarged): (width, height, BGRA rows top-down) for poe2_atlas_import. None while the game is not in front."""
+        """The whole game picture, scaled to about `height` pixels high (never enlarged): (width, height, BGRA rows
+        top-down) for poe2_atlas_import and the stash value. None while the game is not in front. The Runbook's own
+        windows over the game are on it (own_windows_in_picture)."""
         _, _, _, width, full_height = view
         target = max(1, round(width * min(1.0, height / full_height)))
-        return self._capture_game_regions(view, ((0, 0, width, full_height),), include_layers=False,
-                                          max_width=target)
-
-    def capture_game_area(self, view, area, size=48):
-        """A grey picture at most `size` pixels wide of a screen area of the game (x, y, width, height), without
-        the Runbook's own windows: one byte per pixel, rows top-down. Comparing two shows whether the game's
-        picture there changed, such as the Runeshape book closing. None while the game is not in front or the
-        area lies outside it."""
-        _, screen_x, screen_y, width, height = view
-        x, y, area_width, area_height = area
-        left, top = max(0, x - screen_x), max(0, y - screen_y)
-        right, bottom = min(width, x - screen_x + area_width), min(height, y - screen_y + area_height)
-        if right - left < 8 or bottom - top < 8:
-            return None
-        frame = self._capture_game_regions(view, ((left, top, right - left, bottom - top),), include_layers=False,
-                                           max_width=size)
-        if not frame:
-            return None
-        data = frame[2]
-        return bytes((data[i] + 2 * data[i + 1] + data[i + 2]) // 4 for i in range(0, len(data), 4))
+        return self._capture_game_area(view, (0, 0, width, full_height), target)
 
     def read_game_lines(self, capture):
         """((text, x, y, width, height), ...) of every line of text in a capture_game_book picture, on screen."""
         if self._book_ocr is None:
-            # Its own worker: the panel detection closes its reader when it is turned off.
             self._book_ocr = WindowsPanelOCR()
         bitmap, x, y, scale = capture
         return tuple((text, round(x + left * scale), round(y + top * scale), round(width * scale),
@@ -1102,6 +1206,21 @@ class WindowsOverlay:
     def set_opacity(self, window, alpha):
         """Apply the colour key and window alpha to an already layered window."""
         self.set_layered(self.hwnd(window), self.COLOR_KEY, alpha, 3)  # LWA_COLORKEY | LWA_ALPHA
+
+    def place_below(self, handle, window, rect):
+        """The window `handle` of another process at rect directly below ours. Posted: one that hangs holds nothing up."""
+        top = self.hwnd(window)
+        flags = 0x0010 | 0x4000  # NOACTIVATE | ASYNCWINDOWPOS
+        below = self.get_window(top, 2)  # GW_HWNDNEXT
+        for _ in range(40):  # what is not visible (the keyboard's own windows) does not count
+            if not below or below == handle or self.window_visible(below):
+                break
+            below = self.get_window(below, 2)
+        if below == handle:
+            if self.positioned_at(handle) == tuple(rect):
+                return
+            flags |= 0x0004  # NOZORDER
+        self.window_pos(handle, top, *rect, flags)
 
     def stack_below(self, window, target, rect):
         """Place the window at rect directly below the native target window."""
@@ -1214,7 +1333,7 @@ class WindowsOverlay:
             self.extra_hotkeys = dict(bindings)
 
     def controller_buttons(self):
-        """Controller buttons held right now, for a hotkey field in the options. None without XInput."""
+        """Controller buttons held right now, for a hotkey field in the options. None where none can be read."""
         if self._pad_capture is None:
             self._pad_capture = ControllerReader()
         return self._pad_capture.buttons()
@@ -1328,11 +1447,11 @@ class WindowsOverlay:
         bindings, registered, fallback, down = {}, {}, {}, {}
         hideout = HideoutHotkey(self._focused_game_chat, self._chat_keys_released,
                                lambda target: self._send_hideout(target, registered))
-        copy_check = None
+        copy_check = copy_watch = hands_due = None
 
         def copy_item(target):
-            nonlocal copy_check
-            if self.foreground_window() != target and self._own_foreground():
+            nonlocal copy_check, copy_watch, hands_due
+            if self.foreground_window() != target and self._own_foreground(companion=True):
                 # A Runbook window holds the keyboard: the game comes forward again and takes the Ctrl+C.
                 self.set_foreground(target)
                 deadline = time.monotonic() + .3
@@ -1343,10 +1462,13 @@ class WindowsOverlay:
             before = self._copy_game_item(target, registered)
             if before is not None:
                 self.last_game = target
+            else:
+                item_copy.gave_up("no_game")
             copy_check = None if before is None else (target, before, time.monotonic() + .45, False)
+            copy_watch, hands_due = None if before is None else PlayerWatch(self, target), None
 
-        item_copy = HideoutHotkey(self._item_copy_target, self._chat_keys_released, copy_item, self.item_copy_ready,
-                                  ITEM_COPY_WAIT)
+        item_copy = ItemCopyHotkey(self._item_copy_target, self._chat_keys_released, copy_item, self.item_copy_ready,
+                                   ITEM_COPY_WAIT, self._note_copy_failure)
         pads, pad_presses = None, PadPresses()
         # Escape while a price window is open: "hotkey" registered, "polled" when another program holds it.
         close_key, close_down = None, True
@@ -1356,10 +1478,12 @@ class WindowsOverlay:
         lost = set()  # keys another program registered while the Runbook's were away, see _resume_hotkeys
 
         def notify(action, key):
+            nonlocal copy_check
             if action == HIDEOUT_ACTION:
                 hideout.press(key)
             elif action in ITEM_COPY_ACTIONS and item_copy.press(key):
-                self.item_copy_state = True
+                copy_check = None  # the press before gets no second Ctrl+C any more
+                self.item_copy_state = self.item_copy_waiting = True
                 # In game the item under the mouse comes along: the guide notes the clipboard, then the game copies.
                 queue.put(ITEM_COPY_ACTIONS[action])
             else:
@@ -1416,6 +1540,7 @@ class WindowsOverlay:
                     # An open price window reads the controller too: B closes it.
                     pads = pads or ControllerReader()
                     last_pad, self.pad_buttons = self.pad_buttons, pads.buttons() or 0
+                    self.pad_stick = pads.stick is True
                     for action in pad_presses.update(pad_masks, self.pad_buttons):
                         if keys_live:
                             notify(action, fallback[action][1])
@@ -1423,7 +1548,7 @@ class WindowsOverlay:
                         queue.put(PRICE_CLOSE_ACTION)
                 elif self.pad_buttons or pad_presses.masks:
                     # Without controller bindings the last read buttons would hold a keyboard item check back.
-                    self.pad_buttons, pad_presses = 0, PadPresses()
+                    self.pad_buttons, self.pad_stick, pad_presses = 0, False, PadPresses()
                 for ident, (mods, key) in fallback.items():
                     if key >= PAD_KEY:
                         continue
@@ -1469,19 +1594,38 @@ class WindowsOverlay:
                         copy_check = None
                         if retried:
                             self._copy_rescued()
+                    elif not retried and copy_watch.look():
+                        # The player went on: no second Ctrl+C over what they do now, whatever the reading says.
+                        copy_check = None
+                        self._note_copy_failure("went_on")
                     elif time.monotonic() >= deadline:
-                        if retried:
+                        word = self.copy_retry
+                        if retried or word == "drop":
                             copy_check = None
+                        elif word == "hold":
+                            # The Runbook key: a second Ctrl+C only once the reading found no book, Ritual window, stash
+                            # tab or well (GGG: one action per key press, 26.12.2026), and none long after the press.
+                            if time.monotonic() >= deadline + ITEM_COPY_RETRY_LATEST:
+                                copy_check = None
+                        elif not copy_watch.hands_off():
+                            # Still holding what was held before the first one: a moment to let go, then none.
+                            hands_due = hands_due or time.monotonic() + ITEM_COPY_HANDS_WAIT
+                            if time.monotonic() >= hands_due:
+                                copy_check = None
+                                self._note_copy_failure("went_on")
                         else:
-                            # The game missed the copy, for example during a frame hitch: one more try, its keys
-                            # held longer, and the guide waits for it (ITEM_COPY_RETRY_WAIT). Kept for 2.0 so copying
-                            # works as reliably as possible; Fabi counts in the log whether a hint "press again" can
-                            # replace it (GGG: one action per key press, 19.12.2026). At a vendor with both
-                            # inventories open the game missed both quick tries (HotteMaxx, 20.12.2026).
-                            self._copy_missed()
-                            self._copy_game_item(target, registered, slow=True)
-                            copy_check = target, before, time.monotonic() + ITEM_COPY_RETRY_WAIT, True
+                            # The game missed the copy, for example during a frame hitch, or there is no item: one more
+                            # try, its keys held longer, and the guide waits for it (ITEM_COPY_RETRY_WAIT). Kept
+                            # because at a vendor with both inventories open the game missed the quick tries
+                            # (HotteMaxx, 20.12.2026); the log counts how often it copies.
+                            if self._copy_game_item(target, registered, copy_watch) is None:
+                                copy_check = None
+                                self._note_copy_failure("went_on")
+                            else:
+                                self.copy_retries += 1
+                                copy_check = target, before, time.monotonic() + ITEM_COPY_RETRY_WAIT, True
                 self.item_copy_state = item_copy.pending is not None or copy_check is not None
+                self.item_copy_waiting = item_copy.pending is not None
                 if hook:
                     # Wake on sent mouse events rather than delaying them by the polling interval.
                     self.wait_input(0, None, 20, 0x0040 | 0x0080, 0x0004)

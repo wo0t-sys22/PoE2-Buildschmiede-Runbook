@@ -1,41 +1,35 @@
-"""Farming strategies and the Atlas masters in the Atlas planner (layout B, Fabi's choice of 20.12.2026 on the draft
-page Doku/Entwurf-Atlas-Planer-Layout).
+"""Farming strategies and the Atlas masters: what the Atlas planner, the Map Device and the HUD's Farm card say about a
+strategy.
 
-Everything stands in the planner's page, no pop-ups (direction B: grey ground, the dark blue only for what is chosen,
-sand only for the main button, no frames or rings, chips instead of free text):
-
-  StrategyStrip   on top beside the goals: the strategies of the shown goal as cards (targets, name, budget, status
-                  and a dot per pillar); the shown one in the Runbook's blue.
-  1 Verstehen     what the strategy farms (TargetsLine), Atlas tree | league tree (Segments), the tree's values as one
-                  row of chips (StatLine), below the tree the Atlas master: faces to switch (MasterHead), the grid as
-                  in the game (MasterGrid) and the chosen choices (ChoiceCard).
-  2 Besorgen      the Waystone (WaystoneCard) and the Tablets as in the Map Device (TabletBoard), with Trade and the
-                  stash search; prices from the tablets' market values (poe2_tablets), the strategy's own price only
-                  as its upper limit.
-  3 Loslegen      the maps that suit it (MapList, from the map data) and what to set before one opens the map
-                  (Checklist) with "Übernehmen".
+The *_view functions turn a strategy into names, chips, prices and pictures without drawing: strip_card (its card),
+targets_view (what it farms), waystone_view, tablet_view (the Tablets with their price levels: the required modifier
+alone, one or two bonus modifiers besides, with the budgets of poe2_farming_strategies read fresh every day by
+poe2_tablet_market) and location_view (the maps that suit it, from the map data). The planner's page draws them
+(poe2_atlas_page), the HUD's Farm card too (poe2_farm_card, with the panels of this module).
 
 The chips of a mechanic take its colour from poe2_atlas_looks.MECHANIC_COLORS (mechanic_chip); a pillar names its
-mechanic in the data (poe2_farming_strategies.pillar_mechanic), never by comparing texts. SetupCard (C) stays as the
-compact overview for the HUD. The *_view functions turn a strategy into what the panels draw, without drawing; the
-tests check them.
+mechanic in the data (poe2_farming_strategies.pillar_mechanic), never by comparing texts. SetupCard stays as the
+compact overview for the HUD.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
-from poe2_atlas_looks import (DISC, ICON_LIGHT, SAND, SAND_TEXT, SELECT, TEXT_LIGHT, TREE_ART, LookCanvas, fit,
-                              linespace, measure, mechanic_chip, wrap_lines)
+from poe2_atlas_looks import (MECHANIC_COLORS, SAND, SAND_TEXT, TEXT_LIGHT, TREE_ART, LookCanvas, draw_money,
+                              fit, linespace, measure, measure_money, mechanic_chip, wrap_money)
 from poe2_atlas_tree import GOAL_BY_KEY, MAIN_TREE, load_tree, map_title
 from poe2_build_art import build_icon
-from poe2_farming_strategies import (ANY_TABLET, PILLARS, UNIQUE_PREFIX, game_language, grid_position, load_grid,
-                                     load_masters, load_rules, load_strategies, location_maps, market_checked,
+from poe2_farming_strategies import (ANY_TABLET, BUDGET_BONUS, PILLARS, UNIQUE_PREFIX,  # noqa: F401
+                                     budget_trade, chosen_level, craft_offer, game_language, grid_position,
+                                     level_bonus, load_grid, load_masters, load_rules, load_strategies, location_maps,
                                      master_color, master_entry, master_grid, master_options, pillar_mechanic,
-                                     slot_name, status, strategy, tablet_costs, tablet_mods, tablet_search,
-                                     tablet_trade, text as data_text)
+                                     price_levels, slot_level, slot_name, status, strategy, tablet_budgets,
+                                     tablet_mods, tablet_prices, tablet_search, tablet_trade, text as data_text)
 from poe2_language import display_label
 from poe2_overlay_theme_art import mix_color
+from poe2_tablet_market import checked_day
 from poe2_tablets import ART_ROOT, load_tablets, mod_lines, price_label, short_name, tablet_art
 
 ART = "ui/atlas-masters/"  # tools/import_atlas_master_art.py
@@ -55,17 +49,16 @@ FIELD_NAMES = {"nodes": ("Knoten", "Nodes", "Nodes"), "choices": ("Wahlen", "Cho
                "mods": ("Werte", "Stats", "stats"), "master": ("Meister", "Master", "master")}
 # The modifiers of a tablet in the game's blue (the item card's magic colour), the wanted ones lighter.
 MAGIC, MAGIC_LIGHT = "#8888ff", "#a3a3ff"
-CHECKED = "#5f8f4e"  # the tick of a done step
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 TEXT = {
     "masters": ("Atlas-Meister", "Atlas Master", "Atlas masters"),
     "strategies": ("Farming-Strategien", "Farming-Strategien", "Farming strategies"),
     "strategy": ("Farming-Strategie", "Farming-Strategie", "Farming strategy"),
-    "points": ("Punkte: {free} ({total})", "Points: {free} ({total})", "Points: {free} ({total})"),
+    "points": ("Punkte: {free} ({total})", "Punkte: {free} ({total})", "Points: {free} ({total})"),
     "place": ("Reihe {row} · Nr. {column}", "Reihe {row} · Nr. {column}", "Row {row} · no. {column}"),
     "full": ("Alle {total} Punkte vergeben: erst eine Wahl abwählen.",
-             "Alle {total} Points vergeben: erst eine Wahl abwählen.",
+             "Alle {total} Punkte vergeben: erst eine Wahl abwählen.",
              "All {total} points are spent: turn a choice off first."),
     "none_chosen": ("Noch keine Wahl.", "Noch keine Choice.", "No choice yet."),
     "in": ("in: {name}", "in: {name}", "in: {name}"),
@@ -75,7 +68,6 @@ TEXT = {
     "mid": ("mittleres Budget", "Mid Budget", "mid budget"),
     "high": ("viel Budget", "High Budget", "high budget"),
     "apply": ("Übernehmen", "Übernehmen", "Apply"),
-    "applied": ("✓ übernommen", "✓ übernommen", "✓ applied"),
     "applied_note": ("Strategie übernommen: {name}. Ziele, Meister und Kartenapparat sind gesetzt.",
                      "Strategie übernommen: {name}. Ziele, Master und Map Device sind gesetzt.",
                      "Strategy applied: {name}. Goals, master and Map Device are set."),
@@ -85,67 +77,68 @@ TEXT = {
     "irradiated": ("bestrahlt", "Irradiated", "irradiated"),
     "irradiated_tablet": ("bestrahlt per Tafel", "Irradiated per Tablet", "irradiated by Tablet"),
     "tier_min": ("ab T{tier}", "ab T{tier}", "from T{tier}"),
-    "any": ("beliebige Karten", "beliebige Maps", "any maps"),
-    "city": ("Stadtkarten", "City Maps", "City maps"),
+    "any": ("beliebige Maps", "beliebige Maps", "any maps"),
+    "city": ("Stadt-Maps", "City Maps", "City maps"),
     "biome": ("Biom", "Biome", "biome"),
-    "map": ("Karte", "Map", "map"),
+    "map": ("Map", "Map", "map"),
     "fourth": ("4. Tafel", "4. Tablet", "4th Tablet"),
-    # The planner's columns (layout B).
-    "understand": ("Verstehen", "Verstehen", "Understand"),
-    "understand_sub": ("Bäume und Atlas-Meister", "Trees und Atlas Master", "Trees and Atlas master"),
-    "obtain": ("Besorgen", "Besorgen", "Get"),
-    "obtain_sub": ("kaufen oder farmen", "kaufen oder farmen", "buy or farm"),
-    "start": ("Loslegen", "Loslegen", "Go"),
-    "start_sub": ("Karte öffnen", "Map öffnen", "open a map"),
-    "one_strategy": ("1 Strategie", "1 Strategie", "1 strategy"),
-    "many_strategies": ("{count} Strategien", "{count} Strategien", "{count} strategies"),
-    "no_strategy": ("noch keine Strategie", "noch keine Strategie", "no strategy yet"),
     "irradiated_chip": ("Bestrahlt", "Irradiated", "Irradiated"),
     "irradiated_tablet_chip": ("Bestrahlt per Tafel", "Irradiated per Tablet", "Irradiated by Tablet"),
     "or_master": ("oder {master}: {choice}", "oder {master}: {choice}", "or {master}: {choice}"),
     "waystone_name": ("Wegstein · Stufe {tier}", "Waystone · Tier {tier}", "Waystone · tier {tier}"),
-    "wanted": ("Gewünschte Werte", "Gewünschte Mods", "Wanted mods"),
+    # Not modifiers of their own (Fabi, 22.12.2026): what the prefixes and suffixes add up to on top of the Waystone.
+    "wanted": ("Gewünschte Werte", "Gewünschte Werte", "Wanted values"),
+    "wanted_note": ("oben auf dem Wegstein: Jeder Präfix und Suffix gibt Wegstein-Chance und einen davon.",
+                    "oben auf dem Waystone: Jeder Prefix und Suffix gibt Waystone Chance und einen davon.",
+                    "on top of the Waystone: every prefix and suffix grants Waystone chance and one of them."),
     "trade": ("Trade ↗", "Trade ↗", "Trade ↗"),
     "copy": ("Suche kopieren", "Suche kopieren", "Copy search"),
     "copied": ("Suche kopiert: im Lager mit Strg+F einfügen.", "Suche kopiert: im Stash mit Strg+F einfügen.",
                "Search copied: paste it into the stash with Ctrl+F."),
     "any_tablet": ("Tafel nach Wahl", "Tablet nach Wahl", "Tablet of your choice"),
-    "market_one": ("≈ {value}", "≈ {value}", "≈ {value}"),
-    "market_each": ("≈ {value} je Tafel", "≈ {value} je Tablet", "≈ {value} each"),
-    "market_total": ("≈ {value} für alle · Markt vom {date}", "≈ {value} für alle · Markt vom {date}",
-                     "≈ {value} for all · market of {date}"),
-    "market_unique": ("≈ {value} + Unique · Markt vom {date}", "≈ {value} + Unique · Markt vom {date}",
-                      "≈ {value} + unique · market of {date}"),
+    # Every price says what it is for (Fabi, 22.12.2026: "über 1 Div oder sind damit alle 3 Tablets gemeint?"): one
+    # tablet, all of them, and what that makes per map, as a tablet lasts ten maps.
+    "market_each": ("≈ {value} je Tafel", "≈ {value} je Tablet", "≈ {value} per tablet"),
+    "map_sum": ("{count} × {each} ≈ {total}", "{count} × {each} ≈ {total}", "{count} × {each} ≈ {total}"),
+    "per_use": ("≈ {value} je Map", "≈ {value} je Map", "≈ {value} per map"),
+    "market_day": ("Markt vom {date}", "Markt vom {date}", "market of {date}"),
+    # The price level (Fabi, 22.12.2026): it sets which modifiers the Trade search asks for; each says which.
+    "level": ("Preisstufe · {count} Tafeln, reichen {uses} Maps", "Preisstufe · {count} Tablets, reichen {uses} Maps",
+              "Price level · {count} tablets, last {uses} maps"),
+    # A strategy's unique tablet is in none of these prices, and it lasts a single map.
+    "unique_besides": ("dazu {count} Unique je Map", "dazu {count} Unique je Map", "plus {count} unique per map"),
+    "level_low": ("Wenig", "Low", "Low"),
+    "level_mid": ("Mittel", "Mid", "Mid"),
+    "level_high": ("Viel", "High", "High"),
+    "need_none": ("nur Pflicht-Mod", "nur Pflicht-Mod", "required mod only"),
+    "need_some": ("Pflicht + {count} Bonus", "Pflicht + {count} Bonus", "required + {count} bonus"),
+    "bonus_none": ("Bonus · nicht in der Suche", "Bonus · nicht in der Suche", "Bonus · not searched"),
+    # In SSF mode nothing is searched: as many as a tablet has room for.
+    "bonus_room": ("Bonus · {count} davon je Tafel", "Bonus · {count} davon je Tablet",
+                   "Bonus · {count} of them per tablet"),
+    "bonus_some": ("Bonus · mind. {count} davon in der Suche", "Bonus · mind. {count} davon in der Suche",
+                   "Bonus · at least {count} of them searched"),
+    # Crafting where buying the required modifier costs much more than a plain tablet (craft_offer).
+    "craft": ("Selbst craften ↗", "Selbst craften ↗", "Craft it ↗"),
+    "craft_base": ("Tafel ohne Mod ≈ {value}", "Tablet ohne Mod ≈ {value}", "plain tablet ≈ {value}"),
     "extra_each": ("dazu auf jeder normalen Tafel:", "dazu auf jedem normalen Tablet:", "on every normal Tablet:"),
-    "most_pits": ("am meisten {mechanic}-Gruben:", "am meisten {mechanic}-Pits:", "most {mechanic} pits:"),
+    "most_pits": ("Am meisten {mechanic}-Gruben", "Am meisten {mechanic}-Pits", "Most {mechanic} pits"),
     "pits": ("{count} Gruben", "{count} Pits", "{count} pits"),
-    "source_pits": ("Gruben je Karte aus den Kartendaten (Stand {patch})",
-                    "Pits je Map aus den Kartendaten (Stand {patch})",
+    "source_pits": ("Gruben je Map aus den Map-Daten (Stand {patch})",
+                    "Pits je Map aus den Map-Daten (Stand {patch})",
                     "pits per map from the map data (patch {patch})"),
-    "source_city": ("Stadtkarten im Atlas, nach {mechanic}-Gruben (Stand {patch})",
+    "source_city": ("Stadt-Maps im Atlas, nach {mechanic}-Gruben (Stand {patch})",
                     "City Maps im Atlas, nach {mechanic}-Pits (Stand {patch})",
                     "city maps of the Atlas, by {mechanic} pits (patch {patch})"),
-    "source_maps": ("Karten aus dem Kartenlexikon", "Maps aus dem Map-Lexikon", "maps of the map lexicon"),
+    "source_maps": ("Maps aus dem Map-Lexikon", "Maps aus dem Map-Lexikon", "maps of the map lexicon"),
     "fourth_slot": ("4. Tafelplatz", "4. Tablet-Slot", "4th Tablet slot"),
-    "top": ("Top", "Top", "top"),
-    "map_tips": ("Karten-Tipps ↗", "Map-Tipps ↗", "Map tips ↗"),
+    "top": ("überragend", "überragend", "outstanding"),
+    "map_tips": ("Map-Tipps ↗", "Map-Tipps ↗", "Map tips ↗"),
     "before": ("Vor dem Öffnen", "Vor dem Öffnen", "Before you open"),
     "all_trade": ("Alles auf Trade ↗", "Alles auf Trade ↗", "All on trade ↗"),
     "atlas_tree": ("Atlasbaum", "Atlas Tree", "Atlas tree"),
     "league_tree": ("Liga-Baum · {tree}", "League Tree · {tree}", "League tree · {tree}"),
-    "check_own": ("{tree}: eigener Baum", "{tree}: eigener Tree", "{tree}: your own"),
-    "check_suggestion": ("{tree}: eigener oder {goal}", "{tree}: eigener oder {goal}", "{tree}: own or {goal}"),
-    "check_goal": ("{tree}: {goal}", "{tree}: {goal}", "{tree}: {goal}"),
-    "check_all": ("{tree} ganz", "{tree} ganz", "{tree} complete"),
-    "check_nodes": ("{tree}: {count} Knoten der Strategie", "{tree}: {count} Nodes der Strategie",
-                    "{tree}: the strategy's {count} nodes"),
-    "check_master": ("{master}: {count} Wahlen", "{master}: {count} Choices", "{master}: {count} choices"),
-    "check_tablets": ("{tablets} in den Kartenapparat", "{tablets} ins Map Device", "{tablets} into the Map Device"),
     "tablet_count": ("{count} Tafeln", "{count} Tablets", "{count} Tablets"),
-    "check_waystone": ("Wegstein Stufe {tier}", "Waystone T{tier}", "Waystone tier {tier}"),
-    "check_map": ("Karte wählen, Wegstein öffnen", "Map wählen, Waystone öffnen", "Pick a map, open the Waystone"),
-    "check_city": ("Stadtkarte wählen, öffnen", "City Map wählen, öffnen", "Pick a city map, open it"),
-    "unique_count": ("1 Unique", "1 Unique", "1 unique"),
 }
 
 
@@ -159,12 +152,6 @@ def option_art(ident, active=False):
 
 def master_art(master, face=False):
     return f"{ART}{master}{'-face' if face else ''}.png"
-
-
-def ex_value(value):
-    """An Exalted Orb value as the strip writes it: whole above 10, one decimal below. Tablet prices read in Chaos
-    Orbs from one on (poe2_tablets.price_label)."""
-    return f"{value:.0f}" if value >= 10 else f"{value:.1f}".rstrip("0").rstrip(".")
 
 
 def day_label(day, language):
@@ -393,47 +380,6 @@ def glow(paint, x, y, size, ground, color, reach, *, tags=()):
                   mix_color(ground, color, .1 + .12 * step), tags=tags)
 
 
-class ChipRow(LookCanvas):
-    """Chips to pick from, flowing over rows: the chosen one in the Runbook's blue, the others plain; a chip may lead
-    with a small round picture (a master's face)."""
-
-    def __init__(self, parent, *, ground, text, muted, px, font, size=10):
-        super().__init__(parent, ground=ground, px=px, font=font, height=px(34))
-        self.text_color, self.muted, self.points = text, muted, size
-        self.chips = ()
-
-    def show(self, chips):
-        """chips: (key, label, art, chosen, command)."""
-        self.chips = tuple(chips)
-        self.draw()
-
-    def render(self, width):
-        px, paint = self.px, self.paint
-        font = self.font(self.points, "bold")
-        height, gap = linespace(self, font) + px(14), px(8)
-        icon = height - px(8)
-        x = y = 0
-        for key, label, art, chosen, command in self.chips:
-            shown = fit(self, font, label, width - px(28) - (icon if art else 0))
-            chip = measure(self, font, shown) + px(26) + (icon + px(2) if art else 0)
-            if x and x + chip > width:
-                x, y = 0, y + height + gap
-            tag = f"chip:{key}"
-            fill = SELECT if chosen else mix_color(self.ground, "#ffffff", .06)
-            paint.box(x, y, x + chip, y + height, height // 2, fill, tags=(tag,))
-            left = x + px(13)
-            if art:
-                paint.image(build_icon(self, art, icon, circle=True), x + px(4) + icon / 2, y + height / 2,
-                            tags=(tag,))
-                left = x + px(8) + icon + px(4)
-            self.create_text(left, y + height / 2, text=shown, anchor="w", font=font, tags=(tag,),
-                             fill=TEXT_LIGHT if chosen else self.text_color)
-            if command:
-                self.click(tag, command)
-            x += chip + gap
-        return y + height if self.chips else 1
-
-
 def flow_items(canvas, items, left, right, top, *, text_color, muted, ground):
     """Draws a row's items from left to right, breaking into lines; returns the bottom."""
     px, paint = canvas.px, canvas.paint
@@ -579,157 +525,6 @@ class SetupCard(LookCanvas):
         return bottom
 
 
-class MasterGrid(LookCanvas):
-    """A master's grid as in the game: the art on the left, four rows of three choices on the right. A chosen choice
-    shows the game's active icon on a glow of the master's colour (Fabi's screenshots, 20.12.2026), the hovered one
-    lies on a light ground. on_hover(option or None) follows the pointer, on_toggle(option) a click (None: no
-    clicks)."""
-
-    def __init__(self, parent, *, ground, px, font, on_hover=None, on_toggle=None, icon=60, gap=14, art=True):
-        self.icon, self.gap, self.art = icon, gap, art
-        super().__init__(parent, ground=ground, px=px, font=font, height=px(4 * icon + 3 * gap + 12))
-        self.on_hover, self.on_toggle = on_hover, on_toggle
-        # master_id: a Tk widget's own master is its parent.
-        self.master_id, self.rows, self.chosen, self.color, self.hovered = None, [], set(), SAND, None
-        self.bind("<Motion>", self._pointer, add="+")
-        self.bind("<Leave>", lambda _event: self._hover(None), add="+")
-
-    def show(self, master, rows, chosen, color):
-        self.master_id, self.rows, self.chosen, self.color = master, rows, set(chosen), color
-        self.draw()
-
-    def wanted_width(self):
-        """The width of the art and the grid, which render() draws from the left."""
-        px = self.px
-        icon, gap, rim = px(self.icon), px(self.gap), px(6)
-        count = max(1, len(self.rows))
-        side = count * icon + (count - 1) * gap + 2 * rim
-        return (side + px(26) if self.art else 0) + 3 * icon + 2 * gap + 2 * rim
-
-    def _pointer(self, event):
-        tag = self.tag_at(event.x, event.y)
-        self._hover(tag[4:] if tag and tag.startswith("opt:") else None)
-
-    def _hover(self, option):
-        if option != self.hovered:
-            self.hovered = option
-            self.draw()
-            if self.on_hover:
-                self.on_hover(option)
-
-    def render(self, width):
-        px, paint = self.px, self.paint
-        icon, gap, rim = px(self.icon), px(self.gap), px(6)
-        count = max(1, len(self.rows))
-        side = count * icon + (count - 1) * gap + 2 * rim
-        left = 0
-        if self.art and self.master_id:
-            image = build_icon(self, master_art(self.master_id), side, limit=max(240, side))
-            paint.box(0, 0, side, side, px(12), DISC)
-            paint.image(image, side / 2, side / 2)
-            left = side + px(26)
-        for row_index, row in enumerate(self.rows):
-            for column, option in enumerate(row):
-                ident = option["id"]
-                x, y = left + rim + column * (icon + gap), rim + row_index * (icon + gap)
-                tag = f"opt:{ident}"
-                on, hovered = ident in self.chosen, ident == self.hovered
-                if on:
-                    # The game's glow: the active icon on soft steps of the master's colour, light inside.
-                    glow(paint, x, y, icon, self.ground, self.color, rim, tags=(tag,))
-                elif hovered:
-                    paint.box(x - rim, y - rim, x + icon + rim, y + icon + rim, px(12),
-                              mix_color(self.ground, "#ffffff", .12), tags=(tag,))
-                image = build_icon(self, option_art(ident, on), icon, limit=124,
-                                   shade=1.0 if on or hovered else .78)
-                paint.image(image, x + icon / 2, y + icon / 2, tags=(tag,))
-                if self.on_toggle:
-                    self.click(tag, lambda ident=ident: self.on_toggle(ident))
-                elif self.on_hover:
-                    self.click(tag, lambda ident=ident: self._hover(ident))
-        return side
-
-
-class ChoiceCard(LookCanvas):
-    """A master's choice in words beside the grid: its icon, name, place in the grid, the game's lines, the flavour
-    text and chips (the status of a strategy that takes it). Without a choice the chosen ones in a list."""
-
-    def __init__(self, parent, *, ground, card, text, muted, px, font):
-        super().__init__(parent, ground=ground, px=px, font=font, height=px(160))
-        self.card, self.text_color, self.muted = card, text, muted
-        self.content = None
-
-    def show(self, content):
-        """content: {"one": (ident, name, place, lines, flavour, chips, active, color)} or {"list": [(ident, name,
-        lines, color)], "empty": text}; chips: (label, status or None)."""
-        self.content = content
-        self.draw()
-
-    def render(self, width):
-        px, paint, content = self.px, self.paint, self.content
-        if not content:
-            return 1
-        pad = px(16)
-        y = pad
-        name_font, body, small = self.font(12, "bold"), self.font(11), self.font(10)
-        if "one" in content:
-            ident, name, place, lines, flavour, chips, active, color = content["one"]
-            icon = px(52)
-            if active:
-                glow(paint, pad, y, icon, self.card, color, px(5))
-            paint.image(build_icon(self, option_art(ident, active), icon, limit=124), pad + icon / 2, y + icon / 2)
-            left = pad + icon + px(14)
-            title = self.create_text(left, y + px(2), text=name, anchor="nw", fill=TEXT_LIGHT, font=name_font,
-                                     width=width - left - pad)
-            low = self.create_text(left, self.bbox(title)[3] + px(2), text=place, anchor="nw", fill=self.muted,
-                                   font=small)
-            y = max(self.bbox(low)[3], y + icon) + px(12)
-            for line in lines:
-                item = self.create_text(pad, y, text=line, anchor="nw", fill=self.text_color, font=body,
-                                        width=width - 2 * pad)
-                y = self.bbox(item)[3] + px(4)
-            if flavour:
-                item = self.create_text(pad, y + px(6), text=flavour, anchor="nw", fill=self.muted,
-                                        font=(*self.font(10)[:2], "italic"), width=width - 2 * pad)
-                y = self.bbox(item)[3] + px(4)
-            x, y = pad, y + px(10)
-            chip_font = self.font(9, "bold")
-            for label, key in chips:
-                height = linespace(self, chip_font) + px(6)
-                if key:
-                    x += status_chip(self, x, y + height / 2, label, key, chip_font) + px(6)
-                else:
-                    chip = measure(self, chip_font, label) + px(18)
-                    paint.box(x, y, x + chip, y + height, height // 2, mix_color(self.card, "#ffffff", .07))
-                    self.create_text(x + chip / 2, y + height / 2, text=label, fill=self.text_color, font=chip_font)
-                    x += chip + px(6)
-            if chips:
-                y += linespace(self, chip_font) + px(6)
-        else:
-            icon = px(36)
-            rows = content.get("list", ())
-            if not rows:
-                item = self.create_text(pad, y, text=content.get("empty", ""), anchor="nw", fill=self.muted,
-                                        font=body, width=width - 2 * pad)
-                y = self.bbox(item)[3]
-            for ident, name, lines, color in rows:
-                glow(paint, pad, y, icon, self.card, color, px(4))
-                paint.image(build_icon(self, option_art(ident, True), icon, limit=124), pad + icon / 2, y + icon / 2)
-                left = pad + icon + px(12)
-                title = self.create_text(left, y, text=name, anchor="nw", fill=TEXT_LIGHT, font=self.font(11, "bold"),
-                                         width=width - left - pad)
-                bottom = self.bbox(title)[3]
-                for line in lines:
-                    item = self.create_text(left, bottom + px(1), text=line, anchor="nw", fill=self.text_color,
-                                            font=small, width=width - left - pad)
-                    bottom = self.bbox(item)[3]
-                y = max(bottom, y + icon) + px(12)
-            y -= px(12) if rows else 0
-        bottom = y + pad
-        paint.box(0, 0, width, bottom, px(12), self.card, tags=("backdrop",))
-        self.tag_lower("backdrop")
-        return bottom
-
 def setup_view(book, entry, language, actions=()):
     """What SetupCard shows of a strategy."""
     return {"title": book.title(entry, language), "tag": text(entry["budget"], language),
@@ -739,12 +534,14 @@ def setup_view(book, entry, language, actions=()):
             "actions": list(actions)}
 
 
-# The planner's columns (layout B) ----------------------------------------------------------------------------------
+# Chips and panels of a card ------------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Chip:
-    """A chip of the planner's columns: plain, in a mechanic's colour (mechanic_chip) or a colour of its own (a
-    verdict), with art from the client, struck through (a stat to avoid) or a quiet word (muted). A key makes it
-    answer a click (Panel.on_action)."""
+    """A chip of a strategy's views: plain, in a mechanic's colour (mechanic_chip) or a colour of its own (a
+    verdict, the first of the wanted values), with art from the client, struck through (a stat to avoid), quiet
+    (muted) or a quiet hint with an i (info). A key makes it answer a click (Panel.on_action). A price's unit in its
+    label is drawn as the currency's picture (poe2_atlas_looks.draw_money). Never loose words (Fabi, 22.12.2026):
+    a muted chip is a quiet chip, not a bare word."""
     label: str
     mechanic: str = ""
     art: str = ""
@@ -754,9 +551,10 @@ class Chip:
     muted: bool = False
     key: str = ""
     color: str = ""
+    info: bool = False
 
 
-NEWLINE = Chip("\n")  # flow_chips starts a new row here
+NEWLINE = Chip("\n")  # a new row of chips starts here
 
 
 def _chip_font(canvas, chip, points):
@@ -765,90 +563,62 @@ def _chip_font(canvas, chip, points):
     return canvas.font(points, "bold" if chip.bold else "normal")
 
 
+def _info_mark(canvas, height):
+    """The size of the i's disc in an info chip of the height."""
+    return max(canvas.px(12), height - canvas.px(10))
+
+
 def chip_size(canvas, chip, points=10, height=None):
     px = canvas.px
     font = _chip_font(canvas, chip, points)
     height = height or linespace(canvas, font) + px(12)
-    if chip.muted and not chip.art:
-        return measure(canvas, font, chip.label) + px(4), height
     icon = height - px(6) if chip.art else 0
-    return measure(canvas, font, chip.label) + px(24) + (icon + px(3) if chip.art else 0), height
+    mark = _info_mark(canvas, height) if chip.info and not chip.art else 0
+    return measure_money(canvas, font, chip.label) + px(24) + (icon + px(3) if chip.art else 0) + mark, height
 
 
-def chip_colors(canvas, chip, ground):
-    """(fill, text) of a chip on the ground."""
-    if chip.mechanic:
-        fill, ink = mechanic_chip(chip.mechanic, ground)
-        return (mix_color(ground, ink, .09) if chip.strike else fill), ink
-    if chip.color:
-        return mix_color(ground, chip.color, .17), chip.color
-    if chip.strike:
-        return mix_color(ground, "#ffffff", .04), canvas.muted
-    return mix_color(ground, "#ffffff", .075), canvas.text_color
+def info_mark(canvas, x, middle, size, ground, *, tags=()):
+    """The i of a hint in a light disc from x, centred on middle; returns its right edge."""
+    canvas.paint.disc(x + size / 2, middle, size, mix_color(ground, "#ffffff", .16), over=ground, tags=tags)
+    canvas.create_text(x + size / 2, middle, text="i", fill=canvas.text_color, tags=tags,
+                       font=canvas.font(max(7, round(size / canvas.px(2)) - 1), "bold"))
+    return x + size
 
 
-def draw_chip(canvas, x, y, chip, ground, points=10, height=None, *, room=None):
-    """Draws the chip with its top left at x, y; returns (width, height)."""
+def info_tile(canvas, left, right, y, ground, *, title="", body="", aside="", points=9):
+    """A quiet info tile from y between left and right (Fabi, 22.12.2026: "eine Formatierung haben wie eine i Info
+    Kachel oder Chiplet oder so statt nur den losen Text immer"): an i in a disc, a bold title, the text wrapped
+    below it and a quiet word on the right of the first line (aside: the market's day). Prices in it show their
+    currency's picture. Returns the bottom."""
     px, paint = canvas.px, canvas.paint
-    font = _chip_font(canvas, chip, points)
-    width, height = chip_size(canvas, chip, points, height)
-    label = chip.label
-    if room is not None and width > room:
-        label = fit(canvas, font, label, max(px(20), room - (width - measure(canvas, font, label))))
-        width = room
-    tags = (f"act:{chip.key}",) if chip.key else ()
-    if chip.muted and not chip.art:
-        canvas.create_text(x, y + height / 2, text=label, anchor="w", fill=canvas.muted, font=font, tags=tags)
-    else:
-        fill, ink = chip_colors(canvas, chip, ground)
-        paint.box(x, y, x + width, y + height, height // 2, fill, tags=tags)
-        left = x + px(12)
-        if chip.art:
-            icon = height - px(6)
-            paint.image(build_icon(canvas, chip.art, icon, circle=chip.circle, limit=124), x + px(3) + icon / 2,
-                        y + height / 2, tags=tags)
-            left = x + px(3) + icon + px(7)
-        canvas.create_text(left, y + height / 2, text=label, anchor="w", fill=ink, font=font, tags=tags)
-    if chip.key:
-        canvas.act(tags[0], chip.key)
-    return width, height
-
-
-class Flow:
-    """Places boxes from left to right and breaks into rows: place(width, height) gives the top left corner."""
-
-    def __init__(self, left, right, top, gap):
-        self.left, self.right, self.x, self.y, self.line, self.gap = left, right, left, top, 0, gap
-
-    def place(self, width, height):
-        if self.x > self.left and self.x + width > self.right:
-            self.newline()
-        start = (self.x, self.y)
-        self.x += width + self.gap
-        self.line = max(self.line, height)
-        return start
-
-    def newline(self):
-        if self.x > self.left:
-            self.x, self.y, self.line = self.left, self.y + self.line + self.gap, 0
-
-    @property
-    def bottom(self):
-        return self.y + self.line
-
-
-def flow_chips(canvas, chips, left, right, top, ground, points=10, gap=7, height=None):
-    """Draws chips over rows; returns the bottom (top when there are none)."""
-    flow = Flow(left, right, top, canvas.px(gap))
-    for chip in chips:
-        if chip.label == "\n":
-            flow.newline()
-            continue
-        width, tall = chip_size(canvas, chip, points, height)
-        width = min(width, right - left)
-        x, y = flow.place(width, tall)
-        draw_chip(canvas, x, y, chip, ground, points, height, room=right - left)
-    return flow.bottom
+    fill = mix_color(ground, "#ffffff", .05)
+    inner, mark = px(10), px(18)
+    bold, font = canvas.font(points, "bold"), canvas.font(points)
+    text_left = left + inner + mark + px(9)
+    room = max(px(40), right - inner - text_left)
+    aside_width = measure_money(canvas, font, aside) + px(10) if aside else 0
+    if aside and title and measure(canvas, bold, title) + aside_width > room:
+        # Too narrow for both in one line: the word on the right goes below the title.
+        body, aside, aside_width = (f"{body} · {aside}" if body else aside), "", 0
+    heads = wrap_money(canvas, bold, title, max(px(40), room - aside_width)) if title else []
+    lines = wrap_money(canvas, font, body, room) if body else []
+    first = linespace(canvas, bold if heads else font)
+    height = len(heads) * linespace(canvas, bold) + len(lines) * linespace(canvas, font) + (px(2) if heads and
+                                                                                           lines else 0)
+    bottom = y + px(8) + max(height, mark) + px(8)
+    paint.box(left, y, right, bottom, px(10), fill, over=ground)
+    top = y + px(8) + max(0, (mark - height) / 2)
+    info_mark(canvas, left + inner, top + first / 2, mark, fill)
+    if aside:
+        draw_money(canvas, right - inner, top + first / 2, aside, font, canvas.muted, anchor="e")
+    for line in heads:
+        draw_money(canvas, text_left, top, line, bold, TEXT_LIGHT, anchor="nw")
+        top += linespace(canvas, bold)
+    top += px(2) if heads and lines else 0
+    for line in lines:
+        draw_money(canvas, text_left, top, line, font, canvas.text_color, anchor="nw")
+        top += linespace(canvas, font)
+    return bottom
 
 
 def button(canvas, x, y, label, ground, *, key="", primary=False, points=10, anchor="w"):
@@ -869,30 +639,8 @@ def button(canvas, x, y, label, ground, *, key="", primary=False, points=10, anc
     return width, height
 
 
-def buttons(canvas, items, left, right, top, ground, points=10):
-    """A row of buttons (label, key, primary) breaking at right; returns the bottom."""
-    x, y, bottom = left, top, top
-    for label, key, primary in items:
-        font = canvas.font(points, "bold")
-        width = measure(canvas, font, label) + canvas.px(30)
-        if x > left and x + width > right:
-            x, y = left, bottom + canvas.px(8)
-        width, height = button(canvas, x, y, label, ground, key=key, primary=primary, points=points)
-        bottom = y + height
-        x += width + canvas.px(8)
-    return bottom
-
-
-def tile(canvas, x, y, size, art, *, ground=DISC, inner=None, circle=False):
-    """A picture on a dark tile like the Map Device's slots."""
-    px = canvas.px
-    canvas.paint.box(x, y, x + size, y + size, px(14), ground)
-    inner = inner or size - px(10)
-    canvas.paint.image(build_icon(canvas, art, inner, limit=200, circle=circle), x + size / 2, y + size / 2)
-
-
 class Panel(LookCanvas):
-    """A part of the planner's columns: draws its view at its width; on_action(key) answers a click on a chip or a
+    """A part of a card: draws its view at its width; on_action(key) answers a click on a chip or a
     button with a key (tag "act:<key>")."""
 
     def __init__(self, parent, *, ground, card, text, muted, px, font, on_action=None, height=40):
@@ -926,407 +674,7 @@ class Panel(LookCanvas):
                            anchor="e")
 
 
-class ColumnHead(Panel):
-    """A column's head in the order Verstehen → Besorgen → Loslegen: its number, title and a quiet word."""
-
-    def paint_view(self, width):
-        view, px = self.view, self.px
-        font = self.font(14, "bold")
-        size = px(28)
-        middle = size / 2 + px(2)
-        self.paint.disc(size / 2, middle, size, mix_color(self.ground, "#ffffff", .12))
-        self.create_text(size / 2, middle, text=str(view["number"]), fill=TEXT_LIGHT, font=self.font(11, "bold"))
-        self.create_text(size + px(10), middle, text=view["title"], anchor="w", fill=TEXT_LIGHT, font=font)
-        if view.get("sub"):
-            left = size + px(16) + measure(self, font, view["title"])
-            self.create_text(left, middle + px(1), text=fit(self, self.font(10), view["sub"], width - left),
-                             anchor="w", fill=self.muted, font=self.font(10))
-        return size + px(6)
-
-
-class StrategyStrip(Panel):
-    """The strategies of the shown goal side by side: the targets as coins, the name, budget, status and a dot per
-    pillar in the colour of its status; the shown one in the Runbook's blue. A click on a card shows it."""
-
-    def paint_view(self, width):
-        view, px, paint = self.view, self.px, self.paint
-        height = px(70)
-        x = 0
-        if view.get("label"):
-            font, small = self.font(10, "bold"), self.font(9)
-            label = fit(self, font, view["label"], px(170))
-            sub = fit(self, small, view.get("sub", ""), px(170))
-            self.create_text(0, height / 2 - px(9), text=label, anchor="w", fill=self.text_color, font=font)
-            self.create_text(0, height / 2 + px(10), text=sub, anchor="w", fill=self.muted, font=small)
-            x = max(measure(self, font, label), measure(self, small, sub)) + px(18)
-        cards = view.get("cards", ())
-        if not cards:
-            return height
-        gap = px(10)
-        card_width = min(px(440), (width - x - gap * (len(cards) - 1)) / len(cards))
-        for card in cards:
-            on = card["id"] == view.get("selected")
-            fill = SELECT if on else self.card
-            tag = f"act:card:{card['id']}"
-            paint.box(x, 0, x + card_width, height, px(12), fill, tags=(tag,))
-            icon, step = px(38), px(22)
-            arts = card["targets"][:3]
-            left = x + px(12)
-            for index, art in enumerate(arts):
-                paint.icon(art, left + icon / 2 + index * step, height / 2, icon, over=fill, tags=(tag,))
-            left += icon + step * max(0, len(arts) - 1) + px(12)
-            dot, dot_gap = px(8), px(5)
-            dots = len(card["pillars"]) * (dot + dot_gap)
-            title_font = self.font(12, "bold")
-            self.create_text(left, px(12), text=fit(self, title_font, card["title"], x + card_width - left - dots
-                                                    - px(20)),
-                             anchor="nw", fill=TEXT_LIGHT if on else self.text_color, font=title_font, tags=(tag,))
-            cx, cy = left, px(16) + linespace(self, title_font)
-            for chip in card["chips"]:
-                chip_width, _ = draw_chip(self, cx, cy, chip, fill, points=9, height=px(22))
-                cx += chip_width + px(5)
-            if cx + px(60) < x + card_width:
-                status_chip(self, cx + px(2), cy + px(11), card["status_label"], card["status"], self.font(9, "bold"),
-                            tags=(tag,))
-            dx = x + card_width - px(14) - dots + dot_gap
-            for index, key in enumerate(card["pillars"]):
-                paint.disc(dx + dot / 2 + index * (dot + dot_gap), px(20), dot, STATUS_CHIPS.get(
-                    key, STATUS_CHIPS["generisch"])[1], over=fill, tags=(tag,))
-            self.act(tag, f"card:{card['id']}")
-            x += card_width + gap
-        return height
-
-
-class Segments(Panel):
-    """A switch in one row (League tree | Atlas tree): art, name and a dot in the colour of the pillar's status."""
-
-    def paint_view(self, width):
-        view, px, paint = self.view, self.px, self.paint
-        font = self.font(10, "bold")
-        height = px(34)
-        x = 0
-        for key, label, art, status_key in view["items"]:
-            item_width = px(38) + measure(self, font, label) + (px(26) if status_key else px(14))
-            on = key == view.get("selected")
-            fill = SELECT if on else mix_color(self.ground, "#ffffff", .05)
-            tag = f"act:seg:{key}"
-            paint.box(x, 0, x + item_width, height, height // 2, fill, tags=(tag,))
-            paint.image(build_icon(self, art, px(24), circle=True, limit=124), x + px(18), height / 2, tags=(tag,))
-            self.create_text(x + px(38), height / 2, text=label, anchor="w", font=font, tags=(tag,),
-                             fill=TEXT_LIGHT if on else self.text_color)
-            if status_key:
-                paint.disc(x + item_width - px(12), height / 2, px(7), STATUS_CHIPS.get(
-                    status_key, STATUS_CHIPS["generisch"])[1], over=fill, tags=(tag,))
-            self.act(tag, f"seg:{key}")
-            x += item_width + px(6)
-        return height
-
-
-class StatLine(Panel):
-    """What the shown tree does, in one flow of chips instead of the rings and the stack card: points, verdict, fit,
-    choices, what it stacks and "All values"."""
-
-    def paint_view(self, width):
-        return flow_chips(self, self.view["chips"], 0, width, 0, self.ground, points=self.view.get("points", 10),
-                          gap=6, height=self.px(28))
-
-
-class TargetsLine(Panel):
-    """What the strategy farms: its targets with their art and its summary."""
-
-    def paint_view(self, width):
-        view, px = self.view, self.px
-        # Smaller than before (Fabi, 21.12.2026: "kleiner"): the three targets in one row.
-        y = flow_chips(self, view["chips"], 0, width, 0, self.ground, points=9, height=px(26))
-        font = self.font(10)
-        for line in wrap_lines(self, font, view.get("text", ""), width)[:3]:
-            y += px(3)
-            self.create_text(0, y, text=line, anchor="nw", fill=self.muted, font=font)
-            y += linespace(self, font)
-        return y + px(2)
-
-
-class WaystoneCard(Panel):
-    """The Waystone: its picture with the tier, Irradiated as a chip, the wanted stats with their icons, the one to
-    avoid struck through, Trade and the stash search."""
-
-    def paint_view(self, width):
-        view, px, paint = self.view, self.px, self.paint
-        pad = px(16)
-        y = pad
-        size = px(76)
-        tile(self, pad, y, size, WAYSTONE_ART, inner=size - px(14))
-        tier_font = self.font(13, "bold")
-        label = f"T{view['tier']}"
-        plate_width, plate_height = measure(self, tier_font, label) + px(14), linespace(self, tier_font) + px(4)
-        right, bottom = pad + size + px(6), y + size + px(6)
-        paint.box(right - plate_width, bottom - plate_height, right, bottom, plate_height // 2, ICON_LIGHT)
-        self.create_text(right - plate_width / 2, bottom - plate_height / 2, text=label, fill=SAND_TEXT, font=tier_font)
-        left = pad + size + px(18)
-        name_font = self.font(13, "bold")
-        chip = self.status(width - pad, y + px(2) + linespace(self, name_font) / 2, view)
-        self.create_text(left, y + px(2), text=fit(self, name_font, view["name"], width - pad - left - chip - px(8)),
-                         anchor="nw", fill=TEXT_LIGHT, font=name_font)
-        top = y + px(8) + linespace(self, name_font)
-        bottom = flow_chips(self, view["head"], left, width - pad, top, self.card, height=px(28)) if view["head"] \
-            else top
-        y = max(y + size + px(8), bottom) + px(12)
-        small = self.font(9, "bold")
-        self.create_text(pad, y, text=view["label"], anchor="nw", fill=self.muted, font=small)
-        y += linespace(self, small) + px(6)
-        y = flow_chips(self, view["mods"], pad, width - pad, y, self.card, height=px(30)) + px(14)
-        bottom = buttons(self, view["buttons"], pad, width - pad, y, self.card)
-        if view.get("hint"):
-            hint_font = self.font(9)
-            x = pad + sum(measure(self, self.font(10, "bold"), label) + px(38) for label, _, _ in view["buttons"])
-            if x + measure(self, hint_font, view["hint"]) <= width - pad and bottom - y < px(40):
-                self.create_text(x, (y + bottom) / 2, text=view["hint"], anchor="w", fill=self.muted, font=hint_font)
-            else:
-                self.create_text(pad, bottom + px(6), text=view["hint"], anchor="nw", fill=self.muted, font=hint_font,
-                                 width=width - 2 * pad)
-                bottom += px(6) + linespace(self, hint_font)
-        y = bottom + pad
-        self.backdrop(width, y)
-        return y
-
-
-class TabletBoard(Panel):
-    """The Tablets big as in the Map Device: one tile per tablet, numbered; by each kind its wanted modifiers in the
-    game's blue (★ the ones it is there for), its market price and Trade; at the end what every tablet adds and what
-    the strategy notes about them. Kinds side by side while they fit, else one row each with the text beside the
-    tiles."""
-
-    def paint_view(self, width):
-        view, px = self.view, self.px
-        pad = px(16)
-        groups = view["groups"]
-        size, gap, between = px(64), px(10), px(18)
-        room = width - 2 * pad
-        tiles = [group["count"] * size + (group["count"] - 1) * gap for group in groups]
-        widths = [max(part, px(104)) for part in tiles]
-        rows = False
-        if len(groups) == 1:
-            widths = [room]
-        elif sum(widths) + between * (len(groups) - 1) > room:
-            share = (room - between * (len(groups) - 1)) / len(groups)
-            rows = share < px(150)
-            widths = [room] * len(groups) if rows else [share] * len(groups)
-        # The status at the top right where the tiles leave room, else under the footer.
-        chip = measure(self, self.font(9, "bold"), view["statuses"][view["status"]]) + px(18) \
-            if view.get("status") else 0
-        first_row = (tiles[0] + px(180)) if rows else sum(widths[:-1]) + between * (len(groups) - 1) + tiles[-1]
-        status_on_top = chip and pad + first_row + px(12) + chip <= width - pad
-        if status_on_top:
-            self.status(width - pad, pad + px(10), view)
-        x, top, number, bottoms = pad, pad, 1, []
-        for index, (group, group_width) in enumerate(zip(groups, widths)):
-            if rows and index:
-                x, top = pad, max(bottoms) + px(16)
-            for slot in range(group["count"]):
-                tile_x = x + slot * (size + gap)
-                tile(self, tile_x, top, size, group["art"], inner=size - px(8))
-                self.paint.disc(tile_x + px(10), top + px(10), px(20), ICON_LIGHT)
-                self.create_text(tile_x + px(10), top + px(10), text=str(number), fill=SAND_TEXT,
-                                 font=self.font(9, "bold"))
-                number += 1
-            beside = rows and room - tiles[index] - px(14) >= px(200)
-            if beside:
-                # One row per kind: the words right of the tiles, beside the status chip of the first.
-                left = x + tiles[index] + px(14)
-                right = width - pad - (chip + px(8) if index == 0 and status_on_top else 0)
-                bottom = self.group_text(group, left, top, right - left)
-                bottoms.append(max(bottom, top + size))
-            else:
-                bottoms.append(self.group_text(group, x, top + size + px(8), group_width))
-            if not rows:
-                x += group_width + between
-        y = max(bottoms) + px(12)
-        if view.get("footer"):
-            y = flow_chips(self, view["footer"], pad, width - pad, y, self.card, points=10, height=px(28)) + px(4)
-        if chip and not status_on_top:
-            self.status(width - pad, y + px(12), view)
-            y += px(24)
-        y += pad - px(4)
-        self.backdrop(width, y)
-        return y
-
-    def group_text(self, group, x, y, room):
-        """A kind's name, modifiers, price chips and buttons from x, y in room; returns the bottom."""
-        px = self.px
-        mod_font, must_font, name_font = self.font(10), self.font(10, "bold"), self.font(11, "bold")
-        for part in wrap_lines(self, name_font, group["name"], room):
-            self.create_text(x, y, text=part, anchor="nw", fill=TEXT_LIGHT, font=name_font)
-            y += linespace(self, name_font)
-        y += px(3)
-        for line, must in group["mods"]:
-            font = must_font if must else mod_font
-            for part in wrap_lines(self, font, ("★ " if must else "") + line, room):
-                self.create_text(x, y, text=part, anchor="nw", fill=MAGIC_LIGHT if must else MAGIC, font=font)
-                y += linespace(self, font)
-            y += px(2)
-        chips, actions = group.get("chips", ()), group.get("buttons", ())
-        if chips and actions:
-            # Price and Trade in one line while they fit.
-            bold = self.font(9, "bold")
-            tall = linespace(self, bold) + px(14)
-            sizes = [chip_size(self, chip, 9, px(24))[0] for chip in chips]
-            need = sum(sizes) + px(7) * len(sizes) + px(3) + sum(measure(self, bold, label) + px(38)
-                                                                  for label, _key, _primary in actions)
-            if need <= room:
-                y += px(6)
-                left = x
-                for chip, chip_width in zip(chips, sizes):
-                    draw_chip(self, left, y + (tall - px(24)) / 2, chip, self.card, 9, px(24))
-                    left += chip_width + px(7)
-                return buttons(self, actions, left + px(3), x + room, y, self.card, points=9)
-        if chips:
-            y = flow_chips(self, chips, x, x + room, y + px(6), self.card, points=9, height=px(24)) + px(4)
-        if group.get("buttons"):
-            y = buttons(self, group["buttons"], x, x + room, y + px(6), self.card, points=9)
-        return y
-
-
-class MapList(Panel):
-    """The location: the maps that suit the strategy, best first, from the map data (for Abyss the pits per map)
-    with a bar, the number and a chip (Top, the layout or the city); a click opens the map's tips."""
-
-    def paint_view(self, width):
-        view, px, paint = self.view, self.px, self.paint
-        pad = px(16)
-        y = pad
-        chip = self.status(width - pad, y + px(14), view)
-        if view.get("chips"):
-            y = flow_chips(self, view["chips"], pad, width - pad - chip - px(8), y, self.card, height=px(28)) + px(8)
-        if view.get("note"):
-            small = self.font(9)
-            self.create_text(pad, y, text=fit(self, small, view["note"], width - 2 * pad), anchor="nw",
-                             fill=self.muted, font=small)
-            y += linespace(self, small) + px(6)
-        rows = view["rows"]
-        name_font, small = self.font(10, "bold"), self.font(9)
-        row_height = px(30)
-        tag_width = max((chip_size(self, row["tag"], 9, px(22))[0] for row in rows if row.get("tag")), default=0)
-        value_width = max((measure(self, small, row["value_label"]) for row in rows), default=0) + px(14)
-        name_width = min(max((measure(self, name_font, row["name"]) for row in rows), default=0) + px(14),
-                         (width - 2 * pad) // 3)
-        bar_left = pad + px(26) + name_width
-        bar_right = width - pad - tag_width - value_width - px(8)
-        top = max((row.get("value") or 0 for row in rows), default=0) or 1
-        color = mechanic_chip(view.get("mechanic", ""), self.card)[1]
-        for index, row in enumerate(rows, 1):
-            middle = y + row_height / 2
-            tag = f"act:map:{row['key']}" if view.get("clickable") else ""
-            tags = (tag,) if tag else ()
-            fill = mix_color(self.card, "#ffffff", .025) if index % 2 else self.card
-            paint.box(pad - px(6), y + px(1), width - pad + px(6), y + row_height - px(1), px(8), fill, tags=tags)
-            self.create_text(pad + px(6), middle, text=str(index), anchor="w", fill=self.muted, font=small, tags=tags)
-            self.create_text(pad + px(26), middle, text=fit(self, name_font, row["name"], name_width - px(6)),
-                             anchor="w", fill=self.text_color, font=name_font, tags=tags)
-            if row.get("value") and bar_right > bar_left + px(30):
-                share = row["value"] / top
-                paint.box(bar_left, middle - px(4), bar_right, middle + px(4), px(4), mix_color(self.card, color, .1),
-                          tags=tags)
-                paint.box(bar_left, middle - px(4), bar_left + max(px(8), (bar_right - bar_left) * share),
-                          middle + px(4), px(4), mix_color(self.card, color, .75), tags=tags)
-            self.create_text(width - pad - tag_width - px(8), middle, text=row["value_label"], anchor="e",
-                             fill=self.text_color, font=small, tags=tags)
-            if row.get("tag"):
-                chip_width, _ = chip_size(self, row["tag"], 9, px(22))
-                draw_chip(self, width - pad - chip_width, middle - px(11), row["tag"], fill, points=9, height=px(22))
-            if tag:
-                self.act(tag, f"map:{row['key']}")
-            y += row_height
-        if view.get("buttons"):
-            y = buttons(self, view["buttons"], pad, width - pad, y + px(10), self.card, points=9)
-        y += pad
-        self.backdrop(width, y)
-        return y
-
-
-class Checklist(Panel):
-    """Before one opens the map: what the planner has set (ticked by itself) and what one does in the game (ticked by
-    a click, for this session), with "Übernehmen" and the trade searches."""
-
-    def paint_view(self, width):
-        view, px, paint = self.view, self.px, self.paint
-        pad = px(16)
-        title_font = self.font(12, "bold")
-        self.create_text(pad, pad, text=view["title"], anchor="nw", fill=TEXT_LIGHT, font=title_font)
-        y = pad + linespace(self, title_font) + px(10)
-        font, bold, small = self.font(10), self.font(10, "bold"), self.font(9)
-        for key, label, done, detail, tickable in view["rows"]:
-            middle = y + px(13)
-            tag = f"act:tick:{key}" if tickable else ""
-            tags = (tag,) if tag else ()
-            if tag:
-                self.create_rectangle(pad - px(4), y, width - pad + px(4), y + px(26), fill=self.card, width=0,
-                                      tags=tags)
-            paint.disc(pad + px(10), middle, px(20), CHECKED if done else mix_color(self.card, "#ffffff", .1),
-                       tags=tags)
-            if done:
-                self.create_text(pad + px(10), middle, text="✓", fill="#ffffff", font=self.font(9, "bold"), tags=tags)
-            detail_width = measure(self, small, detail) + px(10) if detail else 0
-            self.create_text(pad + px(30), middle, text=fit(self, font if done else bold, label,
-                                                            width - 2 * pad - px(30) - detail_width),
-                             anchor="w", fill=self.text_color if done else TEXT_LIGHT, font=font if done else bold,
-                             tags=tags)
-            if detail:
-                self.create_text(width - pad, middle, text=detail, anchor="e", fill=self.muted, font=small, tags=tags)
-            if tag:
-                self.act(tag, f"tick:{key}")
-            y += px(28)
-        if view.get("note"):
-            for line in wrap_lines(self, small, view["note"], width - 2 * pad):
-                self.create_text(pad, y + px(2), text=line, anchor="nw", fill=self.muted, font=small)
-                y += linespace(self, small)
-            y += px(6)
-        if view.get("buttons"):
-            y = buttons(self, view["buttons"], pad, width - pad, y + px(8), self.card)
-        y += pad
-        self.backdrop(width, y)
-        return y
-
-
-class MasterHead(Panel):
-    """The Atlas master's head: the masters as faces to switch, the shown one with its name, the points as the game
-    counts them and the pillar's status."""
-
-    def paint_view(self, width):
-        view, px, paint = self.view, self.px, self.paint
-        height = px(36)
-        font = self.font(11, "bold")
-        right = width - self.status(width, height / 2, view)
-        if view.get("points"):
-            right -= px(10) if view.get("status") else 0
-            self.create_text(right, height / 2, text=view["points"], anchor="e", fill=self.text_color,
-                             font=self.font(10, "bold"))
-            right -= measure(self, self.font(10, "bold"), view["points"]) + px(10)
-        x = 0
-        for ident, name, chosen in view["masters"]:
-            tag = f"act:master:{ident}"
-            if chosen:
-                shown = fit(self, font, name, max(px(40), right - x - px(60)))
-                box = px(44) + measure(self, font, shown) + px(16)
-                paint.box(x, 0, x + box, height, height // 2, SELECT, tags=(tag,))
-                paint.image(build_icon(self, master_art(ident, face=True), px(30), circle=True), x + px(19),
-                            height / 2, tags=(tag,))
-                self.create_text(x + px(40), height / 2, text=shown, anchor="w", fill=TEXT_LIGHT, font=font,
-                                 tags=(tag,))
-            else:
-                box = height
-                paint.disc(x + height / 2, height / 2, height, mix_color(self.ground, "#ffffff", .05), tags=(tag,))
-                paint.image(build_icon(self, master_art(ident, face=True), px(30), circle=True, shade=.7),
-                            x + height / 2, height / 2, tags=(tag,))
-            self.act(tag, f"master:{ident}")
-            x += box + px(6)
-        return height
-
-
 # What the panels show of a strategy ---------------------------------------------------------------------------------
-def statuses(book, language):
-    return {key: book.status_label(key, language) for key in book.data["status"]}
-
-
 def target_art(entry):
     """The targets' pictures; the league's art where a target has none."""
     return [target.get("art") or TREE_ART.get(entry.get("league"), TREE_ART[MAIN_TREE])
@@ -1334,7 +682,7 @@ def target_art(entry):
 
 
 def strip_card(book, entry, language):
-    """A strategy's card in the StrategyStrip."""
+    """A strategy as a card: its targets, name, budget and status."""
     chips = [Chip(text(entry["budget"], language))]
     if entry.get("beginner"):
         chips.append(Chip(text("beginner", language)))
@@ -1344,14 +692,24 @@ def strip_card(book, entry, language):
 
 
 def targets_view(book, entry, language):
+    """What the strategy farms: its targets, its headline as the info tile's title and its summary as the tile's
+    text (the summary repeats the headline before its colon: the rest of it)."""
     names = [data_text(target, game_language(language)) for target in entry.get("goal", {}).get("targets", ())]
-    return {"chips": [Chip(name, art=art) for name, art in zip(names, target_art(entry))],
-            "text": data_text(entry.get("summary"), language)}
+    chips = [Chip(name, art=art) for name, art in zip(names, target_art(entry))]
+    headline = data_text(entry["headline"], language) if entry.get("headline") else ""
+    summary = data_text(entry.get("summary"), language) if entry.get("summary") else ""
+    if headline and summary.startswith(headline):
+        summary = summary[len(headline):].lstrip(" :·–-")
+        summary = summary[:1].upper() + summary[1:]
+    return {"chips": chips, "headline": headline, "text": summary}
 
 
 def waystone_view(book, entry, language):
-    """The WaystoneCard of a strategy."""
+    """The Waystone of a strategy: the values wanted on top of the Waystone as plain chips (no icons, Fabi,
+    22.12.2026), the one to avoid struck through. A strategy with a title of its own wants no values: its own note then
+    stands in place of the sentence on them."""
     part = entry["pillars"]["waystone"]
+    own = data_text(part.get("note"), language) if part.get("title") else ""
     kinds = book.rules.get("stat_kinds", {})
     heat = part.get("irradiated", "no")
     head = []
@@ -1367,86 +725,200 @@ def waystone_view(book, entry, language):
     elif heat == "tablet":
         head.append(Chip(text("irradiated_tablet_chip", language), mechanic="irradiated", art=IRRADIATED_ART,
                          circle=True))
-
-    def kind_chip(kind, strike=False):
-        art = kinds[kind].get("art", "")
-        return Chip(data_text(kinds[kind], language), art=art, circle=art.startswith("atlas/tree"), strike=strike)
-
-    mods = [kind_chip(kind) for kind in part.get("mods", {}).get("want", ()) if kind in kinds]
-    mods += [kind_chip(kind, True) for kind in part.get("mods", {}).get("avoid", ()) if kind in kinds]
+    # The value that counts most (mods → first) leads, in sand and bold (Fabi, 22.12.2026: "Monster Effectivness ist
+    # priorisiert und sollte entsprechend hervorgehoben werden").
+    first = part.get("mods", {}).get("first")
+    wanted = sorted((kind for kind in part.get("mods", {}).get("want", ()) if kind in kinds),
+                    key=lambda kind: kind != first)
+    mods = [Chip(data_text(kinds[kind], language), color=SAND if kind == first else "", bold=kind == first)
+            for kind in wanted]
+    mods += [Chip(data_text(kinds[kind], language), strike=True) for kind in part.get("mods", {}).get("avoid", ())
+             if kind in kinds]
     return {"tier": part["tier"], "name": text("waystone_name", language, tier=part["tier"]), "head": head,
-            "label": text("wanted", language), "mods": mods,
+            "label": text("wanted", language), "note": own or text("wanted_note", language), "mods": mods,
             "buttons": [(text("trade", language), "waystone:trade", False),
                         (text("copy", language), "waystone:copy", False)],
-            "hint": data_text(part.get("hint"), language), "status": status(entry, "waystone"),
-            "statuses": statuses(book, language)}
+            "hint": data_text(part.get("hint"), language), "status": None}
 
 
 def _kind_of(kinds, mod):
     return next((key for key, value in kinds.items() if mod in value.get("tablet_mods", ())), None)
 
 
-def tablet_view(book, entry, language):
-    """The TabletBoard of a strategy: a group per slot of the pillar with its tiles, the wanted modifiers, the market
-    price (the strategy's price only as its upper limit) and Trade; the footer with what every tablet adds, the
-    pillar's facts and the market price of them all."""
+def mod_facts(book, part, mod, language):
+    """(short name, its range such as "10–20 %", the whole line) of a tablet modifier of a Tablets pillar."""
+    line = mod_lines(mod, language, book.tablets)[0]
+    kinds = book.rules.get("stat_kinds", {})
+    kind = _kind_of(kinds, mod)
+    name = _labels(part, language).get(mod) or (data_text(kinds[kind], language) if kind
+                                                else short_name(mod, language, book.tablets))
+    found = re.search(r"\(([\d.,]+)[-–—]([\d.,]+)\)\s*(%?)", line)
+    value = f"{found[1]}–{found[2]}{' %' if found[3] and language != 'en' else found[3]}" if found else ""
+    return name, value, line
+
+
+def level_trade(part, index, level, tablets=None):
+    """GGG's trade query for a slot's tablets at the price level: the tier's (budget_trade: the required modifier,
+    the tier's bonus modifiers besides, level_bonus), else the slot's own query (tablet_trade)."""
+    tablets = tablets or load_tablets()
+    budgets = tablet_budgets(part, tablets)
+    own = budgets[index] if index < len(budgets) else {}
+    if own:
+        body = budget_trade(part, index, level_bonus(part, index, level, tablets), tablets)
+        if body is not None:
+            return body
+    return tablet_trade(part, index, tablets)
+
+
+def mechanic_art(mechanic):
+    """The picture of a mechanic for its chip: the league's, the Irradiated node's; "" without one."""
+    return IRRADIATED_ART if mechanic == "irradiated" else TREE_ART.get(mechanic, "") if mechanic else ""
+
+
+def bonus_title(count, language, tablets=None):
+    """The heading above the bonus modifiers: how many of them the level's search asks for (bonus_count)."""
+    if (tablets or {}).get("unpriced"):
+        return text("bonus_room", language, count=count)
+    return text("bonus_some", language, count=count) if count else text("bonus_none", language)
+
+
+BONUS_ROOM = 2  # bonus modifiers a tablet has room for beside the required one (the "high" level's)
+
+
+def bonus_count(part, prices, level, tablets=None):
+    """How many bonus modifiers the level's searches ask for as the texts write it: "1", or "1–2" where the farm's
+    tablets differ (each kind has tiers of its own); "" for none. Without trade there are no levels: as many as a
+    tablet has room for beside the required one."""
+    if (tablets or {}).get("unpriced"):
+        most = max((len(more) for _base, _count, _mods, more in tablet_mods(part)), default=0)
+        return str(min(BONUS_ROOM, most)) if most else ""
+    found = sorted({level_bonus(part, index, level, tablets) for index, slot in enumerate(prices["slots"])
+                    if slot["budgets"]})
+    if not found or not found[-1]:
+        return ""
+    return str(found[0]) if found[0] == found[-1] else f"{found[0]}–{found[-1]}"
+
+
+def need_text(bonus, language):
+    """What a tier asks of a tablet: "nur Pflicht-Mod", "Pflicht + 2 Bonus", "Pflicht + 1–2 Bonus"."""
+    return text("need_some", language, count=bonus) if bonus else text("need_none", language)
+
+
+def price_chip_labels(each, count, uses, language, tablets=None):
+    """[(label, muted)] of a kind's price: one tablet, all of the kind, and what that makes per map (a tablet lasts
+    `uses` maps), the same in the planner and on the Farm card."""
+    if each is None:
+        return []
+    out = [(text("market_each", language, value=price_label(each, tablets, language)), False)]
+    if count > 1:
+        out.append((text("map_sum", language, count=count, each=price_label(each, tablets, language),
+                         total=price_label(each * count, tablets, language)), True))
+    out.append((text("per_use", language, value=price_label(each * count / max(1, uses), tablets, language)), True))
+    return out
+
+
+def level_rows(part, levels, level, language, prices, tablets=None):
+    """[(level, name, price of all the tablets, chosen, what it asks of a tablet)] of the price levels the tablets
+    have: the planner's level fields and the Farm card's budgets show the same."""
+    priced = any(slot["budgets"] for slot in prices["slots"])
+    rows = []
+    for step in levels:
+        total = prices["total"].get(step)
+        need = need_text(bonus_count(part, prices, step, tablets), language) if priced else ""
+        rows.append((step, text(f"level_{step}", language), price_label(total, tablets, language) if total else "",
+                     step == level, need))
+    return rows
+
+
+def tablet_view(book, entry, language, level=None, craftable=False):
+    """The Tablets of a strategy at a price level (price_levels; None: the strategy's own): a group per slot of
+    the pillar with its tiles, the modifiers (must: required; on: the bonus ones the level's Trade search asks for;
+    off: the others), the price of one tablet at the level, of all of its kind and per map, and Trade; on Low, where
+    crafting may come cheaper (craft_offer), a plain tablet's price and "Selbst craften" (craftable: the planner can
+    open the Farm tab's crafting); the levels with what all the tablets cost, what each asks of a tablet and the
+    market's day; the footer with what every normal tablet adds where there are several kinds; the facts with the
+    league node behind them."""
     part = entry["pillars"]["tablets"]
     tablets, kinds = book.tablets, book.rules.get("stat_kinds", {})
     mechanic = pillar_mechanic(entry, "tablets")
     labels = _labels(part, language)
     slots = part.get("slots", ())
     single = len(slots) == 1
-    groups, total, unknown = [], 0.0, False
-    for index, (slot, (base, count, mods, extra), (_base, _count, value)) in enumerate(
-            zip(slots, tablet_mods(part), tablet_costs(part, tablets))):
+    levels, _start = price_levels(entry, tablets)
+    level = chosen_level(entry, level, tablets)
+    prices = tablet_prices(part, level, tablets)
+    groups = []
+    for index, (slot, (base, count, mods, extra), price) in enumerate(zip(slots, tablet_mods(part), prices["slots"])):
         unique = base.startswith(UNIQUE_PREFIX)
+        own = price["budgets"]
+        searched = level_bonus(part, index, level, tablets) if own else 0
         real = slot.get("tablet") or base
         art = UNIQUE_TABLETS if unique else tablet_art(real, tablets) if real in tablets["bases"] else TABLET_GENERIC
         name = text("any_tablet", language) if base == ANY_TABLET else slot_name(slot, language, tablets)
-        lines = [(line, True) for line in (slot.get("lines") or {}).get(game_language(language), ())]
-        lines += [(mod_lines(mod, language, tablets)[0], True) for mod in mods]
+        lines = [(line, "must") for line in (slot.get("lines") or {}).get(game_language(language), ())]
+        lines += [(mod_lines(mod, language, tablets)[0], "must") for mod in mods]
+        bonus = [mod for mod in extra if mod in tablets["mods"] and mod not in mods]
         if single:
-            lines += [(mod_lines(mod, language, tablets)[0], False) for mod in extra]
-        chips = []
-        if value is not None:
-            total += value * count
-            chips.append(Chip(text("market_each" if count > 1 else "market_one", language,
-                                   value=price_label(value, tablets))))
-        else:
-            unknown = True
+            lines += [(mod_lines(mod, language, tablets)[0], "on" if searched else "off") for mod in bonus]
+        chips = [Chip(label, muted=muted)
+                 for label, muted in price_chip_labels(price["each"], count, prices["uses"], language, tablets)]
+        plain = craft_offer(part, index, tablets) if own and slot_level(own, level) == "low" else None
+        if plain is not None:
+            chips.append(Chip(text("craft_base", language, value=price_label(plain, tablets, language)), muted=True))
         actions = []
-        if tablet_trade(part, index, tablets) is not None:
+        if level_trade(part, index, level, tablets) is not None:
             actions.append((text("trade", language), f"tablet:trade:{index}", False))
         if not unique and tablet_search(part, index, language, tablets) is not None and (single or count > 1):
             actions.append((text("copy", language), f"tablet:copy:{index}", False))
+        if plain is not None and craftable:
+            actions.append((text("craft", language), f"tablet:craft:{index}", False))
+        note = bonus_title(searched, language, tablets)
+        kind_mechanic = real if real in MECHANIC_COLORS else "" if base == ANY_TABLET else mechanic
         groups.append({"count": count, "art": art, "name": (f"{count}× " if count > 1 else "") + name,
-                       "mods": lines, "chips": chips, "buttons": actions})
+                       "mechanic": kind_mechanic, "mechanic_art": mechanic_art(kind_mechanic),
+                       "mods": lines, "chips": chips, "buttons": actions,
+                       "bonus_note": note if own and bonus and single else ""})
     footer = []
     extra = list(dict.fromkeys(mod for _base, _count, _mods, more in tablet_mods(part) for mod in more))
     if extra and not single:
         footer.append(Chip(text("extra_each", language), muted=True))
         for mod in extra:
             kind = _kind_of(kinds, mod)
-            art = kinds[kind].get("art", "") if kind else ""
             footer.append(Chip(labels.get(mod) or (data_text(kinds[kind], language) if kind else
-                                                   short_name(mod, language, tablets)),
-                               art=art, circle=art.startswith("atlas/tree")))
+                                                   short_name(mod, language, tablets))))
+        if levels:
+            searched = bonus_count(part, prices, level, tablets)
+            footer.append(Chip(bonus_title(searched, language, tablets), muted=True))
+    day = day_label(checked_day(tablets, part), language)
+    if footer and not levels and day:
         footer.append(NEWLINE)
-    facts = part.get("facts", {})
-    if facts.get("lead"):
-        footer.append(Chip(data_text(facts["lead"], language), muted=True))
-    for fact in facts.get("chips", ()):
-        art = fact.get("art", "")
-        footer.append(Chip(data_text(fact, language), mechanic=fact.get("mechanic", ""), art=art,
-                           circle=art.startswith("atlas/tree")))
-    if facts:
-        footer.append(NEWLINE)
-    if total:
-        day = day_label(market_checked(tablets), language)
-        footer.append(Chip(text("market_unique" if unknown else "market_total", language,
-                                value=price_label(total, tablets), date=day), muted=True))
-    return {"groups": groups, "footer": footer, "mechanic": mechanic, "status": status(entry, "tablets"),
-            "statuses": statuses(book, language)}
+    if not levels and day:
+        footer.append(Chip(text("market_day", language, date=day), muted=True))
+    shown = level_rows(part, levels, level, language, prices, tablets)
+    return {"groups": groups, "footer": footer, "mechanic": mechanic, "level": level, "levels": shown,
+            "level_head": " · ".join(filter(None, (
+                text("level", language, count=prices["count"], uses=prices["uses"]),
+                text("unique_besides", language, count=prices["uniques"]) if prices["uniques"] else ""))),
+            "day": text("market_day", language, date=day) if day else "",
+            "facts": _facts_view(book, part, language), "status": None}
+
+
+def _facts_view(book, part, language):
+    """The facts behind the Tablets: the league node behind them (its picture, name and tree), the lead
+    and the values as chips; None without facts."""
+    facts = part.get("facts")
+    if not facts:
+        return None
+    head = None
+    node = str(facts.get("node", ""))
+    if node in book.tree.nodes:
+        data = book.tree.nodes[node]
+        tree = book.tree.tree_of(node)
+        head = {"art": f"atlas/tree/{data['icon']}" if "icon" in data else "", "name": book.tree.name(node, language),
+                "where": text("atlas_tree", language) if tree == MAIN_TREE else
+                text("league_tree", language, tree=book.tree.tree_name(tree, language))}
+    chips = [Chip(data_text(fact, language), mechanic=fact.get("mechanic", "")) for fact in facts.get("chips", ())]
+    return {"head": head, "lead": data_text(facts["lead"], language) if facts.get("lead") else "", "chips": chips}
 
 
 def _region_short(region, language):
@@ -1464,32 +936,49 @@ LAYOUT_SHORT = {"narrow": ("eng", "eng", "narrow"), "some-narrow": ("teils eng",
                 "cramped": ("eng", "eng", "cramped"), "awkward": ("verwinkelt", "verwinkelt", "awkward"),
                 "long": ("lang", "lang", "long"), "ledges": ("Kanten", "Kanten", "ledges"),
                 "hallways": ("Gänge", "Gänge", "hallways"), "chokepoints": ("Engstellen", "Engstellen", "chokepoints")}
+LAYOUT_WARN = {"some-narrow", "narrow-long", "long", "ledges", "awkward"}
+RATING_MOOD = {"outstanding": "top", "very-good": "good", "good": "good", "mid": "warn", "bad": "bad"}
 RATING_SHORT = {"very-good": ("sehr gut", "sehr gut", "very good"), "good": ("gut", "gut", "good"),
-                "mid": ("mittel", "mittel", "middling"), "bad": ("wenig", "wenig", "few")}
+                "mid": ("mittel", "mittel", "middling"), "bad": ("schlecht", "schlecht", "bad")}
+
+
+def region_of(entry, language):
+    """The one region of the Atlas a strategy is played in ("Vaal-Stadt"), "" without one."""
+    from poe2_map_advice import region_label
+    part = entry["pillars"]["location"]
+    return region_label(part["value"], language) if part.get("kind") == "biome" and \
+        isinstance(part.get("value"), str) else ""
 
 
 def location_view(book, entry, language, limit=8, clickable=False):
-    """The MapList of a strategy: the maps of poe2_farming_strategies.location_maps with their pits and a chip."""
+    """The maps of a strategy: the maps of poe2_farming_strategies.location_maps with their pits and a chip."""
     part = entry["pillars"]["location"]
     kind = part.get("kind", "any")
     league = entry.get("league", "")
     name = book.tree.tree_name(league, language) if league in book.tree.trees else ""
     rows, source = location_maps(entry, limit=limit)
     patch = source.get("patch", "")
+    info = ""
     if kind == "city":
         chips = [Chip(text("city", language), mechanic="city", art=FORTRESS_ART, circle=True),
                  Chip(text("fourth_slot", language))]
         note = text("source_city", language, mechanic=name, patch=patch) if patch else text("source_maps", language)
     else:
-        label = data_text(part.get("value"), language) if isinstance(part.get("value"), dict) else text(
+        region = region_of(entry, language)
+        label = data_text(part.get("value"), language) if isinstance(part.get("value"), dict) else region or text(
             kind if kind in TEXT else "any", language)
-        chips = [Chip(label, art=WAYSTONE_ART)]
+        chips = [Chip(label, mechanic="city" if region else "", art=WAYSTONE_ART)]
         if any(row["value"] for row in rows):
-            chips.append(Chip(text("most_pits", language, mechanic=name), muted=True))
+            info = text("most_pits", language, mechanic=name)
         note = text("source_pits", language, patch=patch) if patch else text("source_maps", language)
     shown = []
     for row in rows:
-        if row["region"]:
+        # How good the map is for the farm, as the chip's colour: top, good, tight in places, tight.
+        mood = ("" if row["region"] else ("warn" if row["layout"] in LAYOUT_WARN else "bad")
+                if row["layout"] in LAYOUT_SHORT else RATING_MOOD.get(row["rating"], ""))
+        if row["region"] and kind != "city":
+            tag = None  # one region for all of them: the chip above says it
+        elif row["region"]:
             tag = Chip(_region_short(row["region"], language), mechanic="city")
         elif row["layout"] in LAYOUT_SHORT:
             tag = Chip(display_label(LAYOUT_SHORT[row["layout"]], language))
@@ -1501,7 +990,6 @@ def location_view(book, entry, language, limit=8, clickable=False):
             tag = None
         shown.append({"key": row["map"], "name": map_title(row["map"], language) or row["map"],
                       "value": row["value"], "value_label": text("pits", language, count=row["value"])
-                      if row["value"] else "–", "tag": tag})
-    return {"chips": chips, "note": note, "rows": shown, "mechanic": league, "clickable": clickable,
-            "buttons": [(text("map_tips", language), "maps:tips", False)] if clickable else [],
-            "status": status(entry, "location"), "statuses": statuses(book, language)}
+                      if row["value"] else "–", "tag": tag, "mood": mood if tag else ""})
+    return {"chips": chips, "info": info, "note": note, "rows": shown, "mechanic": league, "clickable": clickable,
+            "buttons": [(text("map_tips", language), "maps:tips", False)] if clickable else [], "status": None}

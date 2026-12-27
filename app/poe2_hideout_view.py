@@ -3,8 +3,10 @@
 - "atlas", Nächste Map: the Atlas planner has a goal. The maps that serve it best (poe2_map_advice.judge, for Abyss
   with the pits of the Abyss list), the tablets of the goal's Map Device plan with what they fetch on the trade
   site (poe2_tablets.json) and the ways to the map index and the Atlas planner.
-- "build", Build-Check: no Atlas goal, but the chosen build guide is in use. Its phase with the open tasks, as the
-  build page counts them, and when the next phase starts.
+- "build", Mein Charakter (Fabi, 25.12.2026; before it "Mein Build"): the player's imported character, what changed
+  since the last import and what to do next (poe2_hideout_character). A chosen build guide keeps a line there; behind
+  it stand the open tasks of its phase, as the build page counts them, and what the phase brings.
+- "progress", Fortschritt: in SSF mode in the market's place (poe2_hideout_progress; Fabi, 23.12.2026).
 - "market", Markt-Bilanz: neither. Divine in Exalted now and 24 hours ago with its course, and the biggest moves of
   the currency that is traded. What tablets fetch stands with the next map (Fabi, 18.12.2026).
 
@@ -16,22 +18,31 @@ note "chosen by you", one switches by hand).
 What one did lately comes first (Fabi, 18.12.2026, see recent_block): many endgame maps in the last half hour show the
 next map, the build guide opened often or towns visited back and forth show the build check, and a fresh login or a
 fresh start of the Runbook without either shows the market report. Only without any of it the rule above decides.
+Whoever set a start page in the options (START_PREF; a tester's wish of 23.12.2026) always lands on that one.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import lru_cache, partial
 import json
 import logging
 import datetime
 from pathlib import Path
+from statistics import median
 import time
 import tkinter as tk
 
-from poe2_overlay_base import DANGER, HUD_ICON_ART, INFO, MUTED, SUCCESS
+from poe2_atlas_looks import measure
+from poe2_hideout_character import CharacterPage, render_character
+from poe2_hideout_progress import listed_tasks, render_progress, render_tasks
+from poe2_hud_cards import view_width
+from poe2_language import pair_text
+from poe2_overlay_base import DANGER, HUD_ICON_ART, MUTED, ROLE_COLORS, SUCCESS
+from poe2_overlay_controls import FlowRow
 from poe2_overlay_theme_art import mix_color
-from poe2_round_art import disc_icon
+from poe2_round_art import disc_icon, disc_with, photo_disc
+from poe2_ssf import ssf_mode
 
 
 def currency_art(name):
@@ -45,19 +56,33 @@ def currency_art(name):
 
 
 BLOCKS = ("atlas", "build", "market")
-BLOCK_LABELS = {"atlas": ("Nächste Map", "Next map"), "build": ("Build-Check", "Build check"),
-                "market": ("Markt-Bilanz", "Market report")}
-BLOCK_ICONS = {"atlas": "atlas_waystone", "build": "build", "market": "market"}
+SSF_BLOCKS = ("atlas", "build", "progress")
+# The points of one's own notes (23.12.2026): a tab of its own while some are open, or once set as the start page.
+LIST = "list"
+BLOCK_LABELS = {"atlas": ("Nächste Map", "Next map"), "build": ("Mein Charakter", "My character"),
+                "market": ("Markt-Bilanz", "Market report"), "progress": ("Fortschritt", "Progress"),
+                "list": ("Meine Liste", "My list")}
+BLOCK_ICONS = {"atlas": "atlas_waystone", "build": "build", "market": "market", "progress": "atlas_progression",
+               "list": "todo"}
 # The pictures of the menu bands of the hideout and the search a size larger (Fabi, 18.12.2026; was 16).
 BAND_ICON = 22
 # The band's words, apart from the search's tabs (Fabi, 18.12.2026).
-BLOCK_SHORT = {"atlas": ("Nächste Map", "Next map"), "build": ("Mein Build", "My build"),
-               "market": ("Marktlage", "Market")}
-# Original pictures of the switch (Fabi's choice C, 18.12.2026): the build shows the portrait of the guide's class,
-# the Uncut Skill Gem without one; the market the heap of gold, here and on the search start page (Fabi, 18.12.2026:
-# the game's scales of the market did not please, not even drawn plastic).
+BLOCK_SHORT = {"atlas": ("Nächste Map", "Next map"), "build": ("Mein Charakter", "My character"),
+               "market": ("Marktlage", "Market"), "progress": ("Fortschritt", "Progress"),
+               "list": ("Meine Liste", "My list")}
+# With the own list there are four tabs: the narrow HUD has room for one word each.
+BLOCK_WORD = {"atlas": ("Map", "Map"), "build": ("Charakter", "Character"), "market": ("Markt", "Market"),
+              "progress": ("Fortschritt", "Progress"), "list": ("Liste", "List")}
+# The page the hideout opens with: "auto" or a block; "market" means the progress in SSF mode.
+START_PREF = "hideout_start"
+# Original pictures of the switch (Fabi's choice C, 18.12.2026): the character shows the portrait of its ascendancy,
+# without one that of the guide's class, else of the Witch; the market the heap of gold, here and on the search start
+# page (Fabi, 18.12.2026: the game's scales of the market did not please, not even drawn plastic).
 UNCUT_SKILL_GEM_ART = "currency/c89e6e83a90040b96d4d9da48daa50419dfc8c54d3de4643a1f86ca6de02eb8e.webp"
 MARKET_ART = "currency/982c35386a198dc591f8a593236307b9f8974fe33d8cbed511a563ff41ce0937.webp"
+# The round tower of the way through the Atlas (poe2_endgame_atlas_ui.FORTRESS_ART).
+PROGRESS_ART = "topics/precursor-fortress.webp"
+LIST_ITEM = "Scroll of Wisdom"
 DAY = 24 * 3600
 # A price stand counts as the one of yesterday when it lies at most this far from 24 hours ago.
 DAY_SLACK = 3 * 3600
@@ -65,11 +90,13 @@ DAY_SLACK = 3 * 3600
 # orb jumps by chance.
 MOVER_VOLUME = 50
 MOVERS = 4
-# Where to invest (Fabi, 19.12.2026): the main currencies, the most traded ones, whose worth in Divine Orbs rose
-# steadily over the whole history, at least by INVEST_MIN percent; INVEST of them, the strongest first.
+MOVER_MIN = 1  # percent; a quiet market listed four currencies with "−0 %" (26.12.2026)
+# What gains worth (Fabi, 26.12.2026: the whole currency market instead of the twelve great ones, investments()):
+# INVEST currencies, the strongest first, with at least INVEST_VOLUME of trade.
 INVEST = 4
-INVEST_CANDIDATES = 12
+INVEST_VOLUME = 300
 INVEST_MIN = 3
+GAIN_HOURS = 6
 MAPS = 3
 CURRENCY = "Currency"
 EXALTED, DIVINE, CHAOS = "Exalted Orb", "Divine Orb", "Chaos Orb"
@@ -105,6 +132,23 @@ def recent_block(trail, guide_visits, fresh_since, now=None):
     return ""
 
 
+def blocks(ssf, listed=False):
+    """The blocks of the band: without trade the progress stands in the market's place, the own list comes last."""
+    return (*(SSF_BLOCKS if ssf else BLOCKS), *((LIST,) if listed else ()))
+
+
+def start_page(prefs):
+    """The start page set in the options, "auto" without one."""
+    value = (prefs or {}).get(START_PREF)
+    return value if value in (*BLOCKS, LIST) else "auto"
+
+
+def start_choices(ssf):
+    """The options' choices for it: (key, (German, English))."""
+    return [("auto", ("Automatisch", "Automatic")),
+            *((key, BLOCK_SHORT[shown]) for key, shown in zip((*BLOCKS, LIST), blocks(ssf, True)))]
+
+
 def stale_prices(checked, today=None):
     """True when the trade prices' date (YYYY-MM-DD) is not today's: only then the page names it."""
     checked = str(checked or "")
@@ -115,7 +159,7 @@ def stale_prices(checked, today=None):
 
 def endgame_phase(stage):
     """Whether a guide's phase serves the endgame: no act of the campaign, from level 65 on or a phase one picks by
-    hand beyond the levels (Fabi, 18.12.2026: only then the band offers "Mein Build")."""
+    hand beyond the levels (Fabi, 18.12.2026: only then the page counts its tasks)."""
     if not stage or str(stage.get("guide_section") or "").startswith("act"):
         return False
     level = stage.get("min_level", 0)
@@ -124,8 +168,8 @@ def endgame_phase(stage):
 
 def choose_block(atlas_goal, guide_in_use, lately="", build_offered=True):
     """The block the page picks by itself: what one did lately (recent_block), else the Atlas goal, then the build
-    guide, else the market. Without an endgame phase of the guide (build_offered) the build never comes: then the
-    next map or the market."""
+    guide, else the market. Without an endgame phase of the guide and without an own character (build_offered) the
+    build never comes: then the next map or the market."""
     if lately in BLOCKS and (lately != "build" or build_offered):
         return lately
     return "atlas" if atlas_goal else "build" if guide_in_use and build_offered else "market"
@@ -172,13 +216,15 @@ class Investment:
 @dataclass(frozen=True)
 class MarketReport:
     """The market in Chaos Orbs (Fabi, 19.12.2026: Exalted hardly count any more in 1.0; the Divine in Chaos is the
-    course that matters)."""
+    course that matters). A mover's price reads in the currency every price of the HUD would (shown_price)."""
     time: int
     divine: float | None  # Chaos Orbs per Divine Orb now
     divine_day: float | None  # and 24 hours ago
     course: tuple  # Chaos Orbs per Divine Orb over the history, oldest first
     movers: tuple  # Mover, values in Chaos Orbs
     invest: tuple = ()  # Investment, the strongest first
+    divine_wins: bool = False  # most of the market falls clearly against the Divine Orb
+    compared: int = 0  # how many currencies had a history to compare with
 
 
 def exchange(rates, unit, target, source=EXALTED):
@@ -230,42 +276,43 @@ def market_report(snapshot, history, language):
             value = snapshot.quote(row, CHAOS)
             old = _yesterday(history.points(row.id), now)
             before = old.quote(CHAOS) if old else None
-            if value and before:
+            if value and before and abs(value / before - 1) >= MOVER_MIN / 100:
                 movers.append(Mover(row.id, row.label(language), _art(row), value, (value - before) / before * 100))
     movers.sort(key=lambda mover: -abs(mover.change))
     return MarketReport(now, divine, divine_day, course, tuple(movers[:MOVERS]),
-                        investments(snapshot, history, language))
+                        *investments(snapshot, history, language))
 
 
 def investments(snapshot, history, language):
-    """Main currencies worth holding now (Fabi, 19.12.2026: "Divines waren gestern noch 30 Chaos wert, jetzt nur noch
-    17 … also wäre ein Investment in Chaos sinnvoll"): of the INVEST_CANDIDATES most traded, those whose worth in
-    Divine Orbs rose the whole time, each third of the history above the one before and now above yesterday, by at
-    least INVEST_MIN percent. The Chaos Orb counts like any other."""
+    """(the currencies that gained the most, whether most fall clearly against the Divine Orb, how many it compared).
+
+    Fabi, 26.12.2026: some days into the league none of the great currencies rose steadily any more and the card stood
+    empty; "man betrachtet den gesamten Währungsmarkt". So the whole currency market counts now, where it trades enough
+    (INVEST_VOLUME): what is worth at least INVEST_MIN percent more Divine Orbs than two days ago and still rose since
+    yesterday. Each stand is the middle of a few hours (GAIN_HOURS), as a single hour jumps by chance."""
     if history is None:
-        return ()
-    now = snapshot.timestamp
-    rows = sorted((row for row in snapshot.rows if row.name != DIVINE and not row.historical
-                   and (row.volume or 0) >= MOVER_VOLUME), key=lambda row: -(row.volume or 0))
-    found = []
-    for row in rows[:INVEST_CANDIDATES]:
-        worth = snapshot.quote(row, DIVINE)
-        points = sorted(history.points(row.id), key=lambda point: point.timestamp)
-        values = [value for point in points if (value := point.quote(DIVINE))]
-        if not worth or len(values) < 2:
+        return (), False, 0
+    now, found, fell, counted = snapshot.timestamp, [], 0, 0
+    for row in snapshot.rows:
+        if row.name == DIVINE or row.historical or (row.volume or 0) < INVEST_VOLUME:
             continue
-        values.append(worth)
-        third = len(values) // 3
-        parts = (values[:third], values[third:len(values) - third], values[len(values) - third:])
-        means = [sum(part) / len(part) for part in parts]
-        day = _yesterday(points, now)
-        before = day.quote(DIVINE) if day else None
-        change = (worth - values[0]) / values[0] * 100
-        if means[0] < means[1] < means[2] and (before is None or worth > before) and change >= INVEST_MIN:
-            found.append(Investment(row.id, row.label(language), _art(row), change,
-                                    (now - points[0].timestamp) / 3600))
+        worth = snapshot.quote(row, DIVINE)
+        stands = [(point.timestamp, value) for point in history.points(row.id) if (value := point.quote(DIVINE))]
+        if not worth or len(stands) < 2:
+            continue
+        stands = sorted([*stands, (now, worth)])
+        span = now - stands[0][0]
+        around = min(GAIN_HOURS * 3600, span / 3)
+        latest = median(value for at, value in stands if at >= now - around)
+        first = median(value for at, value in stands if at <= stands[0][0] + around)
+        day = [value for at, value in stands if abs(at - (now - DAY)) <= around / 2]
+        change = (latest / first - 1) * 100
+        counted += 1
+        fell += change <= -INVEST_MIN
+        if change >= INVEST_MIN and (span <= DAY or not day or latest > median(day)):
+            found.append(Investment(row.id, row.label(language), _art(row), change, span / 3600))
     found.sort(key=lambda investment: -investment.change)
-    return tuple(found[:INVEST])
+    return tuple(found[:INVEST]), counted >= INVEST and fell >= counted * 2 / 3, counted
 
 
 def number(value, language):
@@ -352,7 +399,7 @@ TEXT = {
                 "Pick a goal in the Atlas planner and the maps for it show here."),
     "no_maps": ("Für dieses Ziel kennt das Runbook noch keine besonders passenden Maps.",
                 "The Runbook knows no map that suits this goal especially well yet."),
-    "tablets": ("Tafeln dafür", "Tablets for it"),
+    "gear": ("Wegstein und Tafeln dafür", "Waystone and Tablets for it"),
     "map_index": ("Map-Verzeichnis", "Map index"),
     "planner": ("Atlas-Planer", "Atlas planner"),
     "no_build": ("Du hast noch keinen Build-Guide gewählt.", "You have not picked a build guide yet."),
@@ -370,7 +417,6 @@ TEXT = {
     "new_skill": ("neuer Skill", "new skill"),
     "no_endgame_phase": ("Im Build-Guide ist gerade keine Endgame-Phase gewählt: Hier ist dafür nichts hinterlegt.",
                          "The build guide has no endgame phase chosen right now: nothing is set for it here."),
-    "no_tasks": ("Für diese Stufe sind keine Aufgaben hinterlegt.", "This phase has no written tasks."),
     "open_build": ("Build-Guide öffnen", "Open build guide"),
     "choose_build": ("Build wählen", "Pick a build"),
     "loading": ("Marktpreise werden geladen …", "Loading market prices …"),
@@ -383,23 +429,41 @@ TEXT = {
     "no_day": ("Für gestern fehlt noch der Verlauf.", "The course of yesterday is still missing."),
     "movers": ("Größte Sprünge seit gestern", "Biggest moves since yesterday"),
     "no_movers": ("Seit gestern hat sich kaum etwas bewegt.", "Hardly anything moved since yesterday."),
-    "invest": ("Worin du jetzt investieren kannst", "Where to invest now"),
-    "invest_days": ("steigt seit {count} Tagen gegen Divine", "rising against Divine for {count} days"),
-    "invest_hours": ("steigt seit {count} Std. gegen Divine", "rising against Divine for {count} h"),
-    "no_invest": ("Gerade steigt keine Hauptwährung stetig.", "No main currency is rising steadily right now."),
+    "invest": ("Was gerade an Wert gewinnt", "What is gaining value"),
+    "invest_days": ("seit {count} Tagen gegen Divine", "against Divine over {count} days"),
+    "invest_hours": ("seit {count} Std. gegen Divine", "against Divine over {count} h"),
+    "no_invest": ("Gerade steigt keine Währung deutlich.", "No currency is rising clearly right now."),
+    "divine_wins": ("Die meisten Währungen fallen gerade gegen Divine.",
+                    "Most currencies are falling against Divine right now."),
+    "history_loading": ("Der Verlauf wird geladen …", "Loading the price history …"),
     "all_prices": ("Alle Marktpreise", "All market prices"),
     "stand": ("Stand {time}", "As of {time}"),
 }
 
 
 def say(key, language, **values):
-    return TEXT[key][language == "en"].format(**values)
+    return pair_text(*TEXT[key], language).format(**values)
 
 
 class HideoutViewMixin:
     """The hideout page of the GuideWindow (see the module's text)."""
 
     hideout_pick = None
+    _character_page = None
+
+    @property
+    def character_page(self):
+        """The state of "Mein Charakter" (poe2_hideout_character)."""
+        if self._character_page is None:
+            self._character_page = CharacterPage(self)
+        return self._character_page
+
+    def hideout_back_action(self):
+        """The way back from the gear, skills, values or guide of "Mein Charakter", None on its start page."""
+        page, zone = self._character_page, (self.app.state.get("progress") or {}).get("currentAct", "")
+        if page is None or page.screen == "start" or not self.hideout_here(zone):
+            return None
+        return page.back if self.hideout_choice()[0] == "build" else None
 
     def hideout_here(self, zone):
         """Whether the page shows the live hideout the character stands in."""
@@ -454,13 +518,22 @@ class HideoutViewMixin:
         # automatic block and says so when one picks it.
         offered = build is not None and endgame_phase(stage)
         in_use = offered and guide_in_use(build, stage, level, endgame)
+        character = self.character_page.there
         lately = self._hideout_lately()
-        automatic = choose_block(goal and endgame, in_use, lately, offered)
+        ssf, start = ssf_mode(self.app.prefs), start_page(self.app.prefs)
+        # The list as the start page reminds of what is open; with nothing left on it the page chooses by itself.
+        tasks = listed_tasks(self)
+        automatic = start if start != "auto" and (start != LIST or tasks) else \
+            choose_block(goal and endgame, in_use, lately, offered or character)
+        if automatic == "market" and ssf:
+            automatic = "progress"
         if self.hideout_pick is not None and getattr(self, "hideout_pick_entry", None) != self._hideout_entry():
             self.hideout_pick = None
-        shown = self.hideout_pick if self.hideout_pick in BLOCKS else automatic
+        listed = bool(tasks) or start == LIST
+        shown = self.hideout_pick if self.hideout_pick in blocks(ssf, listed) else automatic
         facts = dict(strategy=strategy, goal=goal, level=level, endgame=endgame, build=build, stage=stage,
-                     in_use=in_use, lately=lately, offered=offered)
+                     in_use=in_use, lately=lately, offered=offered, character=character, ssf=ssf, tasks=tasks,
+                     listed=listed)
         return shown, automatic, facts
 
     def note_guide_section(self, section):
@@ -498,7 +571,14 @@ class HideoutViewMixin:
         state = market.get(CURRENCY, online=online, league=active.id if active else "", current=True,
                            unit=EXALTED)
         if state.snapshot is None:
-            return None, "loading" if state.status == "loading" or market.leagues_pending else "offline"
+            loading = state.status == "loading" or market.leagues_pending
+            # Without a connection the store tries again every few minutes. The page keeps saying so meanwhile: "Preise
+            # werden geladen" is a line shorter, and the HUD jumped there and back at each try (26.12.2026).
+            if loading and getattr(self, "hideout_offline", None) == online:
+                return None, "offline"
+            self.hideout_offline = None if loading else online
+            return None, "loading" if loading else "offline"
+        self.hideout_offline = None
         history, loading = market.get_history(CURRENCY, state.snapshot, online=online)
         report = market_report(state.snapshot, history, self.app.language)
         if (state.status == "loading" or loading) and getattr(self, "hideout_poll_job", None) is None \
@@ -521,9 +601,11 @@ class HideoutViewMixin:
         if shown == "market":
             report, status = self.hideout_market()
             market = (status, report.time if report else 0, len(report.course) if report else 0)
-        strategy = facts["strategy"]
+        strategy, character = facts["strategy"], self.character_page
         return (shown, automatic, facts["goal"], strategy.tablets if strategy else (), facts["level"],
-                facts["endgame"], stage["id"] if stage else None, market, facts["offered"])
+                facts["endgame"], stage["id"] if stage else None, market, facts["offered"], facts["ssf"],
+                facts["listed"], facts["tasks"] if shown == LIST else (), character.art,
+                character.key(facts) if shown == "build" else None)
 
     # The page --------------------------------------------------------------------------------------------------
 
@@ -532,9 +614,9 @@ class HideoutViewMixin:
         shown, automatic, facts = self.hideout_choice()
         # The three blocks as the page's menu band on top, like the Atlas page's and the search's (Fabi, 18.12.2026:
         # the band names the block, so the block has no title of its own).
-        self._hideout_switch(parent, language, shown, automatic)
-        {"atlas": self._hideout_atlas, "build": self._hideout_build_check, "market": self._hideout_market}[shown](
-            parent, language, facts)
+        self._hideout_switch(parent, language, shown, automatic, blocks(facts["ssf"], facts["listed"]))
+        {"atlas": self._hideout_atlas, "build": partial(render_character, self), "market": self._hideout_market,
+         "progress": partial(render_progress, self), LIST: partial(render_tasks, self)}[shown](parent, language, facts)
 
     def _hideout_wide(self):
         """The wide window of the second monitor (Fabi, 18.12.2026): the parts of a block side by side and larger
@@ -579,6 +661,13 @@ class HideoutViewMixin:
         if not first:
             self._hideout_line(column, title, points=11, font=self.ui_font(11, "bold"))
         return column
+
+    def _map_picture(self, parent, ident):
+        """A map's own screenshot as a round picture for its line, None without one."""
+        from poe2_map_tips_ui import map_screenshot
+
+        shot = map_screenshot(ident)
+        return photo_disc(parent, shot, self._hideout_icon(30)) if shot else None
 
     def _hideout_line(self, parent, text, *, tone="text", points=10, font=None):
         return self.pack_message(parent, text, tone=tone, points=points, font=font)
@@ -625,24 +714,31 @@ class HideoutViewMixin:
             widget.configure(cursor="hand2")
 
     def hideout_row(self, parent, title, action, *, art="", glyph="", picture=None, subtitle="", badge="",
-                    badge_color=None, highlight=None, bold=True, icons=None, subtitle_icons=None, price=None):
+                    badge_color=None, highlight=None, bold=True, icons=None, subtitle_icons=None, price=None,
+                    color=None, chip="", good=False, chips=()):
         """One line of the hideout as a grey tile: its picture in a dark disc,
         the title large and light with the glossary's colours, one muted line below, a coloured value at the right.
         The whole line opens `action`. subtitle_icons {word: picture} for the line below (a price's unit).
         price (number, currency) stands at the right on the title's height, bold in the text colour with the
-        currency's picture behind it, the badge smaller below it (Fabi's choice a, 20.12.2026: the biggest moves)."""
+        currency's picture behind it, the badge smaller below it (Fabi's choice a, 20.12.2026: the biggest moves).
+        color holds for the whole title: „Perfect Chaos Orb“ else shows only its „Chaos Orb“ as a currency.
+        chip is a word about it at the right, such as how well a map suits the goal, green when good. chips
+        [(word, green)] stand below the title and wrap: what a Tablet should have. glyph None: without a picture of
+        its own the line has none, instead of the same one on every line."""
         px, theme = self.layout.px, self.theme
         shell, inner, surface = self._hideout_surface(parent, 12)
         shell.pack(fill="x", pady=(0, px(4)))
         size = self._hideout_icon(30)
-        image = picture or disc_icon(inner, size, art=art or None, glyph=glyph or "currency", color=theme.text,
-                                     ground=mix_color(theme.control, "#000000", .35))
+        image = picture or (disc_icon(inner, size, art=art or None, glyph=glyph or "currency", color=theme.text,
+                                      ground=mix_color(theme.control, "#000000", .35)) if art or glyph is not None else None)
         row = tk.Frame(inner, bg=surface, cursor="hand2")
         row.pack(fill="x", padx=px(4), pady=px(3))
-        disc = tk.Label(row, image=image, bg=surface, bd=0, cursor="hand2")
-        disc.image = image
-        disc.pack(side="left", padx=(0, px(8)))
-        parts = [row, disc]
+        parts = [row]
+        if image is not None:
+            disc = tk.Label(row, image=image, bg=surface, bd=0, cursor="hand2")
+            disc.image = image
+            disc.pack(side="left", padx=(0, px(8)))
+            parts.append(disc)
         if price:
             column = tk.Frame(row, bg=surface, cursor="hand2")
             column.pack(side="right", anchor="n", padx=(px(6), px(2)))
@@ -660,13 +756,29 @@ class HideoutViewMixin:
                              cursor="hand2")
             value.pack(side="right", padx=(px(6), px(2)))
             parts.append(value)
+        elif chip:
+            from poe2_build_choice_ui import PageParts
+
+            mark = PageParts(self, row, self.app.language).chip(row, chip, "level" if good else "")
+            mark.configure(cursor="hand2")
+            mark.pack(side="right", padx=(px(6), px(2)))
+            parts.append(mark)
         words = tk.Frame(row, bg=surface, cursor="hand2")
         words.pack(side="left", fill="x", expand=True)
-        parts += [words, self.hideout_text(words, title, points=11 if bold else 10, bold=bold, icons=icons)]
+        parts += [words, self.hideout_text(words, title, points=11 if bold else 10, bold=bold, icons=icons,
+                                           colors={title: color} if color else None)]
         if subtitle:
             # A value below the title is bold in the text colour (Fabi, 19.12.2026: no blue prices).
             parts.append(self.hideout_text(words, subtitle, points=10, ink=MUTED, highlight=highlight,
                                            bold=bool(highlight), icons=subtitle_icons))
+        if chips:
+            from poe2_build_choice_ui import PageParts
+
+            page, flow = PageParts(self, row, self.app.language), FlowRow(words, bg=surface, gap=px(4))
+            flow.pack(fill="x", pady=(px(3), px(3)))
+            marks = [page.chip(flow, word, "level" if best else "") for word, best in chips]
+            parts += [flow, *marks]
+            row.hideout_chips = tuple(chips)
         self._hideout_click(parts, action)
         row.invoke, row.hideout_title, shell.hideout_row = action, title, row
         return row
@@ -674,21 +786,18 @@ class HideoutViewMixin:
     def hideout_amount(self, parent, number, currency, surface, *, points=11, icon=22):
         """A price bold in the text colour with the picture of its currency (English name) behind it, never its word
         (Fabi, 19.12.2026), as the Well's market writes its prices."""
-        from poe2_build_art import build_icon
+        from poe2_money import money_label
 
-        image = build_icon(self.window, currency_art(currency), self.layout.px(icon))
-        label = tk.Label(parent, text=number + " ", image=image or "", compound="right", bg=surface,
-                         fg=self.theme.text, font=self.ui_font(points, "bold"), bd=0, padx=0, pady=0)
-        label.icon, label.hideout_amount = image, (number, currency)
+        label = money_label(parent, number, currency, size=self.layout.px(icon), font=self.ui_font(points, "bold"),
+                            fg=self.theme.text, bg=surface, space=True, language=self.app.language)
+        label.icon, label.hideout_amount = label.image, (number, currency)
         return label
 
     def _hideout_surface(self, parent, radius):
         """(outer, inner, colour) of a line: a grey tile of its own."""
         px, theme = self.layout.px, self.theme
         fill = mix_color(theme.control, theme.text, .05)
-        # One edge for every card on the page: the light line of the map card (Fabi, 18.12.2026).
-        shell = self.card_shell(parent, fill=fill, border=theme.edge, radius=px(radius),
-                                inset=px(3 if radius > 10 else 2))
+        shell = self.card_shell(parent, fill=fill, radius=px(radius), inset=px(3 if radius > 10 else 2))
         return shell, shell.body, shell.fill
 
     def hideout_tiles(self, parent, tiles):
@@ -726,16 +835,27 @@ class HideoutViewMixin:
         px = self.layout.px
         links = getattr(self, "route_links", None)
         if links is not None and links.winfo_exists():
-            row = tk.Frame(links, bg=links.cget("bg"))
-            row.pack(side="left", anchor="n", pady=(px(4), 0))
+            row = FlowRow(links, bg=links.cget("bg"), gap=px(6))
+            row.pack(fill="x", pady=(px(4), 0))
         else:
-            row = tk.Frame(parent, bg=parent.cget("bg"))
+            row = FlowRow(parent, bg=parent.cget("bg"), gap=px(6))
             row.pack(fill="x", pady=(px(6), px(2)))
         row.hideout_actions = True
         parent.hideout_actions = row
         for index, (label, action) in enumerate(buttons):
             button = self.hideout_pill(row, label, action, primary=index == 0)
             button.hideout_action = label
+        # Buttons that do not fit beside each other go on below, whole (26.12.2026: "Ausrüstung" lost its round end). The
+        # height from the start: the row itself knows it only once it is laid out.
+        lines, used, room = 1, 0, self.layout.width - 2 * px(6)
+        for button in row.winfo_children():
+            wide = button.winfo_reqwidth()
+            if used and used + row.gap + wide > room:
+                lines, used = lines + 1, wide
+            else:
+                used += (row.gap if used else 0) + wide
+        height = max((button.winfo_reqheight() for button in row.winfo_children()), default=1)
+        row.configure(height=lines * (height + row.gap) - row.gap)
         if row.master is links and callable(place := getattr(self, "_place_route_links", None)):
             # A block drawn again on its own (the switch) does not pass the footer's sync: once the buttons have
             # their size the footer decides whether they fit beside the book's pill or take a row above it (Fabi,
@@ -749,7 +869,7 @@ class HideoutViewMixin:
         left, right = self._hideout_columns(body)
         part = self._hideout_part(left, BLOCK_LABELS["atlas"][language == "en"], first=True)
         if not goal:
-            self._hideout_line(part, say("no_goal", language), tone="muted")
+            self.notice_card(part, say("no_goal", language))
             self._hideout_buttons(body, self._hideout_atlas_ways(language, planner_first=True))
             return
         index = [(row[1], row[2]) for row in self._map_index_rows(language) if row[0] == "map"]
@@ -769,18 +889,19 @@ class HideoutViewMixin:
                 if listed and listed.get("rating") in DENSITY_LABELS:
                     badge = advice_label(DENSITY_LABELS[listed["rating"]], language)
                 self.hideout_row(part, title, lambda ident=ident: self._open_map_index_entry(ident),
-                                 art=HUD_ICON_ART["atlas_waystone"][0], subtitle="" if badge else reason, badge=badge,
-                                 badge_color=SUCCESS if listed and listed.get("rating") in ("outstanding", "very-good")
-                                 else INFO)
+                                 picture=self._map_picture(part, ident), glyph=None,
+                                 subtitle="" if badge else reason, chip=badge,
+                                 good=bool(listed and listed.get("rating") in ("outstanding", "very-good")))
         elif tip or suggested:
             # Without the Runbook's own verdict a suggestion with its reason, from the sources of the map list.
             if tip:
-                self._hideout_line(part, tip, tone="muted")
+                self.notice_card(part, tip)
             for ident, title, reason in suggested:
                 self.hideout_row(part, title, lambda ident=ident: self._open_map_index_entry(ident),
-                                 art=HUD_ICON_ART["atlas_waystone"][0], subtitle=reason)
+                                 picture=self._map_picture(part, ident), glyph=None,
+                                 subtitle=reason)
         else:
-            self._hideout_line(part, say("no_maps", language), tone="muted")
+            self.notice_card(part, say("no_maps", language))
         self._hideout_tablets(right, language, strategy)
         self._hideout_buttons(body, self._hideout_atlas_ways(language))
 
@@ -818,30 +939,34 @@ class HideoutViewMixin:
         return (planner, index) if planner_first else (index, planner)
 
     def _hideout_tablets(self, column, language, strategy):
-        """The tablets of the goal's plan with their own pictures, without prices (Fabi, 19.12.2026): plain bases
-        cost about an Exalted Orb each and the stored trade prices aged by the day; prices come back once the
-        valuable modifiers are priced."""
-        from poe2_tablets import base_name, load_tablets, tablet_art
+        """The Waystone and the tablets of the goal's plan with what should be on them (a tester's wish of 23.12.2026
+        and Fabi's: also for a goal without a farming strategy), green what matters most. Without prices (Fabi,
+        19.12.2026): plain bases cost about an Exalted Orb each and the stored trade prices aged by the day."""
+        from poe2_build_art import WAYSTONE_ART
+        from poe2_goal_tips import tablet_wishes, waystone_name, waystone_wish
 
-        data = load_tablets()
-        counts = {}
-        for base in strategy.tablets:
-            if base in data.get("bases", {}):
-                counts[base] = counts.get(base, 0) + 1
-        if not counts:
+        try:
+            waystone = waystone_wish(strategy.goal, strategy.farm, language)
+            wishes = tablet_wishes(strategy.goal, strategy.tablets, strategy.farm, language)
+        except (AttributeError, KeyError, TypeError, ValueError) as error:
+            logging.warning("Wegstein und Tafeln zum Ziel nicht lesbar: %s", error)
             return
-        part = self._hideout_part(column, say("tablets", language))
-        for base, count in counts.items():
-            title = base_name(base, language, data) + (f" ×{count}" if count > 1 else "")
-            try:
-                art = tablet_art(base, data)
-            except (KeyError, TypeError):
-                art = HUD_ICON_ART["atlas_tablets"][0]
-            self.hideout_row(part, title, self._open_farm_tablets, art=art)
+        if not waystone and not wishes:
+            return
+        part = self._hideout_part(column, say("gear", language))
+        if waystone:
+            self.hideout_row(part, waystone_name(strategy.farm, language),
+                             lambda: self._open_hideout_gear(strategy, "waystone"), art=WAYSTONE_ART, chips=waystone)
+        for wish in wishes:
+            self.hideout_row(part, wish.name + (f" ×{wish.count}" if wish.count > 1 else ""),
+                             lambda: self._open_hideout_gear(strategy, "tablets"), art=wish.art, chips=wish.mods)
 
-    def _open_farm_tablets(self):
-        """The Farm with its tablets unfolded: what goes into the Map Device for the chosen strategy."""
-        self.endgame.farm_tablets_open = self.endgame.farm_tablets_jump = True
+    def _open_hideout_gear(self, strategy, step):
+        """Where the Waystone and the Tablets stand in full: the farm at that step, without one the Atlas planner."""
+        if not strategy.farm:
+            self._open_hideout_planner()
+            return
+        self.endgame.farm_jump = step
         self.open_atlas_tab("farm")
 
     def _open_hideout_planner(self):
@@ -850,25 +975,26 @@ class HideoutViewMixin:
             opener()
 
     def _hideout_build_check(self, parent, language, facts):
-        """Mein Build, only for an endgame phase of the guide (Fabi, 18.12.2026): the Jetzt card in short and what
-        the phase changes against the one before, nothing else."""
+        """The guide behind its line in "Mein Charakter", only for an endgame phase of it (Fabi, 18.12.2026): the Jetzt
+        card in short and what the phase changes against the one before, nothing else."""
         body = self._hideout_card(parent, "build", language)
         build, stage = facts["build"], facts["stage"]
         if build is None or stage is None:
-            self._hideout_line(body, say("no_build", language), tone="muted")
+            self.notice_card(body, say("no_build", language))
             self._hideout_buttons(body, ((say("choose_build", language), self._open_hideout_build),))
             return
         if not facts["offered"]:
-            self._hideout_line(body, say("no_endgame_phase", language), tone="muted")
+            self.notice_card(body, say("no_endgame_phase", language))
             self._hideout_buttons(body, ((say("open_build", language), self._open_hideout_build),))
             return
         from poe2_build_editorial import plain_guide_text, stage_view
 
         view = stage_view(stage, language, keep_references=True)
         left, right = self._hideout_columns(body)
-        # Jetzt: the first open task of the phase and how many are done, as the build page's card counts them.
-        part = self._hideout_part(left, say("now", language))
+        # Jetzt: the first open task of the phase and how many are done, as the build page's card counts them. A phase
+        # without tasks has no such part.
         tasks = self._hideout_tasks(build, stage, view, language)
+        part = self._hideout_part(left, say("now", language)) if tasks else None
         checks = self.app.checklist["checked"] if self.app.checklist_enabled else {}
         remaining = [text for text, task in tasks if not checks.get(task)]
         if remaining:
@@ -876,16 +1002,14 @@ class HideoutViewMixin:
                              subtitle=say("tasks", language, done=len(tasks) - len(remaining), total=len(tasks)))
         elif tasks:
             self._hideout_line(part, say("all_done", language), tone="success")
-        else:
-            self._hideout_line(part, say("no_tasks", language), tone="muted")
         body.hideout_now = part
         # Neu in dieser Phase: the items it changes and the skills it adds.
-        part = self._hideout_part(right, say("news", language))
+        part = self._hideout_part(right if tasks else body, say("news", language))
         news = self._hideout_news(build, stage, language)
         for title, subtitle, art, glyph in news:
             self.hideout_row(part, title, self._open_hideout_build, art=art, glyph=glyph, subtitle=subtitle)
         if not news:
-            self._hideout_line(part, say("no_news", language), tone="muted")
+            self.notice_card(part, say("no_news", language))
         body.hideout_news = tuple(title for title, _, _, _ in news)
         self._hideout_buttons(body, ((say("open_build", language), self._open_hideout_build),))
 
@@ -917,7 +1041,7 @@ class HideoutViewMixin:
                         rows.append((name, say("new_skill", language), icon, "gem"))
         except (AttributeError, KeyError, TypeError, ValueError) as error:
             logging.warning("Neuerungen der Build-Stufe nicht lesbar: %s", error)
-        return rows[:6]
+        return rows
 
     def _hideout_skills(self, stage, language, limit=3):
         """(name, gem picture) of the phase's main skills, at most `limit`."""
@@ -950,16 +1074,17 @@ class HideoutViewMixin:
         body.hideout_report = report
         part = self._hideout_part(body, BLOCK_LABELS["market"][language == "en"], first=True)
         if report is None:
-            self._hideout_line(part, say("loading" if status == "loading" else "offline", language), tone="muted")
+            self.notice_card(part, say("loading" if status == "loading" else "offline", language))
             return
         if report.divine:
-            course = self._hideout_divine(part, report, language)
+            course = self._hideout_divine(part, report, language, status == "loading")
             if course is not None:
                 body.hideout_course = course
         # The price at the right on the name's height, its change in green or red below it (Fabi's choice a in round 5
         # of the Well's draft, 20.12.2026).
         movers = [lambda where, mover=mover: self.hideout_row(
             where, mover.name, lambda name=mover.name: self._open_hideout_price(name), art=mover.icon,
+            color=ROLE_COLORS["currency"],
             price=(number(mover.value, language), CHAOS), badge=percent(mover.change, language),
             badge_color=SUCCESS if mover.change >= 0 else DANGER) for mover in report.movers]
         invest = []
@@ -968,12 +1093,18 @@ class HideoutViewMixin:
             span = say("invest_days" if tip.hours >= 36 else "invest_hours", language, count=count)
             invest.append(lambda where, tip=tip, span=span: self.hideout_row(
                 where, tip.name, lambda name=tip.name: self._open_hideout_price(name), art=tip.icon,
+                color=ROLE_COLORS["currency"],
                 badge=percent(tip.change, language), badge_color=SUCCESS, subtitle=span,
                 subtitle_icons={"Divine": currency_art(DIVINE)}))
         # The moves and where to invest fold in round cards like the build guide's sections (Fabi, 19.12.2026); a
         # card stays as the player left it while the page refreshes.
-        self._hideout_fold(body, "movers", say("movers", language), movers, say("no_movers", language))
-        self._hideout_fold(body, "invest", say("invest", language), invest, say("no_invest", language))
+        # Without a history nobody knows whether a price moved: say that instead of "hardly anything moved".
+        unknown = "history_loading" if status == "loading" else "no_day"
+        self._hideout_fold(body, "movers", say("movers", language), movers,
+                           say(unknown if report.divine_day is None else "no_movers", language))
+        self._hideout_fold(body, "invest", say("invest", language), invest,
+                           say(unknown if not report.compared else "divine_wins" if report.divine_wins
+                               else "no_invest", language))
         # The tablets' prices stand with the next map (Fabi, 18.12.2026: no tablet in the market report).
         self._hideout_buttons(body, ((say("all_prices", language), lambda: self._open_hideout_price("")),))
 
@@ -1012,7 +1143,7 @@ class HideoutViewMixin:
         card.hideout_fold = key
         return card
 
-    def _hideout_divine(self, parent, report, language):
+    def _hideout_divine(self, parent, report, language, loading=False):
         """The Divine in Chaos, its change since yesterday and its course as one tile (Fabi, 18.12.2026: the course
         belongs in a tile of its own; in Chaos since 19.12.2026). Returns the course's canvas, None without one."""
         px, theme = self.layout.px, self.theme
@@ -1039,7 +1170,7 @@ class HideoutViewMixin:
                                            ink=SUCCESS if change >= 0 else DANGER, bold=True,
                                            icons={"Chaos": currency_art(CHAOS)}))
         else:
-            parts.append(self.hideout_text(words, say("no_day", language), ink=MUTED))
+            parts.append(self.hideout_text(words, say("history_loading" if loading else "no_day", language), ink=MUTED))
         course = None
         if len(report.course) > 1:
             course = self._hideout_course(tile, report.course)
@@ -1073,13 +1204,19 @@ class HideoutViewMixin:
         return canvas
 
 
+    def open_hideout_lookup(self, category, subcategory):
+        """A page of the search tab from a line of the hideout."""
+        self.guide_section = "lookup"
+        self._style_tabs()
+        self._set_lookup(category, subcategory=subcategory)
+
     def _open_hideout_price(self, name):
         self.guide_section = "lookup"
         self._style_tabs()
         self.market_type = CURRENCY
         self._set_lookup("market", query=name)
 
-    def _hideout_switch(self, parent, language, shown, automatic):
+    def _hideout_switch(self, parent, language, shown, automatic, offered=BLOCKS):
         """The three blocks as the menu band of the page, like the Atlas page's and the search start page's
         (poe2_lookup_view._lookup_home_band; Fabi, 18.12.2026): a picture with the short word below, the shown block
         on the theme's blue. Below it a quiet note says whether the page chose by itself."""
@@ -1087,41 +1224,66 @@ class HideoutViewMixin:
 
         theme, px = self.theme, self.layout.px
         english = language == "en"
-        band = self.card_shell(parent, fill=theme.control, border=theme.edge, radius=px(16), inset=px(3))
+        band = self.card_shell(parent, radius=px(16), inset=px(3))
         band.pack(fill="x", pady=(0, px(4)))
         band.hideout_band = True
         inner = band.body
         buttons = {}
-        for column, block in enumerate(BLOCKS):
+        # One word each with four tabs, and where a tab is too narrow for its full name in the player's type size.
+        room = (view_width(self) - px(12)) / len(offered) - px(26)
+
+        def fits(words, points):
+            font = self.ui_font(points, "bold")
+            return all(measure(self.window, font, words[block][english]) <= room for block in offered)
+
+        full = [(BLOCK_SHORT, size) for size in (10, 9.5, 9)] if len(offered) < 4 or self._hideout_wide() else []
+        words, points = next((choice for choice in (*full, *((BLOCK_WORD, size) for size in (10, 9.5, 9, 8.5, 8, 7.5, 7)))
+                              if fits(*choice)), (BLOCK_WORD, 6.5))
+        for column, block in enumerate(offered):
             selected = block == shown
             fill = theme.active if selected else theme.control
             surface = self.card_shell(inner, fill=fill, border=fill, radius=px(12), inset=px(2))
             if not selected:
                 surface.set_colors(fill=inner.cget("bg"), border=inner.cget("bg"))
             # Each tab shows an original picture: the Waystone like the map index, the class portrait, gold.
-            tile = (BLOCK_SHORT[block][english], BLOCK_ICONS[block], None,
-                    lambda block=block: self.pick_hideout_block(block), None, self.topic_art(block))
+            tile = (words[block][english], BLOCK_ICONS[block], None,
+                    lambda block=block: self.pick_hideout_block(block), self.topic_art(block))
             # Pictures a size larger and no room under the word (Fabi, 18.12.2026), as in the search's band.
             button = self._lookup_tile(surface.body, tile, padding=(px(3), px(3)), wrap=0, icon_size=BAND_ICON,
                                        points=11, grouped=True, stacked=True, goal=True, new_tab=False)
-            button.configure(font=self.ui_font(10, "bold" if selected else "normal"), pady=0)
+            button.configure(font=self.ui_font(points, "bold" if selected else "normal"), pady=0)
             if selected:
                 button.configure(activebackground=blend(theme.active, theme.text, .1))
+            if block == "build" and (face := self._character_face()):
+                button.configure(image=face)
+                button.hud_icon, button.hud_icon_key = face, None
             surface.activate(button)
             button.pack(fill="both", expand=True, pady=(px(3), 0))
-            last = column + 1 == len(BLOCKS)
+            last = column + 1 == len(offered)
             surface.grid(row=0, column=column, sticky="nsew", padx=(0 if column == 0 else px(2), 0 if last else px(2)))
             inner.columnconfigure(column, weight=1, uniform="hideout-band")
             button.hideout_block, button.guide_surface = block, surface
             buttons[block] = button
         parent.hideout_switch = buttons
 
+    def _character_face(self):
+        """The round picture of the own character's ascendancy for its tab, None without a character."""
+        from poe2_blueprint_art import disc
+
+        size = self._icon_pixels(BAND_ICON + 16)
+        picture = disc(self.window, art, size - 2, zoom=1.25) if (art := self.character_page.art) else None
+        return disc_with(self.window, size, picture, ground="#111214") if picture is not None else None
+
     def topic_art(self, block):
-        """The picture of a topic tile: atlas, build or market (also the tabs of the search start page)."""
+        """The picture of a topic tile: atlas, build, market or progress."""
         if block == "atlas":
             return HUD_ICON_ART.get(BLOCK_ICONS[block], ("",))[0]
         if block == "market":
             return MARKET_ART
+        if block == "progress":
+            return PROGRESS_ART
+        if block == LIST:
+            return currency_art(LIST_ITEM)
         from poe2_build_art import build_icon
         from poe2_companion_ui import build_class_ref, build_entry_class
 
@@ -1130,12 +1292,15 @@ class HideoutViewMixin:
         class_key = build_entry_class(build) if build else ""
         if class_key and build_icon(self.window, ref := build_class_ref(class_key), 16) is not None:
             return ref
-        return UNCUT_SKILL_GEM_ART
+        return build_class_ref("Witch")
 
     def pick_hideout_block(self, block):
         """Shows `block`; the automatic block's own tab, or None, lets the page choose again."""
-        automatic = self.hideout_choice()[1] if block in BLOCKS else None
-        self.hideout_pick = block if block in BLOCKS and block != automatic else None
+        if self._character_page is not None:  # what an import came to is old news after another page
+            self._character_page.notice = None
+        _, automatic, facts = self.hideout_choice()
+        offered = blocks(facts["ssf"], facts["listed"])
+        self.hideout_pick = block if block in offered and block != automatic else None
         self.hideout_pick_entry = self._hideout_entry()
         self.update(self.app.state, force=True)
 

@@ -1,0 +1,252 @@
+{
+ "schema": "buildschmiede.boss-short.v1",
+ "bosses": {
+  "miller": {
+   "ansturm": {"attackIcon": "charge", "answerIcon": "sideways", "de": "Quer raus", "hybrid": "Quer raus", "en": "Step across his path", "of": "ca9df01cacc0"},
+   "nahkampfschlag": {"attackIcon": "strike", "answerIcon": "flank", "de": "An die Flanke", "hybrid": "An die Flanke", "en": "Move to his flank", "of": "2668fe3ca12a"},
+   "stosswelle": {"attackIcon": "wave", "answerIcon": "sideways", "de": "Zur Seite", "hybrid": "Zur Seite", "en": "Move sideways", "of": "8ae42eb579d0"}
+  },
+  "beira": {
+   "eissplitter": {"attackIcon": "projectile", "answerIcon": "sideways", "de": "Seitlich weiterlaufen", "hybrid": "Seitlich weiterlaufen", "en": "Keep moving sideways", "of": "b844e1f5c7da"},
+   "frostkreise": {"attackIcon": "ground", "answerIcon": "clear_ground", "de": "Auf freien Boden", "hybrid": "Auf freien Boden", "en": "Onto clear ground", "of": "d52c52d14529"},
+   "eisnova": {"attackIcon": "projectile", "answerIcon": "gap", "de": "In die Lücke", "hybrid": "In die Lücke", "en": "Into the gap", "of": "1db7ba59e15c"},
+   "wolfskadaver": {"attackIcon": "ground", "answerIcon": "clear_ground", "de": "Auf freie Fläche", "hybrid": "Auf freie Fläche", "en": "Onto clear ground", "of": "60432a459435"}
+  },
+  "devourer": {
+   "kopfschlag": {"attackIcon": "slam", "answerIcon": "sideways", "de": "Früh seitlich raus", "hybrid": "Früh seitlich raus", "en": "Sidestep before it lands", "of": "97e9c251844b"},
+   "schwanzfurchen": {"attackIcon": "ground", "answerIcon": "sideways", "de": "Quer zur Linie", "hybrid": "Quer zur Linie", "en": "Across the line", "of": "abc514f4cd4c"}
+  },
+  "areagne": {
+   "teleport": {"attackIcon": "phase", "answerIcon": "back", "de": "Am Ausgang bleiben", "hybrid": "Am Ausgang bleiben", "en": "Stay by the exit", "of": "1a1d8e65d16f"},
+   "kalteflachen-und-fluche": {"attackIcon": "ground", "answerIcon": "clear_ground", "de": "Durch die Tür raus", "hybrid": "Durch die Tür raus", "en": "Out through the door", "of": "94724c200ee3"}
+  },
+  "gerung": {
+   "ranken-slam": {"attackIcon": "ground", "answerIcon": "keep_moving", "de": "Raus und weiterlaufen", "hybrid": "Raus und weiterlaufen", "en": "Leave, keep moving", "of": "8ba4f470bbbc"},
+   "volatile-kugel": {"attackIcon": "projectile", "answerIcon": "sideways", "de": "Aus der Bahn", "hybrid": "Aus der Bahn", "en": "Out of its path", "of": "089e67ec4280"}
+  },
+  "rust-king": {
+   "schwertkranz": {"attackIcon": "projectile", "answerIcon": "gap", "de": "Zurück, Lücke suchen", "hybrid": "Zurück, Lücke suchen", "en": "Back away, find gap", "of": "d46dd065a63f"},
+   "peitschen-kombo": {"attackIcon": "strike", "answerIcon": "flank", "de": "Um ihn herumlaufen", "hybrid": "Um ihn herumlaufen", "en": "Circle around him", "of": "94eb6da01e13"}
+  },
+  "ervig": {
+   "stabkreis": {"attackIcon": "slam", "answerIcon": "away", "de": "Raus aus dem Kreis", "hybrid": "Raus aus dem Kreis", "en": "Leave the circle", "of": "2003ce1de780"},
+   "felswurf": {"attackIcon": "projectile", "answerIcon": "dodge_roll", "de": "Quer wegrollen", "hybrid": "Quer wegrollen", "en": "Roll across its path", "of": "76cc3947cd14"}
+  },
+  "draven": {
+   "schwertreihe": {"attackIcon": "strike", "answerIcon": "flank", "de": "An der Flanke bleiben", "hybrid": "An der Flanke bleiben", "en": "Stay on his flank", "of": "e7fe6cb730d6"},
+   "bodenwellen": {"attackIcon": "wave", "answerIcon": "behind", "de": "Hinter ihn laufen", "hybrid": "Hinter ihn laufen", "en": "Move behind him", "of": "c1631c37292d"},
+   "geschossfacher": {"attackIcon": "projectile", "answerIcon": "behind", "de": "Hinter ihn oder Lücke", "hybrid": "Hinter ihn oder Lücke", "en": "Behind him or gap", "of": "f823c1441888"},
+   "asinias-hilfe": {"attackIcon": "ground", "answerIcon": "keep_moving", "de": "In Bewegung bleiben", "hybrid": "In Bewegung bleiben", "en": "Keep moving", "of": "68b6cbc1127a"}
+  },
+  "asinia": {
+   "bone-cage": {"attackIcon": "grab", "answerIcon": "break_object", "de": "Eine Wand zerstören", "hybrid": "Eine Wand zerstören", "en": "Break one wall", "of": "54f75666da9f"},
+   "ringfolge": {"attackIcon": "ground", "answerIcon": "keep_moving", "de": "Über freie Fläche weiterlaufen", "hybrid": "Über freie Fläche weiterlaufen", "en": "Keep crossing open ground", "of": "01706563c1ce"},
+   "dravens-geist": {"attackIcon": "projectile", "answerIcon": "flank", "de": "Auf seine Flanke", "hybrid": "Auf seine Flanke", "en": "Move to his flank", "of": "0a1a494e7e82"}
+  },
+  "lachlann": {
+   "kegelschlag": {"attackIcon": "slam", "answerIcon": "sideways", "de": "Seitlich aus dem Kegel", "hybrid": "Seitlich aus dem Kegel", "en": "Sideways out of cone", "of": "e9a8e54b91f7"},
+   "verfolgender-geist": {"attackIcon": "ground", "answerIcon": "keep_moving", "de": "Im weiten Bogen führen", "hybrid": "Im weiten Bogen führen", "en": "Lead it wide", "of": "ac1c6e1ff953"}
+  },
+  "crowbell": {
+   "schlagserie": {"attackIcon": "slam", "answerIcon": "sideways", "de": "Seitlich weiterlaufen", "hybrid": "Seitlich weiterlaufen", "en": "Keep moving sideways", "of": "5e28b641269a"},
+   "glockenschwung": {"attackIcon": "strike", "answerIcon": "back", "de": "Raus aus der Reichweite", "hybrid": "Raus aus der Reichweite", "en": "Leave its reach", "of": "93e0b24b78b6"}
+  },
+  "king-mists": {
+   "rote-markierung": {"attackIcon": "ground", "answerIcon": "stand_still", "de": "Stehen bleiben", "hybrid": "Stehen bleiben", "en": "Stand still", "of": "ee082340ad4f"},
+   "violette-markierung": {"attackIcon": "ground", "answerIcon": "keep_moving", "de": "In Bewegung bleiben", "hybrid": "In Bewegung bleiben", "en": "Keep moving", "of": "df33f79b701d"},
+   "totems-und-schwarme": {"attackIcon": "summon", "answerIcon": "break_object", "de": "Totems schnell zerstören", "hybrid": "Totems schnell zerstören", "en": "Destroy totems quickly", "of": "3f0998a74ae4"}
+  },
+  "executioner": {
+   "guillotine": {"attackIcon": "slam", "answerIcon": "sideways", "de": "Sofort quer raus", "hybrid": "Sofort quer raus", "en": "Move out sideways", "of": "8cd642c47c2d"},
+   "sprung-kombo": {"attackIcon": "leap", "answerIcon": "sideways", "de": "Seitlich ausweichen", "hybrid": "Seitlich ausweichen", "en": "Dodge sideways", "of": "9774726e0f84"},
+   "rote-axt": {"attackIcon": "strike", "answerIcon": "away", "de": "Weg von vorne", "hybrid": "Weg von vorne", "en": "Away from his front", "of": "5f1641d7918b"}
+  },
+  "candlemass": {
+   "feuerbogen": {"attackIcon": "strike", "answerIcon": "behind", "de": "Weg oder hinter ihn", "hybrid": "Weg oder hinter ihn", "en": "Away or behind him", "of": "3961f98c1137"},
+   "feuermorser": {"attackIcon": "projectile", "answerIcon": "keep_moving", "de": "In Bewegung bleiben", "hybrid": "In Bewegung bleiben", "en": "Keep moving", "of": "090392d7f072"}
+  },
+  "geonor": {
+   "eiskafig": {"attackIcon": "grab", "answerIcon": "dodge_roll", "de": "Durch die Mauer rollen", "hybrid": "Durch die Mauer rollen", "en": "Roll through a wall", "of": "1556c2fd6639"},
+   "gedicht-im-nebel": {"attackIcon": "charge", "answerIcon": "dodge_roll", "de": "Am Satzende quer rollen", "hybrid": "Am Satzende quer rollen", "en": "Roll sideways at line-end", "of": "0de7943fe698"},
+   "kaltestrahlen": {"attackIcon": "beam", "answerIcon": "keep_moving", "de": "Im Bogen weitergehen", "hybrid": "Im Bogen weitergehen", "en": "Walk in an arc", "of": "96b1c399df71"}
+  },
+  "rathbreaker": {
+   "axt-slam": {"attackIcon": "slam", "answerIcon": "sideways", "de": "Quer ausweichen", "hybrid": "Quer ausweichen", "en": "Dodge sideways", "of": "59130489ace0"},
+   "ansturm-mit-speerhilfe": {"attackIcon": "charge", "answerIcon": "sideways", "de": "Seitlich raus", "hybrid": "Seitlich raus", "en": "Leave the lane sideways", "of": "508eecdf5d4c"}
+  },
+  "rudja": {
+   "olgranaten": {"attackIcon": "ground", "answerIcon": "clear_ground", "de": "Auf freiem Boden bleiben", "hybrid": "Auf freiem Boden bleiben", "en": "Stay on clear ground", "of": "208651f10ee9"},
+   "explosive-granaten": {"attackIcon": "explosion", "answerIcon": "keep_moving", "de": "In Bewegung bleiben", "hybrid": "In Bewegung bleiben", "en": "Keep moving", "of": "da119f0d7e57"}
+  },
+  "balbala": {
+   "giftnebel": {"attackIcon": "ground", "answerIcon": "keep_moving", "de": "Am Rand entlanglaufen", "hybrid": "Am Rand entlanglaufen", "en": "Search along the edge", "of": "9b6de55f9bc5"},
+   "goldmunze": {"attackIcon": "ground", "answerIcon": "away", "de": "Auslösen, dann raus", "hybrid": "Auslösen, dann raus", "en": "Trigger it, then leave", "of": "59d4a182bb2a"}
+  },
+  "jamanra-risen": {
+   "blitzstrahl": {"attackIcon": "beam", "answerIcon": "dodge_roll", "de": "Beim Stoß quer rollen", "hybrid": "Beim Stoß quer rollen", "en": "Roll across the beam", "of": "bcaa28ffc452"},
+   "schwert-im-boden": {"attackIcon": "explosion", "answerIcon": "inside", "de": "Raus, dann zum Schwert", "hybrid": "Raus, dann zum Schwert", "en": "Out, then to sword", "of": "67ec2f66bbcd"}
+  },
+  "lim": {
+   "speerwurf": {"attackIcon": "projectile", "answerIcon": "sideways", "de": "Quer ausweichen", "hybrid": "Quer ausweichen", "en": "Dodge across the line", "of": "599d2f6d9662"},
+   "speerstich": {"attackIcon": "strike", "answerIcon": "sideways", "de": "Zur Seite", "hybrid": "Zur Seite", "en": "Move to one side", "of": "bf3aac9a4eb1"}
+  },
+  "iktab-ekbab": {
+   "meteore-und-shocked-ground": {"attackIcon": "ground", "answerIcon": "away", "de": "Raus aus den Markierungen", "hybrid": "Raus aus den Markierungen", "en": "Leave the markers", "of": "fec9bab02e80"},
+   "ekbabs-charge": {"attackIcon": "charge", "answerIcon": "sideways", "de": "Quer zur Lauflinie", "hybrid": "Quer zur Lauflinie", "en": "Move across the charge", "of": "dfe6dc6107c4"}
+  },
+  "kabala": {
+   "knochenwande": {"attackIcon": "explosion", "answerIcon": "gap", "de": "Durch die Lücke raus", "hybrid": "Durch die Lücke raus", "en": "Out through the gap", "of": "cd7184587715"},
+   "schlangengefasse": {"attackIcon": "summon", "answerIcon": "kill_adds", "de": "Knochenschlangen wegräumen", "hybrid": "Knochenschlangen wegräumen", "en": "Clear the bone serpents", "of": "5f15be397ac0"}
+  },
+  "ninth": {
+   "blitzentladung": {"attackIcon": "explosion", "answerIcon": "clear_ground", "de": "Auf freie Fläche", "hybrid": "Auf freie Fläche", "en": "Find clear ground", "of": "e155d24ddef6"},
+   "adds": {"attackIcon": "summon", "answerIcon": "kill_adds", "de": "Erst Platz freimachen", "hybrid": "Erst Platz freimachen", "en": "Clear room first", "of": "475cd9d9c904"}
+  },
+  "azarian": {
+   "eckurnen": {"attackIcon": "ground", "answerIcon": "inside", "de": "Boss zur Mitte ziehen", "hybrid": "Boss zur Mitte ziehen", "en": "Draw him to centre", "of": "365badb8c34b"},
+   "axt-kegel": {"attackIcon": "wave", "answerIcon": "sideways", "de": "Quer aus dem Kegel", "hybrid": "Quer aus dem Kegel", "en": "Cross out of cone", "of": "a82bb57a0cd9"}
+  },
+  "zalmarath": {
+   "armzug-stich": {"attackIcon": "grab", "answerIcon": "sideways", "de": "Früh seitlich raus", "hybrid": "Früh seitlich raus", "en": "Move sideways early", "of": "fb640e0675a8"},
+   "strahl-und-plattform": {"attackIcon": "ground", "answerIcon": "clear_ground", "de": "Dem sichtbaren Boden folgen", "hybrid": "Dem sichtbaren Boden folgen", "en": "Follow visible ground", "of": "c75d14af1723"},
+   "zerfallsstrahl": {"attackIcon": "beam", "answerIcon": "behind", "de": "Hinter den Dolch", "hybrid": "Hinter den Dolch", "en": "Behind the dagger", "of": "f53ffa2da736"}
+  },
+  "watchful-twins": {
+   "doppelangriff": {"attackIcon": "strike", "answerIcon": "sideways", "de": "Seitlich aus der Bahn", "hybrid": "Seitlich aus der Bahn", "en": "Sidestep the first attack", "of": "9d4492b8e641"},
+   "engpass": {"attackIcon": "summon", "answerIcon": "clear_ground", "de": "Auf freie Fläche zurück", "hybrid": "Auf freie Fläche zurück", "en": "Return to open ground", "of": "9b7c3131fce6"}
+  },
+  "tor-gul": {
+   "feueratem": {"attackIcon": "beam", "answerIcon": "flank", "de": "Zur freien Flanke", "hybrid": "Zur freien Flanke", "en": "To the clear flank", "of": "481371ca04d0"},
+   "bodensigils": {"attackIcon": "ground", "answerIcon": "away", "de": "Raus aus den Kreisen", "hybrid": "Raus aus den Kreisen", "en": "Leave the circles", "of": "1f5d1f77d9ab"}
+  },
+  "rattlecage": {
+   "fauste-im-boden": {"attackIcon": "slam", "answerIcon": "wait", "de": "Einschlag abwarten", "hybrid": "Einschlag abwarten", "en": "Wait for impact", "of": "c288ef7d37d5"},
+   "eruptionen": {"attackIcon": "ground", "answerIcon": "clear_ground", "de": "Freie Bahn suchen", "hybrid": "Freie Bahn suchen", "en": "Find an open lane", "of": "23c467f8dbd9"}
+  },
+  "jamanra": {
+   "sandsturm": {"attackIcon": "phase", "answerIcon": "inside", "de": "In Asalas Schutzfeld", "hybrid": "In Asalas Schutzfeld", "en": "Into Asala’s shield", "of": "6d83caaf7471"},
+   "verfolgender-schwert-slam": {"attackIcon": "slam", "answerIcon": "dodge_roll", "de": "Abwarten, dann quer rollen", "hybrid": "Abwarten, dann quer rollen", "en": "Wait, then roll across", "of": "1f2ad94c9389"},
+   "portale": {"attackIcon": "projectile", "answerIcon": "clear_ground", "de": "Auf freier Seite bleiben", "hybrid": "Auf freier Seite bleiben", "en": "Stay in clear lane", "of": "105b408adf4a"}
+  },
+  "rootdredge": {
+   "kadaverexplosion": {"attackIcon": "explosion", "answerIcon": "away", "de": "Weg von den Kadavern", "hybrid": "Weg von den Kadavern", "en": "Leave the corpses", "of": "2c5931bf2130"},
+   "neue-adds": {"attackIcon": "summon", "answerIcon": "kill_adds", "de": "Platz schaffen", "hybrid": "Platz schaffen", "en": "Clear some space", "of": "1ba910ef56a9"}
+  },
+  "silverfist": {
+   "saulen-sunder": {"attackIcon": "slam", "answerIcon": "sideways", "de": "Früh zur Seite", "hybrid": "Früh zur Seite", "en": "Sidestep early", "of": "b54bb0fc005c"},
+   "rollangriff": {"attackIcon": "charge", "answerIcon": "sideways", "de": "Seitlich aus der Bahn", "hybrid": "Seitlich aus der Bahn", "en": "Sidestep its path", "of": "7ba7ba752c8b"}
+  },
+  "ignagduk": {
+   "besenflug": {"attackIcon": "charge", "answerIcon": "sideways", "de": "Raus aus der Flugbahn", "hybrid": "Raus aus der Flugbahn", "en": "Leave the flight path", "of": "c6e59d537e2a"},
+   "runen-und-knochen": {"attackIcon": "ground", "answerIcon": "gap", "de": "In Lücken bleiben", "hybrid": "In Lücken bleiben", "en": "Stay in the gaps", "of": "ec744e3bf496"}
+  },
+  "xyclucian": {
+   "auf-der-saule": {"attackIcon": "projectile", "answerIcon": "break_object", "de": "Säule angreifen", "hybrid": "Säule angreifen", "en": "Attack the pillar", "of": "a95c29db1228"},
+   "giftfacher": {"attackIcon": "projectile", "answerIcon": "sideways", "de": "Seitlich raus", "hybrid": "Seitlich raus", "en": "Move sideways", "of": "599ce8723209"}
+  },
+  "blackjaw": {
+   "dreifach-slam": {"attackIcon": "slam", "answerIcon": "dodge_roll", "de": "Erst beim dritten rollen", "hybrid": "Erst beim dritten rollen", "en": "Roll on the third", "of": "136ca812e272"},
+   "feueratem": {"attackIcon": "beam", "answerIcon": "flank", "de": "Um seinen Körper laufen", "hybrid": "Um seinen Körper laufen", "en": "Circle his body", "of": "64f055118ac1"}
+  },
+  "zicoatl": {
+   "strahlen-von-der-wand": {"attackIcon": "beam", "answerIcon": "away", "de": "Raus aus den Linien", "hybrid": "Raus aus den Linien", "en": "Leave the lines", "of": "3616d401f906"},
+   "kollabierender-blitzkreis": {"attackIcon": "explosion", "answerIcon": "away", "de": "Nach außen gehen", "hybrid": "Nach außen gehen", "en": "Move outwards", "of": "f29473d30ed0"},
+   "dreieck": {"attackIcon": "explosion", "answerIcon": "inside", "de": "In eine Ecke", "hybrid": "In eine Ecke", "en": "Into a corner", "of": "724e9a2b0b9f"}
+  },
+  "mektul": {
+   "lava-wellen": {"attackIcon": "wave", "answerIcon": "clear_ground", "de": "Auf freie Bodenstreifen", "hybrid": "Auf freie Bodenstreifen", "en": "Use clear strips", "of": "437e6e6f66a5"},
+   "hammer-und-stalagmiten": {"attackIcon": "slam", "answerIcon": "sideways", "de": "Seitlich aus der Linie", "hybrid": "Seitlich aus der Linie", "en": "Sidestep the line", "of": "456b61e09616"}
+  },
+  "queen-filth": {
+   "pilzketten": {"attackIcon": "explosion", "answerIcon": "back", "de": "Abstand zu den Pilzen", "hybrid": "Abstand zu den Pilzen", "en": "Away from the mushrooms", "of": "54b903fba5de"},
+   "felswurf": {"attackIcon": "projectile", "answerIcon": "sideways", "de": "Quer aus der Wurflinie", "hybrid": "Quer aus der Wurflinie", "en": "Dodge across its path", "of": "3cf67cf9e2c1"},
+   "fluchkreis": {"attackIcon": "ground", "answerIcon": "away", "de": "Raus aus dem Kreis", "hybrid": "Raus aus dem Kreis", "en": "Leave the circle", "of": "bd1becf32b8c"}
+  },
+  "ketzuli": {
+   "schwarze-sonne": {"attackIcon": "projectile", "answerIcon": "away", "de": "Aus der Umlaufbahn", "hybrid": "Aus dem Orbit", "en": "Move out of orbit", "of": "3128021dbba7"},
+   "flugphase": {"attackIcon": "projectile", "answerIcon": "gap", "de": "In die Lücken", "hybrid": "In die Lücken", "en": "Between the orbs", "of": "1cbef6687839"}
+  },
+  "viper": {
+   "giftschlangen": {"attackIcon": "strike", "answerIcon": "dodge_roll", "de": "Zur Seite rollen", "hybrid": "Zur Seite rollen", "en": "Roll sideways", "of": "d29591317d18"},
+   "schildreihe": {"attackIcon": "wave", "answerIcon": "dodge_roll", "de": "Quer durch die Speerwelle", "hybrid": "Quer durch die Speerwelle", "en": "Roll across the wave", "of": "913240174305"},
+   "meteorregen": {"attackIcon": "ground", "answerIcon": "keep_moving", "de": "In Bewegung bleiben", "hybrid": "In Bewegung bleiben", "en": "Keep moving", "of": "1371475d0e24"}
+  },
+  "doryani": {
+   "rotationslaser": {"attackIcon": "beam", "answerIcon": "keep_moving", "de": "Mit der Drehung laufen", "hybrid": "Mit der Drehung laufen", "en": "Follow its rotation", "of": "5695e6e9b6a9"},
+   "riesenfaust": {"attackIcon": "slam", "answerIcon": "dodge_roll", "de": "Laufen, dann rollen", "hybrid": "Laufen, dann rollen", "en": "Run, then roll", "of": "b9691520b4d6"},
+   "fernschusse-von-oben": {"attackIcon": "projectile", "answerIcon": "keep_moving", "de": "In Bewegung bleiben", "hybrid": "In Bewegung bleiben", "en": "Keep moving", "of": "345fa8ef7da1"}
+  },
+  "bahlak": {
+   "sturzflug": {"attackIcon": "leap", "answerIcon": "keep_moving", "de": "Laufen, spät ausweichen", "hybrid": "Laufen, spät ausweichen", "en": "Keep moving, dodge late", "of": "9439f4e94274"},
+   "blitzwirbel": {"attackIcon": "charge", "answerIcon": "back", "de": "Abstand aufbauen", "hybrid": "Abstand aufbauen", "en": "Create distance", "of": "05223549e66b"}
+  },
+  "uxmal": {
+   "frontslam": {"attackIcon": "slam", "answerIcon": "away", "de": "Raus aus der Front", "hybrid": "Raus aus der Front", "en": "Leave the front", "of": "75f46ccbf0bb"},
+   "giftfacher": {"attackIcon": "projectile", "answerIcon": "sideways", "de": "Abstand, quer laufen", "hybrid": "Abstand, quer laufen", "en": "Back off, move sideways", "of": "ab3a68131783"}
+  },
+  "chetza": {
+   "blut-slam": {"attackIcon": "slam", "answerIcon": "sideways", "de": "Sofort zur Seite", "hybrid": "Sofort zur Seite", "en": "Move sideways", "of": "624c391a799b"},
+   "knochenlinien": {"attackIcon": "wave", "answerIcon": "gap", "de": "Zwischen zwei Linien", "hybrid": "Zwischen zwei Linien", "en": "Between two lines", "of": "64607a816a34"}
+  },
+  "broken-circle": {
+   "orb": {"attackIcon": "projectile", "answerIcon": "sideways", "de": "Quer zur Bahn", "hybrid": "Quer zur Bahn", "en": "Sidestep its path", "of": "263732c81d08"},
+   "explodierendes-bodenobjekt": {"attackIcon": "explosion", "answerIcon": "away", "de": "Gegner vom Objekt wegziehen", "hybrid": "Gegner vom Objekt wegziehen", "en": "Draw enemies away", "of": "50099665aa17"}
+  },
+  "blind-beast": {
+   "slam-und-drehung": {"attackIcon": "slam", "answerIcon": "flank", "de": "Seitlich um den Kegel", "hybrid": "Seitlich um den Kegel", "en": "Circle the cone", "of": "1ea04ce052e9"},
+   "vier-slams": {"attackIcon": "slam", "answerIcon": "gap", "de": "Zwischen den Furchen", "hybrid": "Zwischen den Furchen", "en": "Between the furrows", "of": "21a671b624bb"}
+  },
+  "krutog": {
+   "dreifach-slam": {"attackIcon": "slam", "answerIcon": "sideways", "de": "Seitlich aus der Reihe", "hybrid": "Seitlich aus der Reihe", "en": "Sideways out of line", "of": "59598e45fbb5"},
+   "stomping-march": {"attackIcon": "charge", "answerIcon": "sideways", "de": "Quer zur Spur", "hybrid": "Quer zur Spur", "en": "Cross the trail", "of": "2853e128007a"},
+   "sulphite-pfutze": {"attackIcon": "ground", "answerIcon": "sideways", "de": "Früh seitlich weg", "hybrid": "Früh seitlich weg", "en": "Move sideways early", "of": "6b3152a7da8c"}
+  },
+  "hartlin": {
+   "spektralanker": {"attackIcon": "slam", "answerIcon": "sideways", "de": "Quer raus", "hybrid": "Quer raus", "en": "Move sideways", "of": "d9f32e84fd01"},
+   "untote": {"attackIcon": "summon", "answerIcon": "kill_adds", "de": "Skelette wegräumen", "hybrid": "Skeletons wegräumen", "en": "Clear the skeletons", "of": "54dbb46af2ae"}
+  },
+  "scourge": {
+   "blut-barrage": {"attackIcon": "projectile", "answerIcon": "keep_moving", "de": "In Bewegung bleiben", "hybrid": "In Bewegung bleiben", "en": "Keep moving", "of": "5d2452020ebe"},
+   "blutregen": {"attackIcon": "projectile", "answerIcon": "keep_moving", "de": "Über freie Fläche laufen", "hybrid": "Über freie Fläche laufen", "en": "Cross open ground", "of": "5f42f4ab6cf8"}
+  },
+  "great-white": {
+   "sandspur": {"attackIcon": "ground", "answerIcon": "away", "de": "Raus aus dem Staubring", "hybrid": "Raus aus dem Staubring", "en": "Leave the dust ring", "of": "735a716b81c1"},
+   "tornados": {"attackIcon": "projectile", "answerIcon": "sideways", "de": "Aus ihrer Bahn", "hybrid": "Aus ihrer Bahn", "en": "Leave their path", "of": "c3867d21c7ca"}
+  },
+  "diamora": {
+   "dreifach-geysir": {"attackIcon": "ground", "answerIcon": "keep_moving", "de": "Im Bogen laufen", "hybrid": "Im Bogen laufen", "en": "Move in an arc", "of": "82ceac4cb541"},
+   "gesang-im-zentrum": {"attackIcon": "beam", "answerIcon": "away", "de": "Raus aus ihrem Blick", "hybrid": "Raus aus ihrem Blick", "en": "Out of her gaze", "of": "edd959fb6c0d"},
+   "wasserblasen": {"attackIcon": "projectile", "answerIcon": "sideways", "de": "Früh herumgehen", "hybrid": "Früh herumgehen", "en": "Walk around them early", "of": "b39f0adf5cb4"}
+  },
+  "prisoner": {
+   "eislinie": {"attackIcon": "wave", "answerIcon": "sideways", "de": "Seitlich aus der Linie", "hybrid": "Seitlich aus der Linie", "en": "Sidestep the line", "of": "26cd1b812501"},
+   "eisspitzen": {"attackIcon": "explosion", "answerIcon": "back", "de": "Weg von den Spitzen", "hybrid": "Weg von den Spitzen", "en": "Away from the spikes", "of": "c1338e8417e5"},
+   "regeneration": {"attackIcon": "phase", "answerIcon": "break_object", "de": "Mit Balliste schießen", "hybrid": "Mit Balliste schießen", "en": "Use a ballista", "of": "92b1504851c4"}
+  },
+  "torvian": {
+   "axt-kombo": {"attackIcon": "strike", "answerIcon": "away", "de": "Raus, Explosion abwarten", "hybrid": "Raus, Explosion abwarten", "en": "Out, await the explosion", "of": "280021cf464c"},
+   "verstarkter-axtwurf": {"attackIcon": "projectile", "answerIcon": "clear_ground", "de": "In freier Fläche bleiben", "hybrid": "In freier Fläche bleiben", "en": "Stay in open ground", "of": "b49d473b6890"},
+   "heiliger-strahl": {"attackIcon": "beam", "answerIcon": "keep_moving", "de": "Mit freier Seite mitlaufen", "hybrid": "Mit freier Seite mitlaufen", "en": "Rotate with clear sector", "of": "4f9f1cc5f6d8"},
+   "felswurf": {"attackIcon": "projectile", "answerIcon": "sideways", "de": "Vors Gerüst, dann ausweichen", "hybrid": "Vors Gerüst, dann ausweichen", "en": "Scaffold first, then sidestep", "of": "a2db3fd17a63"}
+  },
+  "benedictus": {
+   "abwurf": {"attackIcon": "slam", "answerIcon": "away", "de": "Weg, dann zurück", "hybrid": "Weg, dann zurück", "en": "Move away, then return", "of": "cabad628917d"},
+   "arena-schrumpft": {"attackIcon": "phase", "answerIcon": "gap", "de": "Zwischen den Streifen durch", "hybrid": "Zwischen den Streifen durch", "en": "Pass between the strips", "of": "b7ee8440df30"},
+   "dreifacher-blitzstrahl": {"attackIcon": "beam", "answerIcon": "wait", "de": "Den dritten Strahl abwarten", "hybrid": "Den dritten Strahl abwarten", "en": "Wait for the third", "of": "2060af093d20"}
+  },
+  "yama": {
+   "soulrend": {"attackIcon": "projectile", "answerIcon": "sideways", "de": "Seitlich aus dem Fächer", "hybrid": "Seitlich aus dem Fächer", "en": "Sidestep the fan", "of": "37fd9e07f784"},
+   "chaos-sigils": {"attackIcon": "ground", "answerIcon": "clear_ground", "de": "Auf sauberen Boden", "hybrid": "Auf sauberen Boden", "en": "Move to clean ground", "of": "aff58ce26770"}
+  },
+  "omniphobia": {
+   "axt-slam": {"attackIcon": "slam", "answerIcon": "sideways", "de": "Quer raus", "hybrid": "Quer raus", "en": "Out of the front", "of": "0f3fb306d580"},
+   "ansturm": {"attackIcon": "charge", "answerIcon": "sideways", "de": "Aus der Bahn", "hybrid": "Aus der Bahn", "en": "Leave his path", "of": "a17f9239eda8"}
+  },
+  "tavakai": {
+   "sprungserie": {"attackIcon": "leap", "answerIcon": "sideways", "de": "Seitlich weiterlaufen", "hybrid": "Seitlich weiterlaufen", "en": "Keep moving sideways", "of": "f909ab122772"},
+   "jade-doppel": {"attackIcon": "leap", "answerIcon": "away", "de": "Beide Punkte verlassen", "hybrid": "Beide Punkte verlassen", "en": "Leave both positions", "of": "d1114226d525"},
+   "kitava-markierung": {"attackIcon": "phase", "answerIcon": "dodge_roll", "de": "Ausweichen bis zum Ablauf", "hybrid": "Ausweichen bis zum Ablauf", "en": "Dodge until it expires", "of": "fe23806f8ab1"},
+   "feuerarena": {"attackIcon": "ground", "answerIcon": "clear_ground", "de": "Auf trockenen Boden", "hybrid": "Auf trockenen Boden", "en": "Move to clear ground", "of": "baaf189dcaf0"}
+  }
+ }
+}

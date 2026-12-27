@@ -3,7 +3,7 @@
 from dataclasses import replace
 import tkinter as tk
 
-from poe2_language import display_label
+from poe2_language import display_label, pair_text
 from poe2_overlay_controls import FlowRow, detail_action
 from poe2_ritual_setup import (GOALS, PRESETS, TABLET_KINDS, RitualSetup, SetupError,
                               affix_options, evaluate, set_affixes, set_tablet, slot_count,
@@ -48,7 +48,7 @@ class RitualSetupView:
 
     @staticmethod
     def _label(panel, de, en, hybrid=None):
-        return display_label((de, hybrid or de, en), panel.get_language())
+        return display_label((de, hybrid or pair_text(de, en, "hybrid"), en), panel.get_language())
 
     @staticmethod
     def _redraw(panel, reveal=""):
@@ -126,7 +126,7 @@ class RitualSetupView:
 
         if custom:
             used = sum(bool(tablet.kind) for tablet in setup.tablets[:capacity])
-            setting = self._label(panel, f"Karte einstellen · {used}/{capacity} belegt",
+            setting = self._label(panel, f"Map einstellen · {used}/{capacity} belegt",
                                   f"Map settings · {used}/{capacity} filled")
             panel._text_cards(((setting, tone, self.map_open, lambda: self._toggle_map(panel)),), 1)
             if self.map_open:
@@ -189,7 +189,7 @@ class RitualSetupView:
                                 lambda mods=mods: self._change_map(panel, waystone_mods=mods))
                                for label, mods in WAYSTONE_OPTIONS), 4)
             tags = (
-                ("city", self._label(panel, "Stadtkarte", "City map", "City Map")),
+                ("city", self._label(panel, "Stadt-Map", "City map", "City Map")),
                 ("precursor", self._label(panel, "Geschichte der Wegbereiter · +1 Tafel",
                                           "History of the Precursors · +1 Tablet",
                                           "History of the Precursors · +1 Tablet")),

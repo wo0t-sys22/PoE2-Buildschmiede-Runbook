@@ -25,7 +25,7 @@ import webbrowser
 
 from poe2_affinities import (TIER_WORDS, AffinityPrices, affinity_data, affinity_rows, effect_line, matches,
                              search_payload, short_name, tag_label, unique_affinities)
-from poe2_build_art import build_icon, item_art_ref
+from poe2_build_art import item_art_ref
 from poe2_hud_icons import hud_icon
 from poe2_item_filter_ui import _Looks
 from poe2_language import display_label
@@ -67,15 +67,15 @@ TEXT = {
     "own": ("{tier} selbst wählen", "{tier} selbst wählen", "Pick {tier} yourself"),
     "all": ("Alle {n} zeigen  ›", "Alle {n} zeigen  ›", "Show all {n}  ›"),
     "fewer": ("Weniger zeigen", "Weniger zeigen", "Show fewer"),
-    "gear": ("Was trägt deine Ausrüstung?", "Was trägt deine Ausrüstung?", "What does your gear carry?"),
-    "gear_done": ("Ausrüstung", "Ausrüstung", "Gear"),
+    "gear": ("Was trägt deine Ausrüstung?", "Was trägt dein Gear?", "What does your gear carry?"),
+    "gear_done": ("Ausrüstung", "Gear", "Gear"),
     "change": ("ändern", "ändern", "change"),
     "step2": ("Affinitäten für Items mit {tag}", "Affinitäten für Items mit {tag}", "Affinities for items with {tag}"),
     "one": ("1 passt", "1 passt", "1 fits"),
     "many": ("{n} zur Wahl", "{n} zur Wahl", "{n} to choose"),
-    "maybe": ("nicht auf jedem Juwel", "nicht auf jedem Juwel", "not on every jewel"),
-    "group_defence": ("Abwehr", "Abwehr", "Defence"),
-    "group_damage": ("Schaden", "Schaden", "Damage"),
+    "maybe": ("nicht auf jedem Juwel", "nicht auf jedem Jewel", "not on every jewel"),
+    "group_defence": ("Verteidigung", "Defences", "Defences"),
+    "group_damage": ("Schaden", "Damage", "Damage"),
     "group_style": ("Spielweise", "Spielweise", "Play style"),
     "group_more": ("Mehr", "Mehr", "More"),
     "items": ("Items mit {tag}", "Items mit {tag}", "Items with {tag}"),
@@ -778,15 +778,14 @@ class AffinityPopup(_Looks):
         return self.icons[key]
 
     def chip(self, parent, text, *, points=10):
-        """A quiet chip for a short fact: neutral surface, a fine edge and muted text (Fabi, 20.12.2026: facts as
-        chips, not as loose text)."""
+        """A quiet chip for a short fact: neutral surface and muted text (Fabi, 20.12.2026: facts as chips, not as
+        loose text)."""
         px, colors = self.px, self.colors
         surface = parent.cget("bg")
         spec = self.font(points)
         width = int(self.window.tk.call("font", "measure", spec, text)) + 2 * px(8)
         height = int(self.window.tk.call("font", "metrics", spec, "-linespace")) + px(4)
-        image = pill_image(parent, width, height, mix_color(surface, colors.text, .05),
-                           mix_color(surface, colors.text, .16), stroke=px(1))
+        image = pill_image(parent, width, height, mix_color(surface, colors.text, .09))
         label = tk.Label(parent, text=text, image=image, compound="center", bg=surface, fg=colors.muted, font=spec,
                          bd=0, padx=0, pady=0, highlightthickness=0)
         label.image = image
@@ -844,17 +843,18 @@ class AffinityPopup(_Looks):
         if state is None or state[0] == "wait":
             return self.label(frame, "…", points=points, weight="bold", side="left")
         if state[0] == "ok":
-            from poe2_market import market_unit_art
             from poe2_price_summary import price_text, shown_quote
 
             # As the HUD writes prices (Fabi, 20.12.2026): whole Exalted and Chaos Orbs, one decimal in any other,
             # in the currency whose number lies within a tenth of the price.
             quote = shown_quote(state[2]) if state[2] is not None else None
-            text = price_text(quote.value, self.language, quote.unit) if quote else "…"
-            label = self.label(frame, text + " ", points=points, weight="bold", side="left")
-            if quote and (art := build_icon(label, market_unit_art(quote.unit), px(icon))):
-                label.configure(image=art, compound="right")
-                self.keep.append(art)
+            label = self.label(frame, "… ", points=points, weight="bold", side="left")
+            if quote:
+                from poe2_money import show_money
+
+                show_money(label, price_text(quote.value, self.language, quote.unit), quote.unit, px(icon), space=True,
+                           language=self.language)
+                self.keep.append(label.image)
             return label
         word = "no_listing" if state[0] == "none" else "no_price"
         return self.label(frame, self.t(word), color=colors.muted, points=10, side="left")

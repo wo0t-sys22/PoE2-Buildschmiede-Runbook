@@ -28,8 +28,8 @@
       "tip": ["Mehr Monster bringen mehr Tribut, Gruppengröße zählt am meisten.", "Mehr Monster bringen mehr Tribute, Pack Size zählt am meisten.", "More monsters bring more Tribute; pack size counts most."],
       "source": "https://conquestcapped.com/guides/path-of-exile-2/ritual-farming/",
       "maps": [
-        {"id": "map.savannah", "reason": ["Altäre liegen günstig", "Altäre liegen günstig", "altars sit well"], "patch": "0.5", "source": "https://www.switchbladegaming.com/path-of-exile-2/best-maps-guide/"},
-        {"id": "map.oasis", "reason": ["Altäre liegen günstig", "Altäre liegen günstig", "altars sit well"], "patch": "0.5", "source": "https://www.switchbladegaming.com/path-of-exile-2/best-maps-guide/"}
+        {"id": "map.savannah", "reason": ["Altäre liegen günstig", "Altars liegen günstig", "altars sit well"], "patch": "0.5", "source": "https://www.switchbladegaming.com/path-of-exile-2/best-maps-guide/"},
+        {"id": "map.oasis", "reason": ["Altäre liegen günstig", "Altars liegen günstig", "altars sit well"], "patch": "0.5", "source": "https://www.switchbladegaming.com/path-of-exile-2/best-maps-guide/"}
       ]
     },
     "expedition": {
@@ -41,12 +41,12 @@
       ]
     },
     "temple": {
-      "tip": ["Jede Map passt, mehr Map-Modifikatoren lohnen sich.", "Jede Map passt, mehr Map Modifier lohnen sich.", "Any map works; more map modifiers pay off."],
-      "source": "https://conquestcapped.com/guides/path-of-exile-2/temple-farming/",
+      "tip": ["Maps in der Vaal-Stadt haben immer Vaal-Leuchtfeuer. Sonst passt jede Map, die du schnell läufst.", "Maps in der Vaal City haben immer Vaal Beacons. Sonst passt jede Map, die du schnell läufst.", "Maps in the Vaal city always have Vaal Beacons. Otherwise any map you run fast will do."],
+      "source": "https://www.youtube.com/watch?v=XrggPPkeynk",
       "maps": []
     },
     "essences": {
-      "tip": ["Manche Maps haben laut Spieldaten mehr Essenzen.", "Manche Maps haben laut Spieldaten mehr Essences.", "The game files give some maps more Essences."],
+      "tip": ["Manche Maps haben von sich aus mehr Essenzen.", "Manche Maps haben von sich aus mehr Essences.", "Some maps have more Essences of their own."],
       "source": "client:1.0.0c WorldAreas (Doku/WORKLOG_R19.md, 17.12.2026); https://www.pathofexile.com/forum/view-thread/3695606",
       "maps": [
         {"id": "map.vaal-city", "reason": ["mehr Essenzen, Tresore und Schreine", "mehr Essences, Strongboxes und Shrines", "more Essences, Strongboxes and Shrines"], "patch": "1.0.0c", "source": "client:1.0.0c WorldAreas"},
@@ -57,7 +57,7 @@
       ]
     },
     "strongboxes": {
-      "tip": ["Manche Maps haben laut Spieldaten mehr Tresore.", "Manche Maps haben laut Spieldaten mehr Strongboxes.", "The game files give some maps more Strongboxes."],
+      "tip": ["Manche Maps haben von sich aus mehr Tresore.", "Manche Maps haben von sich aus mehr Strongboxes.", "Some maps have more Strongboxes of their own."],
       "source": "client:1.0.0c WorldAreas (app/shared-data/map-tips.v1.json); https://www.pathofexile.com/forum/view-thread/3695606",
       "maps": [
         {"id": "map.burial-bog", "reason": ["mehr Tresore", "mehr Strongboxes", "more Strongboxes"], "patch": "1.0.0c", "source": "client:1.0.0c WorldAreas"},

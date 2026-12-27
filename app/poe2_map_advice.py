@@ -189,6 +189,7 @@ class Strategy:
     tablets: tuple = ()  # the bases of the Map Device's slots, in order
     allocation: object = None
     budgets: tuple = ()  # (sub-tree, points) pairs
+    farm: str = ""  # the farming strategy the goal comes from
 
 
 @dataclass(frozen=True)
@@ -659,7 +660,8 @@ def strategy_from_state(state):
             leagues[0] if leagues else state.goals.get(MAIN_TREE, ""))
     goal = goal if goal in GOAL_BY_KEY else ""
     return Strategy(goal, tuple(key for key in chosen if key != goal), device_bases(state, goal) if goal else (),
-                    state.mine, tuple(sorted(state.budgets.items())))
+                    state.mine, tuple(sorted(state.budgets.items())),
+                    getattr(state, "strategy", "") if goal and goal in getattr(state, "strategy_goals", {}).values() else "")
 
 
 __all__ = ["Advice", "Farming", "Judgement", "LANGUAGES", "Reason", "Strategy", "advise", "allowed",

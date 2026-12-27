@@ -238,7 +238,7 @@
       "links": [
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -456,7 +456,7 @@
         },
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -806,9 +806,9 @@
       "mechanic": false,
       "article": [
         {
-          "de": "Ein Blitztreffer nutzt die Blitzresistenz der getroffenen Figur. Prüfe bei einem Mix aus physischem und Blitzschaden beide Anteile und mögliche Beeinträchtigungen.",
+          "de": "Ein Blitztreffer nutzt den Blitzwiderstand der getroffenen Figur. Prüfe bei einem Mix aus physischem und Blitzschaden beide Anteile und mögliche Beeinträchtigungen.",
           "en": "A lightning hit interacts with the target’s lightning resistance. For mixed physical and lightning damage, consider both portions and their possible ailments.",
-          "hybrid": "Ein Blitztreffer nutzt die Blitzresistenz der getroffenen Figur. Prüfe bei einem Mix aus physischem und Blitzschaden beide Anteile und mögliche Beeinträchtigungen."
+          "hybrid": "Ein Blitztreffer nutzt die Lightning Resistance der getroffenen Figur. Prüfe bei einem Mix aus physischem und Blitzschaden beide Anteile und mögliche Beeinträchtigungen."
         }
       ],
       "links": [
@@ -848,7 +848,9 @@
       },
       "url": "https://buildschmiede.de/lexikon/#begriff-lightning-resistance",
       "aliases": [
-        "Lightning Res"
+        "Lightning Res",
+        "Blitzresistenz",
+        "Blitz-Res"
       ],
       "topic": "mod",
       "mechanic": false,
@@ -1222,9 +1224,9 @@
       "mechanic": false,
       "article": [
         {
-          "de": "Prüfe bei Chaosschaden die passende Resistenz. Gift ist ein Beispiel für einen Effekt, den du als Chaosschaden über Zeit zusätzlich zu möglichen Treffern einplanst.",
+          "de": "Prüfe bei Chaosschaden den passenden Widerstand. Gift ist ein Beispiel für einen Effekt, den du als Chaosschaden über Zeit zusätzlich zu möglichen Treffern einplanst.",
           "en": "Check chaos resistance against chaos damage. Poison is an example of chaos damage over time to account for alongside any hits.",
-          "hybrid": "Prüfe bei Chaosschaden die passende Resistenz. Gift ist ein Beispiel für einen Effekt, den du als Chaosschaden über Zeit zusätzlich zu möglichen Treffern einplanst."
+          "hybrid": "Prüfe bei Chaosschaden den passenden Widerstand. Gift ist ein Beispiel für einen Effekt, den du als Chaosschaden über Zeit zusätzlich zu möglichen Treffern einplanst."
         }
       ],
       "links": [
@@ -1320,7 +1322,7 @@
         },
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -1347,7 +1349,8 @@
       },
       "url": "https://buildschmiede.de/lexikon/#begriff-chaos-resistance",
       "aliases": [
-        "Chaos Res"
+        "Chaos Res",
+        "Chaosresistenz"
       ],
       "topic": "mod",
       "mechanic": false,
@@ -1856,7 +1859,9 @@
       },
       "url": "https://buildschmiede.de/lexikon/#begriff-elemental-resistances",
       "aliases": [
-        "Ele Res"
+        "Ele Res",
+        "Elementarresistenz",
+        "Elementarresistenzen"
       ],
       "topic": "mod",
       "mechanic": false,
@@ -2067,7 +2072,7 @@
         {
           "de": "Nutze eine Erhabene Sphäre auf einem geeigneten seltenen Gegenstand mit freiem Modifikatorplatz. Die Basis und Gegenstandsstufe bestimmen, welche möglichen Ergebnisse in Frage kommen.",
           "en": "Use an Exalted Orb on an eligible rare with a free modifier slot. The base and item level determine the possible outcomes.",
-          "hybrid": "Nutze eine Erhabene Sphäre auf einem geeigneten seltenen Gegenstand mit freiem Modifikatorplatz. Die Basis und Itemlevel bestimmen, welche möglichen Ergebnisse in Frage kommen."
+          "hybrid": "Nutze eine Erhabene Sphäre auf einem geeigneten seltenen Gegenstand mit freiem Modifikatorplatz. Die Basis und das Itemlevel bestimmen, welche möglichen Ergebnisse in Frage kommen."
         }
       ],
       "links": [
@@ -2121,7 +2126,7 @@
       "links": [
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -2247,7 +2252,9 @@
       },
       "url": "https://buildschmiede.de/lexikon/#begriff-fire-resistance",
       "aliases": [
-        "Fire Res"
+        "Fire Res",
+        "Feuerresistenz",
+        "Feuer-Res"
       ],
       "topic": "mod",
       "mechanic": false,
@@ -2314,7 +2321,7 @@
         },
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -2402,13 +2409,13 @@
         {
           "de": "Ein seltener Gegenstand mit niedriger Levelanforderung kann eine höhere Gegenstandsstufe haben. Öffne die erweiterten Gegenstandsdetails und vergleiche den Wert mit der Mindeststufe des gewünschten Affixes.",
           "en": "A rare with a low character level requirement can have a higher item level. Open advanced item details and compare the value to the desired affix’s minimum.",
-          "hybrid": "Ein seltener Gegenstand mit niedriger Levelanforderung kann eine höhere Itemlevel haben. Öffne die erweiterten Gegenstandsdetails und vergleiche den Wert mit der Mindeststufe des gewünschten Affixes."
+          "hybrid": "Ein seltener Gegenstand mit niedriger Levelanforderung kann ein höheres Itemlevel haben. Öffne die erweiterten Gegenstandsdetails und vergleiche den Wert mit der Mindeststufe des gewünschten Affixes."
         }
       ],
       "links": [
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -2945,7 +2952,7 @@
         },
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -3077,7 +3084,7 @@
       "links": [
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -3168,7 +3175,7 @@
         },
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -3418,7 +3425,7 @@
       "mechanic": false,
       "article": [
         {
-          "de": "Kälteschaden und Kälteresistenz betreffen das Schadenselement. Einfrieren und Unterkühlen prüfst du zusätzlich über die konkrete Fertigkeit und ihr Verhalten.",
+          "de": "Kälteschaden und Kältewiderstand betreffen das Schadenselement. Einfrieren und Unterkühlen prüfst du zusätzlich über die konkrete Fertigkeit und ihr Verhalten.",
           "en": "Cold damage and cold resistance concern the damage element. Check the skill’s interactions with Freeze and Chill separately.",
           "hybrid": "Cold Damage und Cold Resistance betreffen das Schadenselement. Freeze und Chill prüfst du zusätzlich über die konkrete Fertigkeit und ihr Verhalten."
         }
@@ -3731,7 +3738,7 @@
         },
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -4008,13 +4015,13 @@
         {
           "de": "Eine weiße Basis ist der Ausgangspunkt für viele frühe Herstellungsversuche. Stelle den Basistyp und die Gegenstandsstufe fest, bevor du Währung ausgibst.",
           "en": "A normal base is the starting point for many early crafts. Check the base type and item level before spending currency.",
-          "hybrid": "Eine weiße Basis ist der Ausgangspunkt für viele frühe Crafts. Stelle den Basistyp und die Itemlevel fest, bevor du Währung ausgibst."
+          "hybrid": "Eine weiße Basis ist der Ausgangspunkt für viele frühe Crafts. Stelle den Basistyp und das Itemlevel fest, bevor du Währung ausgibst."
         }
       ],
       "links": [
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -4210,7 +4217,7 @@
       "links": [
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -4256,9 +4263,9 @@
       "mechanic": false,
       "article": [
         {
-          "de": "Wähle das Tablet anhand des Inhalts, den du auf der nächsten Karte spielen willst. Prüfe verfügbare Slots und Modi am Kartenapparat.",
+          "de": "Wähle das Tablet anhand des Inhalts, den du auf der nächsten Map spielen willst. Prüfe verfügbare Slots und Modi am Kartenapparat.",
           "en": "Choose a tablet for the content you want on your next map. Check available slots and modifiers in the Map Device.",
-          "hybrid": "Wähle das Tablet anhand des Inhalts, den du auf der nächsten Karte spielen willst. Prüfe verfügbare Slots und Modi am Kartenapparat."
+          "hybrid": "Wähle das Tablet anhand des Inhalts, den du auf der nächsten Map spielen willst. Prüfe verfügbare Slots und Modi am Kartenapparat."
         }
       ],
       "links": [
@@ -4490,7 +4497,7 @@
       "links": [
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -4785,17 +4792,19 @@
       "slug": "artificer-s-shard",
       "role": "currency",
       "title": {
-        "de": "Scherbe des Kunsthandwerkers",
+        "de": "Handwerkerscherbe",
         "hybrid": "Artificer's Shard",
         "en": "Artificer's Shard"
       },
       "summary": {
-        "hybrid": "Währungsscherbe für die Sphäre des Kunsthandwerkers.",
-        "de": "Währungsscherbe für die Sphäre des Kunsthandwerkers.",
+        "hybrid": "Währungsscherbe für den Artificer's Orb.",
+        "de": "Währungsscherbe für die Handwerkersphäre.",
         "en": "A currency shard for an Artificer's Orb."
       },
       "url": "https://buildschmiede.de/lexikon/#begriff-artificer-s-shard",
-      "aliases": [],
+      "aliases": [
+        "Scherbe des Kunsthandwerkers"
+      ],
       "topic": "currency",
       "mechanic": false,
       "article": [
@@ -4808,7 +4817,7 @@
       "links": [
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -4914,7 +4923,7 @@
         },
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -5071,7 +5080,7 @@
       "mechanic": true,
       "article": [
         {
-          "de": "Lies die Modifikatoren unter dem Namen. Wenn eine Resistenz deinen Hauptschaden abfängt oder ein Effekt Nahkampf erschwert, geh auf Abstand und nutze ein sicheres Angriffsfenster.",
+          "de": "Lies die Modifikatoren unter dem Namen. Wenn ein Widerstand deinen Hauptschaden abfängt oder ein Effekt Nahkampf erschwert, geh auf Abstand und nutze ein sicheres Angriffsfenster.",
           "hybrid": "Lies die Mods unter dem Namen. Wenn eine Resistance deinen Hauptschaden abfängt oder ein Effekt Nahkampf erschwert, geh auf Abstand und nutze ein sicheres Angriffsfenster.",
           "en": "Check the modifiers under the name. If a resistance counters your main damage type or a modifier makes melee unsafe, back away and wait for a safe opening."
         }
@@ -5274,7 +5283,7 @@
         },
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -5363,7 +5372,7 @@
       "links": [
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -5386,7 +5395,7 @@
       "slug": "artificer-s-orb",
       "role": "currency",
       "title": {
-        "de": "Sphäre des Kunsthandwerkers",
+        "de": "Handwerkersphäre",
         "hybrid": "Artificer's Orb",
         "en": "Artificer's Orb"
       },
@@ -5397,7 +5406,8 @@
       },
       "url": "https://buildschmiede.de/lexikon/#begriff-artificer-s-orb",
       "aliases": [
-        "Artificer"
+        "Artificer",
+        "Sphäre des Kunsthandwerkers"
       ],
       "topic": "currency",
       "mechanic": false,
@@ -5411,7 +5421,7 @@
       "links": [
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -5750,7 +5760,7 @@
       "links": [
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -6011,7 +6021,7 @@
         },
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -6563,7 +6573,7 @@
       },
       "summary": {
         "hybrid": "Weapon Set II nutzt in diesem Build die Waffe mit dem höheren Schaden für Twister. Weise Ice-Tipped Arrows demselben Set zu.",
-        "de": "In diesem Charakteraufbau nutzt Waffenset II die Waffe mit dem höheren Schaden für Wirbelwind. Setze Eisspitzenpfeile ebenfalls in diesem Waffenset ein.",
+        "de": "In diesem Charakteraufbau nutzt Waffenset II die Waffe mit dem höheren Schaden für Windhose. Setze Eisspitzenpfeile ebenfalls in diesem Waffenset ein.",
         "en": "This build uses the higher-damage weapon in Weapon Set II for Twister. Assign Ice-Tipped Arrows to the same set."
       },
       "url": "https://buildschmiede.de/lexikon/#begriff-weapon-set-2",
@@ -6676,9 +6686,9 @@
       "mechanic": true,
       "article": [
         {
-          "de": "Wähle die Karte anhand des gewünschten Ziels und den Wegstein anhand seiner Stufe und Mods. Prüfe vor dem Öffnen, ob deine Defensive die Kombination verträgt.",
+          "de": "Wähle die Map anhand des gewünschten Ziels und den Wegstein anhand seiner Stufe und Mods. Prüfe vor dem Öffnen, ob deine Defensive die Kombination verträgt.",
           "en": "Choose the map for your objective and the Waystone for its tier and modifiers. Check whether your defences handle the combination before opening it.",
-          "hybrid": "Wähle die Karte anhand des gewünschten Ziels und den Waystone anhand seiner Stufe und Mods. Prüfe vor dem Öffnen, ob deine Defensive die Kombination verträgt."
+          "hybrid": "Wähle die Map anhand des gewünschten Ziels und den Waystone anhand seiner Stufe und Mods. Prüfe vor dem Öffnen, ob deine Defensive die Kombination verträgt."
         }
       ],
       "links": [
@@ -6722,7 +6732,9 @@
         "Res",
         "Widerstände",
         "Resistances",
-        "Widerständen"
+        "Widerständen",
+        "Resistenz",
+        "Resistenzen"
       ],
       "topic": "mod",
       "mechanic": false,
@@ -7286,7 +7298,7 @@
         },
         {
           "label": {
-            "de": "Basis, Itemlevel und Anforderung unterscheiden",
+            "de": "Basis, Gegenstandsstufe und Anforderung unterscheiden",
             "en": "Separate base, item level and requirement"
           },
           "url": "https://buildschmiede.de/grundlagen/crafting-basis-itemlevel-affixe/#guide-item-bases"
@@ -7334,7 +7346,7 @@
       "slug": "twister",
       "role": "gem",
       "title": {
-        "de": "Wirbelwind",
+        "de": "Windhose",
         "hybrid": "Twister",
         "en": "Twister"
       },

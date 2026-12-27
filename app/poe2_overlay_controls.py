@@ -1,19 +1,145 @@
 """Shared controls and the clickable areas of a guide that lets other mouse input through."""
 
+from contextlib import contextmanager
 from functools import lru_cache
 import logging
 import math
 from queue import Empty, SimpleQueue
 import re
 import threading
+from time import monotonic
 import tkinter as tk
 from tkinter import font as tkfont, ttk
 
-from plattform import (drops_title_bar, forget_title_bar, hide_title_bar, in_window_procedure, move_with_mouse,
+from plattform import (IS_WINDOWS, drops_title_bar, forget_title_bar, hide_title_bar, in_window_procedure, move_with_mouse,
                        title_double_click)
 from poe2_build_import_interface_controls import bind_split, ground_of, photo, surface_grid, switch_grid  # noqa: F401
 from poe2_overlay_theme_art import mix_color
 from poe2_round_art import arrow_disc, as_font, corner, disc, draw_box, safe_inset, solid, split_pill
+
+
+# _tkinter's flags for one event: the windows' own and idle work, without waiting. Timers and the queues of other
+# threads stay for the main loop.
+WINDOW_AND_IDLE = 4 | 32 | 2
+# Tk rebuilds a Windows window when its alpha returns to exactly 1; this one rounds to 255 of 255 as well.
+OPAQUE = .9985 if IS_WINDOWS else 1
+
+
+def settle_window(window, limit=1.0):
+    """Lays out and draws what is under way now. Tk otherwise sizes, scales pictures and paints in several rounds of its
+    main loop, each of them on screen."""
+    end = monotonic() + limit
+    window.update_idletasks()
+    while window.winfo_exists() and monotonic() < end:
+        if window.tk.dooneevent(WINDOW_AND_IDLE):
+            continue
+        window.winfo_pointerxy()  # a round trip: X11's answers to the last changes are here now
+        if not window.tk.dooneevent(WINDOW_AND_IDLE):
+            return
+
+
+@contextmanager
+def hidden_until_drawn(window):
+    """A new window opens see-through and shows once the block is through, complete: before it is on screen Tk gives its
+    content no size, so nothing in it can be drawn ahead."""
+    if not IS_WINDOWS:
+        window.wm_group(window)  # X11: Tk forgets the alpha of a window without its frame, this creates the frame
+    window.attributes("-alpha", 0.0)
+    try:
+        yield
+    finally:
+        if window.winfo_exists():
+            window.attributes("-alpha", OPAQUE)
+
+
+class OneStep:
+    """Changes an open window's content in one visible step: `with step():` lays a picture of the window over it, does
+    the work, lets Tk size and draw everything below and takes the picture away. `finish` runs once the new sizes stand.
+    The picture is a window of its own: taken off one within the window, the widgets below would draw in turn again.
+    Without the backend's picture (tests) everything happens at once all the same, only uncovered.
+
+    What the player types meanwhile takes effect once the change stands, in its order, as a step within this one; what
+    they click on the picture goes to the widget below it once the picture is gone."""
+
+    def __init__(self, window, native=None, finish=None):
+        self.window, self.native, self.finish, self.open = window, native, finish, False
+        self.again, self.clicks = False, []
+
+    @contextmanager
+    def __call__(self):
+        if self.open or not self.window.winfo_viewable():
+            self.again = True
+            yield  # within another step, or before the window shows
+            return
+        self.open, cover = True, None
+        self.clicks.clear()
+        try:
+            cover = self._cover()
+            yield
+            if self.window.winfo_exists():
+                settle_window(self.window)
+            self.again = self.finish is not None
+            while self.again and self.window.winfo_exists():
+                self.again = False  # a key pressed while the last sizes settle may change the page once more
+                self.finish()
+                settle_window(self.window)
+        finally:
+            self.open = False
+            if cover is not None and cover.winfo_exists():
+                cover.destroy()
+        self._pass_clicks()
+
+    def _pass_clicks(self):
+        """The clicks the picture took, to what stands there now: queued, so after whatever began this step."""
+        clicks, self.clicks = self.clicks, []
+        if not clicks or not self.window.winfo_exists():
+            return
+        if self.window.focus_displayof() is None:
+            self.window.focus_lastfor().focus_force()  # the click had given the keyboard to the picture
+        for kind, button, x, y in clicks:
+            below = self.window.winfo_containing(x, y)
+            if below is not None and below.winfo_toplevel() == self.window:
+                below.event_generate(f"<{kind}-{button}>", x=x - below.winfo_rootx(), y=y - below.winfo_rooty(),
+                                     rootx=x, rooty=y, when="tail")
+
+    def _cover(self):
+        window, capture = self.window, getattr(self.native, "window_pixels", None)
+        try:
+            taken = capture(window, content=True) if capture else None
+        except Exception:
+            logging.debug("Fensterbild fehlt.", exc_info=True)
+            taken = None
+        if not taken:
+            return None
+        x, y, width, height, pixels = taken
+        rgb = bytearray(width * height * 3)
+        rgb[0::3], rgb[1::3], rgb[2::3] = pixels[2::4], pixels[1::4], pixels[0::4]
+        image = tk.PhotoImage(master=window, data=b"P6 %d %d 255\n" % (width, height) + rgb, format="ppm")
+        cover = tk.Toplevel(window, bd=0, highlightthickness=0)
+        cover.withdraw()
+        cover.overrideredirect(True)
+        cover.transient(window)
+        cover.geometry(f"{width}x{height}+{x}+{y}")
+        label = tk.Label(cover, bd=0, padx=0, pady=0, highlightthickness=0)
+        for kind in ("ButtonPress", "ButtonRelease"):
+            for button in (1, 2, 3):
+                label.bind(f"<{kind}-{button}>", lambda event, kind=kind: self.clicks.append(
+                    (kind, event.num, event.x_root, event.y_root)))
+        # Drawn in idle tasks alone, into windows that are there already: the event loop would also run the player's
+        # next key, before the change this step is for (review, 26.12.2026).
+        with hidden_until_drawn(cover):
+            cover.attributes("-topmost", bool(window.attributes("-topmost")))
+            cover.deiconify()
+            cover.lift()
+            cover.update_idletasks()
+            label.place(x=0, y=0, width=width, height=height)
+            cover.update_idletasks()
+            label.image = image
+            label.configure(image=image)
+            cover.update_idletasks()
+        cover.update_idletasks()
+        cover.winfo_pointerxy()  # X11: a round trip, the picture is on screen now
+        return cover
 
 
 WHEEL_EVENTS = ("<MouseWheel>", "<Button-4>", "<Button-5>")
@@ -27,10 +153,12 @@ PATCH_STATUS = {
     "announced": {"de": "Angekündigt", "hybrid": "Announced", "en": "Announced"},
     "review": {"de": "In Prüfung", "hybrid": "In Prüfung", "en": "In review"},
     "legacy": {"de": "Legacy", "hybrid": "Legacy", "en": "Legacy"},
+    "removed": {"de": "Entfernt", "hybrid": "Entfernt", "en": "Removed"},
 }
-PATCH_SEAL = {"verified": "✓", "announced": "!", "review": "…", "legacy": "–"}
+PATCH_SEAL = {"verified": "✓", "announced": "!", "review": "…", "legacy": "–", "removed": "–"}
 # Fabi's B4 (18.12.2026): green once checked, amber while in review, no more gold capitals.
-PATCH_ACCENT = {"verified": "#8fc27a", "announced": "#86d4b0", "review": "#e3a84c", "legacy": "#aaa49b"}
+PATCH_ACCENT = {"verified": "#8fc27a", "announced": "#86d4b0", "review": "#e3a84c", "legacy": "#aaa49b",
+                "removed": "#aaa49b"}
 
 
 def split_patch(patch):
@@ -422,6 +550,18 @@ class AutoHideScrollbar(ttk.Scrollbar):
             self.grid()
 
 
+class MarginScrollbar(ttk.Scrollbar):
+    """A scrollbar over the empty right margin of its content, shown only while that overflows: the content keeps its
+    width whether the bar shows or not."""
+
+    def set(self, first, last):
+        super().set(first, last)
+        if float(first) <= 0 and float(last) >= 1:
+            self.place_forget()
+        elif not self.winfo_manager():
+            self.place(relx=1, rely=0, relheight=1, anchor="ne")
+
+
 def smooth_image(widget, kind, *key):
     """A small antialiased picture shared by every settings control of one Tk interpreter."""
     root = widget._root()
@@ -439,7 +579,8 @@ def smooth_image(widget, kind, *key):
 
 
 class SettingsSwitch(tk.Frame):
-    """A native checkbutton with either a state label or a descriptive row."""
+    """A native checkbutton with either a state label or a descriptive row; bare: the pill alone, for a row that
+    names it elsewhere."""
 
     @staticmethod
     def configure_style(style, theme, family, px):
@@ -452,7 +593,7 @@ class SettingsSwitch(tk.Frame):
         style.map(name, foreground=[("disabled", mix_color(theme.text, theme.control, 0.55))],
                   background=[("disabled", theme.control), ("!disabled", theme.control)])
 
-    def __init__(self, parent, *, variable, language, px, descriptionvariable=None, **options):
+    def __init__(self, parent, *, variable, language, px, descriptionvariable=None, bare=False, **options):
         super().__init__(parent)
         self.variable = variable
         self.language = language
@@ -460,9 +601,17 @@ class SettingsSwitch(tk.Frame):
         self.theme = None
         self.description = None
         self.button = ttk.Checkbutton(self, variable=variable, style="Settings.Switch.TCheckbutton", **options)
-        indicator_width = px(69 if descriptionvariable is None else 36)
+        self.bare = bare
+        indicator_width = px(36 if bare or descriptionvariable is not None else 69)
         self.indicator = tk.Canvas(self, width=indicator_width, height=px(24), bd=0, highlightthickness=0)
-        if descriptionvariable is None:
+        if bare:
+            self.indicator.pack()
+            self.indicator.configure(takefocus=True)
+            for key in ("<space>", "<Return>"):
+                self.indicator.bind(key, lambda _event: self.button.invoke())
+            for event in ("<FocusIn>", "<FocusOut>"):
+                self.indicator.bind(event, self.draw)
+        elif descriptionvariable is None:
             self.indicator.pack(side="left", padx=(0, px(6)))
             self.button.pack(side="left", anchor="w")
         else:
@@ -491,6 +640,8 @@ class SettingsSwitch(tk.Frame):
 
     def state(self, states):
         self.button.state(states)
+        if self.bare:
+            self.indicator.configure(takefocus=self.button.instate(("!disabled",)))
         self.draw()
 
     def apply_theme(self, theme, family):
@@ -514,6 +665,8 @@ class SettingsSwitch(tk.Frame):
         on_track = getattr(theme, "signal_color", None) or mix_color(theme.active, theme.selection_color, .5)
         track = on_track if enabled else mix_color(field, theme.text, .08)
         knob = theme.text if enabled else mix_color(theme.text, field, .45)
+        if self.bare and canvas.focus_get() is canvas:
+            track = mix_color(track, theme.text, .15)  # reached with the Tab key
         status_color = theme.accent if enabled else mix_color(theme.text, ground, 0.35)
         if disabled:
             knob, track, status_color = (mix_color(color, ground, 0.55) for color in (knob, track, status_color))
@@ -524,7 +677,7 @@ class SettingsSwitch(tk.Frame):
         y = px(12)
         image = smooth_image(canvas, "switch", px(34), px(18), track, knob, ground, enabled)
         canvas.create_image(px(1), y - px(18) // 2, image=image, anchor="nw")
-        if self.description is None:
+        if self.description is None and not self.bare:
             off, on = ("Off", "On") if self.language.get() == "en" else ("Aus", "Ein")
             canvas.create_text(px(42), y, text=on if enabled else off, anchor="w", fill=status_color,
                                font=(self.family, -px(12)), tags="status")
@@ -655,14 +808,76 @@ def defer_tk_finalizers(root, interval=500):
     root.bind("<Destroy>", stop, add="+")
 
 
+# Drawn pictures kept per Tk root to be shown again. Every reader of these draws a picture that is missing.
+PICTURE_CACHES = ("_atlas_looks", "_poe2_build_icon_cache", "_farm_tree_nodes", "_atlas_node_images", "_campaign_covers",
+                  "_poe2_cover_cache", "_poe2_snug_cache", "_mod_icons")
+PICTURES_MOST, PICTURES_LEFT = 2500, 1500
+
+
+def _pictures(value):
+    if isinstance(value, tk.Image):
+        return [value]
+    values = value.values() if isinstance(value, dict) else value if isinstance(value, (tuple, list)) else ()
+    return [each for each in values if isinstance(each, tk.Image)]
+
+
+def free_unused_pictures(root, interval=20_000, most=PICTURES_MOST, left=PICTURES_LEFT):
+    """Lets go of kept pictures nobody shows once there are too many.
+
+    Under Windows each picture of Tk holds a GDI object, shown or not, and a process that asks for its 10,001st ends
+    without a word (sweep over all pages, 27.12.2026: 8,600 after 550 pages, most of them kept pictures). The oldest go
+    first, and only those that were unused at the check before, too: a page being drawn has not shown its own yet."""
+    job, idle = None, set()
+
+    def used(picture):
+        return root.tk.getboolean(root.tk.call("image", "inuse", picture.name))
+
+    def check():
+        nonlocal job
+        try:
+            look()
+        finally:
+            job = root.after(interval, check)
+
+    def look():
+        nonlocal idle
+        count, now = len(root.tk.splitlist(root.tk.call("image", "names"))), set()
+        if count > most:
+            for name in PICTURE_CACHES:
+                cache = root.__dict__.get(name) or {}
+                for key, value in list(cache.items()):
+                    pictures = _pictures(value)
+                    if not pictures or any(map(used, pictures)):
+                        continue
+                    if (name, key) in idle and count > left:
+                        del cache[key]
+                        count -= len(pictures)
+                    else:
+                        now.add((name, key))
+        idle = now
+
+    def stop(event):
+        if event.widget is root:
+            root.after_cancel(job)
+
+    job = root.after(interval, check)
+    root.bind("<Destroy>", stop, add="+")
+
+
 def round_corners(widget, radius, fill, ground, edge=None, lit=None, focus=None, corners=("nw", "ne", "se", "sw")):
+    """Round corners in colours the caller names (_round_corners), instead of those round_off reads."""
+    widget.round_own = False
+    _round_corners(widget, radius, fill, ground, edge, lit, focus, corners)
+
+
+def _round_corners(widget, radius, fill, ground, edge, lit, focus, corners=("nw", "ne", "se", "sw")):
     """Design C for a flat widget that stays as it is: four small pictures round off its corners, over its ring.
     With lit, the corners follow the pointer's hover colour; with focus, the ring colour of a focused field. corners
     names the ones to round, the others stay square (the top and the bottom of the menu block)."""
     marks = getattr(widget, "round_marks", None)
     if marks is None:
-        marks = widget.round_marks = [tk.Label(widget, bd=0, padx=0, pady=0, highlightthickness=0, takefocus=False,
-                                               cursor=widget.cget("cursor")) for _ in range(4)]
+        marks = widget.round_marks = [tk.Label(widget, bd=0, padx=0, pady=0, highlightthickness=0, takefocus=False)
+                                      for _ in range(4)]
 
         def paint(colour=None):
             colour = colour or (widget.round_lit if widget.round_hover and widget.round_lit else widget.round_fill)
@@ -670,7 +885,7 @@ def round_corners(widget, radius, fill, ground, edge=None, lit=None, focus=None,
             for mark, which in zip(widget.round_marks, ("nw", "ne", "se", "sw")):
                 mark.image = corner(widget, widget.round_radius, colour,
                                     widget.round_focus if focused else widget.round_edge, 1, which)
-                mark.configure(image=mark.image, bg=widget.round_ground)
+                mark.configure(image=mark.image, bg=widget.round_ground, cursor=widget.cget("cursor"))
 
         def hover(inside):
             widget.round_hover = inside
@@ -678,20 +893,31 @@ def round_corners(widget, radius, fill, ground, edge=None, lit=None, focus=None,
             # On Windows a Tk button shows its active colour only while pressed: under the pointer the lit corners
             # stood around a grey square (Fabi, 18.12.2026). The button takes the lit colour itself.
             if widget.round_lit and isinstance(widget, tk.Button):
+                widget.round_lighting = True
                 try:
                     widget.configure(bg=widget.round_lit if inside else widget.round_fill)
                 except tk.TclError:
                     pass
+                widget.round_lighting = False
 
         widget.round_paint, widget.round_hover = paint, False
         widget.bind("<Enter>", lambda _e: hover(True), add="+")
         widget.bind("<Leave>", lambda _e: hover(False), add="+")
         widget.bind("<FocusIn>", lambda _e: paint(), add="+")
         widget.bind("<FocusOut>", lambda _e: paint(), add="+")
+        def hand_on(name):
+            return lambda event: widget.event_generate(
+                name, x=event.x_root - widget.winfo_rootx(), y=event.y_root - widget.winfo_rooty(),
+                rootx=event.x_root, rooty=event.y_root)
+
         for mark in marks:
             # A click on a corner belongs to the widget below it.
-            mark.bind("<ButtonRelease-1>", lambda _e: hasattr(widget, "invoke")
-                      and str(widget.cget("state")) != "disabled" and widget.invoke())
+            mark.round_of = widget
+            if hasattr(widget, "invoke"):
+                mark.bind("<ButtonRelease-1>", lambda _e: str(widget.cget("state")) != "disabled" and widget.invoke())
+            else:
+                for name in ("<Button-1>", "<ButtonRelease-1>", "<Button-2>"):
+                    mark.bind(name, hand_on(name))
     widget.round_radius, widget.round_fill, widget.round_ground = max(2, radius), fill, ground
     widget.round_edge, widget.round_lit, widget.round_focus = edge, lit, focus
     widget.round_paint()
@@ -706,6 +932,104 @@ def square_corners(widget):
     """Take round_corners off a widget again."""
     for mark in getattr(widget, "round_marks", ()):
         mark.place_forget()
+
+
+def _clear_edge(button):
+    """The pixels between the side of a button or a label and its words: as far a corner may reach without covering
+    them."""
+    edge = sum(button.winfo_pixels(button.cget(option)) for option in ("padx", "bd", "highlightthickness"))
+    if str(button.cget("anchor")) != "center":
+        return edge
+    if not int(button.cget("width")):
+        return edge + max(0, button.winfo_width() - button.winfo_reqwidth()) // 2
+    if (image := str(button.cget("image"))) and (not button.cget("text") or str(button.cget("compound")) == "none"):
+        return max(edge, (button.winfo_width() - button.tk.getint(button.tk.call("image", "width", image))) // 2)
+    return edge
+
+
+def round_off(widget, radius, *, ground=None):
+    """Rounds a flat button or frame where it stands (Fabi, 22.12.2026, L289: no square buttons and frames). Its fill,
+    its ring and the fill under the pointer are read once it has its size, so a caller may style it after this call.
+    The corners of a button or a chip end where its words begin (23.12.2026: "Evasion Rating" lost the edges of its
+    first and last letter in the price check). What has a picture of its own (a pill), or neither fill nor ring,
+    stays as it is, and round_corners takes over from here for good. widget.round_again() reads the colours again."""
+    def colour(option):
+        return "#%02x%02x%02x" % tuple(part // 257 for part in widget.winfo_rgb(widget.cget(option)))
+
+    def fit(_event=None):
+        if getattr(widget, "pill_images", None) or not widget.round_own:
+            return
+        master = widget.nametowidget(widget.winfo_parent())
+        try:
+            below = "#%02x%02x%02x" % tuple(part // 257 for part in widget.winfo_rgb(ground or master.cget("bg")))
+        except tk.TclError:  # a ttk parent
+            return
+        height = widget.winfo_height() if widget.winfo_height() > 1 else widget.winfo_reqheight()
+        button = isinstance(widget, tk.Button)
+        clear = _clear_edge(widget) if isinstance(widget, (tk.Button, tk.Label)) else radius
+        size = widget.backdrop_corners = max(2, min(height // 2, radius, clear))
+        fill = widget.round_base or colour("bg")
+        ring = widget.winfo_pixels(widget.cget("highlightthickness"))
+        edge = colour("highlightbackground") if ring else fill
+        lit = colour("activebackground") if button else None
+        focus = colour("highlightcolor") if ring and not isinstance(widget, tk.Frame) else None
+        look = size, below, fill, edge, lit, focus
+        if widget.round_look == look:
+            return
+        widget.round_look = look
+        if fill == below and edge in (fill, below):
+            square_corners(widget)
+            return
+        _round_corners(widget, size, fill, below, edge if edge != fill else None, lit, focus or None)
+        for mark in widget.round_marks:
+            mark.lift()
+
+    widget.round_own, widget.round_base, widget.round_look, widget.round_again = True, None, None, fit
+    # As a tag of its own: many callers bind <Configure> of their button anew for the line breaks of its label.
+    root = widget._root()
+    if not getattr(root, "round_off_bound", False):
+        root.round_off_bound = True
+        root.bind_class("RoundOff", "<Configure>", lambda event: event.widget.round_again())
+    if "RoundOff" not in (tags := widget.bindtags()):
+        widget.bindtags((*tags, "RoundOff"))
+    return widget
+
+
+def round_picker(box, radius):
+    """Round corners for a ttk drop-down in the colours of its style (Fabi, 22.12.2026, L289)."""
+    style, name = ttk.Style(box), str(box.cget("style"))
+    fill, edge = (str(style.lookup(name, option)) for option in ("fieldbackground", "bordercolor"))
+    if not fill or not edge:  # a style without colours of its own
+        return
+    round_corners(box, radius, fill, box.nametowidget(box.winfo_parent()).cget("bg"), edge, None,
+                  str(style.lookup(name, "bordercolor", ("focus",))))
+    for mark in box.round_marks:
+        mark.bind("<Button-1>", lambda _event: box.event_generate("<Down>"))
+
+
+class RoundButton(tk.Button):
+    """A flat button with round corners that follow its colours (round_off)."""
+
+    def __init__(self, parent, *, radius, ground=None, **options):
+        super().__init__(parent, **options)
+        round_off(self, radius, ground=ground)
+
+    def configure(self, cnf=None, **options):
+        result = super().configure(cnf, **options)
+        changed = {**cnf, **options} if isinstance(cnf, dict) else options
+        # The light under the pointer (round_corners) is no new colour of the button.
+        if not getattr(self, "round_lighting", False) and not COLOURS.isdisjoint(changed):
+            if fill := changed.get("bg", changed.get("background")):
+                self.round_base = "#%02x%02x%02x" % tuple(part // 257 for part in self.winfo_rgb(fill))
+            if self.winfo_width() > 1:  # before that, its first <Configure> rounds it once with all its colours
+                self.round_again()
+        return result
+
+    config = configure
+
+
+COLOURS = frozenset(("bg", "background", "activebackground", "highlightbackground", "highlightcolor",
+                     "highlightthickness", "padx", "image"))
 
 
 class ScrollArrows(tk.Frame):
@@ -735,11 +1059,12 @@ class ScrollArrows(tk.Frame):
         # The discs float over the content, so the frame takes the ground they stand on.
         ground = self.master.cget("bg") if str(self.master.cget("bg")).startswith("#") else background
         self.configure(bg=ground)
-        fill = mix_color(background, accent, .1)
+        # Without rings (Fabi, 22.12.2026); the fill sets the discs off the content below them.
+        fill = mix_color(background, accent, .16)
+        quiet = mix_color(background, accent, .1)
         for button in self.buttons:
-            lit = arrow_disc(self, self.size, button.direction, fill, mix_color(background, accent, .5), accent)
-            dim = arrow_disc(self, self.size, button.direction, fill, mix_color(background, accent, .18),
-                             mix_color(accent, background, .62))
+            lit = arrow_disc(self, self.size, button.direction, fill, fill, accent)
+            dim = arrow_disc(self, self.size, button.direction, quiet, quiet, mix_color(accent, background, .62))
             button.discs = (lit, dim)
             button.configure(bg=ground, activebackground=ground, image=lit if button.enabled else dim)
 
@@ -769,28 +1094,90 @@ class ScrollArrows(tk.Frame):
 
 
 class BrassSlider(tk.Canvas):
-    """Integer slider with a bevelled thumb and keyboard control."""
+    """Integer slider with a bevelled thumb and keyboard control.
 
-    def __init__(self, parent, low, high, initial, command, px):
+    command(value) comes when the thumb is let go, or KEYS_SETTLE after the last key: every value on the way would lay
+    the windows out again and hold the thumb up (Fabi, 26.12.2026). moving(value) follows the thumb meanwhile."""
+
+    KEYS_SETTLE = 300  # ms
+
+    def __init__(self, parent, low, high, initial, command, px, moving=None):
         super().__init__(parent, width=px(140), height=px(26), bg="#151515",
                          highlightthickness=1, highlightbackground="#151515",
                          highlightcolor="#a39069", bd=0, takefocus=True, cursor="hand2")
         self.low, self.high = low, high
         self.value = initial
-        self.command = command
+        self.command, self.moving = command, moving
+        self.held = None  # the value before the thumb was taken, until the new one counts
+        self.settling = None
+        self.disabled = False
         self.colors = ("#64573f", "#24211e", "#a68f61", "#8a7752", "#dfcca0", "#e3d5b1")
         self.px = px
         self.thumb = "diamond"
         self.bind("<Configure>", self.draw)
         self.bind("<Button-1>", self.pick)
         self.bind("<B1-Motion>", self.pick)
+        self.bind("<ButtonRelease-1>", self.settle)
         for key, delta in (("Left", -1), ("Right", 1), ("Down", -1), ("Up", 1)):
-            self.bind("<" + key + ">", lambda event, d=delta: self.set(self.value + d))
-        self.bind("<Home>", lambda event: self.set(self.low))
-        self.bind("<End>", lambda event: self.set(self.high))
+            self.bind("<" + key + ">", lambda event, d=delta: self.step(self.value + d))
+        self.bind("<Home>", lambda event: self.step(self.low))
+        self.bind("<End>", lambda event: self.step(self.high))
+        self.bind("<FocusOut>", self.settle)
+        self.bind("<Destroy>", self._gone)
+
+    def state(self, states):
+        """As ttk's: ["disabled"] greys it out and holds it, ["!disabled"] brings it back."""
+        disabled = "disabled" in states
+        if disabled != self.disabled:
+            self.disabled = disabled
+            self.configure(cursor="arrow" if disabled else "hand2", takefocus=not disabled)
+            self.draw()
+
+    def move(self, value):
+        """The thumb goes to a value from the player, which counts once it settles; a greyed out one stays."""
+        if self.disabled:
+            return
+        if self.held is None:
+            self.held = self.value
+        value = max(self.low, min(self.high, round(value)))
+        if self.value != value:
+            self.value = value
+            self.draw()
+            if self.moving:
+                self.moving(value)
+
+    def step(self, value):
+        """A key: held down it runs, so its value counts after a short pause."""
+        self.move(value)
+        if self.settling:
+            self.after_cancel(self.settling)
+        self.settling = self.after(self.KEYS_SETTLE, self.settle)
+        return "break"
+
+    def _gone(self, _event):
+        """The options were closed before the last key settled: its value counts all the same."""
+        if self.settling:
+            self.after_cancel(self.settling)
+            self.settling = None
+            if self.held not in (None, self.value):
+                value, self.held = self.value, None
+                self._root().after_idle(lambda: self.command(value))
+
+    def settle(self, _event=None):
+        """The thumb was let go: its value counts now."""
+        if self.settling:
+            self.after_cancel(self.settling)
+            self.settling = None
+        before, self.held = self.held, None
+        if before is not None and before != self.value:
+            self.command(self.value)
 
     def set(self, value, *, notify=True):
         value = max(self.low, min(self.high, round(value)))
+        if self.held is not None:
+            # In the player's hand: the thumb stays there, only what it is measured against changes.
+            self.held = value
+            return "break"
         if self.value != value:
             self.value = value
             self.draw()
@@ -799,10 +1186,12 @@ class BrassSlider(tk.Canvas):
         return "break"
 
     def pick(self, event):
+        if self.disabled:
+            return
         self.focus_set()
         margin = self.px(9)
         width = max(1, self.winfo_width() - 2 * margin)
-        self.set(self.low + (event.x - margin) * (self.high - self.low) / width)
+        self.move(self.low + (event.x - margin) * (self.high - self.low) / width)
 
     def apply_theme(self, theme):
         self.configure(bg=theme.panel, highlightbackground=theme.panel,
@@ -826,6 +1215,8 @@ class BrassSlider(tk.Canvas):
             # The slider of the Build Import Interface: a smooth rounded track, filled up to a round knob.
             px = self.px
             rest = mix_color(self.field, self.colors[5], .14)
+            if self.disabled:
+                fill, rest = mix_color(fill, ground, .6), mix_color(rest, ground, .5)
             height = max(5, px(6)) | 1
             top = y - height // 2
             for start, end, color in ((pad, right, rest), (pad, x, fill)):
@@ -896,6 +1287,7 @@ class SearchCategories(tk.Frame):
             self.picker.current(current)
         self.picker.bind("<<ComboboxSelected>>", lambda event: select(self.picker.current()))
         self.picker.grid(row=0, column=1, sticky="ew")
+        round_picker(self.picker, guide.layout.px(8))
         self.picker_fonts = []
         for points in range(9, 4, -1):
             font = guide.ui_font(points, "bold")
@@ -997,18 +1389,21 @@ class FlowRow(tk.Frame):
             if int(self.cget("height")) != total:
                 self.configure(height=total)
             return
-        x = y = row_height = 0
+        x, rows = 0, [[]]
         for child in children:
             width = min(available, child.winfo_reqwidth())
-            height = child.winfo_reqheight()
             if x and x + width > available:
                 x = 0
-                y += row_height + self.gap
-                row_height = 0
-            child.place(x=x, y=y, width=width, height=height)
+                rows.append([])
+            rows[-1].append((child, x, width, child.winfo_reqheight()))
             x += width + self.gap
-            row_height = max(row_height, height)
-        height = max(1, y + row_height)
+        y = 0
+        for row in rows:
+            row_height = max((height for *_, height in row), default=0)
+            for child, x, width, height in row:  # chips of unlike height share one middle line
+                child.place(x=x, y=y + (row_height - height) // 2, width=width, height=height)
+            y += row_height + self.gap
+        height = max(1, y - self.gap)
         if int(self.cget("height")) != height:
             self.configure(height=height)
 
@@ -1227,8 +1622,16 @@ def cross_cover(width, height, arm, half):
     left, top = (width - arm) / 2, (height - arm) / 2
     strokes = (((left, top), (left + arm, top + arm)), ((left + arm, top), (left, top + arm)))
     samples = tuple((step + .5) / 4 for step in range(4))
-    return tuple(tuple(sum(min(_stroke_distance(x + dx, y + dy, *stroke) for stroke in strokes) <= half
-                           for dx in samples for dy in samples) / 16 for x in range(width)) for y in range(height))
+
+    def covered(x, y):
+        # Every sample lies within .54 of the pixel's middle: most pixels are plainly beside the cross or inside it.
+        middle = min(_stroke_distance(x + .5, y + .5, *stroke) for stroke in strokes)
+        if middle > half + .6 or middle < half - .6:
+            return float(middle < half)
+        return sum(min(_stroke_distance(x + dx, y + dy, *stroke) for stroke in strokes) <= half
+                   for dx in samples for dy in samples) / 16
+
+    return tuple(tuple(covered(x, y) for x in range(width)) for y in range(height))
 
 
 def _close_image(master, width, height, radius, fill, ink, ground):
@@ -1305,7 +1708,7 @@ def title_close(window, bar, *grips, looks=None, tone=None, family=None, px=None
     above and below, in their colours: those of `looks` (PlanLooks) or `tone` (fill, ink, lit) with `family` and
     `px`. Elsewhere None: the title bar stays, with its own X.
     """
-    if not drops_title_bar():
+    if getattr(window, "docked", False) or not drops_title_bar():
         return None
     # The window procedure that takes the title bar away runs in the middle of Tcl: no finalizer may call Tcl there.
     guard_tk_finalizers()
@@ -1316,7 +1719,8 @@ def title_close(window, bar, *grips, looks=None, tone=None, family=None, px=None
     _tagged(window, TITLE_BAR_TAG)
     if window.winfo_ismapped():
         hide_title_bar(window)
-    height = int(bar.tk.call("font", "metrics", (looks.family if looks else family, points, "bold"), "-linespace"))
+    font = (looks.family, looks.pt(points), "bold") if looks else (family, points, "bold")
+    height = int(bar.tk.call("font", "metrics", font, "-linespace"))
     if looks is not None:
         fill, _edge, ink, lit = looks.palette.tones["plain"]
         # A PlanLooks button is never lower than its two rounded ends (PlanLooks.image: radius and a pixel each).
@@ -1324,54 +1728,6 @@ def title_close(window, bar, *grips, looks=None, tone=None, family=None, px=None
     else:
         (fill, ink, lit), height = tone, height + 2 * px(pady)
     return CloseButton(bar, window, fill=fill, lit=lit, ink=ink, height=height, radius=height // 2)
-
-
-class AttributeGradientButton(ttk.Button):
-    """A native button whose background blends the class's two attribute colors."""
-
-    def __init__(self, parent, label, action, *, key, colors, surface, ink, font, padding, wraplength):
-        self.style_name = f"ClassTile{key}.TButton"
-        self.style = ttk.Style(parent)
-        root = parent._root()
-        if not hasattr(root, "class_tile_backgrounds"):
-            root.class_tile_backgrounds = {}
-        if key not in root.class_tile_backgrounds:
-            image = tk.PhotoImage(master=root, width=2, height=2)
-            root.class_tile_backgrounds[key] = image
-            element = f"ClassTile{key}.background"
-            self.style.element_create(element, "image", image, width=2, height=2, sticky="nsew")
-            label_element = ("Button.label", {"sticky": "nsew"})
-            padded = ("Button.padding", {"sticky": "nsew", "children": [label_element]})
-            focus = ("Button.focus", {"sticky": "nsew", "children": [padded]})
-            self.style.layout(self.style_name, [(element, {"sticky": "nsew", "children": [focus]})])
-        self.background_image = root.class_tile_backgrounds[key]
-        self.style.configure(self.style_name, width=0, anchor="w", padding=padding, font=font,
-                             foreground=ink, focuscolor=ink, wraplength=wraplength)
-        super().__init__(parent, text=label, command=action, style=self.style_name, cursor="hand2", compound="left")
-        self.fill_stops = tuple(mix_color(surface, color, .28) for color in colors)
-        self.bind("<Configure>", self._paint)
-
-    def set_wraplength(self, width):
-        if int(self.style.lookup(self.style_name, "wraplength")) != width:
-            self.style.configure(self.style_name, wraplength=width)
-
-    def _paint(self, event):
-        width, height = event.width, event.height
-        image = self.background_image
-        signature = width, height, self.fill_stops
-        if getattr(image, "gradient_signature", None) == signature:
-            return
-        image.configure(width=width, height=height)
-        steps = 64
-        fill = [mix_color(*self.fill_stops, i / steps) for i in range(steps + 1)]
-        horizontal = [x * steps / (2 * max(1, width - 1)) for x in range(width)]
-        rows = []
-        for y in range(height):
-            vertical = y * steps / (2 * max(1, height - 1))
-            colors = [fill[round(x + vertical)] for x in horizontal]
-            rows.append("{" + " ".join(colors) + "}")
-        image.put(" ".join(rows))
-        image.gradient_signature = signature
 
 
 def children_in_view(widget, top, bottom):
@@ -1408,6 +1764,7 @@ def children_in_view(widget, top, bottom):
 class ClickTargets:
     ALPHA = 1
     FILL = "#020202"  # Different from the Windows color key (#010101).
+    HOLE = "#010101"
 
     def __init__(self, guide, *, locked_controls=()):
         self.guide = guide
@@ -1425,6 +1782,7 @@ class ClickTargets:
         self.canvas.bind("<ButtonRelease-1>", self._release)
         self.canvas.bind("<B1-Motion>", self._drag)
         self.canvas.bind("<MouseWheel>", guide.scroll_guide)
+        self.canvas.bind("<Motion>", self._point)
         self.pressed = None
         self.dragging_header = False
         self.targets = {}
@@ -1496,6 +1854,11 @@ class ClickTargets:
                        or callable(getattr(widget, "overlay_pointer", None)))
         if interactive and self._enabled(widget):
             yield widget, rect
+            if not isinstance(widget, (tk.Button, ttk.Button, ttk.Combobox)):
+                # A row that answers as a whole holds signs of its own, such as the bin of an imported build: in the
+                # game a click on it only opened the build (Fabi, 26.12.2026).
+                for child in children_in_view(widget, rect[1], rect[3]):
+                    yield from self._widgets(child, rect)
         elif getattr(widget, "inline_links", False):
             for left, top, right, bottom, _ in getattr(widget, "link_boxes", ()):
                 area = (max(rect[0], a + int(left)), max(rect[1], b + int(top)),
@@ -1551,11 +1914,15 @@ class ClickTargets:
             rectangles = ((self.guide.header, self._size(self.guide.header)), *rectangles)
         dialog = self.guide.lookup_dialog or self.guide.app.welcome or self.guide.app.settings
         mask = self._size(dialog) if dialog and dialog.winfo_ismapped() else None
-        signature = x, y, right, bottom, rectangles, mask
+        # The browser's window lies below its page: every click there is its own, also with an opaque background.
+        page = getattr(self.guide.app, "browser_page", None)
+        hole = page.hole if page is not None and page.guide is self.guide and page.handle else None
+        hole = self._size(hole) if hole is not None and hole.winfo_viewable() else None
+        signature = x, y, right, bottom, rectangles, mask, hole
         previous = self.signature
         if signature == previous:
             return
-        if previous is not None and signature[:4] == previous[:4] and mask == previous[5] and (
+        if previous is not None and signature[:4] == previous[:4] and signature[5:] == previous[5:] and (
                 tuple(rect for _, rect in rectangles) == tuple(rect for _, rect in previous[4])):
             # A refreshed page can replace the widgets while keeping the same hit areas.
             self.targets = dict(zip(self.targets, (widget for widget, _ in rectangles)))
@@ -1568,6 +1935,9 @@ class ClickTargets:
         for widget, (a, b, c, d) in rectangles:
             item = self.canvas.create_rectangle(a-x, b-y, c-x, d-y, fill=self.FILL, outline="")
             self.targets[item] = widget
+        if hole:
+            a, b, c, d = hole
+            self.canvas.create_rectangle(a-x, b-y, c-x, d-y, fill=self.HOLE, outline="")
         if mask:
             a, b, c, d = mask
             self.canvas.create_rectangle(a-x, b-y, c-x, d-y, fill=self.guide.hud_bg, outline="")
@@ -1578,6 +1948,12 @@ class ClickTargets:
             if item in self.targets:
                 return self.targets[item]
         return None
+
+    def _point(self, event):
+        """The hand over what one clicks, the text cursor over a field one writes in (notes, search)."""
+        cursor = "xterm" if getattr(self._at(event), "focus_on_press", False) else "hand2"
+        if str(self.canvas.cget("cursor")) != cursor:
+            self.canvas.configure(cursor=cursor)
 
     def _press(self, event):
         self.pressed = self._at(event)

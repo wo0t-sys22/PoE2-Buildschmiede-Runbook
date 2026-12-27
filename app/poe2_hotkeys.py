@@ -6,6 +6,7 @@ Printable symbols are resolved against the native keyboard layout.
 
 from __future__ import annotations
 
+import logging
 import re
 from concurrent.futures import Future
 from queue import Empty, SimpleQueue
@@ -17,35 +18,51 @@ HIDEOUT_COMMAND = "/hideout"
 ITEM_CHECK_ACTION = 13
 # The key "Item prüfen" had in 1.0.1 and 1.0.2; profiles still holding it move to Alt+E once.
 ITEM_CHECK_OLD_DEFAULT = "Strg+D"
-# Internal: "Item prüfen" was pressed in game, which copies the item under the mouse (Ctrl+C) along.
+# Internal: the Runbook key was pressed in game, which copies the item under the mouse (Ctrl+C) along.
 ITEM_COPY_ACTION = 20
-# How long the item check in game waits for the player to let go of its keys before it copies.
-ITEM_COPY_WAIT = 2.0
+# How long a key in game waits for the player to let go of it before it copies. Up to 2.2.1 two seconds: who held Alt
+# for the item's own details longer got an empty price check (26.12.2026). What is copied is the item under the mouse
+# as the keys are let go, and only while the same game is still in front.
+ITEM_COPY_WAIT = 6.0
 # The second Ctrl+C, sent when the game missed the first, holds its keys longer, and its answer is awaited this long
 # (s, the first one's .45): at a vendor with both inventories open the game missed both quick tries in nine of ten
 # presses (HotteMaxx, 20.12.2026).
 ITEM_COPY_RETRY_WAIT = .9
+# After the Runbook key the second one waits until the reading found nothing, at most this long (s).
+ITEM_COPY_RETRY_LATEST = 2.5
+# It is not sent while the player holds anything: what was held before the first one gets this long to be let go (s).
+ITEM_COPY_HANDS_WAIT = .5
 # Opens the search and lets the player type right away, even while the HUD is locked.
 SEARCH_FOCUS_ACTION = 21
 # Internal: Escape, or B alone on a controller, closes the newest price check window, also with the game in front.
 PRICE_CLOSE_ACTION = 22
 PRICE_CLOSE_KEY = 0x1B  # Escape
 PRICE_CLOSE_PAD = 0x2000  # B, the controller's "back"
-# With the Runeshape book open: reads it once and shows each reward's price beside it (poe2_runeshape_ui).
+# The second Runbook key. It does all the first one does, or, with the option OWN_BOOK_KEY, only reads: the Runeshape
+# book, the Well of Souls, the Ritual window or the stash (poe2_runeshape_ui).
 RUNESHAPE_ACTION = 23
+# The keys both came with up to 2.2.1, as "Item prüfen" and "Runenbuch-Preise lesen". Profiles from before keep them
+# (runbook_key_upgrade), a new one starts with the Runbook key alone, Alt+R (Fabi, 26.12.2026: "R wie Runbook").
+RUNBOOK_KEYS_BEFORE = {ITEM_CHECK_ACTION: "Alt+E", RUNESHAPE_ACTION: "Alt+R"}
 # Folds the HUD into its round Runbook button and opens it again from there; no key until the player sets one.
 BUBBLE_ACTION = 24
-# The item filter (poe2_item_filter_ui): in game the item under the mouse comes along as with "Item prüfen" and its
-# pop-up opens; without an item the filter window (Fabi, 19.12.2026).
+# The item filter: FilterBlade in a window over the HUD (poe2_browser_window; Fabi, 27.12.2026). The key opened the
+# Runbook's own filter tools before (poe2_item_filter_ui), 31 was its copied item.
 ITEM_FILTER_ACTION = 30
-# Internal: the item filter key was pressed in game, which copies the item under the mouse along.
-ITEM_FILTER_COPY_ACTION = 31
+# Internal: the second Runbook key while it does all the first one does, as the native layer knows it.
+SECOND_RUNBOOK_ACTION = 32
 # Keys that let the game copy the item under the mouse first, and what follows the copy.
-ITEM_COPY_ACTIONS = {ITEM_CHECK_ACTION: ITEM_COPY_ACTION, ITEM_FILTER_ACTION: ITEM_FILTER_COPY_ACTION}
-# The Runbook key (Fabi, 20.12.2026): "Item prüfen" and "Runenbuch-Preise lesen" may share one key, no other two
-# actions. Only "Item prüfen" goes to the native layer then; in game its copy and the book's reading start together
-# (poe2_runeshape_ui.RuneshapeReader.runbook_key), and an item under the mouse wins.
+ITEM_COPY_ACTIONS = {ITEM_CHECK_ACTION: ITEM_COPY_ACTION, SECOND_RUNBOOK_ACTION: ITEM_COPY_ACTION}
+# The Runbook key (Fabi, 26.12.2026: one key that works for everything): the game copies the item under the mouse, and
+# without one the Runeshape book, the Well of Souls, the Ritual window or the stash is read
+# (poe2_runeshape_ui.RuneshapeReader.runbook_key). A second key may do the same, and these two may hold one key.
 RUNBOOK_KEY_ACTIONS = (ITEM_CHECK_ACTION, RUNESHAPE_ACTION)
+# The option "Preis-Check auf eigener Taste": the first key checks items only, the second only reads.
+OWN_BOOK_KEY = "own_book_key"
+# Both keys as they stood before that option was switched on: switched off again they come back.
+RUNBOOK_KEYS_TOGETHER = "runbook_keys_together"
+# Set once the keys of a profile from before the one Runbook key were taken over.
+RUNBOOK_KEY_KNOWN = "runbook_key_all"
 HUD_HOTKEYS = {1: ("HUD anzeigen / verbergen", "F8"), 2: ("HUD bearbeiten", "F9"),
                3: ("Overlay beenden", "F10"), 4: ("Bedienung zurückholen", "Strg+Umschalt+F9"),
                5: ("Start / Pause / Weiter", ""), 6: ("Timer zurücksetzen", ""),
@@ -54,14 +71,14 @@ HUD_HOTKEYS = {1: ("HUD anzeigen / verbergen", "F8"), 2: ("HUD bearbeiten", "F9"
                BUBBLE_ACTION: ("Runbook zum Icon minimieren / öffnen", ""),
                10: ("Nachschlagen öffnen", ""),
                SEARCH_FOCUS_ACTION: ("In die Suche springen", "Strg+Umschalt+F"),
-               11: ("Kompakt / Ausführlich umschalten", ""),
+               11: ("Ansicht der Kampagne wechseln", ""),
                12: ("Maus bei gesperrtem HUD durchlassen", ""),
-               ITEM_CHECK_ACTION: ("Item prüfen öffnen", "Alt+E"), 14: ("Marktpreise öffnen", ""),
+               ITEM_CHECK_ACTION: ("Runbook-Taste", "Alt+R"), 14: ("Marktpreise öffnen", ""),
                15: ("Atlas öffnen", ""), 16: ("Build-Guide öffnen", ""),
                17: ("Zurück im Runbook", ""), 18: ("Zweitmonitor-Modus umschalten", ""),
                HIDEOUT_ACTION: ("Zum Versteck reisen (/hideout)", ""),
-               RUNESHAPE_ACTION: ("Runenbuch-Preise lesen", "Alt+R"),
-               ITEM_FILTER_ACTION: ("Itemfilter: Item ausblenden / bearbeiten", "Alt+F")}
+               RUNESHAPE_ACTION: ("Zweite Runbook-Taste", ""),
+               ITEM_FILTER_ACTION: ("Itemfilter öffnen", "Alt+F")}
 
 TIMER_HOTKEY_ACTIONS = {5, 6, 7}
 ADVANCED_HOTKEY_ACTIONS = {13, 14, 15, 16, 17, 18}
@@ -360,11 +377,42 @@ class HideoutHotkey:
         if self.pending is None:
             return
         target, key, deadline = self.pending
-        if monotonic() >= deadline or self.active_window() != target:
+        if self.active_window() != target:
             self.pending = None
+            self.gave_up("no_game")
+        elif monotonic() >= deadline:
+            self.pending = None
+            if not self.released(key):
+                self.gave_up("held")
         elif self.released(key) and (self.ready is None or self.ready.is_set()):
             self.pending = None
             self.send(target)
+
+    def gave_up(self, reason):
+        """Nothing was sent: "no_game", no game to send it to (any more), or "held", the keys held for too long."""
+
+
+class ItemCopyHotkey(HideoutHotkey):
+    """The keys that copy the item under the mouse: they say why nothing was copied, once in the log and to `note`
+    (None with each new press), so the Runbook can tell the player (poe2_runeshape_ui, "Item prüfen")."""
+
+    REASONS = {"held": "Tasten zu lange gehalten", "no_game": "Kein Spielfenster als Ziel"}
+
+    def __init__(self, active_window, released, send, ready, wait, note):
+        super().__init__(active_window, released, send, ready, wait)
+        self.note = note
+
+    def press(self, key):
+        self.note(None)
+        if super().press(key):
+            return True
+        self.pending = None
+        self.gave_up("no_game")
+        return False
+
+    def gave_up(self, reason):
+        self.note(reason)
+        logging.info("Item-Kopie: %s, nichts kopiert.", self.REASONS[reason])
 
 
 def copied_text(sequence, read_sequence, read_text, previous):
@@ -424,19 +472,120 @@ def hotkey_binding(text):
 
 
 def shared_runbook_key(keys):
-    """Whether "Item prüfen" and "Runenbuch-Preise lesen" share one key, the Runbook key. Compares the keys as
-    parsed: Strg+R and Ctrl+R are one key. `keys`: {action: key text}."""
+    """Whether both Runbook keys hold one key. Compares the keys as parsed: Strg+R and Ctrl+R are one key. `keys`:
+    {action: key text}."""
     item, book = (hotkey_binding(str(keys.get(action) or "")) for action in RUNBOOK_KEY_ACTIONS)
     return item is not None and item == book
 
 
-def saved_hotkeys(saved):
+def runbook_key_does_all(app, keys=None):
+    """Whether the Runbook key checks items and reads the book, the Well of Souls, the Ritual window and the stash, and
+    a second key the same. Not with the option OWN_BOOK_KEY and two keys, nor where the Runbook cannot copy items from
+    the game (Linux without XTEST, `_runbook_key_possible`): there one key checks, the other reads. keys: those about
+    to be saved, else the app's."""
+    possible = getattr(app, "_runbook_key_possible", None)
+    if callable(possible) and possible() is False:
+        return False
+    prefs = getattr(app, "prefs", None)
+    apart = isinstance(prefs, dict) and prefs.get(OWN_BOOK_KEY) is True
+    return not apart or shared_runbook_key(keys or getattr(app, "keys", None) or {})
+
+
+def reading_key(app, default=False):
+    """The saved key that reads the book, the Well of Souls, the Ritual window and the stash, "" without one, or,
+    with `default`, the one it has at first."""
+    keys = getattr(app, "keys", None) or {}
+    key = keys.get(RUNESHAPE_ACTION) if not runbook_key_does_all(app) else price_key(app)
+    return key or (HUD_HOTKEYS[ITEM_CHECK_ACTION][1] if default else "")
+
+
+def price_key(app):
+    """The saved key that checks the item under the mouse, "" without one: the Runbook key, or a second one that does
+    the same."""
+    keys = getattr(app, "keys", None) or {}
+    return keys.get(ITEM_CHECK_ACTION) or (keys.get(RUNESHAPE_ACTION) if runbook_key_does_all(app) else "") or ""
+
+
+def runbook_bindings(bindings, does_all):
+    """The bindings as the native layer gets them: where the second Runbook key does everything it copies the item
+    under the mouse too (SECOND_RUNBOOK_ACTION)."""
+    if not does_all or RUNESHAPE_ACTION not in bindings:
+        return bindings
+    return {SECOND_RUNBOOK_ACTION if action == RUNESHAPE_ACTION else action: binding
+            for action, binding in bindings.items()}
+
+
+def option_action(action):
+    """The key of the options behind one the native layer names."""
+    return RUNESHAPE_ACTION if action == SECOND_RUNBOOK_ACTION else action
+
+
+def free_key(keys, action, text):
+    """Whether `text` could stand at `action` beside the other keys, no other one on it, the Runbook keys included."""
+    proposal = {**keys, action: text}
+    try:
+        timer_bindings(proposal)
+    except ValueError:
+        return False
+    return not shared_runbook_key(proposal)
+
+
+def _pair(keys):
+    return tuple(hotkey_binding(str(keys.get(action) or "")) for action in RUNBOOK_KEY_ACTIONS)
+
+
+def arranged_keys(keys, apart):
+    """The two keys the Runbook came with up to 2.2.1 at the place that fits them, all others as they are: Alt+R is the
+    Runbook key and Alt+E the second one, or, `apart`, Alt+E checks items and Alt+R reads, as it was."""
+    before = _pair(RUNBOOK_KEYS_BEFORE)
+    if set(_pair(keys)) != set(before) or _pair(keys) == (before if apart else before[::-1]):
+        return keys
+    return {**keys, ITEM_CHECK_ACTION: keys[RUNESHAPE_ACTION], RUNESHAPE_ACTION: keys[ITEM_CHECK_ACTION]}
+
+
+def keys_apart(keys):
+    """The keys once the check gets one of its own ("Preis-Check auf eigener Taste"): without a second key the book
+    gets the one it had up to 2.2.1, and the check that one's partner, as far as they are free."""
+    if keys.get(RUNESHAPE_ACTION):
+        return arranged_keys(keys, True)
+    check, book = (RUNBOOK_KEYS_BEFORE[action] for action in RUNBOOK_KEY_ACTIONS)
+    if hotkey_binding(str(keys.get(ITEM_CHECK_ACTION) or "")) == hotkey_binding(book):
+        # The Runbook key as it comes, Alt+R: it goes to the book, the check takes Alt+E.
+        return {**keys, ITEM_CHECK_ACTION: check, RUNESHAPE_ACTION: book} if free_key(
+            {**keys, RUNESHAPE_ACTION: ""}, ITEM_CHECK_ACTION, check) else keys
+    return {**keys, RUNESHAPE_ACTION: book} if free_key(keys, RUNESHAPE_ACTION, book) else keys
+
+
+def runbook_key_upgrade(keys, apart=False):
+    """The keys of a profile from before the one Runbook key (26.12.2026), read with the defaults of then
+    (saved_hotkeys). Every key stays and does everything from now on: with the old defaults Alt+R is the Runbook key
+    (Fabi: "R wie Runbook") and Alt+E the second one, keys the player chose keep their places. One key alone is the
+    Runbook key. apart: this system needs two keys (runbook_key_does_all), nothing moves."""
+    keys = dict(keys)
+    if apart:
+        return keys
+    if shared_runbook_key(keys):
+        keys[RUNESHAPE_ACTION] = ""
+    elif not keys.get(ITEM_CHECK_ACTION):
+        keys[ITEM_CHECK_ACTION], keys[RUNESHAPE_ACTION] = keys.get(RUNESHAPE_ACTION, ""), ""
+    return arranged_keys(keys, False)
+
+
+def default_hotkeys(before=False):
+    """{action: key} as they come; before: those of the versions up to 2.2.1."""
+    keys = {action: default for action, (_, default) in HUD_HOTKEYS.items()}
+    return keys | RUNBOOK_KEYS_BEFORE if before else keys
+
+
+def saved_hotkeys(saved, before=False):
     """{action: key} of a profile's saved keys ({"1": "F8", ...}), defaults for the rest. A shortcut added after the
     profile saved its keys gets its default only if no other action uses that key: the clash would otherwise reset
-    every key the player chose."""
+    every key the player chose. before: the profile is from before the one Runbook key, its defaults are those of
+    then."""
     saved = saved if isinstance(saved, dict) else {}
-    keys = {action: str(saved.get(str(action), default)) for action, (_, default) in HUD_HOTKEYS.items()}
-    for action, (_, default) in HUD_HOTKEYS.items():
+    defaults = default_hotkeys(before)
+    keys = {action: str(saved.get(str(action), default)) for action, default in defaults.items()}
+    for action, default in defaults.items():
         if not saved or not default or str(action) in saved:
             continue
         try:
@@ -449,7 +598,7 @@ def saved_hotkeys(saved):
             keys[action] = ""
         else:
             if action in RUNBOOK_KEY_ACTIONS and shared_runbook_key(keys):
-                keys[action] = ""  # a default never makes the Runbook key, the player does
+                keys[action] = ""  # one key once: the player's own choice does everything already
     return keys
 
 
@@ -473,8 +622,8 @@ def _parsed_binding(text, translate=str):
 
 
 def timer_bindings(values, translate=str):
-    """{action: (modifiers, key)} for the native layer. Each key once; only the Runbook key (RUNBOOK_KEY_ACTIONS on
-    one key) stands for two actions, and goes on as "Item prüfen" alone."""
+    """{action: (modifiers, key)} for the native layer. Each key once; only both Runbook keys (RUNBOOK_KEY_ACTIONS)
+    may hold one, which goes on as the first of them alone."""
     bindings = {}
     used = {}
     for action in HUD_HOTKEYS:

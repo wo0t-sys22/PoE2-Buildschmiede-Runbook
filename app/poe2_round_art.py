@@ -13,8 +13,11 @@ keeps the smooth edges: its mirror window has real partial transparency.
 
 from __future__ import annotations
 
+from collections import OrderedDict
+from itertools import islice
 import math
 import re
+from threading import Lock, Thread
 import tkinter as tk
 
 from poe2_build_art import _clip_circle, _png, _png_rows, _positions, _resize, build_icon
@@ -28,6 +31,7 @@ _HARD = [False]
 # Design C's corner radii in logical pixels: cards, and the pills of buttons and chips.
 CARD_RADIUS = 10
 PILL_RADIUS = 13
+ROUND_KEPT = 500  # round icons and pills kept after use; an open page shows less than a hundred
 
 
 def _rgb(color):
@@ -59,7 +63,25 @@ def _cached(master, key, paint):
     if key not in cache:
         size, pixels = paint()
         cache[key] = tk.PhotoImage(master=root, data=_png(bytes(pixels), size), format="png")
+    if key[0] == "pill":
+        _used(root, cache, key)
     return cache[key]
+
+
+def _used(root, cache, key):
+    """Keeps the round icons and pills last asked for: their number follows from the entries one looks at, and a round
+    through the Lexicon left two thousand of them (24.12.2026). One a widget still shows stays."""
+    order = root.__dict__.setdefault("_atlas_looks_used", OrderedDict())
+    order[key] = None
+    order.move_to_end(key)
+    if len(order) <= ROUND_KEPT:
+        return
+    for old in list(islice(order, 4)):
+        if old not in cache or not root.tk.getboolean(root.tk.call("image", "inuse", cache[old].name)):
+            del order[old]
+            cache.pop(old, None)
+        else:
+            order.move_to_end(old)
 
 
 def _put(pixels, index, color, alpha):
@@ -103,20 +125,22 @@ def corner(master, radius, fill, edge=None, width=1, which="nw"):
 
 
 def disc(master, size, fill, edge=None, width=1):
-    """A filled disc with an optional ring at its edge."""
+    """A filled disc with an optional ring at its edge. A quarter of it is worked out, the rest is its mirror."""
     def paint():
         inside, rim = _rgb(fill), _rgb(edge or fill)
-        pixels = bytearray(size * size * 4)
-        centre, radius = size / 2, size / 2
-        for y in range(size):
-            for x in range(size):
-                distance = math.hypot(x + .5 - centre, y + .5 - centre)
+        radius, half, rows = size / 2, (size + 1) // 2, []
+        for y in range(half):
+            row = bytearray(size * 4)
+            for x in range(half):
+                distance = math.hypot(x + .5 - radius, y + .5 - radius)
                 outer = _clamp(radius - distance)
                 if not outer:
                     continue
                 inner = _clamp(radius - width - distance) if edge else outer
-                _put(pixels, (y * size + x) * 4, _blend(inside, rim, inner / outer), outer)
-        return size, pixels
+                _put(row, x * 4, _blend(inside, rim, inner / outer), outer)
+                row[(size - 1 - x) * 4:(size - x) * 4] = row[x * 4:x * 4 + 4]
+            rows.append(bytes(row))
+        return size, b"".join(rows + rows[:size // 2][::-1])
     return _cached(master, ("disc", size, fill, edge, width), paint)
 
 
@@ -199,6 +223,7 @@ def disc_icon(master, size, *, art=None, glyph=None, color="#f0ede7", ground=DIS
     root = master._root()
     cache = root.__dict__.setdefault("_atlas_looks", {})
     if key in cache:
+        _used(root, cache, key)
         return cache[key]
     base = disc(master, size, ground, edge, width)
     picture = tk.PhotoImage(master=root, width=size, height=size)
@@ -220,6 +245,7 @@ def disc_icon(master, size, *, art=None, glyph=None, color="#f0ede7", ground=DIS
         spot = size - mark.width()
         picture.tk.call(picture.name, "copy", mark.name, "-to", spot, spot, "-compositingrule", "overlay")
     cache[key] = picture
+    _used(root, cache, key)
     return picture
 
 
@@ -265,6 +291,11 @@ def _photo(master, path):
             pixels[channel::4] = rgb[channel::3]
         cache[key] = width, height, pixels
     return cache[key]
+
+
+def warm_photo(master, path):
+    """Reads a photo ahead: whoever scales or cuts it later finds it ready."""
+    _photo(master, path)
 
 
 def photo_size(master, path):
@@ -360,6 +391,67 @@ def photo_disc(master, path, size):
             pixels = _resize(pixels, side, size)
         cache[key] = tk.PhotoImage(master=master._root(), data=_png(_clip_circle(pixels, size), size), format="png")
     return cache[key]
+
+
+SCENES_KEPT = 14  # scenes kept ready: the options' start page, its search and the eight tiles, with room for a resize
+_SCENES, _SCENES_LOCK = OrderedDict(), Lock()
+
+
+def photo_scene(master, path, width, height, ground, cover, top=.2):
+    """A scene of the game over width × height, cut and never stretched, blended into `ground` row by row: cover is
+    ((height, share of the ground), …) from the top to the bottom, `top` how far down the scene the cut begins. The
+    caller keeps the picture; None without the photo."""
+    key = str(path), width, height, ground, cover, top
+    with _SCENES_LOCK:
+        data = _SCENES.get(key)
+    if data is None:
+        photo = _photo(master, path)
+        if photo is None:
+            return None
+        data = _keep_scene(photo, key)
+    return tk.PhotoImage(master=master._root(), data=data, format="ppm")
+
+
+def warm_scene(master, path, width, height, ground, cover, top=.2):
+    """Scales and blends a scene ahead, in the background: a tenth of a second when a page asks for it."""
+    key = str(path), width, height, ground, cover, top
+    with _SCENES_LOCK:
+        if key in _SCENES:
+            return
+    if (photo := _photo(master, path)) is not None:
+        Thread(target=_keep_scene, args=(photo, key), name="scene-warm", daemon=True).start()
+
+
+def _keep_scene(photo, key):
+    data = _scene_ppm(photo, *key[1:])
+    with _SCENES_LOCK:
+        _SCENES[key] = data
+        _SCENES.move_to_end(key)
+        while len(_SCENES) > SCENES_KEPT:
+            _SCENES.popitem(last=False)
+    return data
+
+
+def _scene_ppm(photo, width, height, ground, cover, top):
+    wide, high, pixels = photo
+    crop_width = min(wide, max(1, round(high * width / height)))
+    crop_height = min(high, max(1, round(crop_width * height / width)))
+    pixels = _crop(pixels, wide, (wide - crop_width) // 2, round((high - crop_height) * top), crop_width, crop_height)
+    pixels = _scale(pixels, crop_width, crop_height, width, height)
+    color, stride, tables, rows = _rgb(ground), 4 * width, {}, [b"P6 %d %d 255\n" % (width, height)]
+    for y in range(height):
+        place = (y + .5) / height
+        share = next((a + (b - a) * (place - y0) / (y1 - y0) for (y0, a), (y1, b) in zip(cover, cover[1:])
+                      if place <= y1), 1)
+        row, step = pixels[y * stride:(y + 1) * stride], round(255 * share)
+        if step not in tables:
+            tables[step] = [bytes((value * (255 - step) + part * step + 127) // 255 for value in range(256))
+                            for part in color]
+        line = bytearray(3 * width)
+        for channel, table in enumerate(tables[step]):
+            line[channel::3] = row[channel::4].translate(table)
+        rows.append(line)
+    return b"".join(rows)
 
 
 def _rounded_cover(x, y, width, inset, radius):
@@ -466,16 +558,29 @@ def arrow_disc(master, size, direction, fill, edge, ink, *, horizontal=False, ma
     return _cached(master, ("arrow", size, direction, fill, edge, ink, horizontal, margin), paint)
 
 
+def fold_disc(master, size, opened, ground, ink, *, margin=0):
+    """The sign of everything that folds: a disc a little lighter than its ground, without a ring (Fabi, 22.12.2026:
+    no rings), its chevron down while closed and up while open. ground is the solid colour below it."""
+    fill = mix_color(ground, ink, .16)
+    return arrow_disc(master, size, -1 if opened else 1, fill, fill, ink, margin=margin)
+
+
 def fold_chevron(button, opened, accent, *, ground=None, gap=5):
     """Design C for a fold that used to read "▸ Title" (Fabi, 18.12.2026): the title alone, a chevron in a small
     disc before it, pointing down while closed and up while open. button.fold_open keeps the state."""
     ground = solid(ground or str(button.cget("bg"))) or "#202226"
     size = max(10, as_font(button, button.cget("font")).metrics("linespace") - 2)
-    image = arrow_disc(button, size, -1 if opened else 1, mix_color(ground, accent, .16),
-                       mix_color(ground, accent, .55), accent, margin=gap)
+    image = fold_disc(button, size, opened, ground, accent, margin=gap)
     button.configure(image=image, compound="left")
     button.fold_image, button.fold_open = image, opened
     return button
+
+
+def spaced(widget, picture, gap):
+    """A button's picture with the gap to its words: Tk sets them right beside it."""
+    image = tk.PhotoImage(master=widget, width=picture.width() + gap, height=picture.height())
+    image.tk.call(image.name, "copy", picture.name)
+    return image
 
 
 def pill_image(master, width, height, fill, edge=None, stroke=1):
@@ -487,41 +592,29 @@ def pill_image(master, width, height, fill, edge=None, stroke=1):
         inside, rim = _rgb(fill), _rgb(edge or fill)
         radius = height / 2
         pixels = bytearray(width * height * 4)
+        # A pixel's colour follows from its distance to the capsule's middle line alone: worked out once per
+        # distance. Along the straight part a row has one distance, so a chip's 2000 or so pixels need about a
+        # tenth of the blends (night run 22.12.2026: the first Well helper painted 15000 pixels in Python).
+        painted = {}
         for y in range(height):
             for x in range(width):
                 cx = min(max(x + .5, radius), width - radius)
                 distance = math.hypot(x + .5 - cx, y + .5 - radius)
-                outer = _clamp(radius - distance)
-                if not outer:
-                    continue
-                inner = _clamp(radius - stroke - distance) if edge else outer
-                _put(pixels, (y * width + x) * 4, _blend(inside, rim, inner / outer), outer)
+                pixel = painted.get(distance, False)
+                if pixel is False:
+                    outer = _clamp(radius - distance)
+                    if outer:
+                        inner = _clamp(radius - stroke - distance) if edge else outer
+                        _put(pixels, (y * width + x) * 4, _blend(inside, rim, inner / outer), outer)
+                        pixel = bytes(pixels[(y * width + x) * 4:(y * width + x) * 4 + 4])
+                    else:
+                        pixel = None
+                    painted[distance] = pixel
+                elif pixel is not None:
+                    pixels[(y * width + x) * 4:(y * width + x) * 4 + 4] = pixel
         return width, pixels
 
     return _cached(master, ("pill", width, height, fill, edge, stroke), paint)
-
-
-def pill_lead(master, height, fill, ground, inner, gap):
-    """The left end of a capsule with a picture in it, painted on the ground colour: the start of a pill whose right
-    end the corner pictures round (round_corners with "ne" and "se"). Those cover what is under them, so the left
-    ones hid the Waystone of the map index once its padding shrank (Fabi, 18.12.2026). inner sits in the middle of
-    the round end, gap pixels of the pill's colour follow before the text."""
-    root = master._root()
-    cache = root.__dict__.setdefault("_atlas_looks", {})
-    key = ("pill-lead", height, fill, ground, str(inner), gap, _HARD[0])
-    if key in cache:
-        return cache[key]
-    radius = height // 2
-    width = radius + (inner.width() + 1) // 2 + gap
-    capsule = pill_image(master, width + height, height, fill)
-    picture = tk.PhotoImage(master=root, width=width, height=height)
-    picture.put(ground, to=(0, 0, width, height))
-    picture.tk.call(picture.name, "copy", capsule.name, "-from", 0, 0, width, height, "-to", 0, 0,
-                    "-compositingrule", "overlay")
-    picture.tk.call(picture.name, "copy", inner.name, "-to", radius - inner.width() // 2,
-                    (height - inner.height()) // 2, "-compositingrule", "overlay")
-    cache[key] = picture
-    return picture
 
 
 def split_pill(master, width, height, split, left_fill, right_fill, edge=None):
@@ -542,6 +635,18 @@ def split_pill(master, width, height, split, left_fill, right_fill, edge=None):
     return cache[key]
 
 
+def hold_font(widget, font):
+    """Keeps a font loaded that no widget shows, and returns it: Tk drops an unused font after every measurement and
+    loads it again for the next one, under X11 half the time of a new page in the Build tab (night run 23.12.2026).
+    The texts of a canvas nobody sees use them, one for all fonts of a Tk root."""
+    root = widget._root()
+    holder = root.__dict__.get("_held_fonts")
+    if holder is None or not holder.winfo_exists():
+        holder = root._held_fonts = tk.Canvas(root, width=1, height=1)
+    holder.create_text(0, 0, font=font)
+    return font
+
+
 def as_font(widget, font):
     """A Tk font object for a font the HUD gives as a font or as a description such as ("Arial", 9, "bold")."""
     if hasattr(font, "measure"):
@@ -550,32 +655,34 @@ def as_font(widget, font):
     return tkfont.Font(root=widget, font=font)
 
 
-def art_lead(font, padx, pady):
+def art_lead(font, padx, pady, *, line=False):
     """Room for a small picture at the start of a pill: (spaces before the text, picture size, its left edge). The
     text stays centred on its capsule, so the spaces hold the picture's place (Fabi, 18.12.2026: the game's icons on
-    the chips, such as Abyss)."""
+    the chips, such as Abyss). line: a sign drawn in lines does not fill the round end as a picture does; it keeps the
+    distance the words have at the other end."""
     height = font.metrics("linespace") + 2 * pady
-    size = max(6, round(height * .78))
-    left = max(1, round((height - size) / 2) + 1)
+    size = max(6, round(height * (.66 if line else .78)))
+    left = max(1, round((height - size) / 2) + 1, padx if line else 0)
     need = left + size + max(3, size // 5) - padx
     space = max(1, font.measure(" "))
     return " " * max(1, -(-need // space)), size, left
 
 
 def pill_with_art(master, capsule, art, size, left):
-    """The capsule with the small picture at its left end; the capsule alone when the art is missing."""
-    root = master._root()
-    cache = root.__dict__.setdefault("_atlas_looks", {})
-    key = ("pill-art", str(capsule), art, size, left)
-    if key not in cache:
-        icon = build_icon(master, art, size)
+    """The capsule with the small picture at its left end; the capsule alone when the art is missing. art names a
+    picture, or as (glyph, colour) one of the HUD's own signs. It is kept with the capsule and goes with it, as in
+    disc_with: capsules are made anew under another Tk name by now (_used)."""
+    kept = capsule.__dict__.setdefault("_with_art", {})
+    key = art, size, left
+    if key not in kept:
+        icon = hud_icon(master, art[0], size, art[1]) if isinstance(art, tuple) else build_icon(master, art, size)
         if icon is None:
             return capsule
-        picture = tk.PhotoImage(master=root, width=capsule.width(), height=capsule.height())
+        picture = tk.PhotoImage(master=master._root(), width=capsule.width(), height=capsule.height())
         picture.tk.call(picture.name, "copy", capsule.name)
         picture.tk.call(picture.name, "copy", icon.name, "-to", left, max(0, (capsule.height() - size) // 2))
-        cache[key] = picture
-    return cache[key]
+        kept[key] = picture
+    return kept[key]
 
 
 def fit_pill(widget, font, padx, pady, paint):
@@ -585,12 +692,15 @@ def fit_pill(widget, font, padx, pady, paint):
     changes size and the text measures differently."""
     font = as_font(widget, font)
 
-    def fit(_event=None):
+    def fit(_event=None, new=None):
+        nonlocal font
+        font = as_font(widget, new) if new else font
         size = font.measure(str(widget.cget("text"))) + 2 * padx, font.metrics("linespace") + 2 * pady
         if getattr(widget, "pill_size", None) != size:
             widget.pill_size = size
             paint(*size)
     fit()
+    widget.fit_pill = fit  # for a caller that changes the text
     widget.bind("<Configure>", fit, add="+")
     return widget
 
@@ -620,20 +730,45 @@ def pill_button(button, fill, *, edge=None, hover=None, padx=8, pady=2):
     return button
 
 
+def art_pill(button, text, font, art, fill, hover, *, padx, pady):
+    """Makes a plain Tk button a round pill with a small picture at its start, all of it one picture: the sign of the
+    footer's pill stood on a piece of its own, a pixel off the rest (Fabi, 22.12.2026). It may run again whenever the
+    page is styled anew."""
+    font = as_font(button, font)
+    lead, size, left = art_lead(font, padx, pady, line=isinstance(art, tuple))
+    caption, ground = lead + text, button.master.cget("bg")
+    width, height = font.measure(caption) + 2 * padx, font.metrics("linespace") + 2 * pady
+    button.pill_images = tuple(pill_with_art(button, pill_image(button, width, height, color), art, size, left)
+                               for color in (fill, hover))
+    button.configure(text=caption, font=font, image=button.pill_images[bool(getattr(button, "pill_lit", False))],
+                     compound="center", padx=0, pady=0, bd=0, highlightthickness=0, bg=ground, activebackground=ground,
+                     relief="flat", overrelief="flat", anchor="center", cursor="hand2")
+    if not getattr(button, "art_pill_bound", False):
+        def light(lit):
+            button.pill_lit = lit
+            button.configure(image=button.pill_images[lit])
+
+        button.bind("<Enter>", lambda _event: light(True), add="+")
+        button.bind("<Leave>", lambda _event: light(False), add="+")
+        button.art_pill_bound = True
+    return button
+
+
 def disc_with(master, size, inner, *, ground=DISC, edge=None, width=1):
-    """A picture already made (any Tk photo) centred in a dark disc with an optional ring."""
+    """A picture already made (any Tk photo) centred in a dark disc with an optional ring. The disc is kept with the
+    picture and goes with it: under the picture's Tk name a disc stayed for good each time build_icon had to make its
+    picture anew, 56 more on every round through the pages (night run 23.12.2026)."""
     size = max(8, round(size))
-    key = ("disc-with", size, str(inner), ground, edge, width, _HARD[0])
-    root = master._root()
-    cache = root.__dict__.setdefault("_atlas_looks", {})
-    if key in cache:
-        return cache[key]
+    key = size, ground, edge, width, _HARD[0]
+    kept = inner.__dict__.setdefault("_discs", {})
+    if key in kept:
+        return kept[key]
     base = disc(master, size, ground, edge, width)
-    picture = tk.PhotoImage(master=root, width=size, height=size)
+    picture = tk.PhotoImage(master=master._root(), width=size, height=size)
     picture.tk.call(picture.name, "copy", base.name)
     x, y = (size - inner.width()) // 2, (size - inner.height()) // 2
     picture.tk.call(picture.name, "copy", str(inner), "-to", x, y, "-compositingrule", "overlay")
-    cache[key] = picture
+    kept[key] = picture
     return picture
 
 
@@ -726,11 +861,11 @@ def progress_ring(master, size, done, total, color, track="#2b2e33"):
 
 
 class RoundPill(tk.Label):
-    """A pill of Design C to toggle or press: a label with its capsule as picture, gold when chosen, dim when it
-    cannot be used. A label and not a button: Tk stipples the picture of a disabled button."""
+    """A pill of Design C to toggle or press: a label with its capsule as picture, blue when chosen, dim when it
+    cannot be used, else grey. A label and not a button: Tk stipples the picture of a disabled button."""
 
     def __init__(self, view, parent, text, action, *, primary=False, points=9, art=None, toggle=False):
-        # toggle: a choice that is on or off (grey until chosen); else a button in the theme's blue.
+        # toggle: a choice that is on or off. It looks like any other button until it is chosen.
         self.view, self.action, self.primary, self.toggle = view, action, primary, toggle
         self.ground = parent.cget("bg")
         self.font = view.ui_font(points, "bold")
@@ -739,7 +874,7 @@ class RoundPill(tk.Label):
         # art: a small picture at the pill's start, such as the Abyss on an Atlas state.
         self.art, self.art_spot = art or None, None
         if self.art:
-            lead, size, left = art_lead(as_font(parent, self.font), px(10), px(3))
+            lead, size, left = art_lead(as_font(parent, self.font), px(10), px(3), line=isinstance(self.art, tuple))
             text, self.art_spot = lead + text, (size, left)
         super().__init__(parent, text=text, compound="center", padx=0, pady=0, font=self.font, bd=0,
                          bg=self.ground, highlightthickness=0, cursor="hand2")
@@ -749,7 +884,7 @@ class RoundPill(tk.Label):
         fit_pill(self, self.font, px(10), px(3), self._resize)
 
     def _resize(self, width, height):
-        self.size = width, height
+        self.size = max(width, height), height  # a single letter's pill is a disc, its ends whole
         self.paint()
 
     def _hover(self, inside):
@@ -783,17 +918,14 @@ class RoundPill(tk.Label):
             primary = getattr(theme, "primary_color", "") or theme.accent
             fill = mix_color(primary, "#ffffff", .1) if self.hovered else primary
             edge, ink = fill, mix_color(primary, "#000000", .8)
-        elif self.toggle:
-            # A choice not taken: grey, without a frame (colour B; Fabi, 18.12.2026: the thin frames look bad).
-            fill = mix_color(ground, text, .14 if self.hovered else .08)
-            edge, ink = fill, text
         else:
-            # A button: the theme's blue without a frame, like the map index's pill (Fabi, 18.12.2026).
-            active = getattr(theme, "active", "") or mix_color(ground, theme.accent, .3)
-            fill = mix_color(active, text, .08) if self.hovered else active
+            # A button or a choice not taken: grey, without a frame (Fabi, 22.12.2026: blue is what is chosen).
+            fill = mix_color(ground, text, .14 if self.hovered else .08)
             edge, ink = fill, text
         image = pill_image(self, *self.size, fill, edge)
         if self.art:
-            image = pill_with_art(self, image, self.art, *self.art_spot)
+            # A drawn sign is as pale as the words of a pill that cannot be used.
+            art = (self.art[0], ink) if isinstance(self.art, tuple) and not self.enabled else self.art
+            image = pill_with_art(self, image, art, *self.art_spot)
         self.configure(image=image, fg=ink, cursor="hand2" if self.enabled else "")
         self.picture = image

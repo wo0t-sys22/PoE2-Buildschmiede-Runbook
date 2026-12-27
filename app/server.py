@@ -18,12 +18,13 @@ import time
 
 import poe2_hud_stream as hud_stream
 import poe2_speedrun as speedrun
-from poe2_experience import DEFAULT_GUIDE_MODE
+from poe2_experience import DEFAULT_GUIDE_MODE, FOCUS_MODES
 from poe2_overlay_version import APP_NAME, BUILD, BUILD_LABEL, SERVER_NAME
 from poe2_shared_content import FILES as SHARED_FILES, MAX_BYTES as SHARED_LIMIT, RESOURCES as SHARED_RESOURCES, SHARED, project, retired_campaign_record
 from poe2_language import CATALOG
 from poe2_r18_features import Checklists, HUBS, PALETTE, hub_kind
-from poe2_files import replace_file
+from poe2_files import read_file, replace_file
+from poe2_places import ENDGAME_LEVEL, KIND as PLACE, place_id, place_names
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -57,10 +58,22 @@ WEB_FILES = {
 
 def load_guide_data(path):
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(read_file(path).decode("utf-8"))
         return data if isinstance(data, dict) else {}
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError):  # ValueError: damaged JSON or bytes that are no UTF-8
         return {}
+
+
+def load_preferences(path):
+    """The saved settings of the HUD. A damaged file is kept beside them as .defekt.json: the start saves new ones."""
+    prefs = load_guide_data(path)
+    try:
+        if not prefs and path.exists() and read_file(path).strip() not in (b"", b"{}"):
+            logging.warning("Einstellungen sind beschädigt, die Datei bleibt als .defekt.json liegen.")
+            replace_file(path, path.with_name(path.stem + ".defekt.json"))
+    except OSError:
+        logging.exception("Beschädigte Einstellungen konnten nicht beiseitegelegt werden.")
+    return prefs
 
 
 def _zone_key(zone):
@@ -82,10 +95,21 @@ LOCALIZED_AREAS = {
     for key, row in CATALOG.get("areas", {}).items() if key in _AREA_NAMES and row.get("de")
 }
 LOCALIZED_AREAS["ackerlande von ogham"] = _AREA_NAMES["ogham farmlands"]
+# Endgame areas the Runbook knows by their English name only: (area id, English name, German name). A German client
+# got neither the town nor the boss there.
+ENDGAME_AREAS = (
+    ("G_Endgame_Town", "The Ziggurat Refuge", "Die Zikkurat-Zuflucht"),
+    ("BreachDomain_01", "Twisted Domain", "Verzerrtes Reich"),
+    ("ChayulaLeague_TowerBoss", "Hive Colony", "Schwarmkolonie"),
+    ("RitualLeagueBoss", "Crux of Nothingness", "Der Kern des Nichts"),
+)
+ENDGAME_AREA_IDS = {ident: name for ident, name, _ in ENDGAME_AREAS}
+LOCALIZED_AREAS.update({_zone_key(german): name for _, name, german in ENDGAME_AREAS})
 COMPANION = project(COMPANION_FILE.name,load_guide_data(COMPANION_FILE))
 GUIDE_BUILD_IDS = tuple(build["id"] for build in COMPANION.get("builds", []))
 CAMPAIGN_BOSSES = {boss["id"]: boss for boss in COMPANION.get("bosses", [])}
-GUIDE_CHOICES = {"mode": (DEFAULT_GUIDE_MODE, "basis", "veteran"), "build": ("", *GUIDE_BUILD_IDS)}
+GUIDE_CHOICES = {"mode": tuple(dict.fromkeys((DEFAULT_GUIDE_MODE, *FOCUS_MODES, "basis", "veteran"))),
+                 "build": ("", *GUIDE_BUILD_IDS)}
 BUNDLED_CLUES = {clue["id"]: clue for clue in CAMPAIGN_TIPS.get("clues", [])}
 BUNDLED_CLUE_CONTENT = {clue_id: clue_content(clue) for clue_id, clue in BUNDLED_CLUES.items()}
 # Older exports can lack highlights and still have the previous source labels.
@@ -111,12 +135,24 @@ MAP_SCENES = {
     _zone_key(name) for name in load_guide_data(ENDGAME_ATLAS_FILE).get("map_scene_names", [])
 } - CAMPAIGN_ZONES
 AREA_GENERATED = re.compile(r'\bGenerating level (\d+) area "([^"]+)"')
-MAP_AREA_ID = re.compile(r"map(?!hideout)[a-z0-9_]{2,}", re.IGNORECASE)
+# Maps, the Conquerors' endgame missions and castles, and the islands of Expedition (tools/build_map_lexicon.FAMILY_AREAS).
+MAP_AREA_ID = re.compile(r"map(?!hideout)[a-z0-9_]{2,}|conquerors_(?!castle|endgame)\w+_endgame(_story)?|"
+                         r"conquerors_castle_(ezomyte|maraketh|karui|vampire(_arena)?)|expedition(logbook|subarea)_\w+",
+                         re.IGNORECASE)
+# An area one returns to is not generated again: the log then only names it. {its name: its area id} for the places
+# that are no maps; PLACES_SEEN keeps what the game generated last under such a name since the login.
+PLACE_SCENES = {}
+for _name, _area in place_names():
+    if not MAP_AREA_ID.fullmatch(_area):
+        _name = _zone_key(LOCALIZED_AREAS.get(_zone_key(_name), _name))
+        if _name not in MAP_SCENES:
+            PLACE_SCENES.setdefault(_name, _area)
+PLACES_SEEN = {}
 SCENE_SOURCE = re.compile(r"(?:^|\]\s+)\[SCENE\] Set Source \[([^\]]+)\]\s*$")
 ENTERED_AREA = re.compile(r"(?:^|\]\s+(?::\s*)?)You have entered (.+)$")
 CLIENT_MESSAGE = re.compile(r"\[(?:INFO|DEBUG|WARN|ERROR) Client (\d+)\]\s+(.*)$")
 LEVEL_UP = re.compile(
-    r": (\w+) \([^)]+\) (?:is now level (\d{1,3})|hat Stufe (\d{1,3}) erreicht)\.?"
+    r": (\w+) \(([^)]+)\) (?:is now level (\d{1,3})|hat Stufe (\d{1,3}) erreicht)\.?"
 )
 SESSION_START = re.compile(r"Async connecting to \S+\.login\.pathofexile2?\.com:\d+|Abnormal disconnect:.*")
 XP_RED_THRESHOLD = .75
@@ -236,10 +272,11 @@ def load_state():
             live_zone = LOCATION["zone"] if LOCATION["enabled"] else ""
             manual_level = LOCATION["manual_level"]
             automatic_level = LOCATION["character_level"] if LOCATION["enabled"] else None
+            character_class = LOCATION["character_class"] if LOCATION["enabled"] else ""
             level_check = campaign_level_check(
                 live_zone if not atlas_location["kind"] else "", LOCATION["area_level"], manual_level or automatic_level,
             )
-            level_check["manualLevel"] = manual_level
+            level_check.update(manualLevel=manual_level, characterClass=character_class)
     if live_zone:
         if not isinstance(state.get("progress"), dict):
             state["progress"] = {}
@@ -414,6 +451,8 @@ LOCATION = {
     "session_seen": None,
     "area_level": None,
     "character_level": None,
+    # The class or Ascendancy of the last level-up, as the game writes it.
+    "character_class": "",
     "manual_level": None,
     "atlasLocation": {"kind": "", "entry": ""},
     # (serial, name) of the last character seen reaching level 2 live: a new one (_announce_new_character).
@@ -445,7 +484,7 @@ def set_location_config(payload):
         LOCATION["resolved_path"] = ""
         LOCATION["zone"] = ""
         LOCATION.update(last_log_time="", recent_zones=(), zone_trail=(), session_seen=None, area_level=None,
-                        character_level=None)
+                        character_level=None, character_class="")
         LOCATION["atlasLocation"] = {"kind": "", "entry": ""}
 
 
@@ -548,9 +587,23 @@ def find_client_log(settings):
     return None
 
 
+def _place_again(key, previous, character_level):
+    """(area id, level) of a place the player returns to, None for any other area. Names the campaign has as well
+    (Vaal Ruins) count as generated last, else by where the player comes from."""
+    if key not in PLACE_SCENES:
+        return None
+    if key in PLACES_SEEN:
+        area_id, level = PLACES_SEEN[key]
+        return (area_id, level) if place_id(area_id, level) else None
+    if key in CAMPAIGN_ZONES and not (previous and previous.kind) and (character_level or 0) < ENDGAME_LEVEL:
+        return None
+    return PLACE_SCENES[key], ENDGAME_LEVEL
+
+
 def _read_client_events(lines, pending_area, previous, client_pid, character_level, *, area_events=None,
-                        level_events=None):
-    """level_events: a list that gets (character name, level) of every level-up in these lines."""
+                        level_events=None, class_events=None):
+    """level_events: a list that gets (character name, level) of every level-up in these lines. class_events: one that
+    gets the class or Ascendancy each names, from this game session only."""
     latest = None
     endgame_entered = False
     character_updated = False
@@ -568,14 +621,19 @@ def _read_client_events(lines, pending_area, previous, client_pid, character_lev
                 latest = previous = AreaEvent("", "", "")
                 endgame_entered = False
                 character_updated = False
+                PLACES_SEEN.clear()
+                if class_events is not None:
+                    class_events.clear()
             level_up = LEVEL_UP.fullmatch(message)
             if level_up:
-                level = int(level_up[2] or level_up[3])
+                level = int(level_up[3] or level_up[4])
                 if 1 <= level <= 100:
                     character_level = level
                     character_updated = True
                     if level_events is not None:
                         level_events.append((level_up[1], level))
+                    if class_events is not None:
+                        class_events.append(level_up[2])
                 continue
         generated = AREA_GENERATED.match(message)
         if generated:
@@ -597,10 +655,11 @@ def _read_client_events(lines, pending_area, previous, client_pid, character_lev
             if key in {"", "(null)", "(unknown)", "atlas"}:
                 continue
             if pending_area:
-                zone = CLIENT_AREA_IDS.get(pending_area[1], zone)
+                area_id = pending_area[1]
+                zone = CLIENT_AREA_IDS.get(area_id) or ENDGAME_AREA_IDS.get(area_id, zone)
             zone = LOCALIZED_AREAS.get(_zone_key(zone), zone)
             key = _zone_key(zone)
-            if pending_area is None and not hub_kind(zone) and key not in CAMPAIGN_ZONES and key not in MAP_SCENES and key not in BOSS_ARENAS and key != ENDGAME_HUB:
+            if pending_area is None and not hub_kind(zone) and key not in CAMPAIGN_ZONES and key not in MAP_SCENES and key not in BOSS_ARENAS and key != ENDGAME_HUB and key not in PLACE_SCENES:
                 continue
         else:
             continue
@@ -615,13 +674,21 @@ def _read_client_events(lines, pending_area, previous, client_pid, character_lev
             elif pending_area is not None:
                 level, area_id = pending_area
                 is_map = MAP_AREA_ID.fullmatch(area_id) or key in MAP_SCENES
-                kind = "map" if level >= 65 and is_map else ""
+                # A place of the endgame with a page of its own is neither a map nor the campaign (poe2_places).
+                kind = "map" if level >= 65 and is_map else PLACE if place_id(area_id, level) else ""
+                if key in PLACE_SCENES:
+                    PLACES_SEEN[key] = area_id, level
+            elif same_zone:
+                kind = previous.kind
             else:
-                kind = previous.kind if same_zone else "map" if key in MAP_SCENES else ""
+                again = _place_again(key, previous, character_level)
+                kind = "map" if key in MAP_SCENES else PLACE if again else ""
             if kind and (pending_area is not None or not same_zone):
                 endgame_entered = True
             area_level = previous.level if same_zone and pending_area is None else None
             event_area_id = previous.area_id if same_zone and pending_area is None else ""
+            if kind == PLACE and pending_area is None and not same_zone:
+                event_area_id, area_level = again
             if pending_area is not None:
                 level, area_id = pending_area
                 mapped = CLIENT_AREA_IDS.get(area_id)
@@ -677,7 +744,7 @@ def _advance_speedrun(state, events, now):
             speedrun.finish(data, attempt, seconds, confirmed=True)
             _put_timer(state, {"status": "prep", "runStartedAt": None, "runSeconds": seconds})
             break
-        if not event.kind and (segment := _speedrun_segment(event.zone, event.area_id)):
+        if event.kind in ("", PLACE) and (segment := _speedrun_segment(event.zone, event.area_id)):
             speedrun.advance(data, attempt, segment, _speedrun_start_zone(event.zone, event.area_id), seconds)
     state["speedrun"] = data
 
@@ -741,6 +808,7 @@ def _watch_client_log(stop):
     pending_area = None
     previous = None
     client_pid = character_level = None
+    character_class = ""
     while not stop.is_set():
         settings = get_location_config()
         if not settings.get("enabled", True):
@@ -756,7 +824,8 @@ def _watch_client_log(stop):
             status = "manual_missing" if settings.get("client_log_path") else "not_found"
             message = "Der eingetragene Client.txt-Pfad wurde nicht gefunden." if status == "manual_missing" else "PoE2-Client.txt wurde nicht gefunden. Pfad eintragen oder PoE2-Installation prüfen."
             _set_watched_location(settings, status=status, message=message, resolved_path="", zone="", last_log_time="", recent_zones=(),
-                                  atlasLocation={"kind": "", "entry": ""}, area_level=None, character_level=None)
+                                  atlasLocation={"kind": "", "entry": ""}, area_level=None, character_level=None,
+                                  character_class="")
             stop.wait(1)
             continue
 
@@ -777,6 +846,7 @@ def _watch_client_log(stop):
                 pending_area = None
                 previous = None
                 client_pid = character_level = None
+                character_class = ""
                 if not _set_watched_location(
                     settings,
                     status="waiting",
@@ -786,6 +856,7 @@ def _watch_client_log(stop):
                     recent_zones=(),
                     area_level=None,
                     character_level=None,
+                    character_class="",
                     **clear_level,
                     atlasLocation={"kind": "", "entry": ""},
                     message="Spiel-Log gefunden. Warte auf einen Gebietswechsel.",
@@ -802,19 +873,22 @@ def _watch_client_log(stop):
                 complete, _, pending_line = (pending_line + appended).rpartition(b"\n")
                 lines = complete.decode("utf-8", errors="replace").splitlines()
                 area_events = None if is_new_log else []
-                level_events = None if is_new_log else []
+                level_events, class_events = None if is_new_log else [], []
                 try:
                     latest, pending_area, endgame_entered, client_pid, character_level, level_updated, \
                         session_changed = _read_client_events(lines, pending_area, previous, client_pid,
                                                               character_level, area_events=area_events,
-                                                              level_events=level_events)
+                                                              level_events=level_events,
+                                                              class_events=class_events)
                 except Exception:
                     # A log line the parser does not know (a new game version) costs only these lines.
                     logging.exception("Gebietserkennung: %d Zeilen aus Client.txt übersprungen.", len(lines))
                     stop.wait(.7)
                     continue
                 _announce_new_character(settings, level_events)
-                level_values = {"character_level": character_level}
+                # A new game session may bring another character: its class shows with its first level-up.
+                character_class = class_events[-1] if class_events else "" if session_changed else character_class
+                level_values = {"character_level": character_level, "character_class": character_class}
                 if not is_new_log and (level_updated or session_changed):
                     level_values["manual_level"] = None
                 if latest:
@@ -830,7 +904,7 @@ def _watch_client_log(stop):
             _set_watched_location(settings, status="read_error", message="Auf Client.txt konnte nicht zugegriffen werden.",
                                   resolved_path="", zone="", last_log_time="", recent_zones=(),
                                   atlasLocation={"kind": "", "entry": ""},
-                                  area_level=None, character_level=None)
+                                  area_level=None, character_level=None, character_class="")
         stop.wait(.7)
 
 

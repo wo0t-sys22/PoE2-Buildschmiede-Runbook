@@ -2,7 +2,7 @@
 
 **Trainingsstand 0.5.5f · 14. November 2026**
 
-**Veteran** zeigt für das aktuelle Gebiet kurze Erinnerungen an Pflichtziele, Wegsignale und wichtige Belohnungen. **Basis** ergänzt die Schritte, nächste Zone, Questabgaben und optionale Bosse. Wechsle die Ansicht oben im Overlay oder im Dashboard unter **Aktuelles Gebiet**.
+Die Notizen stammen aus der Zeit vor 1.0. Den heutigen Weg zeigt der Reiter **Gebiet** im Runbook: **Kompakt (Legacy)** mit kurzen Erinnerungen an Pflichtziele, Wegsignale und wichtige Belohnungen, **Ausführlich (Legacy)** dazu mit den Schritten, der nächsten Zone, Questabgaben und optionalen Bossen. Die Ansicht wechselst du unter **Optionen → Kampagne**.
 
 ## Der erste Trainingslauf
 
@@ -112,7 +112,7 @@ Die Lage der Arenen in Bone Pits, Lost City und Titan Grotto dient als Suchricht
 | Mawdun Quarry → Mawdun Mine | Über Brücken und Checkpoints in die Mine. Den verbundenen Gleisen folgen, Rudja töten und Risu befreien. Danach bei Risu und Asala in der Karawane weiter. | War Cache beim Quarry-Checkpoint für einen Artificer’s Orb. Bei Rudja Abstand zu Gas und Feuer halten. |
 | Traitor’s Passage → Halani Gates | Durch den Passage-Ausgang zu Halani. Asala die Tore öffnen lassen, Jamanra bekämpfen, bis zum Sandsturm und zur Karawane zurück. | Der Ast mit Papiersiegeln führt zu Balbala und einem frühen Barya. Den Trial-Waypoint bei Bedarf sichern. |
 | Mastodon Badlands → Bone Pits | Iktab und Ekbab für die **Mastodon Tusks** besiegen. Die Tusks bei Zarka abgeben. | Sun Clan Relic für Ancient Vows sammeln. Lightless Passage bei Bedarf für den Well of Souls. |
-| Keth → Lost City → Buried Shrines | Azarian besiegen, Halani mit den Everburning Cinders entzünden und die **Essence of Water** zu Zarka bringen. | Kabala für **+2 Waffen-Set-Passivpunkte**, Kabala Clan Relic für Ancient Vows, Elemental Shrine bei Bedarf für einen Resistenzring. |
+| Keth → Lost City → Buried Shrines | Azarian besiegen, Halani mit den Everburning Cinders entzünden und die **Essence of Water** zu Zarka bringen. | Kabala für **+2 Waffen-Set-Passivpunkte**, Kabala Clan Relic für Ancient Vows, Elemental Shrine bei Bedarf für einen Widerstandsring. |
 | Valley of the Titans → Titan Grotto | Drei Ancient Seals aktivieren, Zalmarath besiegen und die **Flame Ruby** zu Zarka bringen. | Mit beiden Relics am Altar **+1 Charm-Slot** wählen. Titanenköpfe als Orientierung zu den Siegeln im Run testen. |
 | Sandsturm → Deshar → Path of Mourning | Das Horn nach den drei Abgaben holen, am Sandsturm benutzen und über Deshar in den Path of Mourning. | Brief vom Fallen Dekhara bei Shambrin für **+2 Waffen-Set-Passivpunkte** abgeben. Die Watchful Twins droppen einen Barya für den späteren Trial. |
 | Spires of Deshar → Dreadnought | Tor Gul besiegen. Bei Asala die Weiterreise zur Dreadnought öffnen. Jamanra auf dem letzten Wagen besiegen und über die Karawane nach Sandswept Marsh. | Garukhan-Schrein in den Spires für **+10 % Lightning Resistance** vor Jamanra. |
@@ -141,7 +141,7 @@ Die Lage der Arenen in Bone Pits, Lost City und Titan Grotto dient als Suchricht
 
 - **Whakapanu.** Karte beim Petrified Pirate sichern. Die Shark Fin vom Great White One ist der Abstecher für Kaimanas dauerhafte Defence Lesson. Wähle sie passend zu deiner aktuellen Armour-, Evasion- oder ES-Skalierung.
 - **Shrike und Abandoned Prison.** Im Corpse Nest die Karte mitnehmen. In der Prison die Chapel und die Goddess of Justice einplanen, wenn du den Life- oder Mana-Flask-Bonus holen willst.
-- **Hinekora.** Im Silent Hall gibt es **+5 % Maximum Mana**. Die Halls of the Dead bieten Tattoos für Resistenzen oder Attribute. Yama besiegen, Silver Coin mitnehmen, im Trial of the Ancestors die Quest bei Navali abschließen und das Tattoo of Hinekora benutzen. Die gesamte Kette gibt **einmal +2 Punkte**. [Trial of the Ancestors](https://www.poe2wiki.net/wiki/Trial_of_the_Ancestors_%28Quest%29)
+- **Hinekora.** Im Silent Hall gibt es **+5 % Maximum Mana**. Die Halls of the Dead bieten Tattoos für Widerstände oder Attribute. Yama besiegen, Silver Coin mitnehmen, im Trial of the Ancestors die Quest bei Navali abschließen und das Tattoo of Hinekora benutzen. Die gesamte Kette gibt **einmal +2 Punkte**. [Trial of the Ancestors](https://www.poe2wiki.net/wiki/Trial_of_the_Ancestors_%28Quest%29)
 - **Kedge Bay.** Torn Map und Dark Mists getrennt abhaken. Für den zweiten **+2-Punkte-Bonus** die Quest Richtung Journey’s End laufen, Omniphobia töten und bei Tujen abgeben.
 - **Bis Tavakai.** Alle vier Karten abgeben und über Plunder’s Point und die folgenden Questzonen nach Ngakanu. Nach dem Kampf mit Tavakai sprechen und nach Kingsmarch zurückkehren.
 

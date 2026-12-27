@@ -144,41 +144,46 @@ class WellEndgameMixin:
         return page
 
     def _well_head(self, page, language):
-        """Name, picture and tags like a map's card (lexicon_ui: header with a subtitle, no chips), the Atlas quest
-        as a link; the area's screenshot faint behind it."""
+        """Name, picture and tags like a map's card (lexicon_ui: header with a subtitle, no chips), the area's
+        screenshot faint behind it; the Atlas quest as a link below, where its pill stands on plain grey."""
         from poe2_map_tips_ui import _sheet, area_screenshots
 
         sheet = _sheet(self, page)
         header = sheet.header(say("title", language), "atlas/abyss.webp", self.theme.accent, [],
                               subtitle=say("tags", language), art_scale=1.08)
+        page.well_head = header
+        sheet.facts_below()
         sheet.fact("well", say("quest_name", language), lambda: self.open_atlas_tab("quests", QUEST),
                    label=say("quest", language))
-        page.well_head = header
         shots = area_screenshots("a2-well")
         if shots:
             backdrop(self, header, shots[0])
         return header
 
     def _well_key(self):
-        """The key that reads the Well's offers as the player set it (Runenbuch-Preise lesen, Alt+R)."""
-        from poe2_hotkeys import RUNESHAPE_ACTION, display_hotkey
+        """The key that reads the Well's offers as the player set it."""
+        from poe2_well_reader import read_key
 
-        return display_hotkey(getattr(self.app, "keys", {}).get(RUNESHAPE_ACTION, "") or "Alt+R",
-                              self.app.language == "en")
+        return read_key(self.app)
 
     def _well_helper(self, sheet, language):
         from poe2_map_tips_ui import round_pill
+        from poe2_well_reader import check_key
 
         key = self._well_key()
         card, body = sheet._section_card(say("helper", language), tone="gold", icon="market_abyss",
                                          badge=("Endgame", self.theme.accent))
         self.tip_eye(card, TIP)
-        self.pack_message(body, say("helper_text", language).replace("Alt+R", key), points=10)
+        if getattr(self.app.native, "well_reading", True) is False:
+            by_hand = check_key(self.app) or ("Runbook key" if language == "en" else "Runbook-Taste")
+            self.pack_message(body, say("helper_by_hand", language, hotkey=by_hand), points=10)
+            return card
+        self.pack_message(body, say("helper_text", language, hotkey=key), points=10)
         px = self.layout.px
         row = FlowRow(body, bg=body.cget("bg"), gap=px(6))
         row.guide_card_color = body.cget("bg")
         row.pack(fill="x", padx=px(4), pady=(px(6), px(2)))
-        card.read_offers = round_pill(self, row, say("helper_pill", language).replace("Alt+R", key),
+        card.read_offers = round_pill(self, row, say("helper_pill", language, hotkey=key),
                                       self.app.read_runeshape_book, self.theme.accent, primary=True)
         return card
 
@@ -226,7 +231,7 @@ class WellEndgameMixin:
         page.well_values = values
         self._well_heart(page, language, rate)
         if snapshot is None:
-            self._hideout_line(page, say("loading" if status == "loading" else "offline", language), tone="muted")
+            self.notice_card(page, say("loading" if status == "loading" else "offline", language))
             return
         # The omens as whole lines like the Heart, the price at the right in the name's line (Fabi's choice a in round
         # 5 of the draft, 20.12.2026).
@@ -243,7 +248,8 @@ class WellEndgameMixin:
         self._well_bones(page, language, values, rate)
 
     def _well_heart(self, page, language, rate):
-        """The Heart as one line: its picture, its name, at the right its price identified and unidentified."""
+        """The Heart as one line: its picture, its name, at the right its price identified and unidentified. In the
+        narrow HUD, where they left "Herz des Abgrunds" no room for its words, the prices stand below it, a line each."""
         px, theme = self.layout.px, self.theme
         prices = heart_prices()
         page.well_heart = prices
@@ -252,16 +258,33 @@ class WellEndgameMixin:
         row, surface = self._well_tile(page)
         self._well_disc(row, HEART_ART, 30, surface).pack(side="left", padx=(0, px(8)))
         grid = tk.Frame(row, bg=surface)
-        grid.pack(side="right", padx=(px(6), px(2)))
-        for column, state in enumerate(("identified", "unidentified")):
-            if state not in prices:
-                continue
-            gap = (px(12) if column else 0, 0)
-            tk.Label(grid, text=say(state, language), bg=surface, fg=MUTED, font=self.ui_font(9, "bold"), bd=0, padx=0,
-                     pady=0).grid(row=0, column=column, sticky="e", padx=gap)
-            self._well_amount(grid, prices[state], rate, surface).grid(row=1, column=column, sticky="e", padx=gap)
+        cells = [(tk.Label(grid, text=say(state, language), bg=surface, fg=MUTED, font=self.ui_font(9, "bold"), bd=0,
+                           padx=0, pady=0), self._well_amount(grid, prices[state], rate, surface))
+                 for state in ("identified", "unidentified") if state in prices]
         words = tk.Frame(row, bg=surface)
-        words.pack(side="left", fill="x", expand=True)
+        name = self.ui_font(11, "bold")
+        need = (max(map(name.measure, say("heart", language).split())) + px(6) + px(2) + px(12) * (len(cells) - 1)
+                + sum(max(widget.winfo_reqwidth() for widget in cell) for cell in cells))
+        shown = None
+
+        def arrange(width):
+            nonlocal shown
+            below = width - self._hideout_icon(30) - px(8) - px(4) < need
+            if below == shown:
+                return
+            shown = below
+            for number, (caption, amount) in enumerate(cells):
+                gap = (px(12) if number and not below else 0, 0)
+                caption.grid(row=number if below else 0, column=0 if below else number, sticky="w" if below else "e",
+                             padx=(px(4), 0) if below else gap)
+                amount.grid(row=number if below else 1, column=1 if below else number, sticky="e", padx=gap)
+            grid.columnconfigure(1, weight=int(below))
+            words.pack_forget()
+            grid.pack(side="bottom" if below else "right", fill="x" if below else "none", padx=(0 if below else px(6), px(2)))
+            words.pack(side="left", fill="x", expand=True)
+
+        arrange(self.layout.width - px(32))
+        row.bind("<Configure>", lambda event: arrange(event.width))
         self.hideout_text(words, say("heart", language), points=11, bold=True,
                           colors={say("heart", language): theme.text})
         return row

@@ -43,6 +43,12 @@ def area_key(name):
 
 
 HUBS = {area_key(name): kind for kind, names in GUIDE.get("hubs", {}).items() for name in names}
+# {English name: German name} of the client. Half of the German ones are no "Versteck" („Versteckte Abholzung“), so
+# with a German client the hideout page stayed away there (22.12.2026).
+HIDEOUTS = GUIDE.get("hideouts", {})
+HUBS.update({area_key(name): "hideout" for names in HIDEOUTS.items() for name in names})
+
+
 def term_key(text):
     return text.lower().replace("’", "'")
 
@@ -87,6 +93,18 @@ def term_matches(text, aliases, *layers):
         layer = next((layer for layer in layers if key in layer), aliases)
         if key in layer:
             yield match.start(), match.end(), layer[key]
+
+
+def whole_names(spans, names):
+    """Colours [(start, end, colour)] without those on a part of a longer name of names, [(start, end, colour or
+    None)]: "Shield" in "Energy Shield" is no shield. Where the longer name has that colour itself, all of it gets it."""
+    kept = {}
+    for span in spans:
+        start, end, color = span
+        whole = next((name for name in names if name[0] <= start and end <= name[1] and name[:2] != (start, end)), None)
+        if whole is None or whole[2] == color:
+            kept[whole or span] = None
+    return list(kept)
 
 
 def _side_by_side(text, *patterns):

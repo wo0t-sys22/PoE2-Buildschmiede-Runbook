@@ -94,10 +94,15 @@ def term_card_view(card, language):
         kind_name = _pick(card.get("type"), game)
         properties = tuple((str(label), str(value)) for label, value in _pick(card.get("properties"), game) or ())
         return TermCard("unique", card.get("en", ""), title, base or kind_name, "", 0, properties, "", lines)
+    from poe2_lexicon_explain import localized_copy, own_name
+
+    # In Hybrid the explanation stays German, as in the gem's article, with the game's names in English.
     description = card.get("description") or {}
     text = description.get(language) or (description.get("de") if language == "hybrid" else "") or description.get("en", "")
+    if language == "hybrid":
+        text = own_name(localized_copy({"hybrid": text, "de": text}, language), card.get("de"), title,
+                        description.get("en"), language)
     tags = ", ".join(_pick(card.get("tags"), game) or ())
     kind = "support" if card.get("kind") == "support" else "skill"
-    # Labels of the HUD: German in Deutsch and Hybrid, as the website's label15.
-    subtitle = {"support": ("Unterstützung", "Support"), "skill": ("Fertigkeit", "Skill")}[kind][language == "en"]
+    subtitle = {"support": ("Unterstützung", "Support"), "skill": ("Fertigkeit", "Skill")}[kind][not german]
     return TermCard(kind, card.get("en", ""), title, subtitle, tags, int(card.get("tier") or 0), (), text, lines)

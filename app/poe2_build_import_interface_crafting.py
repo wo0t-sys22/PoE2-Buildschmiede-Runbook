@@ -8,7 +8,8 @@ from tkinter import ttk
 from poe2_build_art import build_icon
 from poe2_build_items import _display_line, item_card, rarity_color, render_item_card
 from poe2_build_loadout import slot_label
-from poe2_build_import_interface_inventory import ITEM_TYPE_LABELS, _ScrollColumn, _classified_items, _fits_slot
+from poe2_build_import_interface_inventory import (ITEM_TYPE_LABELS, _ScrollColumn, _base_key, _classified_items,
+                                                 _fits_slot)
 from poe2_item_craft import (affix_caps, augment_choices, craft_choices, craftable, equipped_affixes, item_level,
                             item_quality, midpoint_roll, put_affix, remove_affix, set_augment, set_item_level,
                             set_item_quality, socket_slots)
@@ -208,8 +209,8 @@ class BaseCatalogue(_BuildImportDialog):
     @staticmethod
     def gear(row):
         if row.get("kind") == "unique":
-            return {"unique": row["name"], "base": row.get("base", "")}
-        return {"base": row["name"]}
+            return {"unique": row["name"], "base": _base_key(row.get("base", ""))}
+        return {"base": _base_key(row["name"])}
 
     def accept(self, craft=False):
         idx = self.bases.curselection()
@@ -230,10 +231,11 @@ class BaseCatalogue(_BuildImportDialog):
 
 ERRORS = {
     "invalid_item": ("Diese Basis unterstützt keine frei wählbaren Affixe.", "This base has no editable affixes."),
-    "invalid_level": ("Gegenstandsstufe prüfen.", "Check the item level."),
+    "invalid_level": ("Gegenstandsstufe prüfen.", "Check the item level.", "Itemlevel prüfen."),
     "invalid_quality": ("Qualität als ganze Zahl von 0 bis 100 eingeben.", "Enter quality as an integer from 0 to 100."),
     "invalid_affix": ("Dieser Modifikator passt nicht zur Basis.", "This modifier does not fit the base."),
-    "invalid_tier": ("Dieser Rang ist auf der Gegenstandsstufe nicht verfügbar.", "This tier is unavailable at this item level."),
+    "invalid_tier": ("Dieses Tier ist auf der Gegenstandsstufe nicht verfügbar.", "This tier is unavailable at this item level.",
+                     "Dieses Tier ist auf dem Itemlevel nicht verfügbar."),
     "invalid_roll": ("Bitte einen Wert im angezeigten Bereich eingeben.", "Enter a value within the displayed range."),
     "no_capacity": ("Alle passenden Affixplätze sind belegt.", "All matching affix slots are occupied."),
     "group_conflict": ("Ein Modifikator derselben Gruppe ist bereits vorhanden.", "A modifier from this group is already present."),
@@ -262,7 +264,7 @@ class CraftEditor(_BuildImportDialog):
         header.pack(side="left")
         properties = ttk.Frame(self.body)
         properties.pack(fill="x", pady=(0, 9))
-        self.heading(properties, text("Gegenstandsstufe", "Item level")).pack(side="left", padx=(0, 6))
+        self.heading(properties, text("Gegenstandsstufe", "Item level", "Itemlevel")).pack(side="left", padx=(0, 6))
         self.level = tk.StringVar(value=str(item_level(gear)))
         level_box = ttk.Spinbox(properties, from_=1, to=100, width=5, textvariable=self.level, command=self.change_level)
         level_box.pack(side="left", padx=(0, 16))
@@ -323,7 +325,7 @@ class CraftEditor(_BuildImportDialog):
         self.effect.pack(fill="x", pady=(6, 2))
         self.params = ttk.Frame(self.body)
         self.params.pack(fill="x")
-        ttk.Label(self.params, text=text("Rang", "Tier")).grid(row=0, column=0, sticky="w")
+        ttk.Label(self.params, text=text("Tier", "Tier")).grid(row=0, column=0, sticky="w")
         self.tier = ttk.Combobox(self.params, width=21, state="readonly")
         self.tier.grid(row=1, column=0, padx=(0, 10))
         self.tier.bind("<<ComboboxSelected>>", self.select_tier)
@@ -349,8 +351,7 @@ class CraftEditor(_BuildImportDialog):
         self.show(self.entry)
 
     def error(self, exc):
-        de, en = ERRORS.get(str(exc), ERRORS["invalid_roll"])
-        self.message.configure(text=self.text(de, en))
+        self.message.configure(text=self.text(*ERRORS.get(str(exc), ERRORS["invalid_roll"])))
 
     def show_sockets(self):
         slots = socket_slots(self.gear)
@@ -453,7 +454,7 @@ class CraftEditor(_BuildImportDialog):
         idx = self.families.curselection()
         self.family = self.visible[idx[0]] if idx else None
         tiers = self.family["tiers"] if self.family else []
-        captions = [f"T{v['tier']}   ·   {self.text('ab Stufe', 'from level')} {v['level']}" for v in tiers]
+        captions = [f"T{v['tier']}   ·   {self.text('ab Stufe', 'from level', 'ab Level')} {v['level']}" for v in tiers]
         self.tier.configure(values=captions)
         if tiers:
             current = self.replace.get("tier") if self.replace else None

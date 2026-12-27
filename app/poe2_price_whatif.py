@@ -139,21 +139,33 @@ def row_stats(ident):
 
 
 @lru_cache(maxsize=1024)
+def _line_row(line, category):
+    """(trade stat, whether the line lowers it) of a printed modifier line, (None, False) if GGG does not search it."""
+    row = _market_modifier("explicit", line, category)
+    return (row.id.partition(".")[2], row.inverted) if row else (None, False)
+
+
 def line_stat(line, category):
     """The trade stat of a printed modifier line (German or English), None for a line GGG does not search."""
-    row = _market_modifier("explicit", line, category)
-    return row.id.partition(".")[2] if row else None
+    return _line_row(line, category)[0]
 
 
 def row_affixes(affixes, row, inserted=(), category=""):
     """(affix keys, insert indexes) behind a filter row: the affixes whose lines search its stat. A total of several
     affixes (110% increased Energy Shield from two) names each; a line of a hybrid names its whole affix. By stat,
-    not by text: a German item's rows read in English where the catalogue translates them."""
+    not by text: a German item's rows read in English where the catalogue translates them. Beside "23% increased
+    Attack Speed" an affix with "15% reduced" is no part of its row."""
     stats = row_stats(row.id)
-    keys = tuple(affix.key for affix in affixes if any(line_stat(line, category) in stats for line in affix.lines))
-    inserts = tuple(index for index, insert in enumerate(inserted)
-                    if any(line_stat(line, category) in stats for line in insert.lines))
-    return keys, inserts
+
+    def signs(lines):
+        return {lowered for stat, lowered in (_line_row(line, category) for line in lines) if stat in stats}
+
+    keys = {affix.key: found for affix in affixes if (found := signs(affix.lines))}
+    inserts = {index: found for index, insert in enumerate(inserted) if (found := signs(insert.lines))}
+    if any(row.inverted in found for found in (*keys.values(), *inserts.values())):
+        keys, inserts = ({key: found for key, found in side.items() if row.inverted in found}
+                         for side in (keys, inserts))
+    return tuple(keys), tuple(inserts)
 
 
 def inserted_stats(inserted, category):

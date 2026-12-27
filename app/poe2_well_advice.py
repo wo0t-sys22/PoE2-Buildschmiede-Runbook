@@ -28,7 +28,7 @@ from pathlib import Path
 import re
 from typing import NamedTuple
 
-from poe2_item_actions import _market_modifier, _stat_template, trade_stat_name
+from poe2_item_actions import _market_modifier, _stat_template, market_row_name
 from poe2_price_verdict import STRONG, well_best
 from poe2_trade_interest import interest
 from poe2_well_of_souls import NOTE, RANGE, veiled_side, well_unique, well_uniques
@@ -81,7 +81,7 @@ def item_templates(item):
         if veiled_side(line) or kind in ("implicit", "enchant", "rune", "pseudo"):
             continue
         row = _market_modifier("explicit", NOTE.sub("", line), item.category)
-        english = trade_stat_name(row.id) if row is not None else ""
+        english = market_row_name(row) if row is not None else ""
         found.append(_english(english or line))
     return tuple(found)
 
@@ -176,7 +176,7 @@ def judge(item, picks, outlook, findings=None):
     for pick in picks:
         offer = pick.offer
         hits = combo_hits(lines, offer.english)
-        worth = max((interest(item.category, trade_stat_name(row.id) or line) for line in offer.english
+        worth = max((interest(item.category, market_row_name(row)) for line in offer.english
                      if (row := _market_modifier("explicit", RANGE.sub("1", line), item.category)) is not None),
                     default=pick.interest)
         share = quality(offer, outlook)

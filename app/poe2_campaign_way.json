@@ -1,0 +1,542 @@
+{
+ "schema": "buildschmiede.campaign-way.v1",
+ "towns": {"a1": "Clearfell Encampment", "a2": "The Ardura Caravan", "a3": "Ziggurat Encampment", "a4": "Kingsmarch"},
+ "names": {
+  "landmark.waypoint": {"icon": "waypoint", "de": "Wegpunkt", "hybrid": "Waypoint", "en": "Waypoint"},
+  "term.hooded_one": {"de": "Verhüllter", "hybrid": "Hooded One", "en": "Hooded One"},
+  "Ogham Farmlands": {"de": "Ackerlande von Ogham", "hybrid": "Ogham Farmlands", "en": "Ogham Farmlands"},
+  "The Red Vale": {"de": "Rotes Tal", "hybrid": "Red Vale", "en": "Red Vale"},
+  "The Grim Tangle": {"de": "Düsteres Dickicht", "hybrid": "Grim Tangle", "en": "Grim Tangle"},
+  "The Molten Vault": {"de": "Geschmolzenes Gewölbe", "hybrid": "Molten Vault", "en": "Molten Vault"},
+  "The Hallowed Tombs": {"de": "Geheiligte Gräber", "hybrid": "Hallowed Tombs", "en": "Hallowed Tombs"},
+  "boss:miller": {"de": "Aufgedunsener Müller", "hybrid": "Bloated Miller", "en": "Bloated Miller"},
+  "boss:beira": {"de": "Beira", "hybrid": "Beira", "en": "Beira"},
+  "boss:lachlann": {"de": "Lachlann", "hybrid": "Lachlann", "en": "Lachlann"},
+  "boss:zalmarath": {"de": "Zalmarath", "hybrid": "Zalmarath", "en": "Zalmarath"},
+  "boss:yama": {"de": "Yama", "hybrid": "Yama", "en": "Yama"},
+  "boss:prisoner": {"de": "Gefangener", "hybrid": "Prisoner", "en": "Prisoner"},
+  "boss:iktab-ekbab": {"de": "Iktab und Ekbab", "hybrid": "Iktab und Ekbab", "en": "Iktab and Ekbab"},
+  "troops": {"icon": "fight", "de": "Truppen", "hybrid": "Truppen", "en": "Troops"},
+  "treasury": {"icon": "chest", "de": "Schatzkammer", "hybrid": "Schatzkammer", "en": "Treasury"},
+  "reward_chests": {"icon": "chest", "de": "Belohnungstruhen", "hybrid": "Belohnungstruhen", "en": "Reward chests"},
+  "wounded_man": {"icon": "npc", "de": "Verwundeter", "hybrid": "Verwundeter", "en": "Wounded man"},
+  "chest": {"icon": "chest", "de": "Truhe", "hybrid": "Truhe", "en": "Chest"},
+  "lever": {"icon": "lever", "de": "Hebel", "hybrid": "Hebel", "en": "Lever"},
+  "time_portal": {"icon": "portal", "de": "Zeitportal", "hybrid": "Zeitportal", "en": "Time portal"},
+  "portal": {"icon": "portal", "de": "Portal", "hybrid": "Portal", "en": "Portal"},
+  "world_map": {"icon": "map", "de": "Weltkarte", "hybrid": "Weltkarte", "en": "World map"},
+  "ship": {"icon": "map", "de": "Schiff", "hybrid": "Schiff", "en": "Ship"},
+  "npc.una": {"icon": "npc", "de": "Una", "hybrid": "Una", "en": "Una"},
+  "npc.renly": {"icon": "npc", "de": "Renly", "hybrid": "Renly", "en": "Renly"},
+  "doryani": {"icon": "npc", "de": "Doryani", "hybrid": "Doryani", "en": "Doryani"},
+  "npcs": {"icon": "npc", "de": "NPCs", "hybrid": "NPCs", "en": "NPCs"},
+  "quest_item.memorial_key_piece": {"icon": "quest_item", "de": "Schlüsselstück", "hybrid": "Memorial Key Piece", "en": "Memorial Key Piece"},
+  "first_rune": {"icon": "quest_item", "de": "Erste Rune", "hybrid": "Erste Rune", "en": "First rune"},
+  "term.obelisks_of_rust": {"icon": "altar", "de": "Obelisken aus Rost", "hybrid": "Obelisks of Rust", "en": "Obelisks of Rust"},
+  "landmark.tree_of_souls": {"icon": "altar", "de": "Baum der Seelen", "hybrid": "Tree of Souls", "en": "Tree of Souls"},
+  "term.first_ritual_altar": {"icon": "altar", "de": "Ritualaltar", "hybrid": "Ritualaltar", "en": "Ritual altar"},
+  "small_rituals": {"icon": "altar", "de": "Kleine Rituale", "hybrid": "Kleine Rituale", "en": "Small rituals"},
+  "quest_item.gembloom_skull": {"icon": "quest_item", "de": "Gemmenüberwachsener Schädel", "hybrid": "Gembloom Skull", "en": "Gembloom Skull"},
+  "act2.seals": {"icon": "altar", "de": "Runensiegel", "hybrid": "Runic Seals", "en": "Runic Seals"},
+  "gate_levers": {"icon": "lever", "de": "Torhebel", "hybrid": "Torhebel", "en": "Levers"},
+  "quest_item.mastodon_tusks": {"icon": "quest_item", "de": "Mastodon-Stoßzähne", "hybrid": "Mastodon Tusks", "en": "Mastodon Tusks"},
+  "quest_item.book_of_specialisation": {"icon": "quest_item", "de": "Buch der Spezialisierung", "hybrid": "Book of Specialisation", "en": "Book of Specialisation"},
+  "halani": {"icon": "altar", "de": "Halani", "hybrid": "Halani", "en": "Halani"},
+  "equipment.djinn_barya": {"icon": "altar", "de": "Djinn-Barya", "hybrid": "Djinn Barya", "en": "Djinn Barya"},
+  "ascendancy_altar": {"icon": "ascendancy", "de": "Aszendenzaltar", "hybrid": "Ascendancy Altar", "en": "Ascendancy Altar"},
+  "monster.rare_enemy": {"icon": "fight", "de": "Seltener Gegner", "hybrid": "Rare Monster", "en": "Rare monster"},
+  "troves": {"icon": "chest", "de": "Truhen", "hybrid": "Troves", "en": "Troves"},
+  "quest_item.ancient_seals": {"icon": "altar", "de": "Uralte Siegel", "hybrid": "Ancient Seals", "en": "Ancient Seals"},
+  "pressure_plates": {"icon": "lever", "de": "Druckplatten", "hybrid": "Druckplatten", "en": "Pressure plates"},
+  "generators": {"icon": "lever", "de": "Generatoren", "hybrid": "Generatoren", "en": "Generators"},
+  "quest_item.small_soul_core": {"icon": "quest_item", "de": "Kleiner Seelenkern", "hybrid": "Small Soul Core", "en": "Small Soul Core"},
+  "quest_item.large_soul_core": {"icon": "quest_item", "de": "Großer Seelenkern", "hybrid": "Large Soul Core", "en": "Large Soul Core"},
+  "rounds": {"icon": "fight", "de": "4 Runden", "hybrid": "4 Runden", "en": "4 rounds"},
+  "ascendancy_reward": {"icon": "ascendancy", "de": "Aszendenzbelohnung", "hybrid": "Aszendenzbelohnung", "en": "Ascendancy reward"},
+  "boss": {"icon": "boss", "de": "Boss", "hybrid": "Boss", "en": "Boss"},
+  "vaal_beacons": {"icon": "altar", "de": "6 Vaal-Leuchtfeuer", "hybrid": "6 Vaal Beacons", "en": "6 Vaal Beacons"},
+  "temple_rooms": {"icon": "fight", "de": "Räume säubern", "hybrid": "Räume säubern", "en": "Clear rooms"},
+  "temple_benches": {"icon": "crafting", "de": "Werkbänke", "hybrid": "Crafting Benches", "en": "Crafting benches"},
+  "temple_console": {"icon": "lever", "de": "Tempelkonsole", "hybrid": "Temple Console", "en": "Temple Console"},
+  "three_tests": {"icon": "altar", "de": "Drei Prüfungen", "hybrid": "Drei Prüfungen", "en": "Three tests"},
+  "quest_item.silver_coin": {"icon": "quest_item", "de": "Silbermünze", "hybrid": "Silver Coin", "en": "Silver Coin"},
+  "runestones": {"icon": "altar", "de": "3 Runensteine", "hybrid": "3 Runensteine", "en": "3 Runestones"},
+  "barrier": {"icon": "altar", "de": "Barriere", "hybrid": "Barriere", "en": "Barrier"},
+  "expedition": {"icon": "fight", "de": "Expedition", "hybrid": "Expedition", "en": "Expedition"},
+  "beast": {"icon": "boss", "de": "Bestie", "hybrid": "The Beast", "en": "The Beast"},
+  "act2.altar": {"icon": "altar"},
+  "act3.altar": {"icon": "altar"},
+  "act3.stone": {"icon": "altar"},
+  "act2.garukhan": {"icon": "altar"},
+  "landmark.silent_hall": {"icon": "altar"},
+  "act2.bones": {"icon": "altar"},
+  "act6.cocoon": {"icon": "altar"},
+  "landmark.canal_lever": {"icon": "lever"},
+  "act2.map": {"icon": "map"},
+  "act4.anvil": {"icon": "crafting"},
+  "landmark.dead_mans_chest": {"icon": "chest"},
+  "act2.urn": {"icon": "chest"},
+  "landmark.flayed_sailor": {"icon": "quest_item"},
+  "landmark.petrified_pirate": {"icon": "quest_item"},
+  "landmark.corpse_nest": {"icon": "quest_item"},
+  "mod.weapon_set_passive_skill_points": {"icon": "passive_point"},
+  "term.freythorn_spirit": {"icon": "spirit"},
+  "modifier.spirit_forty": {"icon": "spirit"}
+ },
+ "ways": {
+  "a1-riverbank": [
+   {"at": "wounded_man", "check": "route:a1-riverbank", "also": ["boss:miller"]},
+   {"at": "chest", "check": "route:a1-riverbank", "also": ["boss:miller"]},
+   {"at": "boss:miller", "check": "boss:miller"},
+   {"to": "Clearfell Encampment"}
+  ],
+  "a1-town": [
+   {"at": "npc.renly", "check": "run:hud-c08cfb3505695fb4d9e52eaa"},
+   {"to": "Clearfell"}
+  ],
+  "a1-clearfell-exit": [
+   {"at": "landmark.waypoint", "check": "run:clearfell-waypoint"},
+   {"at": "boss:beira", "check": "run:beira-reward", "icon": "bonus", "bonus": true},
+   {"to": "The Grelwood"}
+  ],
+  "a1-devourer": [
+   {"at": "boss:devourer", "check": "boss:devourer", "also": ["run:devourer-support"]},
+   {"to": "Clearfell Encampment"}
+  ],
+  "a1-grelwood-river": [
+   {"at": "landmark.waypoint", "check": "route:a1-grelwood-roots"},
+   {"to": "The Red Vale", "check": "boss:rust-king"},
+   {"at": "landmark.tree_of_souls", "check": "run:focus-a1-spikes-used", "also": ["run:grelwood-una"]},
+   {"at": "npc.una", "check": "run:grelwood-una"},
+   {"to": "The Grim Tangle"}
+  ],
+  "a1-red-vale-obelisks": [
+   {"at": "landmark.waypoint", "check": "run:red-vale-waypoint"},
+   {"at": "first_rune", "check": "run:focus-a1-red-vale-first-rune", "also": ["route:a1-red-vale-obelisks"]},
+   {"at": "term.obelisks_of_rust", "check": "route:a1-red-vale-obelisks", "also": ["boss:rust-king"]},
+   {"at": "boss:rust-king", "check": "boss:rust-king"},
+   {"to": "Clearfell Encampment"}
+  ],
+  "a1-grim-tangle": [
+   {"at": "world_map", "check": "run:hud-53bdbaaf84978b1e6b2cf1a6"},
+   {"to": "Cemetery of the Eternals"}
+  ],
+  "a1-cemetery-keys": [
+   {"to": "Tomb of the Consort", "check": "boss:asinia"},
+   {"to": "Mausoleum of the Praetor", "check": "boss:draven"},
+   {"at": "boss:lachlann", "check": "boss:lachlann"},
+   {"to": "Clearfell Encampment", "check": "run:focus-a1-lachlann-ring"},
+   {"to": "Hunting Grounds"}
+  ],
+  "a1-mausoleum-draven": [
+   {"at": "landmark.waypoint", "check": "run:hud-42d0bda376fe2a6b7e7510d9"},
+   {"at": "boss:draven", "check": "boss:draven"},
+   {"at": "quest_item.memorial_key_piece", "check": "boss:draven"},
+   {"to": "Cemetery of the Eternals"}
+  ],
+  "a1-tomb-asinia": [
+   {"at": "landmark.waypoint", "check": "run:hud-5a6d8b27297645ff006d3b05"},
+   {"at": "boss:asinia", "check": "boss:asinia"},
+   {"at": "quest_item.memorial_key_piece", "check": "boss:asinia"},
+   {"to": "Cemetery of the Eternals"}
+  ],
+  "a1-hunting-exit": [
+   {"at": "landmark.waypoint", "check": "run:hud-4c554d77351846c6631329cc"},
+   {"at": "term.first_ritual_altar", "check": "run:hud-4c554d77351846c6631329cc"},
+   {"at": "boss:crowbell", "check": "route:a1-hunting-blood", "icon": "passive_point", "bonus": true},
+   {"to": "Freythorn", "check": "run:freythorn-reward"},
+   {"to": "Ogham Farmlands", "check": "run:focus-a1-hunting-exit-found"}
+  ],
+  "a1-freythorn-rituals": [
+   {"at": "landmark.waypoint", "check": "run:hud-c78b4917340550c697388881"},
+   {"at": "small_rituals", "check": "route:a1-freythorn-rituals", "also": ["run:freythorn-reward"]},
+   {"at": "boss:king-mists", "check": "route:a1-freythorn-rituals", "also": ["run:freythorn-reward"]},
+   {"at": "quest_item.gembloom_skull", "check": "run:freythorn-reward", "icon": "spirit", "bonus": true},
+   {"to": "Hunting Grounds"}
+  ],
+  "a1-farmlands-exit": [
+   {"at": "landmark.waypoint", "check": "run:farmlands-waypoint"},
+   {"at": "quest_item.unas_lute", "check": "run:focus-a1-una-lute-found", "also": ["route:a1-una-lute"]},
+   {"to": "Clearfell Encampment"},
+   {"at": "npc.una", "check": "route:a1-una-lute", "icon": "passive_point", "bonus": true},
+   {"to": "Ogham Village"}
+  ],
+  "a1-ogham-village": [
+   {"at": "landmark.waypoint", "check": "run:hud-7eb3dfb550b89bec8b0fe243"},
+   {"at": "boss:executioner", "check": "boss:executioner"},
+   {"at": "lever", "check": "boss:executioner"},
+   {"at": "term.leitis", "check": "boss:executioner"},
+   {"to": "The Manor Ramparts"}
+  ],
+  "a1-geonor": [
+   {"at": "landmark.waypoint", "check": "run:hud-9d7f24611022339eefe8e6e2"},
+   {"at": "boss:candlemass", "check": "route:a1-candlemass", "icon": "bonus", "bonus": true},
+   {"at": "boss:geonor", "check": "boss:geonor"},
+   {"to": "Clearfell Encampment"}
+  ],
+  "a1-lost-catacombs": [
+   {"at": "act2.farrow", "check": "run:a1-lost-catacombs-farrow"},
+   {"to": "Clearfell Encampment"},
+   {"at": "act4.anvil", "check": "run:a1-lost-catacombs-anvil"}
+  ],
+  "a2-caravan": [
+   {"at": "term.hooded_one", "check": "route:a2-caravan"},
+   {"at": "act2.asala", "check": "route:a2-caravan"},
+   {"at": "act2.map", "check": "route:a2-caravan"},
+   {"to": "Mawdun Quarry"}
+  ],
+  "a2-quarry": [
+   {"at": "term.checkpoint", "check": "route:a2-quarry", "icon": "checkpoint"},
+   {"to": "Mawdun Mine"}
+  ],
+  "a2-traitors-exit": [
+   {"at": "landmark.waypoint", "check": "route:a2-traitors-exit"},
+   {"at": "act2.seals", "check": "route:a2-traitors-parchment", "optional": true},
+   {"at": "boss:balbala", "check": "route:a2-traitors-parchment", "optional": true},
+   {"to": "The Halani Gates"}
+  ],
+  "a2-halani": [
+   {"at": "landmark.waypoint", "check": "run:a2-halani-layout"},
+   {"at": "act2.asala", "check": "run:a2-halani-blocked"},
+   {"at": "gate_levers", "check": "run:a2-halani-asala"},
+   {"at": "boss:jamanra-risen", "check": "boss:jamanra-risen"},
+   {"to": "The Ardura Caravan"}
+  ],
+  "a2-mastodon-main": [
+   {"at": "act2.bones", "check": "run:a2-badlands-effigy", "optional": true},
+   {"to": "The Bone Pits"}
+  ],
+  "a2-bone-pits": [
+   {"at": "landmark.waypoint", "check": "route:a2-bone-pits-arch"},
+   {"at": "boss:iktab-ekbab", "check": "boss:iktab-ekbab"},
+   {"at": "quest_item.mastodon_tusks", "check": "route:a2-bone-pits"},
+   {"at": "act2.sun", "check": "run:a2-bone-pits-relic", "bonus": true},
+   {"to": "The Ardura Caravan"}
+  ],
+  "a2-keth-exit": [
+   {"at": "boss:kabala", "check": "boss:kabala", "also": ["route:a2-keth-kabala"]},
+   {"at": "quest_item.book_of_specialisation", "check": "route:a2-keth-kabala", "icon": "passive_point", "bonus": true},
+   {"at": "act2.kabrel", "check": "run:a2-keth-relic", "bonus": true},
+   {"to": "The Lost City", "check": "route:a2-keth-exit"}
+  ],
+  "a2-lost-city": [
+   {"at": "act2.kabrel", "check": "run:a2-lost-city-relic", "optional": true, "bonus": true},
+   {"to": "Buried Shrines", "check": "route:a2-lost-city"}
+  ],
+  "a2-heart-keth": [
+   {"at": "boss:azarian", "check": "boss:azarian"},
+   {"at": "halani", "check": "route:a2-heart-keth"},
+   {"at": "quest_item.essence_of_water", "check": "route:a2-heart-keth"},
+   {"to": "The Ardura Caravan"}
+  ],
+  "a2-titan-grotto": [
+   {"at": "boss:zalmarath", "check": "boss:zalmarath"},
+   {"at": "quest_item.flame_ruby", "check": "route:a2-titan-grotto"},
+   {"to": "The Ardura Caravan"}
+  ],
+  "a2-deshar-exit": [
+   {"at": "act2.letter", "check": "route:a2-deshar-letter", "icon": "passive_point", "bonus": true},
+   {"at": "boss:watchful-twins", "check": "route:a2-deshar-barya", "optional": true},
+   {"to": "Path of Mourning", "check": "route:a2-deshar-exit"}
+  ],
+  "a2-mourning": [
+   {"at": "act2.urn", "check": "run:a2-mourning-urn", "optional": true},
+   {"to": "The Spires of Deshar", "check": "route:a2-mourning"}
+  ],
+  "a2-tor-gul": [
+   {"at": "act2.garukhan", "check": "route:a2-garukhan", "icon": "bonus", "bonus": true},
+   {"at": "boss:tor-gul", "check": "boss:tor-gul"},
+   {"to": "The Ardura Caravan"}
+  ],
+  "a2-sekhemas": [
+   {"at": "landmark.waypoint", "check": "run:a2-trial-layout"},
+   {"at": "equipment.djinn_barya", "check": "route:a2-sekhemas"},
+   {"at": "boss:rattlecage", "check": "boss:rattlecage"},
+   {"at": "ascendancy_altar", "check": "run:focus-a2-ascendancy-altar"},
+   {"to": "The Ardura Caravan"}
+  ],
+  "a2-jamanra": [
+   {"at": "boss:jamanra", "check": "boss:jamanra"},
+   {"at": "act2.asala", "check": "route:a2-jamanra"},
+   {"to": "The Ardura Caravan"}
+  ],
+  "a2-well": [
+   {"at": "landmark.waypoint", "check": "run:a2-well-waypoint"},
+   {"at": "The Well of Souls", "check": "run:a2-well-unlock", "icon": "crafting"},
+   {"to": "Mastodon Badlands"}
+  ],
+  "a2-skull": [
+   {"to": "Runic Vault", "check": "run:a2-skull-layout"},
+   {"at": "act2.farrow", "check": "run:a2-skull-unlock"},
+   {"at": "act2.vaultperk", "check": "run:a2-skull-unlock"}
+  ],
+  "a2-abyssal-depths": [
+   {"at": "monster.rare_enemy", "check": "run:a2-abyssal-depths-troves", "optional": true},
+   {"at": "troves", "check": "run:a2-abyssal-depths-troves", "optional": true}
+  ],
+  "a3-town": [
+   {"at": "npcs", "check": "route:a3-town"},
+   {"to": "Jungle Ruins"}
+  ],
+  "a3-jungle-main": [
+   {"at": "landmark.waypoint", "check": "run:a3-jungle-waypoint"},
+   {"at": "boss:silverfist", "check": "route:a3-jungle-silverfist", "icon": "passive_point", "bonus": true},
+   {"to": "Infested Barrens", "check": "route:a3-infested-alva"},
+   {"at": "act3.stone", "check": "route:a3-jungle-main"},
+   {"to": "The Matlan Waterways"}
+  ],
+  "a3-venom-servi": [
+   {"at": "act3.poison", "check": "run:a3-venom-layout"},
+   {"to": "Ziggurat Encampment"},
+   {"at": "act3.servi", "check": "route:a3-venom-servi", "icon": "bonus", "bonus": true}
+  ],
+  "a3-chaos-temple": [
+   {"at": "landmark.waypoint", "check": "run:a3-chaos-temple-waypoint"},
+   {"at": "act3.ult", "check": "route:a3-chaos-temple"},
+   {"to": "The Trial of Chaos"}
+  ],
+  "a3-chaos-trial": [
+   {"at": "rounds", "check": "route:a3-chaos-trial"},
+   {"at": "boss", "check": "route:a3-chaos-trial"},
+   {"at": "ascendancy_reward", "check": "route:a3-chaos-trial"},
+   {"to": "The Temple of Chaos"}
+  ],
+  "a3-machinarium": [
+   {"at": "landmark.waypoint", "check": "run:a3-mach-layout"},
+   {"at": "quest_item.small_soul_core", "check": "route:a3-machinarium"},
+   {"at": "act3.stone", "check": "route:a3-machinarium"},
+   {"at": "boss:blackjaw", "check": "route:a3-blackjaw", "icon": "bonus", "bonus": true},
+   {"to": "Jiquani's Sanctum"}
+  ],
+  "a3-zi-coatl": [
+   {"at": "landmark.waypoint", "check": "run:a3-sanctum-layout"},
+   {"at": "generators", "check": "run:a3-sanctum-generators"},
+   {"at": "boss:zicoatl", "check": "boss:zicoatl"},
+   {"at": "quest_item.large_soul_core", "check": "route:a3-zi-coatl"},
+   {"to": "Jungle Ruins"}
+  ],
+  "a3-matlan": [
+   {"at": "pressure_plates", "check": "run:a3-matlan-pads", "also": ["route:a3-matlan"]},
+   {"to": "The Azak Bog", "check": "route:a3-ignagduk", "optional": true},
+   {"at": "landmark.canal_lever", "check": "route:a3-matlan"},
+   {"to": "Ziggurat Encampment"}
+  ],
+  "a3-ignagduk": [
+   {"at": "landmark.waypoint", "check": "run:a3-bog-layout"},
+   {"at": "boss:ignagduk", "check": "route:a3-ignagduk"},
+   {"at": "act3.skull", "check": "route:a3-ignagduk", "icon": "spirit", "bonus": true},
+   {"to": "Ziggurat Encampment"}
+  ],
+  "a3-drowned-city": [
+   {"to": "The Molten Vault", "check": "run:a3-drowned-vault", "optional": true},
+   {"to": "Apex of Filth"}
+  ],
+  "a3-molten-vault": [
+   {"at": "landmark.waypoint", "check": "run:a3-vault-layout"},
+   {"at": "boss:mektul", "check": "boss:mektul"},
+   {"at": "act3.hammer", "check": "boss:mektul"},
+   {"to": "Ziggurat Encampment"},
+   {"at": "act3.oswald", "check": "route:a3-molten-vault"}
+  ],
+  "a3-apex": [
+   {"at": "landmark.waypoint", "check": "run:a3-apex-layout"},
+   {"at": "boss:queen-filth", "check": "boss:queen-filth"},
+   {"at": "act3.idol", "check": "route:a3-apex"},
+   {"to": "Ziggurat Encampment"}
+  ],
+  "a3-kopec": [
+   {"at": "boss:ketzuli", "check": "boss:ketzuli"},
+   {"at": "act3.alva", "check": "route:a3-kopec"},
+   {"to": "Ziggurat Encampment"}
+  ],
+  "a3-past-camp": [
+   {"at": "time_portal", "check": "run:a3-past-exit"},
+   {"to": "Utzaal"}
+  ],
+  "a3-utzaal-main": [
+   {"at": "boss:viper", "check": "boss:viper"},
+   {"at": "quest_item.sacrificial_heart", "check": "route:a3-utzaal-heart", "bonus": true},
+   {"to": "Aggorat"}
+  ],
+  "a3-aggorat": [
+   {"at": "landmark.waypoint", "check": "run:a3-aggorat-layout"},
+   {"at": "quest_item.sacrificial_heart", "check": "route:a3-utzaal-heart", "also": ["route:a3-aggorat"], "bonus": true},
+   {"at": "act3.altar", "check": "route:a3-aggorat", "icon": "passive_point", "bonus": true},
+   {"to": "The Black Chambers", "check": "route:a3-aggorat-exit"}
+  ],
+  "a3-doryani": [
+   {"at": "boss:doryani", "check": "boss:doryani"},
+   {"at": "doryani", "check": "route:a3-doryani"},
+   {"to": "Ziggurat Encampment"}
+  ],
+  "a3-mystic-refuge": [
+   {"at": "runestones", "check": "run:a3-refuge-layout", "also": ["route:a3-mystic-refuge"]},
+   {"at": "act2.farrow", "check": "route:a3-mystic-refuge"}
+  ],
+  "a3-atziris-temple": [
+   {"at": "temple_rooms", "check": "run:a3-atziris-temple-start", "also": ["route:a3-atziris-temple"]},
+   {"at": "temple_benches", "check": "route:a3-atziris-temple"},
+   {"to": "Vaal Ruins"}
+  ],
+  "a3-lost-temple": [
+   {"at": "temple_rooms", "check": "run:a3-lost-temple-start", "also": ["route:a3-lost-temple"]},
+   {"at": "temple_benches", "check": "route:a3-lost-temple"},
+   {"to": "Vaal Ruins"}
+  ],
+  "a3-vaal-ruins": [
+   {"at": "vaal_beacons", "check": "run:a3-vaal-ruins-start", "also": ["route:a3-vaal-ruins"]},
+   {"at": "portal", "check": "run:a3-vaal-ruins-start", "also": ["route:a3-vaal-ruins"]},
+   {"at": "landmark.waypoint", "check": "run:a3-vaal-ruins-start"},
+   {"at": "temple_console", "check": "route:a3-vaal-ruins"}
+  ],
+  "a4-kingsmarch": [
+   {"at": "doryani", "check": "run:a4-boat"},
+   {"at": "act3.alva", "check": "run:a4-boat"},
+   {"at": "act4.charter", "check": "run:a4-boat"},
+   {"at": "npc.makoru", "check": "run:a4-boat"},
+   {"at": "ship", "check": "run:a4-dock"}
+  ],
+  "a4-shoreline": [
+   {"at": "npc.ange", "check": "route:a4-shoreline"},
+   {"to": "Kingsmarch"}
+  ],
+  "a4-isle-of-kin": [
+   {"at": "landmark.waypoint", "check": "run:a4-kin-layout"},
+   {"at": "landmark.flayed_sailor", "check": "route:a4-isle-of-kin", "optional": true},
+   {"to": "Volcanic Warrens", "check": "run:a4-kin-exit"}
+  ],
+  "a4-volcanic": [
+   {"at": "landmark.waypoint", "check": "run:a4-volcano-layout"},
+   {"at": "boss:krutog", "check": "route:a4-volcanic"},
+   {"at": "npc.matiki", "check": "route:a4-volcanic"},
+   {"to": "Kingsmarch"}
+  ],
+  "a4-kedge-map": [
+   {"at": "landmark.waypoint", "check": "run:a4-kedge-layout"},
+   {"at": "landmark.dead_mans_chest", "check": "route:a4-kedge-map", "optional": true},
+   {"to": "Journey's End", "check": "run:a4-kedge-exit"}
+  ],
+  "a4-omniphobia": [
+   {"at": "boss:hartlin", "check": "boss:hartlin"},
+   {"at": "act4.spikes", "check": "run:focus-a4-verisium-spikes"},
+   {"at": "boss:omniphobia", "check": "boss:omniphobia", "also": ["route:a4-omniphobia"]},
+   {"at": "quest_item.book_of_specialisation", "check": "route:a4-omniphobia", "icon": "passive_point", "bonus": true},
+   {"to": "Kingsmarch"}
+  ],
+  "a4-whakapanu": [
+   {"at": "landmark.waypoint", "check": "run:a4-whaka-layout"},
+   {"at": "boss:great-white", "check": "route:a4-whakapanu", "bonus": true},
+   {"at": "landmark.petrified_pirate", "check": "run:a4-whaka-map", "optional": true},
+   {"to": "Singing Caverns", "check": "run:a4-whaka-exit"}
+  ],
+  "a4-singing": [
+   {"at": "landmark.waypoint", "check": "run:a4-singing-layout"},
+   {"at": "boss:diamora", "check": "route:a4-singing"},
+   {"at": "act4.pearl", "check": "run:a4-clam", "optional": true},
+   {"to": "Kingsmarch"}
+  ],
+  "a4-prison": [
+   {"at": "landmark.waypoint", "check": "run:a4-prison-layout"},
+   {"at": "act4.key", "check": "route:a4-prison"},
+   {"at": "boss.forael", "check": "route:a4-prison", "icon": "bonus", "bonus": true},
+   {"to": "Solitary Confinement", "check": "run:a4-prison-exit"}
+  ],
+  "a4-solitary": [
+   {"at": "lever", "check": "run:a4-solitary-layout", "also": ["route:a4-solitary"]},
+   {"at": "boss:prisoner", "check": "route:a4-solitary"},
+   {"to": "Kingsmarch"}
+  ],
+  "a4-shrike": [
+   {"at": "landmark.waypoint", "check": "run:a4-shrike-layout"},
+   {"at": "boss:scourge", "check": "run:a4-shrike-boss"},
+   {"at": "landmark.corpse_nest", "check": "route:a4-shrike", "optional": true},
+   {"to": "Kingsmarch"}
+  ],
+  "a4-hinekora-mana": [
+   {"at": "npc.matiki", "check": "run:a4-eye-layout", "also": ["route:a4-hinekora-mana"]},
+   {"at": "landmark.silent_hall", "check": "route:a4-hinekora-mana", "icon": "bonus", "bonus": true},
+   {"to": "Halls of the Dead"}
+  ],
+  "a4-halls-yama": [
+   {"at": "landmark.waypoint", "check": "run:a4-halls-layout"},
+   {"at": "three_tests", "check": "run:a4-halls-tattoos", "optional": true, "bonus": true},
+   {"at": "boss:yama", "check": "route:a4-halls-yama"},
+   {"at": "quest_item.silver_coin", "check": "route:a4-halls-yama"},
+   {"to": "Trial of the Ancestors"}
+  ],
+  "a4-hinekora-points": [
+   {"at": "landmark.waypoint", "check": "run:a4-tota-layout"},
+   {"at": "npc.navali", "check": "route:a4-hinekora-points", "icon": "passive_point", "bonus": true},
+   {"to": "Kingsmarch"}
+  ],
+  "a4-plunders": [
+   {"at": "npc.dannig", "check": "run:focus-a4-plunders-expedition"},
+   {"at": "expedition", "check": "run:focus-a4-plunders-expedition"},
+   {"to": "Deserted Post"}
+  ],
+  "a4-deserted-post": [
+   {"at": "act2.farrow", "check": "run:a4-deserted-post-tome"},
+   {"to": "Kingsmarch"},
+   {"at": "act4.anvil", "check": "run:a4-deserted-post-anvil"}
+  ],
+  "a4-arastas": [
+   {"at": "landmark.waypoint", "check": "run:a4-arastas-layout"},
+   {"at": "barrier", "check": "run:a4-arastas-barrier"},
+   {"at": "boss:torvian", "check": "route:a4-arastas"},
+   {"to": "The Excavation"}
+  ],
+  "a4-excavation": [
+   {"at": "boss:benedictus", "check": "route:a4-excavation"},
+   {"at": "term.hooded_one", "check": "route:a4-excavation"},
+   {"to": "Kingsmarch"}
+  ],
+  "a4-ngakanu": [
+   {"at": "npc.kaimana", "check": "run:a4-shark-blessing", "icon": "bonus", "bonus": true},
+   {"at": "npc.rhodri", "check": "route:a4-ngakanu"},
+   {"to": "Heart of the Tribe"}
+  ],
+  "a4-tavakai": [
+   {"at": "landmark.waypoint", "check": "run:a4-heart-layout"},
+   {"at": "boss:tavakai", "check": "route:a4-tavakai"},
+   {"to": "Kingsmarch"},
+   {"at": "term.hooded_one", "check": "run:a4-sail-oriath"},
+   {"at": "npc.makoru", "check": "run:a4-sail-oriath"}
+  ],
+  "a5-slums": [
+   {"at": "act5.ursea", "check": "run:hud-75c4f609895a99ab7ae802f2"},
+   {"to": "The Cisterns", "check": "route:a5-slums"}
+  ],
+  "a5-tombs": [
+   {"at": "landmark.waypoint", "check": "route:a5-tombs"},
+   {"to": "Blighted Crypt", "check": "run:a5-crypt-spirit", "icon": "spirit", "bonus": true},
+   {"to": "Gardens of Cecilia"}
+  ],
+  "a5-cradle": [
+   {"at": "landmark.waypoint", "check": "run:a5-cradle-ceremony"},
+   {"at": "npc.cedrus", "check": "run:a5-cradle-ceremony"},
+   {"at": "npc.essie", "check": "route:a5-cradle"},
+   {"at": "act5.paulius", "check": "route:a5-cradle"},
+   {"to": "The Procession Hall", "check": "run:hud-104c5027fd23e439e635016c"}
+  ],
+  "a5-terraces": [
+   {"at": "landmark.waypoint", "check": "route:a5-terraces"},
+   {"at": "act5.magnus", "check": "route:a5-terraces"},
+   {"at": "lever", "check": "route:a5-terraces"},
+   {"to": "Square of the Saviour"}
+  ],
+  "a6-expanse": [
+   {"at": "landmark.waypoint", "check": "run:a6-expanse-dreams"},
+   {"to": "Asala's Dream", "check": "route:a6-asala"},
+   {"to": "Doryani's Dream", "check": "route:a6-doryani"},
+   {"to": "Tavakai's Dream", "check": "route:a6-tavakai"},
+   {"to": "Oriana's Dream"}
+  ],
+  "a6-nexus": [
+   {"at": "landmark.waypoint", "check": "route:a6-nexus"},
+   {"at": "beast", "check": "route:a6-nexus"},
+   {"at": "term.hooded_one", "check": "route:a6-nexus"},
+   {"to": "Ziggurat Refuge", "check": "run:a6-refuge"},
+   {"at": "quest_item.book_of_specialisation", "check": "run:a6-beast-book", "icon": "passive_point", "bonus": true}
+  ]
+ }
+}

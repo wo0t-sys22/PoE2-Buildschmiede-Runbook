@@ -16,6 +16,7 @@ from poe2_preview import ASCENDANCY_LABELS, CLASS_LABELS, _slug, name_key
 CLASS_DE = {"Ranger": "Waldläuferin", "Witch": "Hexe", "Sorceress": "Zauberin", "Mercenary": "Söldner",
             "Warrior": "Krieger", "Monk": "Mönch", "Huntress": "Jägerin", "Druid": "Druide"}
 NEW_CLASS_DE = {"Duelist": "Duellant", "Shadow": "Schatten"}
+CLASS_LABELS_DE = {**CLASS_DE, **NEW_CLASS_DE}
 GRANTS = re.compile(r"^Grants Skill: (.+)$")
 
 
@@ -29,13 +30,15 @@ def ascendancies():
     """Each catalogue Ascendancy by English name: class, starting node, notables, small nodes and granted skills."""
     data = _catalogue()
     tree = data.get("plannerTree", {})
-    roots = tree.get("ascRoots", {})
+    roots, names = tree.get("ascRoots", {}), data.get("ascendancyLabelsDe", {})
     skills = {row["name"] for row in data["skills"].values()}
     result = {}
     for class_name, row in tree.get("classes", {}).items():
         for name in row.get("ascendancies", ()):
             root = data["nodes"].get(roots.get(name, ""), {})
-            result[name] = {"name": name, "de": root.get("de") or name, "class": class_name, "root": roots.get(name, ""),
+            # The German starting node has a name of its own: "Barbar" on the Kriegsbringer's tree.
+            result[name] = {"name": name, "de": names.get(name) or root.get("de") or name,
+                            "class": class_name, "root": roots.get(name, ""),
                             "start": root.get("name", ""), "image": tree.get("ascArt", {}).get(name, ""),
                             "notables": [], "small": 0, "skills": []}
     for ident, row in data["nodes"].items():
@@ -56,9 +59,18 @@ def ascendancies():
 @lru_cache(maxsize=1)
 def classes():
     tree = _catalogue().get("plannerTree", {})
-    return {name: {"name": name, "de": {**CLASS_DE, **NEW_CLASS_DE}.get(name, name), "image": row.get("image", ""),
+    return {name: {"name": name, "de": CLASS_LABELS_DE.get(name, name), "image": row.get("image", ""),
                    "ascendancies": list(row.get("ascendancies", ()))}
             for name, row in tree.get("classes", {}).items()}
+
+
+@lru_cache(maxsize=None)
+def base_class(name):
+    """The class a class or Ascendancy name stands for, in English or German as Client.txt and the builds write it,
+    else ""."""
+    key = str(name or "").strip().casefold()
+    owners = [(row["name"], row) for row in classes().values()] + [(row["class"], row) for row in ascendancies().values()]
+    return next((owner for owner, row in owners if key and key in (row["name"].casefold(), row["de"].casefold())), "")
 
 
 def term_id(name, role):
@@ -84,8 +96,8 @@ def ascendancy_terms():
         entries[ident] = {
             "id": ident, "slug": f"klasse-{_slug(row['name'])}",
             "title": _modes(row["de"], row["name"], row["name"]),
-            "summary": _modes("Klasse mit den Aufstiegsklassen " + ", ".join(asc["de"] for asc in names) + ".",
-                              "Klasse mit den Aufstiegsklassen " + ", ".join(asc["name"] for asc in names) + ".",
+            "summary": _modes("Klasse mit den Aszendenzklassen " + ", ".join(asc["de"] for asc in names) + ".",
+                              "Klasse mit den Aszendenzklassen " + ", ".join(asc["name"] for asc in names) + ".",
                               "A class with the Ascendancies " + ", ".join(asc["name"] for asc in names) + "."),
             "article": [], "aliases": list(dict.fromkeys((row["name"], row["de"]))),
             "role": "gem", "topic": "class", "topicLabel": CLASS_LABELS, "links": _poe2db(row["name"]),
@@ -99,7 +111,7 @@ def ascendancy_terms():
         entries[ident] = {
             "id": ident, "slug": f"aufstiegsklasse-{_slug(row['name'])}",
             "title": _modes(row["de"], row["name"], row["name"]),
-            "summary": _modes(f"Aufstiegsklasse der Klasse {class_de}.", f"Aufstiegsklasse der Klasse {row['class']}.",
+            "summary": _modes(f"Aszendenzklasse der Klasse {class_de}.", f"Aszendenzklasse der Klasse {row['class']}.",
                               f"An Ascendancy of the {row['class']} class."),
             "article": [_modes(
                 f"Im Aufstiegsbaum beginnt sie am Startpunkt {row['de']}. Dazu kommen {counts[0]} bedeutende und"

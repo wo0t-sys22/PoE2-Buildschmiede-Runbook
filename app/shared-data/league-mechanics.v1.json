@@ -1,9 +1,9 @@
 {
   "schema": "buildschmiede.league-mechanics.v1",
-  "patch": "0.5.5",
-  "patchStatus": "review",
-  "checked_on": "2026-11-26",
-  "editorial_scope_de": "Stand der beschriebenen Spielregeln aus 0.5.x einschließlich 0.5.5. Vor Veröffentlichung für 1.0 insbesondere Freischaltungen, Gegenstandsquellen und Atlaspassive erneut prüfen.",
+  "patch": "1.0",
+  "patchStatus": "verified",
+  "checked_on": "2026-12-22",
+  "editorial_scope_de": "Stand der beschriebenen Spielregeln ist 1.0, geprüft am Spielclient 1.0.0.5.2 und an den Patchnotes.",
   "source_index": {
     "ggg050": {
       "title": "GGG · Return of the Ancients (0.5.0)",
@@ -16,6 +16,10 @@
     "ggg055": {
       "title": "GGG · Forbidden Rites (0.5.5)",
       "url": "https://www.pathofexile.com/forum/view-thread/4000864"
+    },
+    "ggg100": {
+      "title": "GGG · Patchnotes 1.0.0",
+      "url": "https://pathofexile2.com/community/post/683"
     },
     "abyss": {
       "title": "PoE2DB · Abyss und Atlaspassive",
@@ -152,9 +156,9 @@
         {
           "key": "play",
           "text": {
-            "de": "Besiege die geschwächten Gegner entlang der Spalten. Die Spalten ziehen sich zur Grube zurück. Dort steigen Abgrundmonster auf, die Eigenschaften ihrer Opfer übernehmen können. Nach der letzten Grube kann sich der Zugang zu den Abgründigen Tiefen öffnen. In einer Karte auf einer Abgrundschlucht ist bereits die Begegnung selbst garantiert.",
-            "hybrid": "Töte die geschwächten Gegner an den Fissures. Am Pit steigen Abyssal Monsters auf, die Mods ihrer Opfer übernehmen können. Der letzte Pit kann zu den Abyssal Depths führen. Maps auf einer Abyssal Ravine enthalten garantiert einen Abyss.",
-            "en": "Kill weakened monsters along the fissures. As the cracks close, the pit releases monsters that can inherit modifiers from the victims. The last pit may open the Abyssal Depths. Maps on an Abyssal Ravine are guaranteed to contain an Abyss encounter."
+            "de": "Besiege die geschwächten Gegner entlang der Spalten. Die Spalten ziehen sich zur Grube zurück. Dort steigen Abgrundmonster auf, die Eigenschaften ihrer Opfer übernehmen können. Nach der letzten Grube kann sich der Zugang zu den Abgründigen Tiefen öffnen. In einer Karte auf einer Abgrund-Spalte ist bereits die Begegnung selbst garantiert.",
+            "hybrid": "Töte die geschwächten Gegner an den Fissures. Am Pit steigen Abyssal Monsters auf, die Mods ihrer Opfer übernehmen können. Der letzte Pit kann zu den Abyssal Depths führen. Maps auf einer Abyssal Fissure enthalten garantiert einen Abyss.",
+            "en": "Kill weakened monsters along the fissures. As the cracks close, the pit releases monsters that can inherit modifiers from the victims. The last pit may open the Abyssal Depths. Maps on an Abyssal Fissure are guaranteed to contain an Abyss encounter."
           }
         },
         {
@@ -168,7 +172,7 @@
         {
           "key": "rewards",
           "text": {
-            "de": "Das Omen des Lichts kann im Handel sehr wertvoll sein. Ist es aktiv, entfernt die nächste Sphäre der Annullierung gezielt einen entweihten Modifikator. Mit dem Omen der abgründigen Echos kannst du beim Enthüllen am Brunnen der Seelen die angebotenen Modifikatoren einmal neu würfeln. Das Omen des Schwarzblütigen lenkt die Entweihung von Waffen oder Schmuck auf Kurgals Modifikatoren.\n\nRippen entweihen Rüstung, Schlüsselbeine Amulette, Ringe und Gürtel, Kieferknochen Waffen und Köcher. Alle drei Knochenarten gibt es in drei Stufen. Angenagte Knochen funktionieren bis Gegenstandsstufe 64. Erhaltene haben keine solche Obergrenze. Uralte setzen die Mindeststufe der angebotenen Modifikatoren auf 40. Wenn eine Modifikatorart sonst komplett herausfallen würde, kann ihre höchste zulässige Stufe weiterhin erscheinen.\n\nFür seltene Juwelen gibt es die Erhaltene Hirnschale, für seltene Wegsteine die Erhaltene Wirbelsäule. Die Sondervariante „Verändertes Schlüsselbein“ kann außerweltliche Modifikatoren anbieten.",
+            "de": "Das Omen des Lichts kann im Handel sehr wertvoll sein. Ist es aktiv, entfernt die nächste Sphäre der Annullierung gezielt einen entweihten Modifikator. Mit dem Omen der abgründigen Echos kannst du beim Enthüllen am Brunnen der Seelen die angebotenen Modifikatoren einmal neu würfeln. Das Omen des Schwarzblütigen lenkt die Entweihung von Waffen oder Schmuck auf Kurgals Modifikatoren.\n\nRippen entweihen Rüstung, Schlüsselbeine Amulette, Ringe und Gürtel, Kieferknochen Waffen und Köcher. Alle drei Knochenarten gibt es in drei Stufen. Angenagte Knochen funktionieren bis Gegenstandsstufe 64. Erhaltene haben keine solche Obergrenze. Uralte setzen die Mindeststufe der angebotenen Modifikatoren auf 40. Wenn eine Modifikatorart sonst komplett herausfallen würde, kann ihre höchste zulässige Stufe weiterhin erscheinen.\n\nFür seltene Juwelen gibt es die Erhaltene Hirnschale, für seltene Wegsteine die Erhaltene Wirbelsäule. Die Sondervariante „Verändertes Schlüsselbein“ kann Jenseitige Modifikatoren anbieten.",
             "hybrid": "Omen of Light kann im Trade sehr wertvoll sein. Ist es aktiv, entfernt der nächste Orb of Annulment gezielt einen Desecrated Modifier. Mit Omen of Abyssal Echoes kannst du beim Reveal am Well of Souls die angebotenen Mods einmal rerollen. Omen of the Blackblooded lenkt die Desecration von Waffen oder Jewellery auf Kurgals Mod-Pool.\n\nRibs sind für Armour, Collarbones für Amulets, Rings und Belts, Jawbones für Weapons und Quivers. Alle drei Bone-Arten haben drei Tiers. Gnawed geht bis Item Level 64, Preserved hat kein solches Limit und Ancient setzt das Minimum Modifier Level auf 40. Würde ein Mod-Typ sonst komplett rausfallen, kann sein höchster zulässiger Tier noch rollen.\n\nPreserved Cranium ist für Rare Jewels, Preserved Vertebrae für Rare Waystones. Altered Collarbone ist eine Sondervariante mit einer Chance auf Otherworldly Modifiers.",
             "en": "Omen of Light can be a very valuable trade drop. While active, it makes your next Orb of Annulment remove only a Desecrated Modifier. Omen of Abyssal Echoes lets you reroll the offered modifiers once when revealing at the Well of Souls. Omen of the Blackblooded steers weapon or jewellery desecration towards Kurgal’s modifiers.\n\nRibs are for armour, Collarbones for amulets, rings and belts, and Jawbones for weapons and quivers. Each comes in three grades. Gnawed works up to item level 64, Preserved has no such cap, and Ancient sets a minimum modifier level of 40. If that would exclude a modifier type entirely, its highest eligible tier can still roll.\n\nUse a Preserved Cranium on a rare jewel or Preserved Vertebrae on a rare waystone. Altered Collarbone is a separate variant with a chance to offer otherworldly modifiers."
           }
@@ -250,7 +254,8 @@
         "abyss_factions",
         "abyss_craft",
         "abyss_light",
-        "abyss_echoes"
+        "abyss_echoes",
+        "ggg100"
       ],
       "review_de": "Drei Fraktionen und das Fraktionspassiv sind belegt. Für einzelne Omen sind die konkrete Gegnerart und Spezialbedingungen getrennt zu prüfen."
     },
@@ -281,9 +286,9 @@
         {
           "key": "purpose",
           "text": {
-            "de": "Wenn deinem Build ein bestimmter passiver Knoten fehlt, kannst du ihn über das Amulett erhalten. Madox führt dich in der Welken Weide zur Karaffe des Wahnsinns. Dort legst du dein Amulett und die drei zum Knoten passenden Flüssigen Emotionen ein und prüfst die Vorschau.",
-            "hybrid": "Ein fehlendes Notable kannst du auf dein Amulet anointen. Madox führt dich in The Withered Willow zum Decanter of Madness. Setze Amulet und die drei Liquid Emotions aus dem Rezept ein und prüfe vor dem Instill die Vorschau.",
-            "en": "Need a notable that is out of reach on the passive tree? Elder Madox introduces the Decanter of Madness at The Withered Willow. Insert the amulet and the three Liquid Emotions for the intended notable, then check the preview before you instil it."
+            "de": "Wenn deinem Build ein bestimmter passiver Knoten fehlt, kannst du ihn über das Amulett erhalten. Madox führt dich an der Verwelkten Weide zur Karaffe des Wahnsinns. Dort legst du dein Amulett und die drei zum Knoten passenden Flüssigen Emotionen ein. Der Knopf „Passive anzeigen“ hebt hervor, welche Knoten deine Emotionen erlauben.",
+            "hybrid": "Ein fehlendes Notable kannst du auf dein Amulet anointen. Madox führt dich in The Withered Willow zum Decanter of Madness. Setze Amulet und die drei Liquid Emotions aus dem Rezept ein. Der Button „View Notables“ hebt hervor, welche Notables deine Emotions erlauben.",
+            "en": "Need a notable that is out of reach on the passive tree? Elder Madox introduces the Decanter of Madness at The Withered Willow. Insert the amulet and the three Liquid Emotions for the intended notable. The View Notables button highlights which notables your emotions allow."
           }
         },
         {
@@ -297,9 +302,9 @@
         {
           "key": "scale",
           "text": {
-            "de": "Ein Großer Spiegel eröffnet den Weg zum Nebel auf dem Atlas. Besiegte seltene Gegner und Kartenbosse können diese Karten weiter verdichten. Bei 100 % kann das Simulakrum entstehen. Darüber werden Kämpfe schwerer, während die Zahl der Delirium-Monstergruppen seit 0.5.5 bei 100 % endet.",
-            "hybrid": "Ein Grand Mirror führt zu Fog auf dem Atlas. Kills von Rares und Map Bosses steigern die Deliriousness der betroffenen Maps. Bei 100 % kann das Simulacrum entstehen. Darüber steigt die Schwierigkeit, die Zahl der Delirium Packs skaliert seit 0.5.5 nur bis 100 %.",
-            "en": "A Grand Mirror opens the Atlas fog route. Killing rares and map bosses can raise the fog bank’s Deliriousness. At 100% a Simulacrum can appear. Higher values make fights harder, but since 0.5.5 they add no further Delirium monster packs."
+            "de": "Ein Großer Spiegel eröffnet den Weg zum Nebel auf dem Atlas. Besiegte seltene Gegner und Kartenbosse können diese Karten weiter verdichten. Bei 100 % kann das Simulakrum entstehen. Darüber werden die Kämpfe schwerer, die Zahl der Delirium-Monstergruppen steigt aber nicht weiter.",
+            "hybrid": "Ein Grand Mirror führt zu Fog auf dem Atlas. Kills von Rares und Map Bosses steigern die Deliriousness der betroffenen Maps. Bei 100 % kann das Simulacrum entstehen. Darüber steigt die Schwierigkeit, die Zahl der Delirium Packs aber nicht weiter.",
+            "en": "A Grand Mirror opens the Atlas fog route. Killing rares and map bosses can raise the fog bank’s Deliriousness. At 100% a Simulacrum can appear. Higher values make fights harder but add no further Delirium monster packs."
           }
         },
         {
@@ -340,9 +345,10 @@
         "delirium",
         "quest_de",
         "instilling",
-        "ggg053"
+        "ggg053",
+        "ggg100"
       ],
-      "review_de": "Die historische Konstruktliste ist ein eigener Datensatz. Für andere Drops aus Nebel oder Bossen gelten eigene Regeln. Prozentsatz, Kartenpool und Questfreischaltung mit 1.0 erneut prüfen."
+      "review_de": "Die historische Konstruktliste ist ein eigener Datensatz. Für andere Drops aus Nebel oder Bossen gelten eigene Regeln. Prozentsatz und Freischaltung stimmen mit dem Client 1.0.0.5.2 überein."
     },
     {
       "id": "website.ritual",
@@ -385,9 +391,9 @@
         {
           "key": "rewards",
           "text": {
-            "de": "Die reguläre Endgame-Auswahl enthält einzigartige Gegenstände und bestimmte Omen wie das Omen des Schnitzens. Im Solospiel kannst du ein wertvolles Angebot für später vormerken. Im Handel entscheidet der konkrete Gegenstand. Für abgrundspezifische Omen ist der Abgrund zuständig. Die Finsterwaldblüte ist ein Sonderfall der Event-Liga Forbidden Rites.",
-            "hybrid": "Die regulären Endgame-Favours enthalten Uniques und bestimmte Omens wie Omen of Whittling. In SSF kannst du ein Ziel deferren, in Trade zählt das konkrete Item. Abyss-spezifische Omens gehören zum Abyss. Sacred Bloom ist eine Sonderbelohnung der Forbidden Rites Event League.",
-            "en": "Standard endgame favours offer uniques and specific Omens, including Omen of Whittling. In SSF, defer an item you need. In trade, compare the actual offer. Abyss-specific Omens come from Abyss. Sacred Bloom is an event-specific reward in Forbidden Rites."
+            "de": "Die reguläre Endgame-Auswahl enthält einzigartige Gegenstände und bestimmte Omen wie das Omen des Schnitzens. Im Solospiel kannst du ein wertvolles Angebot für später vormerken. Im Handel entscheidet der konkrete Gegenstand. Für abgrundspezifische Omen ist der Abgrund zuständig.",
+            "hybrid": "Die regulären Endgame-Favours enthalten Uniques und bestimmte Omens wie Omen of Whittling. In SSF kannst du ein Ziel deferren, in Trade zählt das konkrete Item. Abyss-spezifische Omens gehören zum Abyss.",
+            "en": "Standard endgame favours offer uniques and specific Omens, including Omen of Whittling. In SSF, defer an item you need. In trade, compare the actual offer. Abyss-specific Omens come from Abyss."
           }
         }
       ],
@@ -400,10 +406,6 @@
         {
           "id": "currency.an-audience-with-the-king",
           "title": "An Audience with the King"
-        },
-        {
-          "id": "currency.sacred-bloom",
-          "title": "Sacred Bloom"
         }
       ],
       "source_ids": [
@@ -411,9 +413,10 @@
         "ggg055",
         "ritual",
         "ritual_omen",
-        "abyss_omens"
+        "abyss_omens",
+        "ggg100"
       ],
-      "review_de": "Keine pauschale Omen-Farm. Abyss-spezifische Omen und Event-Gegenstände separat behandeln. Kampagnenrituale von Forbidden Rites haben ein eigenes Angebot."
+      "review_de": "Keine pauschale Omen-Farm. Abyss-spezifische Omen separat behandeln. Die Finsterwaldblüte gab es laut GGG (0.5.5) nur in der Liga Verbotene Riten, für 1.0 ist kein Fundort belegt. Deshalb fehlt sie hier."
     },
     {
       "id": "currency.essence",
@@ -481,7 +484,8 @@
         "essence",
         "essence_item",
         "essence_rework",
-        "ggg055"
+        "ggg055",
+        "ggg100"
       ],
       "review_de": "Zusatzbegegnung. Korruptionsausgänge und Zielklasse vor einem konkreten Herstellungsrezept prüfen."
     },
@@ -502,9 +506,9 @@
         {
           "key": "purpose",
           "text": {
-            "de": "Azmeri-Geister passen zu Karten, durch die du ohnehin kämpfst. Die Begegnung lässt sich unterwegs mitnehmen. Für einen bestimmten einsetzbaren Götzen musst du auf die Art des Geistes achten. Der Wolf-Götze ist ein Beispiel für einen solchen Fund.",
-            "hybrid": "Azmeri Spirits lassen sich beim Mapping mitnehmen. Suchst du ein bestimmtes socketable Idol, achte auf den Spirit-Typ. Ein Wolf Idol ist ein konkretes Beispiel.",
-            "en": "Azmeri spirits work well alongside ordinary mapping. To target a particular socketable idol, check which spirit possesses the monster. Wolf Idol is one example."
+            "de": "Azmeri-Geister passen zu Karten, durch die du ohnehin kämpfst. Die Begegnung lässt sich unterwegs mitnehmen. Die Art des Geistes bestimmt, was sein Wirt fallen lässt: Lebhafte Geister bringen Geschick-Gegenstände, wilde Geister Stärke-Gegenstände und urzeitliche Geister Intelligenz-Gegenstände.",
+            "hybrid": "Azmeri Spirits lassen sich beim Mapping mitnehmen. Der Spirit-Typ bestimmt, was der Host droppt: Vivid Spirits bringen Dexterity Items, Wild Spirits Strength Items und Primal Spirits Intelligence Items.",
+            "en": "Azmeri spirits work well alongside ordinary mapping. The spirit type decides what its host drops: Vivid Spirits bring Dexterity items, Wild Spirits Strength items and Primal Spirits Intelligence items."
           }
         },
         {
@@ -518,17 +522,17 @@
         {
           "key": "scale",
           "text": {
-            "de": "Je mehr Gegner der Geist vorher beeinflusst, desto stärker kann seine Besessenheit wirken. Atlaspassive können den Schwerpunkt auf weitere Geister, besondere Arten oder bessere Chancen auf Götzen legen. Seit 0.5.5 hängt bei Freisetzung die Chance auf einen neuen Geist von der Stärke des Wirts ab.",
-            "hybrid": "Je mehr Monster der Wisp vorher beeinflusst, desto stärker wirkt die Possession. Atlas Passives steuern Spirit-Arten und Chancen auf Idols. Seit 0.5.5 hängt bei einem Release die Chance auf einen neuen Spirit vom Empowerment des Wirts ab.",
-            "en": "The more monsters a wisp influences first, the stronger the possession can become. Atlas passives can favour spirit types or improve idol chances. Since 0.5.5 the chance for a released spirit to manifest again depends on the host’s empowerment."
+            "de": "Je mehr Gegner der Geist vorher beeinflusst, desto stärker kann seine Besessenheit wirken. Atlaspassive können den Schwerpunkt auf weitere Geister, besondere Arten oder bessere Chancen auf Götzen legen. Mit passenden Atlaspassiven können besiegte Wirte ihren Geist wieder entfesseln. Die Chance steigt mit der Verstärkung des Wirts.",
+            "hybrid": "Je mehr Monster der Wisp vorher beeinflusst, desto stärker wirkt die Possession. Atlas Passives steuern Spirit-Arten und Chancen auf Idols. Mit passenden Atlas Passives können besiegte Hosts ihren Spirit wieder freisetzen. Die Chance steigt mit dem Empowerment des Hosts.",
+            "en": "The more monsters a wisp influences first, the stronger the possession can become. Atlas passives can favour spirit types or improve idol chances. With the right Atlas passives, a defeated host can release its spirit again. The chance grows with the host’s empowerment."
           }
         },
         {
           "key": "rewards",
           "text": {
-            "de": "Ein vom passenden Wolfsgeist besessener Gegner kann den Wolf-Götzen fallen lassen. Die einzigartige Phiole Ritus der Passage ist ein weiteres mögliches Ziel. Im Solospiel prüfst du zuerst den Sockeleffekt für deine Ausrüstung. Für den Handel unterscheiden sich die einzelnen Varianten.",
-            "hybrid": "Ein vom passenden Wolf Spirit besessener Gegner kann ein Wolf Idol droppen. Auch der Unique Charm Rite of Passage ist ein mögliches Ziel. In SSF zählt der Socket-Effekt auf deinem Gear. Vergleiche im Trade die konkrete Variante.",
-            "en": "A monster possessed by the appropriate wolf spirit can drop Wolf Idol. The unique charm Rite of Passage is another possible target. In SSF, check what the idol does in your particular equipment socket. In trade, compare the specific variant."
+            "de": "Besessene Gegner können Götzen fallen lassen, zum Beispiel den Wolf-Götzen. Die einzigartige Phiole „Übergangsritus“ ist ein weiteres mögliches Ziel. Im Solospiel prüfst du zuerst den Sockeleffekt für deine Ausrüstung. Für den Handel unterscheiden sich die einzelnen Varianten.",
+            "hybrid": "Possessed Monsters können Idols droppen, zum Beispiel das Wolf Idol. Auch der Unique Charm Rite of Passage ist ein mögliches Ziel. In SSF zählt der Socket-Effekt auf deinem Gear. Vergleiche im Trade die konkrete Variante.",
+            "en": "Possessed monsters can drop idols such as Wolf Idol. The unique charm Rite of Passage is another possible target. In SSF, check what the idol does in your particular equipment socket. In trade, compare the specific variant."
           }
         }
       ],
@@ -547,7 +551,8 @@
         "azmeri",
         "azmeri_idol",
         "azmeri_charm",
-        "ggg055"
+        "ggg055",
+        "ggg100"
       ],
       "review_de": "Die gesockelten Azmeri-Augmentationen heißen im betrachteten Stand Idole bzw. Götzen. Talismane sind zugleich eine eigenständige Waffenklasse. Ein gewöhnlicher Azmeri-Geist und das Event-Finsterwaldsystem sind verschiedene Begegnungen."
     },
@@ -560,7 +565,7 @@
         "en": "Breach"
       },
       "summary": {
-        "de": "Öffne den Riss und besiege Gegner, solange er offen ist. Mit Fruchtkeimen und dem Blut der Schwarmgeborenen kannst du am Genesisbaum Schmuck und Katalysatoren herstellen.",
+        "de": "Öffne den Riss und besiege Gegner, solange er offen ist. Mit Fruchtkeimen und Schwarmblut kannst du am Genesisbaum Schmuck und Katalysatoren herstellen.",
         "hybrid": "Öffne den Breach und töte die Hiveborn, solange er offen ist. Wombgifts und Hiveblood bringst du zum Genesis Tree für Jewellery und Catalysts.",
         "en": "Open the Breach and kill Hiveborn while it lasts. Take Wombgifts and Hiveblood to the Genesis Tree to make jewellery or obtain catalysts."
       },
@@ -576,7 +581,7 @@
         {
           "key": "play",
           "text": {
-            "de": "Berühre den Riss, bleib bei den erscheinenden Gruppen und fülle durch Abschüsse die Leiste. Bei voller Leiste stabilisiert sich der Riss. Kehre zum Ausgangspunkt zurück und erledige die zusätzliche Begegnung. Hebe Blut, Fruchtkeime und Riss-Splitter für die spätere Verwendung auf.",
+            "de": "Berühre den Riss, bleib bei den erscheinenden Gruppen und fülle durch Abschüsse die Leiste. Bei voller Leiste stabilisiert sich der Riss. Kehre zum Ausgangspunkt zurück und erledige die zusätzliche Begegnung. Hebe Schwarmblut, Fruchtkeime und Riss-Splitter für die spätere Verwendung auf.",
             "hybrid": "Berühre den Breach und fülle die Leiste durch Kills an den erscheinenden Packs. Bei 100 % beginnt der Stabilised Breach. Geh zum Startpunkt zurück und schließe das neue Encounter ab. Sammle Hiveblood, Wombgifts und Breach Splinters.",
             "en": "Touch the Breach and kill emerging packs to fill its bar. At 100% the Breach stabilises. Return to its starting point for the next encounter. Collect Hiveblood, Wombgifts and Breach Splinters."
           }
@@ -584,9 +589,9 @@
         {
           "key": "scale",
           "text": {
-            "de": "Über weitere Fruchtkeime schaltest du Möglichkeiten am Genesisbaum frei. Wähle Knoten passend zur Art von Schmuck, die du brauchst. Gesammelte Splitter führen über einen besonderen Fruchtkeim zu einem Riss-Stein und damit zu den weiterführenden Begegnungen in den Riss-Domänen.",
-            "hybrid": "Weitere Wombgifts schalten Möglichkeiten am Genesis Tree frei. Wähle Nodes für deinen gewünschten Jewellery-Slot. Ein voller Stack Breach Splinters wird zu einem besonderen Wombgift, das du für einen Breachstone nutzt. Der öffnet den Zugang zu Breach Domains.",
-            "en": "Using Wombgifts unlocks more Genesis Tree options. Pick nodes for the jewellery slot you need. A full stack of splinters becomes a special Wombgift that the tree can turn into a Breachstone for the Breach Domains."
+            "de": "Über weitere Fruchtkeime schaltest du Möglichkeiten am Genesisbaum frei. Wähle Knoten passend zur Art von Schmuck, die du brauchst. 300 Riss-Splitter ergeben einen Offenbarenden Fruchtkeim. Daraus entsteht am Genesisbaum ein Riss-Stein, mit dem du Riss-Festungen auf dem Atlas enthüllst.",
+            "hybrid": "Weitere Wombgifts schalten Möglichkeiten am Genesis Tree frei. Wähle Nodes für deinen gewünschten Jewellery-Slot. 300 Breach Splinters ergeben einen Revelatory Wombgift. Daraus entsteht am Genesis Tree ein Breachstone, mit dem du Breach Strongholds auf dem Atlas aufdeckst.",
+            "en": "Using Wombgifts unlocks more Genesis Tree options. Pick nodes for the jewellery slot you need. 300 Breach Splinters combine into a Revelatory Wombgift. The Genesis Tree turns it into a Breachstone, which reveals Breach Strongholds on the Atlas."
           }
         },
         {
@@ -622,9 +627,10 @@
         "ggg055",
         "breach",
         "breach_de",
-        "ggg_video_breach"
+        "ggg_video_breach",
+        "ggg100"
       ],
-      "review_de": "Beschreibt das System ab 0.5 mit dem Genesisbaum. Die alten pauschalen Empfehlungen zu Katalysator-Drops in der Karte entfallen."
+      "review_de": "Beschreibt das System seit 0.5 mit dem Genesisbaum, geprüft am Client 1.0.0.5.2. Die alten pauschalen Empfehlungen zu Katalysator-Drops in der Karte entfallen."
     },
     {
       "id": "website.expedition",
@@ -667,9 +673,9 @@
         {
           "key": "rewards",
           "text": {
-            "de": "Im Solospiel ist ein Logbuch Zugang zum nächsten Stück Ozean und zu den dortigen Großen Expeditionen. Im Handel kannst du es auch ungeöffnet bewerten. Verisium ist für die Runenschmiede interessant. Seit 0.5.5 gehört Expedition auch in Standard zum Atlas.",
-            "hybrid": "In SSF ist ein Logbook dein Zugang zum nächsten Ocean-Sektor und seinen Grand Expeditions. Im Trade lässt sich das ungeöffnete Logbook bewerten. Verisium brauchst du fürs Runeforging. Seit 0.5.5 ist Expedition auch in Standard Teil des Atlas.",
-            "en": "In SSF, a logbook buys access to another stretch of ocean and its Grand Expeditions. In trade, check the unopened logbook’s value before using it. Keep Verisium for runeforging. Since 0.5.5 Expedition also appears in the core Standard Atlas."
+            "de": "Im Solospiel ist ein Logbuch Zugang zum nächsten Stück Ozean und zu den dortigen Großen Expeditionen. Im Handel kannst du es auch ungeöffnet bewerten. Verisium ist für die Runenschmiede interessant. Expedition ist fester Teil des Atlas, auch in Standard.",
+            "hybrid": "In SSF ist ein Logbook dein Zugang zum nächsten Ocean-Sektor und seinen Grand Expeditions. Im Trade lässt sich das ungeöffnete Logbook bewerten. Verisium brauchst du fürs Runeforging. Expedition ist fester Teil des Atlas, auch in Standard.",
+            "en": "In SSF, a logbook buys access to another stretch of ocean and its Grand Expeditions. In trade, check the unopened logbook’s value before using it. Keep Verisium for runeforging. Expedition is a core part of the Atlas, including in Standard."
           }
         }
       ],
@@ -693,9 +699,10 @@
         "ggg053",
         "ggg055",
         "expedition",
-        "ggg_video_expedition"
+        "ggg_video_expedition",
+        "ggg100"
       ],
-      "review_de": "Expedition ist seit 0.5.5 auch auf Standard verfügbar. Die Freischaltung von Runenschmieden und Tafelverfügbarkeit unterscheiden sich je Liga."
+      "review_de": "Expedition ist auch auf Standard verfügbar. Die Freischaltung von Runenschmieden und Tafelverfügbarkeit unterscheiden sich je Liga."
     },
     {
       "id": "website.aldur",
@@ -730,9 +737,9 @@
         {
           "key": "scale",
           "text": {
-            "de": "Mehr Runenformen erweitern die Rezeptwahl und erhöhen die Zahl der Wellen. Jede weitere Welle kann zusätzliche Gegner-Effekte mitbringen. Außerhalb der ursprünglichen Aldur-Liga wird der Verisium-Amboss seit 0.5.5 über die Runensucher-Quest in Akt 4 zugänglich.",
-            "hybrid": "Mehr Runeshapes erweitern die Auswahl und erhöhen die Anzahl der Waves. Mit jeder weiteren Wave kommen Runic Mods auf die Gegner. Außerhalb der ursprünglichen Aldur League öffnet seit 0.5.5 The Runeseeker in Akt 4 den Verisium Anvil.",
-            "en": "More runeshapes expand your recipe choices and add waves with further runic enemy modifiers. Outside the original Runes of Aldur league, the Act 4 Runeseeker quest unlocks the Verisium Anvil as of 0.5.5."
+            "de": "Mehr Runenformen erweitern die Rezeptwahl und erhöhen die Zahl der Wellen. Jede weitere Welle kann zusätzliche Gegner-Effekte mitbringen. Außerhalb der ursprünglichen Aldur-Liga schaltet die Quest „Der Runensucher“ in Akt 4 den Verisium-Amboss frei.",
+            "hybrid": "Mehr Runeshapes erweitern die Auswahl und erhöhen die Anzahl der Waves. Mit jeder weiteren Wave kommen Runic Mods auf die Gegner. Außerhalb der ursprünglichen Runes of Aldur League schaltet die Quest The Runeseeker in Akt 4 den Verisium Anvil frei.",
+            "en": "More runeshapes expand your recipe choices and add waves with further runic enemy modifiers. Outside the original Runes of Aldur league, the Act 4 quest The Runeseeker unlocks the Verisium Anvil."
           }
         },
         {
@@ -764,9 +771,10 @@
         "ggg055",
         "expedition",
         "aldur",
-        "ggg_video_aldur"
+        "ggg_video_aldur",
+        "ggg100"
       ],
-      "review_de": "Runenrezepte und Zugang je Liga erneut prüfen. Beschrieben wird der Herstellungsanteil von Expedition, kein weiterer unabhängig zu farmender Atlaszweig."
+      "review_de": "Rezept, Wellen und Zugang stimmen mit dem Client 1.0.0.5.2 überein. Beschrieben wird der Herstellungsanteil von Expedition, kein weiterer unabhängig zu farmender Atlaszweig."
     },
     {
       "id": "website.atziri",
@@ -801,7 +809,7 @@
         {
           "key": "scale",
           "text": {
-            "de": "Achte beim Platzieren auf Verbindungen, die einen Raum aufwerten. Ein höherer Raumrang kann eine stärkere Werkbank oder besondere Beute erschließen. Je nach Angebot sicherst du einen wertvollen Ausbau, ergänzt einen fehlenden Weg oder arbeitest auf Atziri hin.",
+            "de": "Achte beim Platzieren auf Verbindungen, die einen Raum aufwerten. Ein höherer Raumrang kann eine stärkere Werkbank oder besondere Beute erschließen. Je nach Angebot setzt du auf einen wertvollen Ausbau, ergänzt einen fehlenden Weg oder arbeitest auf Atziri hin.",
             "hybrid": "Achte auf Synergien zwischen verbundenen Rooms. Ein höherer Tier schaltet bessere Benches oder Rewards frei. Je nach Layout priorisierst du den Ausbau, eine fehlende Connection oder den Weg zu Atziri.",
             "en": "Look for connected rooms that upgrade each other. A higher room tier can open better benches or special rewards. Depending on your layout, prioritise an upgrade, a missing path or access to Atziri."
           }
@@ -809,9 +817,9 @@
         {
           "key": "rewards",
           "text": {
-            "de": "Beispiele sind der Vaal-Verstärker des Rüstungsschmieds aus der ausgebauten Schmiede und die Vaalsphäre der Kultivierung aus der Opferkammer hoher Stufe. Im Solospiel kannst du auf die Werkbank für deinen Gegenstand bauen. Für den Handel prüfst du, ob der Raum eine mitnehmbare Währung anbietet.",
-            "hybrid": "Beispiele sind der Vaal Armourer's Infuser aus der ausgebauten Smithy und der Vaal Cultivation Orb aus der hochstufigen Sacrificial Chamber. In SSF planst du für deine Bench. Im Trade ist interessant, ob du die Belohnung auch als Currency mitnehmen kannst.",
-            "en": "Examples include a Vaal Armourer’s Infuser from an upgraded Smithy and a Vaal Cultivation Orb from a high-tier Sacrificial Chamber. Build towards the specific bench you need in SSF. For trade, check whether the room offers a portable currency reward."
+            "de": "Beispiele sind die Schmiede und die Opferkammer. Auf Stufe 3 enthält die Schmiede die Meisterwerksschmiede. Sie erhöht die Qualität von Ausrüstung, die schon 20 % Qualität hat. Die Opferkammer enthält auf Stufe 3 den Morphologiemechanismus. Er verändert verderbte einzigartige Gegenstände. Im Solospiel baust du auf die Werkbank für deinen Gegenstand hin. Für den Handel prüfst du, ob der Raum eine mitnehmbare Währung anbietet.",
+            "hybrid": "Beispiele sind Smithy und Sacrificial Chamber. Auf Tier 3 enthält die Smithy die Masterwork Forge. Sie erhöht die Quality von Equipment, das schon 20 % Quality hat. Die Sacrificial Chamber enthält auf Tier 3 den Morphology Mechanism. Er verändert Corrupted Uniques. In SSF planst du für deine Bench. Im Trade ist interessant, ob du die Belohnung auch als Currency mitnehmen kannst.",
+            "en": "Examples are the Smithy and the Sacrificial Chamber. At tier 3 the Smithy contains the Masterwork Forge, which raises the quality of equipment that already has 20% quality. The tier 3 Sacrificial Chamber contains the Morphology Mechanism, which modifies corrupted unique items. Build towards the specific bench you need in SSF. For trade, check whether the room offers a portable currency reward."
           }
         }
       ],
@@ -833,7 +841,8 @@
       "source_ids": [
         "ggg050",
         "temple",
-        "temple_rewards"
+        "temple_rewards",
+        "ggg100"
       ],
       "review_de": "Raumverbindungen und Rezepte hängen von Raumtyp und Ausbaustufe ab. Keine Tempelbau-Schablone oder Ertragsprognose."
     }

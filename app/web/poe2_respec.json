@@ -40,6 +40,7 @@
       "id": "passive",
       "label": {
         "de": "Passivpunkte",
+        "hybrid": "Passive-Punkte",
         "en": "Passive points"
       },
       "min": 0,
@@ -50,6 +51,7 @@
       "id": "ascendancy",
       "label": {
         "de": "Aszendenzpunkte",
+        "hybrid": "Ascendancy-Punkte",
         "en": "Ascendancy points"
       },
       "min": 0,

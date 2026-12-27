@@ -6,7 +6,9 @@ import tkinter as tk
 from urllib.parse import urlencode, urlsplit
 import webbrowser
 
-from poe2_affix_catalog import AffixFilters, QUICK_TAGS, options, search, tag_label
+from poe2_affix_catalog import AffixFilters, INTERNAL_TAGS, QUICK_TAGS, options, search, tag_label
+from poe2_farm_steps import whole_words
+from poe2_language import pair_text
 from poe2_lexicon import catalogue
 from poe2_lexicon_ui import _item_lines
 from poe2_overlay_controls import FlowRow
@@ -45,7 +47,6 @@ CATEGORY_SECTIONS = (
     (("Liga-Mechaniken", "League mechanics"),
      ("aldur", "temple", "essence", "azmeri", "rogue-exile", "abyss", "breach", "ritual", "delirium", "expedition", "league")),
 )
-FILTER_TONE = "#8eb6ff"
 COLOR = re.compile(r"#[0-9a-f]{6}", re.IGNORECASE)
 
 
@@ -94,24 +95,18 @@ class _AffixView:
         self.surface = parent.cget("background")
         self.root = tk.Frame(parent, bg=self.surface)
         self.root.pack(fill="x")
-        families = window.app.font_families
-        body = next((families[k] for k in ("instrument sans", "inter", "segoe ui", "dejavu sans") if k in families),
-                    window.app.ui_family)
-        serif = next((families[k] for k in ("georgia", "liberation serif", "dejavu serif") if k in families), body)
-        cinzel = window.layout.font("Cinzel", 12, "bold")
-        heading = "Cinzel" if cinzel.actual("family").casefold() == "cinzel" else serif
-        self.body_font = window.layout.font(body, 10)
-        self.small_font = window.layout.font(body, 9)
-        self.button_font = window.layout.font(body, 9, "bold")
-        self.heading_font = window.layout.font(heading, 12, "bold")
-        self.title_font = window.layout.font(heading, 14)
-        self.tag_font = window.layout.font(serif, 9)
+        # The player's own font, as on every other page (Fabi, 22.12.2026).
+        self.body_font = window.ui_font(10)
+        self.small_font = window.ui_font(9)
+        self.button_font = window.ui_font(10, "bold")
+        self.heading_font = window.ui_font(11, "bold")
+        self.tag_font = window.ui_font(9, "bold")
         self.memo_filters = None
         self.available = {}
         self.results = None
 
     def text(self, german, english):
-        return english if self.en else german
+        return pair_text(german, english, self.language)
 
     def localized(self, value):
         if isinstance(value, list):
@@ -128,29 +123,34 @@ class _AffixView:
         row.pack(fill="x", padx=self.px(4), pady=(0, self.px(4)))
         return row
 
-    def button(self, parent, value, action, *, active=False, color=None):
+    def button(self, parent, value, action, *, active=False, color=None, quiet=False):
+        """quiet is a choice among others: grey, so that only the chosen one is blue."""
         button = self.window.small_button(parent, value, action)
         button.configure(font=self.button_font)
+        if quiet:
+            button.configure(**self.window.quiet_colors())
         if active:
-            button.configure(bg=self.theme.selection_color, fg=self.theme.selection_text)
-        if color:
+            fill = self.theme.active
+            button.configure(bg=fill, fg=self.theme.text, activebackground=mix_color(fill, self.theme.text, .1),
+                             highlightbackground=fill)
+        elif color:
             button.configure(fg=color, activeforeground=color)
-            if active:
-                button.configure(bg=self.theme.active)
         return button
 
     def wide_button(self, parent, value, action, *, active=False):
-        button = self.button(parent, value, action, active=active)
-        button.configure(anchor="w", justify="left", padx=self.px(8), pady=self.px(4))
+        button = self.button(parent, value, action, active=active, quiet=True)
+        button.configure(anchor="w", justify="left", padx=self.px(11), pady=self.px(5))
         self.wrap_button(button)
         button.pack(fill="x", padx=self.px(4), pady=(0, self.px(3)))
         return button
 
     def wrap_button(self, button):
+        said = str(button.cget("text"))
+
         def fit(event):
-            width = max(1, event.width - self.px(20))
+            width = max(1, event.width - self.px(26))
             if button.winfo_pixels(button.cget("wraplength")) != width:
-                button.configure(wraplength=width)
+                button.configure(wraplength=width, text=whole_words(button, button.cget("font"), said, width))
 
         button.bind("<Configure>", fit)
 
@@ -159,14 +159,10 @@ class _AffixView:
         grid.pack(fill="x", padx=self.px(4), pady=(0, self.px(5)))
         grid.columnconfigure((0, 1), weight=1, uniform="affix")
         entries = tuple(choices)
-        for index, (value, action, active, color) in enumerate(entries):
+        for index, (value, action, active) in enumerate(entries):
             row, column = divmod(index, 2)
-            button = self.button(grid, value, action, active=active)
-            button.configure(width=1, anchor="w", justify="left", padx=self.px(8), pady=self.px(5))
-            if color and not active:
-                tone = self.window.section_color(color)
-                button.configure(fg=tone, bg=mix_color(self.theme.control, tone, .12),
-                                 activebackground=mix_color(self.theme.control, tone, .19))
+            button = self.button(grid, value, action, active=active, quiet=True)
+            button.configure(width=1, anchor="w", justify="left", padx=self.px(11), pady=self.px(6))
             self.wrap_button(button)
             button.grid(row=row, column=column, columnspan=2 if len(entries) == 1 else 1, sticky="nsew",
                         padx=(0, self.px(4)) if column == 0 and len(entries) > 1 else 0,
@@ -196,7 +192,7 @@ class _AffixView:
                 render(body)
             body.pack(fill="x", after=control, padx=self.px(4), pady=(0, self.px(4)))
 
-        control = self.wide_button(parent, title, toggle, active=expanded)
+        control = self.wide_button(parent, title, toggle)
         fold_chevron(control, expanded, self.theme.accent)
         if expanded:
             show()
@@ -209,7 +205,9 @@ class _AffixView:
             self.memo_filters = self.state.filters
             self.results = None
         title = self.text("PoE 2 Affix-Datenbank", "PoE 2 affix database")
-        self.window.pack_message(self.root, title, font=self.title_font, body_color=self.theme.text)
+        from poe2_tools import tool_band
+
+        tool_band(self.window, self.root, "affixes", title)
         if self.state.picker:
             self.draw_picker(self.available)
         else:
@@ -223,8 +221,8 @@ class _AffixView:
         search_label = (self.text("Affix oder Wert suchen", "Search affixes or stats") if current.view == "affixes"
                         else self.text("Gegenstand suchen", "Search items"))
         self.window.inline_search(self.root, search_label, current.query,
-                                  lambda value: self.set_filters(query=value[:QUERY_LIMIT]))
-        self.tiles(self.root, ((label, lambda view=view: self.set_view(view), current.view == view, FILTER_TONE)
+                                  lambda value: self.set_filters(query=value[:QUERY_LIMIT]), compact=True)
+        self.tiles(self.root, ((label, lambda view=view: self.set_view(view), current.view == view)
                               for view, label in (("affixes", self.text("Affixe", "Affixes")),
                                                   ("items", self.text("Gegenstände", "Items")))))
 
@@ -267,8 +265,8 @@ class _AffixView:
             filters += f" ({count})"
         filters += " ▴" if self.state.show_advanced else " ▾"
         self.tiles(self.root, (
-            (filters, lambda: self.toggle("show_advanced"), self.state.show_advanced, FILTER_TONE),
-            (self.text("Eingaben löschen", "Reset inputs"), self.reset, False, None),
+            (filters, lambda: self.toggle("show_advanced"), False),
+            (self.text("Eingaben löschen", "Reset inputs"), self.reset, False),
         ))
         if self.state.show_advanced:
             levels = ((self.level_choice("min_level", self.text("Min. Gegenstandsstufe", "Min. item level")),
@@ -284,7 +282,7 @@ class _AffixView:
             self.prompt(label, str(number or ""), lambda value: self.set_filters(**{key: int(value or 0)}),
                         validate=lambda value: not value or value.isascii() and value.isdecimal() and len(value) <= 3)
 
-        return caption, edit_level, bool(number), FILTER_TONE
+        return caption, edit_level, bool(number)
 
     def reset(self):
         current = self.state.filters
@@ -296,7 +294,7 @@ class _AffixView:
         values = dict(available.get(key, ()))
         title = self.text(*FILTER_LABELS[key])
         caption = f"{title} · {values.get(current, current)}" if current else f"{title} ▾"
-        return caption, lambda: self.select_picker(key), bool(current), FILTER_TONE
+        return caption, lambda: self.select_picker(key), bool(current)
 
     def select_picker(self, key):
         self.state.picker = key
@@ -316,12 +314,12 @@ class _AffixView:
         current = getattr(self.state.filters, key)
         values = [(value, label) for value, label in available.get(key, ()) if value]
         self.window.inline_search(self.root, self.text(f"{title} suchen", f"Find {title.lower()}"),
-                                  self.state.picker_query, self.picker_query)
+                                  self.state.picker_query, self.picker_query, compact=True)
         self.tiles(self.root, (
             (self.text("‹ Kategorien" if category and group is not None else "‹ Filter",
                        "‹ Categories" if category and group is not None else "‹ Filters"),
-             lambda: self.select_picker("category" if category and group is not None else ""), False, None),
-            (self.text("Ohne Filter", "Clear filter"), lambda: self.choose(key, ""), not current, None),
+             lambda: self.select_picker("category" if category and group is not None else ""), False),
+            (self.text("Ohne Filter", "Clear filter"), lambda: self.choose(key, ""), not current),
         ))
         words = search_text(self.state.picker_query).split()
         if words:
@@ -333,7 +331,7 @@ class _AffixView:
             )]
         elif category and group is None:
             self.tiles(self.root, ((self.text(*heading), lambda index=index: self.select_category_group(index),
-                                   any(value == current for value, _ in choices), FILTER_TONE)
+                                   any(value == current for value, _ in choices))
                                   for index, (heading, choices) in enumerate(groups) if choices))
             return
         elif group is not None:
@@ -350,7 +348,7 @@ class _AffixView:
             return
         page = self.pager(self.root, self.state.picker_page, len(values), CHOICES_PER_PAGE,
                           lambda value: self.go("picker_page", value))
-        self.tiles(self.root, ((label, lambda value=value: self.choose(key, value), value == current, None)
+        self.tiles(self.root, ((label, lambda value=value: self.choose(key, value), value == current)
                               for value, label in values[page * CHOICES_PER_PAGE:(page + 1) * CHOICES_PER_PAGE]))
 
     @staticmethod
@@ -412,7 +410,7 @@ class _AffixView:
         sources = self.row(body)
         for source in guide.get("sources", ()):
             self.link(sources, self.localized(source.get("label")), source.get("url"))
-        self.link(sources, self.text("Web-Ansicht", "Web view"), CATALOG_URL + "?" + urlencode({"sprache": self.language}))
+        self.link(sources, self.text("Im Web", "On the web"), CATALOG_URL + "?" + urlencode({"sprache": self.language}))
 
     def draw_item_guide(self, body):
         if not (guide := self.style.get("itemGuide")):
@@ -442,8 +440,8 @@ class _AffixView:
     def draw_results(self):
         current = self.state.filters
         if current == AffixFilters(view=current.view, sort=current.sort):
-            self.label(self.root, self.text("Suche nach einem Namen oder wähle einen Filter.",
-                                           "Search for a name or choose a filter."), tone="muted", small=True)
+            self.window.notice_card(self.root, self.text("Suche nach einem Namen oder wähle einen Filter.",
+                                                         "Search for a name or choose a filter."))
             return
         if self.results is None:
             self.results = search(current, self.language)
@@ -484,13 +482,13 @@ class _AffixView:
         return value if isinstance(value, str) and COLOR.fullmatch(value) else None
 
     def tag_title(self, tag):
-        return self.localized(self.style.get("tagLabels", {}).get(tag)) or tag_label(tag, self.language)
+        return tag_label(tag, self.language)
 
     def pick_tag(self, tag):
         self.set_filters(tag="" if self.state.filters.tag == tag else tag)
 
     def tags(self, body, tags):
-        tags = tuple(dict.fromkeys(tag for tag in tags if tag != "default"))
+        tags = tuple(dict.fromkeys(tag for tag in tags if tag not in INTERNAL_TAGS))
         if tags:
             row = self.row(body)
             for tag in tags:
@@ -554,7 +552,7 @@ class _AffixView:
         kind = item.get("kind")
         item_type = item.get("item", {}).get("type") or item.get("type", "")
         label = {"unique": self.text("Einzigartig", "Unique"), "currency": self.text("Währung", "Currency"),
-                 "waystone": self.text("Wegstein", "Waystone"), "tablet": self.text("Tablet", "Tablet")}.get(kind, item_type)
+                 "waystone": self.text("Wegstein", "Waystone"), "tablet": self.text("Tafel", "Tablet")}.get(kind, item_type)
         self.label(body, " · ".join(filter(None, (label, item.get("base")))), tone="muted", small=True)
         self.label(body, " · ".join(_item_lines(item, self.en, self.language == "de")), small=True)
         self.label(body, item.get("item", {}).get("implicit"))

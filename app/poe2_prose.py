@@ -21,6 +21,7 @@ from functools import lru_cache
 from tkinter import font as tkfont
 
 from poe2_build_art import build_icon
+from poe2_money import money_spans
 
 # Terms of these roles keep the text's ink: the whole line of a modifier is one, and its blue is the game's.
 PLAIN_ROLES = frozenset({"mod", "normal", "gameplay"})
@@ -73,6 +74,7 @@ def term_art(record):
     """The record's own picture; a league mechanic (Abyss, Breach, Delirium …) without one shows its Atlas picture,
     as the search's texts do."""
     from poe2_atlas_looks import TREE_ART
+    from poe2_lexicon_ui import league_visual
     from poe2_term_tooltip import tooltip_art_ref
 
     try:
@@ -82,8 +84,7 @@ def term_art(record):
     if ref:
         return ref
     slug = _league_slugs().get((record or {}).get("id"))
-    visual = _league_visual(record)
-    return TREE_ART.get(slug) or (visual[1] if visual else "")
+    return TREE_ART.get(slug) or league_visual(slug)[1] or ""
 
 
 @lru_cache(maxsize=4)
@@ -132,36 +133,11 @@ def term_finder(app, language):
 # Prices --------------------------------------------------------------------------------------------------------
 
 
-@lru_cache(maxsize=1)
-def _units():
-    """{written unit: English currency} of the price units ("Exalted", "Erhabene", "Divine Orb", "Chaossphäre") and
-    the short ones of the price rules' and the Well helper's sentences ("Ex", "Div", "Chaos")."""
-    from poe2_market import MARKET_UNITS
-    from poe2_price_rules import SHORT
-    from poe2_price_summary import SHORT_UNITS
-
-    words = {}
-    for english, german in MARKET_UNITS.items():
-        for word in (english, german, *SHORT_UNITS.get(english, ()), SHORT.get(english)):
-            if word:
-                words[word] = english
-    return words
-
-
-@lru_cache(maxsize=1)
-def _price_pattern():
-    units = sorted(_units(), key=len, reverse=True)
-    return re.compile(rf"(?<![\w.,])({NUMBER})\s+({'|'.join(map(re.escape, units))})(?!\w)")
-
-
-@lru_cache(maxsize=16)
 def unit_art(english):
-    from poe2_market import market_unit_art
+    """The market's picture of a price currency by its English name (poe2_money, the one table of price words)."""
+    from poe2_money import money_art
 
-    try:
-        return market_unit_art(english)
-    except (OSError, KeyError, ValueError):
-        return ""
+    return money_art(english)
 
 
 # Building the paragraphs ---------------------------------------------------------------------------------------
@@ -195,13 +171,14 @@ def _paragraph(value, find, shown, inks):
         drop.append((number[1], word[1]))
         taken.append((number[0], word[1]))
 
-    for found in _price_pattern().finditer(value):
-        art = unit_art(_units()[found[2]])
+    # The words of a price's currency as poe2_money finds them, whole names ("2 Divine Orbs") included.
+    for first, last, left, right, currency in money_spans(value, full=True):
+        art = unit_art(currency)
         if art:
-            price(found.span(1), found.span(2), art)
+            price((first, last), (left, right), art)
         else:
-            marks.extend(((*found.span(1), None, True), (*found.span(2), LEXICON_ROLE_COLORS.get("currency"), False)))
-            taken.append(found.span())
+            marks.extend(((first, last, None, True), (left, right, LEXICON_ROLE_COLORS.get("currency"), False)))
+            taken.append((first, right))
     for start, end, record in (find(value) if find else ()):
         if not free(start, end):
             continue
@@ -243,6 +220,36 @@ def _without(value, drop, marks, before, after):
 
 
 # The widget ----------------------------------------------------------------------------------------------------
+
+
+_WIDTH_LIMIT = 8000  # widths kept per font, at most about 2 MB; then the font starts over
+
+
+class _Face:
+    """A font of the labels and what Tk measured with it once. Under X11 each `font measure` or `font metrics` takes
+    up to 1 ms, and switching the item in the price check redrew its texts 16 times with about 500 measures
+    (night run 22.12.2026, L263). The font is a fixed description (`actual`) nobody configures, so its sizes
+    stay what Tk measured."""
+
+    __slots__ = ("font", "_metrics", "_widths")
+
+    def __init__(self, font):
+        self.font = font
+        self._metrics = None
+        self._widths = {}
+
+    def metrics(self, option):
+        if self._metrics is None:
+            self._metrics = self.font.metrics()
+        return self._metrics[option]
+
+    def measure(self, text):
+        width = self._widths.get(text)
+        if width is None:
+            if len(self._widths) > _WIDTH_LIMIT:
+                self._widths.clear()
+            width = self._widths[text] = self.font.measure(text)
+        return width
 
 
 class ProseLabel(tk.Canvas):
@@ -306,10 +313,18 @@ class ProseLabel(tk.Canvas):
         spec = self._own["font"]
         key = (str(spec), bold)
         if key not in self._fonts:
-            actual = tkfont.Font(root=self, font=spec).actual()
-            if bold:
-                actual["weight"] = "bold"
-            self._fonts[key] = tkfont.Font(root=self, **actual)
+            # A font described as a tuple is the same on every label of this Tk root: made and measured once for
+            # all of them. A named font or a Font object may change; such a label keeps its own as before.
+            shared = self._root().__dict__.setdefault("_prose_faces", {}) if isinstance(spec, tuple) else None
+            face = shared.get(key) if shared is not None else None
+            if face is None:
+                actual = tkfont.Font(root=self, font=spec).actual()
+                if bold:
+                    actual["weight"] = "bold"
+                face = _Face(tkfont.Font(root=self, **actual))
+                if shared is not None:
+                    shared[key] = face
+            self._fonts[key] = face
         return self._fonts[key]
 
     def _picture(self, ref, size):
@@ -352,7 +367,7 @@ class ProseLabel(tk.Canvas):
                     if lead:
                         self.create_image(x, y + line_height / 2, image=lead, anchor="w")
                         x += lead.width() + GAP
-                    self.create_text(x, y, text=value[left:right], fill=color, font=face, anchor="nw")
+                    self.create_text(x, y, text=value[left:right], fill=color, font=face.font, anchor="nw")
                     x += face.measure(value[left:right])
                     if tail:
                         x += GAP

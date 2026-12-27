@@ -15,6 +15,7 @@ from tkinter import ttk
 
 from plattform import hide_title_bar
 from poe2_overlay_theme_art import mix_color
+from poe2_tool_dock import is_docked
 
 SAMPLES = tuple((step + .5) / 4 for step in range(4))
 # ttk tiles the centre of a nine-slice image across the widget, one draw call per tile. A one-pixel centre made a
@@ -172,6 +173,17 @@ def chevron_cover(width, height, size, direction="down", shift=0):
 
 
 @lru_cache(maxsize=None)
+def triangle_cover(size, opened):
+    """How much of each pixel the filled arrow of a fold covers: down while it is open, else to the right."""
+    def inside(x, y):
+        along, across = (y, x) if opened else (x, y)
+        return .24 <= along <= .8 and abs(across - .5) <= (.8 - along) * .75
+
+    return tuple(tuple(sum(inside((x + dx) / size, (y + dy) / size) for dx in SAMPLES for dy in SAMPLES) / 16
+                       for x in range(size)) for y in range(size))
+
+
+@lru_cache(maxsize=None)
 def dots_cover(width, height, radius):
     """Three dots in a row, the „more“ sign."""
     gap = (width - 6 * radius) / 4
@@ -181,13 +193,6 @@ def dots_cover(width, height, radius):
 
 
 @lru_cache(maxsize=None)
-def chevron_grid(width, height, size, color, ground, direction="down"):
-    """A thin chevron centred in its box, the arrow of fields and steppers."""
-    ground, color = rgb(ground), rgb(color)
-    return tuple(tuple("#%02x%02x%02x" % tuple(round(g * (1 - hit) + c * hit) for g, c in zip(ground, color))
-                       for hit in row) for row in chevron_cover(width, height, size, direction))
-
-
 def glyph_photo(master, cover, color):
     """A sign in one colour with smooth, transparent edges: it sits on any button state and any font."""
     red, green, blue = rgb(color)
@@ -253,26 +258,35 @@ class PlanLooks:
     """Images and ttk styles of one palette, shared by every widget of that palette in one Tk interpreter."""
 
     @classmethod
-    def of(cls, widget, palette, family, scale=1.0, *, heading_family=None, native=None):
+    def of(cls, widget, palette, family, scale=1.0, *, heading_family=None, native=None, zoom=1):
+        """zoom: the options' zoom for a window that follows it; `scale` holds it, the writing takes it by pt()."""
         root = widget._root()
         known = root.__dict__.setdefault("_plan_looks", {})
-        key = (repr(palette), family, round(scale, 2))
+        key = (repr(palette), family, round(scale, 2), zoom)
         if key not in known:
-            known[key] = cls(root, palette, family, scale, f"Plan{len(known)}")
+            known[key] = cls(root, palette, family, scale, f"Plan{len(known)}", zoom)
         looks = known[key]
         looks.heading_family, looks.native = heading_family or family, native
         return looks
 
-    def __init__(self, root, palette, family, scale, prefix):
+    def __init__(self, root, palette, family, scale, prefix, zoom=1):
         self.root, self.palette, self.family, self.scale, self.prefix = root, palette, family, scale, prefix
-        self.heading_family, self.native = family, None
+        self.heading_family, self.native, self.zoom = family, None, zoom
         self.style = ttk.Style(root)
         self.images, self.names = {}, {}
         # Design C: buttons, fields and selects are round pills.
         self.radius = max(4, round(11 * scale))
+        self.flat = palette.flat  # True: cards and fields without an edge (colour direction B)
 
     def px(self, value):
         return max(1, round(value * self.scale))
+
+    def pt(self, points):
+        """A font size at the window's zoom: `points` as they are at 100 %, else Tk's pixels (a negative size), so
+        every step of the zoom shows."""
+        if self.zoom == 1:
+            return points
+        return -max(8, round(points * self.zoom * self.root.winfo_fpixels("1i") / 72))
 
     def _name(self, kind):
         return f"{self.prefix}x{len(self.names)}{kind}"
@@ -289,11 +303,19 @@ class PlanLooks:
                                                                        sides, margin), CENTRE))
         return self.images[key], border
 
-    def chevron(self, color, ground, direction="down", *, width=None, height=None):
+    def chevron(self, color, direction="down", *, width=None, height=None):
+        """The arrow of fields and steppers; around it shows the field, also lit under the mouse and switched off."""
         width, height = width or self.px(22), height or self.px(16)
-        key = ("chevron", color, ground, direction, width, height)
+        key = ("chevron", color, direction, width, height)
         if key not in self.images:
-            self.images[key] = photo(self.root, chevron_grid(width, height, self.px(10), color, ground, direction))
+            self.images[key] = glyph_photo(self.root, chevron_cover(width, height, self.px(10), direction), color)
+        return self.images[key]
+
+    def triangle(self, color, opened, size):
+        """The arrow before a fold's name, larger than the ▸ and ▾ of the fonts."""
+        key = ("triangle", color, opened, size)
+        if key not in self.images:
+            self.images[key] = glyph_photo(self.root, triangle_cover(size, opened), color)
         return self.images[key]
 
     def glyph(self, kind, color):
@@ -310,7 +332,9 @@ class PlanLooks:
 
     def switch(self, ground, on):
         colors = self.palette
-        track = mix_color(colors.field, colors.accent, .55) if on else mix_color(colors.field, colors.text, .14)
+        # On is the clear blue of the switches in the options.
+        track = (colors.signal or mix_color(colors.field, colors.accent, .55)) if on else \
+            mix_color(colors.field, colors.text, .14)
         knob = colors.accent if on else mix_color(colors.text, colors.field, .2)
         key = ("switch", ground, on)
         if key not in self.images:
@@ -318,10 +342,12 @@ class PlanLooks:
         return self.images[key]
 
     def edge_soft(self, fill):
-        return mix_color(self.palette.line, fill, .3)
+        return fill if self.flat else mix_color(self.palette.line, fill, .3)
 
     def dress(self, window, caption=None):
         """The title bar in the theme: dark frame, the theme's edge, caption and text (the desktop's on Linux)."""
+        if is_docked(window):
+            return
         if self.native is not None:
             # Tk creates the frame window of a fresh toplevel only when it maps; style that one, not a stand-in.
             window.update_idletasks()
@@ -346,18 +372,48 @@ class PlanLooks:
         normal, border = self.image(fill, edge, ground, segment=segment)
         hover, _ = self.image(lit, hover_edge, ground, segment=segment)
         pressed, _ = self.image(mix_color(lit, "#000000", .12), hover_edge, ground, segment=segment)
-        quiet, _ = self.image(mix_color(fill, ground, .45), mix_color(edge, ground, .45), ground, segment=segment)
+        # A light button that waits goes as grey as the others: its dark letters would vanish on a dimmed fill.
+        dim = mix_color(colors.field if tone in ("primary", "main", "warning") else fill, ground, .45)
+        quiet, _ = self.image(dim, dim, ground, segment=segment)
         element = name.replace(".Plan.TButton", ".surface")
         self.style.element_create(element, "image", normal, ("disabled", quiet), ("pressed", pressed),
                                   ("active", hover), border=border, padding=0, sticky="nsew",
                                   width=2 * border, height=2 * border)
         self.style.layout(name, [(element, {"sticky": "nsew", "children": [
             ("Button.padding", {"sticky": "nsew", "children": [("Button.label", {"sticky": "nsew"})]})]})])
-        self.style.configure(name, font=(self.family, size, "bold" if bold else "normal"), foreground=ink,
+        self.style.configure(name, font=(self.family, self.pt(size), "bold" if bold else "normal"), foreground=ink,
                              background=ground, anchor="center", width=0, relief="flat", borderwidth=0,
                              padding=(self.px(12), self.px(5)))
         self.style.map(name, foreground=[("disabled", colors.disabled), ("!disabled", ink)],
                        background=[("!disabled", ground)], relief=[("pressed", "flat")])
+        return name
+
+    def search(self, ground, *, ends=False):
+        """The search field of the large windows (poe2_sheet.SearchField): as high as the buttons of their heads, fully
+        round, the magnifier inside at its left. It keeps its colour: the caret shows the focus. ends: with room for
+        the cross at its end."""
+        key = ("search", ground, ends)
+        if key in self.names:
+            return self.names[key]
+        from poe2_mod_icons import sign_icon  # draws with this module's neighbours; late like the views
+
+        colors, px = self.palette, self.px
+        name = self._name("") + ".Plan.TEntry"
+        self.names[key] = name
+        normal, border = self.image(colors.field, colors.field, ground, radius=px(20))
+        quiet = mix_color(colors.field, ground, .5)
+        field, sign = (name.replace(".Plan.TEntry", part) for part in (".field", ".sign"))
+        self.style.element_create(field, "image", normal, ("disabled", self.image(quiet, quiet, ground,
+                                                                                 radius=px(20))[0]),
+                                  border=border, padding=0, sticky="nsew", width=2 * border, height=2 * border)
+        self.style.element_create(sign, "image", sign_icon(self.root, "lookup", px(17), colors.muted), sticky="",
+                                  width=px(44))
+        self.style.layout(name, [(field, {"sticky": "nsew", "children": [
+            (sign, {"side": "left", "sticky": "ns"}),
+            ("Entry.padding", {"expand": "1", "sticky": "nsew", "children": [
+                ("Entry.textarea", {"sticky": "nsew"})]})]})])
+        self._text_colors(name, colors.field)
+        self.style.configure(name, padding=(0, 0, px(38 if ends else 16), 0))
         return name
 
     def _field_states(self, ground, segment=None, quiet=False):
@@ -366,8 +422,10 @@ class PlanLooks:
         edge = self.edge_soft(fill)
         rest = (ground, ground) if quiet else (fill, edge)
         normal, border = self.image(*rest, ground, segment=segment)
-        hover, _ = self.image(fill, mix_color(edge, colors.accent, .35), ground, segment=segment)
-        focus, _ = self.image(fill, mix_color(edge, colors.accent, .75), ground, segment=segment)
+        lit = mix_color(fill, colors.text, .06)
+        active = [(lit, lit)] * 2 if self.flat else [(fill, mix_color(edge, colors.accent, share))
+                                                       for share in (.35, .75)]
+        hover, focus = (self.image(*state, ground, segment=segment)[0] for state in active)
         quiet_image, _ = self.image(mix_color(fill, ground, .5), mix_color(edge, ground, .5), ground, segment=segment)
         return (normal, ("disabled", quiet_image), ("focus", focus), ("pressed", focus), ("hover", hover)), border
 
@@ -409,8 +467,8 @@ class PlanLooks:
         arrow = name.replace(".Plan.TCombobox", ".downarrow")
         self.style.element_create(field, "image", *states, border=border, padding=0, sticky="nsew",
                                   width=2 * border, height=2 * border)
-        self.style.element_create(arrow, "image", self.chevron(colors.accent, colors.field),
-                                  ("disabled", self.chevron(colors.disabled, colors.field)), sticky="")
+        self.style.element_create(arrow, "image", self.chevron(colors.accent),
+                                  ("disabled", self.chevron(colors.disabled)), sticky="")
         self.style.layout(name, [(field, {"sticky": "nsew", "children": [
             (arrow, {"side": "right", "sticky": "ns"}),
             ("Combobox.padding", {"expand": "1", "sticky": "nsew", "children": [
@@ -433,9 +491,8 @@ class PlanLooks:
                                   width=2 * border, height=2 * border)
         size = dict(width=self.px(20), height=self.px(11))
         for element, direction in ((up, "up"), (down, "down")):
-            self.style.element_create(element, "image", self.chevron(colors.accent, colors.field, direction, **size),
-                                      ("disabled", self.chevron(colors.disabled, colors.field, direction, **size)),
-                                      sticky="")
+            self.style.element_create(element, "image", self.chevron(colors.accent, direction, **size),
+                                      ("disabled", self.chevron(colors.disabled, direction, **size)), sticky="")
         self.style.layout(name, [(field, {"sticky": "nsew", "children": [
             (name.replace(".Plan.TSpinbox", ".arrows"), {"side": "right", "sticky": "ns", "children": [
                 (up, {"side": "top", "sticky": ""}), (down, {"side": "bottom", "sticky": ""})]}),
@@ -486,11 +543,14 @@ class PlanLooks:
             def pick(index):
                 combobox.current(index)
                 combobox.event_generate("<<ComboboxSelected>>")
-                combobox.focus_set()
+                if combobox.winfo_exists():  # the choice may have rebuilt the page with new fields
+                    combobox.focus_set()
 
             for index, value in enumerate(values):
                 menu.add_command(label=value, command=lambda index=index: pick(index))
-            menu.current = combobox.current() if combobox.current() >= 0 else None
+            # chosen: the entry of a field that shows its name shortened, which Tk then no longer finds in its list.
+            current = combobox.current()
+            menu.current = current if current >= 0 else getattr(combobox, "chosen", None)
             menu.post(combobox.winfo_rootx(), combobox.winfo_rooty() + combobox.winfo_height() + self.px(4),
                       width=combobox.winfo_width())
             return "break"
@@ -506,13 +566,13 @@ class PlanLooks:
             frame = self.names.get("popdown")
             if frame is None:
                 frame = self.names["popdown"] = f"{self.prefix}.ComboboxPopdownFrame"
-                self.style.configure(frame, background=colors.card, bordercolor=colors.line,
-                                     lightcolor=colors.line, darkcolor=colors.line, borderwidth=1, relief="solid",
+                self.style.configure(frame, background=colors.card, bordercolor=colors.card,
+                                     lightcolor=colors.card, darkcolor=colors.card, borderwidth=0, relief="flat",
                                      padding=self.px(3))
             combobox.tk.call(f"{popdown}.f", "configure", "-style", frame)
             combobox.tk.call(f"{popdown}.f.l", "configure", "-background", colors.card, "-foreground", colors.text,
                              "-selectbackground", colors.tones["selected"][0], "-selectforeground", colors.accent,
-                             "-font", (self.family, size), "-borderwidth", 0, "-highlightthickness", 0,
+                             "-font", (self.family, self.pt(size)), "-borderwidth", 0, "-highlightthickness", 0,
                              "-relief", "flat", "-activestyle", "none", "-selectborderwidth", 0)
             combobox.tk.call(f"{popdown}.f.sb", "configure", "-style", self.scrollbar(colors.card))
 
@@ -568,7 +628,7 @@ class Pill(tk.Frame):
             self.pill_image = pill_image
             from tkinter import font as tkfont
 
-            self.chip_font = tkfont.Font(root=self, family=self.looks.family, size=max(7, self.size - 2),
+            self.chip_font = tkfont.Font(root=self, family=self.looks.family, size=self.looks.pt(max(7, self.size - 2)),
                                          weight="bold")
             self.chip = tk.Label(self, bd=0, padx=0, pady=0, compound="center", cursor="hand2", font=self.chip_font)
             self.chip.bind("<ButtonRelease-1>", lambda _event: self.button.invoke(), add="+")
@@ -646,7 +706,7 @@ class Switch(tk.Frame):
         self.track = tk.Label(self, bg=ground, bd=0, cursor="hand2")
         self.track.pack(side="left")
         self.label = tk.Label(self, text=text, bg=ground, fg=looks.palette.text, cursor="hand2",
-                              font=(looks.family, 10))
+                              font=(looks.family, looks.pt(10)))
         self.label.pack(side="left", padx=(looks.px(8), 0))
         for widget in (self, self.track, self.label):
             widget.bind("<Button-1>", self.toggle)
@@ -667,38 +727,85 @@ class Switch(tk.Frame):
 
 
 class Notice:
-    """A short message that rises at the bottom of a window for a few seconds; a click closes it early."""
+    """A short message that rises at the bottom of a window for a few seconds as a round tile, a little lighter than
+    the cards; a click closes it early. bottom: logical pixels below it, for a window whose last line shall stay
+    readable."""
 
-    def __init__(self, parent, looks, *, ground=None):
+    bottom = 18  # a subclass that lays out its own card (RoundNotice) places it as well
+    watched = False  # whether the card's end takes the timer along
+    offer = None  # the word beside the message that a click takes up ("Rückgängig")
+
+    def __init__(self, parent, looks, *, ground=None, size=10, bottom=bottom):
         colors = looks.palette
-        self.looks, self.job = looks, None
-        self.card = RoundCard(parent, looks, fill=colors.card, ground=ground or colors.shell, padx=14, pady=9,
-                              edge=mix_color(colors.line, colors.accent, .35))
-        mark = tk.Frame(self.card.body, bg=colors.accent, width=looks.px(3))
-        mark.pack(side="left", fill="y", padx=(0, looks.px(10)))
-        self.label = tk.Label(self.card.body, bg=colors.card, fg=colors.text, font=(looks.family, 10),
+        self.looks, self.job, self.bottom = looks, None, bottom
+        fill = mix_color(colors.card, colors.text, .12)
+        self.card = RoundCard(parent, looks, fill=fill, ground=ground or colors.shell, padx=18, pady=9)
+        self.label = tk.Label(self.card.body, bg=fill, fg=colors.text, font=(looks.family, looks.pt(size)),
                               justify="left", anchor="w", wraplength=looks.px(640))
         self.label.pack(side="left", fill="x")
-        for widget in (self.card, self.card.body, mark, self.label):
+        for widget in (self.card, self.card.body, self.label):
             widget.bind("<Button-1>", lambda _event: self.hide(), add="+")
 
+    def show_offer(self, brand, text, word, command, *, right, seconds):
+        """show_beside with a word to click behind the text, such as "Item entfernt · Rückgängig"; it goes with the
+        message, and the next message has none."""
+        self.show_beside(brand, text + "  ·", right=right, seconds=seconds)
+        name, size = self.looks.family, self.label.cget("font")
+        self.offer = tk.Label(self.card.body, text=word, bg=self.label.cget("bg"), fg=self.looks.palette.accent,
+                              font=(name, self.label.tk.splitlist(size)[1], "bold"), cursor="hand2", padx=self.looks.px(6))
+        self.offer.pack(side="left")
+        self.offer.bind("<Button-1>", lambda _event: (self.hide(), command()))
+
+    def drop_offer(self):
+        if self.offer is not None:
+            self.offer.destroy()
+            self.offer = None
+
     def show(self, text, seconds=None):
+        self.drop_offer()
         self.label.configure(text=text)
         if not text:
             self.hide()
             return
-        self.card.place(relx=.5, rely=1, anchor="s", y=-self.looks.px(18))
+        self.card.place(relx=.5, rely=1, anchor="s", y=-self.looks.px(self.bottom))
         self.card.tk.call("raise", self.card._w)  # a canvas's own lift raises items, not the window
         if self.job is not None:
             self.card.after_cancel(self.job)
+        elif not self.watched:
+            self.watched = True
+            self.card.bind("<Destroy>", self._gone, add="+")
         seconds = seconds or min(10, 3.5 + len(text) / 28)
         self.job = self.card.after(round(seconds * 1000), self.hide)
+
+    def show_beside(self, brand, text, *, right, seconds):
+        """On the window's title line, right of its BrandTitle, where it covers neither the way nor a button; right: the
+        pixels it keeps from the window's right edge. In a narrow window it breaks instead of hiding the title."""
+        if not brand.winfo_manager():  # in a tab of the second monitor the tab has the name (poe2_sheet.HeadBar)
+            self.show(text, seconds)
+            return
+        px, bar = self.looks.px, brand.master
+        # A window that is not laid out yet has no width to go by: the message is one line then.
+        room = (bar.winfo_width() - right - brand.winfo_x() - brand.winfo_width() - px(16) - 2 * px(18)
+                if bar.winfo_width() > 1 else px(640))
+        self.label.configure(wraplength=max(px(200), min(px(640), room)))
+        self.show(text, seconds)
+        if text:
+            high = self.label.winfo_reqheight() + 2 * px(9)
+            top = max(0, min(px(8), (bar.winfo_height() - high) // 2))
+            self.card.place(relx=1, rely=0, anchor="ne", x=-right, y=top)
 
     def hide(self):
         if self.job is not None:
             self.card.after_cancel(self.job)
             self.job = None
+        self.drop_offer()
         self.card.place_forget()
+
+    def _gone(self, _event):
+        """The window closed while the message was up."""
+        if self.job is not None:
+            self.card.after_cancel(self.job)
+            self.job = None
 
     def text(self):
         return self.label.cget("text") if self.card.winfo_manager() else ""
@@ -716,14 +823,23 @@ class SteadyLayout:
     def __init__(self, window, content, native=None, *, delay=80):
         self.window, self.content, self.native, self.delay = window, content, native, delay
         self.job, self.size = None, None
-        content.place(x=0, y=0, relwidth=1, relheight=1)
+        self.take(content)
         bind_split(window, "<Configure>", self.resized)
+        bind_split(window, "<Destroy>", self.gone)
         if native is not None:
             try:
                 window.update_idletasks()
                 native.repaint_changed_only(window)
             except Exception:  # a backend without it keeps the full repaint
                 pass
+
+    def take(self, content):
+        """`content` fills the window from now on, also in place of the one before (a window drawn anew)."""
+        if self.job is not None:
+            self.window.after_cancel(self.job)
+            self.job = None
+        self.content = content
+        content.place(x=0, y=0, relwidth=1, relheight=1)
 
     def held(self):
         try:
@@ -742,6 +858,11 @@ class SteadyLayout:
                                          height=self.content.winfo_height())
             self.job = self.window.after(self.delay, self.settle)
 
+    def gone(self, event):
+        if event.widget is self.window and self.job is not None:
+            self.window.after_cancel(self.job)
+            self.job = None
+
     def settle(self):
         if self.held():
             self.job = self.window.after(self.delay, self.settle)
@@ -751,7 +872,8 @@ class SteadyLayout:
 
 
 class PlanMenu:
-    """A drop-down menu in the interface's look, with the entry API of tk.Menu the interface uses."""
+    """A drop-down menu in the interface's look, with the entry API of tk.Menu the interface uses: a tile in the colour
+    of a field, lighter than the cards it opens over."""
 
     def __init__(self, owner, looks, *, max_rows=None, size=10):
         self.owner, self.looks, self.max_rows, self.size = owner, looks, max_rows, size
@@ -814,8 +936,9 @@ class PlanMenu:
         popup.withdraw()
         popup.overrideredirect(True)
         popup.transient(top)
-        popup.configure(bg=colors.line)
-        outer = tk.Frame(popup, bg=colors.card, padx=looks.px(5), pady=looks.px(5))
+        fill = colors.field
+        popup.configure(bg=fill)
+        outer = tk.Frame(popup, bg=fill, padx=looks.px(5), pady=looks.px(5))
         outer.pack(fill="both", expand=True, padx=1, pady=1)
         commands = sum(entry["type"] == "command" for entry in self.entries)
         long = self.max_rows is not None and commands > self.max_rows
@@ -823,22 +946,21 @@ class PlanMenu:
         frame = outer
         if long:
             # Long lists scroll inside the menu with the wheel and the arrow keys.
-            canvas = self.canvas = tk.Canvas(outer, bg=colors.card, highlightthickness=0, bd=0)
-            frame = tk.Frame(canvas, bg=colors.card)
+            canvas = self.canvas = tk.Canvas(outer, bg=fill, highlightthickness=0, bd=0)
+            frame = tk.Frame(canvas, bg=fill)
             canvas.create_window(0, 0, window=frame, anchor="nw")
             scroll = ttk.Scrollbar(outer, orient="vertical", command=canvas.yview,
-                                   style=looks.scrollbar(colors.card))
+                                   style=looks.scrollbar(fill))
             canvas.configure(yscrollcommand=scroll.set)
             scroll.pack(side="right", fill="y", padx=(looks.px(3), 0))
             canvas.pack(side="left", fill="both", expand=True)
         self.rows = []
         for index, entry in enumerate(self.entries):
             if entry["type"] == "separator":
-                tk.Frame(frame, bg=looks.edge_soft(colors.card), height=1).pack(fill="x", padx=looks.px(8),
-                                                                               pady=looks.px(4))
+                tk.Frame(frame, bg=fill, height=looks.px(9)).pack(fill="x")  # room between two groups, no line
                 continue
-            row = tk.Label(frame, text=entry["label"], anchor="w", bg=colors.card, bd=0,
-                           font=(looks.family, self.size), padx=looks.px(12), pady=looks.px(5))
+            row = tk.Label(frame, text=entry["label"], anchor="w", bg=fill, bd=0,
+                           font=(looks.family, looks.pt(self.size)), padx=looks.px(12), pady=looks.px(5))
             row.pack(fill="x")
             row.bind("<Enter>", lambda _event, i=index: self.hover(i))
             row.bind("<ButtonRelease-1>", lambda _event, i=index: self.choose(i))
@@ -876,7 +998,7 @@ class PlanMenu:
         if long:
             popup.after_idle(self.reveal)
         if native is not None and hasattr(native, "style_popup"):
-            native.style_popup(popup, border=colors.line)
+            native.style_popup(popup, border=fill)
         popup.bind("<ButtonPress>", self.press)
         popup.bind("<Escape>", lambda _event: self.unpost())
         popup.bind("<Up>", lambda _event: self.step(-1))
@@ -923,9 +1045,9 @@ class PlanMenu:
             disabled = entry.get("state") == "disabled"
             hot = index == self.active and not disabled
             chosen = index == self.current
-            row.configure(text=entry["label"], bg=colors.tones["selected"][0] if hot else colors.card,
+            row.configure(text=entry["label"], bg=colors.tones["selected"][0] if hot else colors.field,
                           fg=colors.disabled if disabled else (colors.accent if hot or chosen else colors.text),
-                          font=(self.looks.family, self.size, "bold" if chosen else "normal"),
+                          font=(self.looks.family, self.looks.pt(self.size), "bold" if chosen else "normal"),
                           cursor="arrow" if disabled else "hand2")
 
     def hover(self, index):
@@ -1006,22 +1128,21 @@ class PlanPrompt(tk.Toplevel):
         px = looks.px
         bar = tk.Frame(self, bg=colors.bar, padx=px(18), pady=px(12))
         bar.pack(side="bottom", fill="x")
-        tk.Frame(self, bg=looks.edge_soft(colors.bar), height=1).pack(side="bottom", fill="x")
         body = self.body = tk.Frame(self, bg=colors.shell, padx=px(22), pady=px(18))
         body.pack(fill="both", expand=True)
         heading = looks.heading_family
         tk.Label(body, text=title, bg=colors.shell, fg=colors.accent, anchor="w",
-                 font=(heading, 13, "bold")).pack(fill="x")
+                 font=(heading, looks.pt(13), "bold")).pack(fill="x")
         if message:
             tk.Label(body, text=message, bg=colors.shell, fg=colors.text, anchor="w", justify="left",
-                     wraplength=px(width - 44), font=(looks.family, 10)).pack(fill="x", pady=(px(8), 0))
+                     wraplength=px(width - 44), font=(looks.family, looks.pt(10))).pack(fill="x", pady=(px(8), 0))
         self.entries = []
         for label, value in fields:
             # A field without a label sits under the message; its heading names what it takes.
             if label:
                 tk.Label(body, text=label, bg=colors.shell, fg=colors.muted, anchor="w", justify="left",
-                         font=(looks.family, 9, "bold")).pack(fill="x", pady=(px(14), px(5)))
-            entry = ttk.Entry(body, style=looks.entry(colors.shell), font=(looks.family, 10))
+                         font=(looks.family, looks.pt(9), "bold")).pack(fill="x", pady=(px(14), px(5)))
+            entry = ttk.Entry(body, style=looks.entry(colors.shell), font=(looks.family, looks.pt(10)))
             entry.insert(0, value)
             entry.pack(fill="x", pady=(0 if label else px(12), 0))
             self.entries.append(entry)

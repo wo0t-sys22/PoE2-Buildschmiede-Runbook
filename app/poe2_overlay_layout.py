@@ -10,6 +10,7 @@ from pathlib import Path
 from tkinter import TclError
 from tkinter import font as tkfont
 from poe2_files import replace_file
+from poe2_round_art import hold_font
 from plattform import frame_origin, place_window
 
 
@@ -23,14 +24,35 @@ VERTICAL_HUD_MIN_HEIGHT = 54
 VERTICAL_COMPACT_SHARE = .28
 SECOND_MONITOR_DEFAULT_SIZE = (680, 520)
 SECOND_MONITOR_CONTENT_SCALE = 1.15
+# A large window there is read from further away: larger words and pictures, and the page keeps to a column in the
+# middle instead of lines across the whole screen (Fabi, 23.12.2026).
+SECOND_MONITOR_LARGE = 1050  # the width it begins at
+LARGE_CONTENT_SCALE = 1.35
+PAGE_WIDTH = 760
 # Text and icons a size closer to the game's own (Dom and Fabi, 18.12.2026: hard to read before). The user's HUD
 # scale still applies on top; spacing in px stays, so the bigger text fills the tiles instead of spreading them.
 TEXT_BOOST = 1.15
+# The writing alone, beside the zoom of everything (Fabi, 24.12.2026): the range of the options in per cent.
+TEXT_SIZE_PREF, TEXT_SIZES = "text_size", (80, 130)
 ICON_BOOST = 1.4
 ABSOLUTE_WINDOW_GEOMETRY = re.compile(r"\d+x\d+\+(-?\d+)\+(-?\d+)")
 
 
+def text_size(prefs):
+    """The size of the writing the player chose, in per cent of what fits the zoom."""
+    value = (prefs or {}).get(TEXT_SIZE_PREF)
+    return min(TEXT_SIZES[1], max(TEXT_SIZES[0], value)) if type(value) is int else 100
+
+
+def text_share(app):
+    """That size as a factor, for a window outside the HUD; 1 without a Runbook."""
+    return text_size(getattr(app, "prefs", None)) / 100
+
+
 class OverlayLayout:
+    # The writing alone in per cent; the HUD takes it from the options.
+    text_size = 100
+
     def __init__(self, window, directory: Path, native=None, *, second_monitor=False, top_bar_edge="top"):
         self.window = window
         self.path = directory / "poe2_overlay_window.json"
@@ -89,13 +111,20 @@ class OverlayLayout:
         if second_monitor:
             self._classic_geometry = self.x, self.y, self.width, self.height
             self.x, self.y, self.width, self.height = self._desktop_start_geometry()
+        self._drawn_scale = self.content_scale
 
     def px(self, length):
         return max(1, round(length * self.dpi / 96))
 
     @property
     def content_scale(self):
-        return SECOND_MONITOR_CONTENT_SCALE if self.second_monitor else 1.0
+        if not self.second_monitor:
+            return 1.0
+        return LARGE_CONTENT_SCALE if self.width >= self.px(SECOND_MONITOR_LARGE) else SECOND_MONITOR_CONTENT_SCALE
+
+    def page_inset(self, width):
+        """The room left of the page and right of it in a window `width` wide."""
+        return max(0, (width - self.content_px(PAGE_WIDTH)) // 2) if self.second_monitor else 0
 
     def content_px(self, length):
         return self.px(length * self.content_scale)
@@ -103,16 +132,29 @@ class OverlayLayout:
     def font(self, family, points, weight="normal", underline=False):
         key = (family, points, weight) if not underline else (family, points, weight, True)
         if key not in self.fonts:
-            self.fonts[key] = tkfont.Font(
+            self.fonts[key] = hold_font(self.window, tkfont.Font(
                 root=self.window, family=family, size=self._font_pixels(points), weight=weight,
                 underline=underline,
-            )
+            ))
         return self.fonts[key]
 
     def _font_pixels(self, points):
         # The vertical icon bars keep their compact rows of fixed height: the larger text is for the HUD pages.
         boost = 1 if self.top_bar else TEXT_BOOST
-        return -max(8, round(points * boost * self.dpi / 72 * self.scale / 100 * self.content_scale))
+        return -max(8, round(points * boost * self.dpi / 72 * self.text_scale / 100 * self.content_scale))
+
+    @property
+    def text_scale(self):
+        """The zoom of the writing: that of the HUD and the size of the writing alone."""
+        return self.scale * self.text_size / 100
+
+    def set_text_size(self, value):
+        """True where the writing changed its size."""
+        if value == self.text_size:
+            return False
+        self.text_size = value
+        self._resize_fonts()
+        return True
 
     def sync_dpi(self):
         dpi = self.native.dpi_for_window(self.native.hwnd(self.window)) if self.native else 0
@@ -124,7 +166,15 @@ class OverlayLayout:
         self._resize_fonts()
         return True
 
+    def sync_content_scale(self):
+        """True when the window grew or shrank past SECOND_MONITOR_LARGE: words and pictures change their size."""
+        if self.content_scale == self._drawn_scale:
+            return False
+        self._resize_fonts()
+        return True
+
     def _resize_fonts(self):
+        self._drawn_scale = self.content_scale
         for (_, points, *_), font in self.fonts.items():
             font.configure(size=self._font_pixels(points))
 
@@ -154,10 +204,6 @@ class OverlayLayout:
     @property
     def top_bar(self):
         return self._standard_geometry is not None
-
-    @property
-    def standard_width(self):
-        return self._standard_geometry[2] if self.top_bar else self.width
 
     def set_standard_width(self, width):
         if self.top_bar:
@@ -190,6 +236,7 @@ class OverlayLayout:
             self.place(*bounds)
         else:
             self.x, self.y, self.width, self.height = bounds
+        self.sync_content_scale()
 
     def _desktop_start_geometry(self):
         if self._desktop_geometry is not None:

@@ -172,12 +172,12 @@ GATE_STEPS = (
     ),
 )
 SUN = step(
-    "Sammle bei den Hyänen das Sonnenclan-Relikt für den Bonus im Tal der Titanen.",
+    "Sammle bei den Hyänen das Relikt des Sonnenclans für den Bonus im Tal der Titanen.",
     "Sammle bei den Hyänen das Sun Clan Relic für den Bonus im Valley of the Titans.",
     "Collect the Sun Clan Relic from hyenas for the bonus in Valley of the Titans.", check=SUN_RELIC, blocks_exit=True,
 )
 KABALA = step(
-    "Sammle bei den Schlangen das Kabala-Clan-Relikt für den Bonus im Tal der Titanen.",
+    "Sammle bei den Schlangen das Relikt des Kabala-Clans für den Bonus im Tal der Titanen.",
     "Sammle bei den Schlangen das Kabala Clan Relic für den Bonus im Valley of the Titans.",
     "Collect the Kabala Clan Relic from snakes for the bonus in Valley of the Titans.", check=KABALA_RELIC, blocks_exit=True,
 )
@@ -187,8 +187,8 @@ KABALA_BONUS = (
         "Defeat Kabala, Constrictor Queen.", check="boss:kabala",
     ),
     step(
-        "Heb Kabalas Buch der Spezialisierung auf und benutze es für +2 passive Fertigkeitspunkte für Waffensets.",
-        "Heb Kabalas Book of Specialisation auf und benutze es für +2 passive Fertigkeitspunkte für Waffensets.",
+        "Heb Kabalas Buch der Spezialisierung auf und benutze es für +2 Waffenset-Fertigkeitspunkte.",
+        "Heb Kabalas Book of Specialisation auf und benutze es für +2 Weapon Set Passive Skill Points.",
         "Pick up and use Kabala's Book of Specialisation for +2 Weapon Set Passive Skill Points.",
         check="route:a2-keth-kabala", blocks_exit=True,
     ),
@@ -219,9 +219,9 @@ WATER_STEPS = (
     ),
 )
 CHARM = step(
-    "Setze beide Clan-Relikte ins Medaillon für +1 Phiolenplatz. Wähle 30 % mehr Füllungen oder 30 % mehr Wirkungsdauer.",
-    "Setze beide Clan Relics ins Medallion für +1 Charm Slot. Wähle 30 % mehr Charges oder 30 % mehr Duration.",
-    "Place both clan relics in the Medallion for +1 Charm Slot. Choose 30% more charges gained or 30% longer duration.",
+    "Setze beide Clan-Relikte ins Medaillon für +1 Phiolenplatz. Wähle 30 % erhöhte Phiolenfüllungen oder 30 % verlängerte Phiolen-Wirkdauer.",
+    "Setze beide Clan Relics ins Medallion für +1 Charm Slot. Wähle 30 % erhöhte Charm Charges oder 30 % verlängerte Charm Effect Duration.",
+    "Place both clan relics in the Medallion for +1 Charm Slot. Choose 30% increased Charm Charges gained or 30% increased Charm Effect Duration.",
     check=CHARM_BONUS, blocks_exit=True,
 )
 TITAN_SEALS = step(
@@ -249,8 +249,8 @@ LETTER_PICKUP = step(
     "Find the Fallen Dekhara by the buildings near the tower and take the Final Letter.", check=LETTER, blocks_exit=True,
 )
 CLAIM_LETTER = step(
-    "Gib den Abschiedsbrief Shambrin und benutze das Buch für +2 passive Fertigkeitspunkte für Waffensets.",
-    "Gib den Final Letter Shambrin und benutze das Book of Specialisation für +2 passive Fertigkeitspunkte für Waffensets.",
+    "Gib den Abschiedsbrief Shambrin und benutze das Buch für +2 Waffenset-Fertigkeitspunkte.",
+    "Gib den Final Letter Shambrin und benutze das Book of Specialisation für +2 Weapon Set Passive Skill Points.",
     "Give the Final Letter to Shambrin and use the book for +2 Weapon Set Passive Skill Points.",
     check=LETTER_BOOK, blocks_exit=True,
 )
@@ -310,9 +310,9 @@ START_HORN = step(
     check=HORN_QUEST, blocks_exit=True,
 )
 TURN_IN_INGREDIENTS = step(
-    "Gib die Mastodon-Stoßzähne, die Essenz des Wassers und den Flammenrubin bei Zarka ab.",
-    "Gib die Mastodon Tusks, die Essence of Water und den Flame Ruby bei Zarka ab.",
-    "Give Zarka the Mastodon Tusks, Essence of Water and Flame Ruby.", check=INGREDIENTS,
+    "Gib die Mastodon-Stoßzähne, die Essenz des Wassers und den Flammenrubin bei Zarka ab. Du bekommst für jede Zutat eine ungeschnittene Unterstützungsgemme und 400 Gold.",
+    "Gib die Mastodon Tusks, die Essence of Water und den Flame Ruby bei Zarka ab. Du bekommst für jede Zutat eine Uncut Support Gem und 400 Gold.",
+    "Give Zarka the Mastodon Tusks, Essence of Water and Flame Ruby. Each one earns you an Uncut Support Gem and 400 gold.", check=INGREDIENTS,
 )
 SOUND_HORN = step(
     "Hol das Horn der Vastiri bei Zarka. Reise zum Sandsturm, bleib an Bord und blase vorne das Horn. Sprich danach mit Asala.",
@@ -533,7 +533,7 @@ FIXED_STEPS = {
     ),),
     "runic vault": (
         step(
-            "Räum das Runengewölbe und sprich mit Farrow, um Runeninschriften freizuschalten.",
+            "Räum das Runengewölbe und sprich mit Farrow, um Runen-Inschriften freizuschalten.",
             "Räum den Runic Vault und sprich mit Farrow, um Runic Inscriptions freizuschalten.",
             "Clear the Runic Vault and speak to Farrow to unlock Runic Inscriptions.", check="run:a2-skull-unlock",
         ),
@@ -594,7 +594,7 @@ def act_two_steps(zone, checked, recent):
         tasks = ()
         if not _any_checked(checked, KABALA_RELIC, CHARM_BONUS):
             tasks = (step(
-                "Fehlt dir das Kabala-Clan-Relikt? Sammle es bei den Schlangengruppen für den Bonus im Tal der Titanen.",
+                "Fehlt dir das Relikt des Kabala-Clans? Sammle es bei den Schlangengruppen für den Bonus im Tal der Titanen.",
                 "Fehlt dir das Kabala Clan Relic? Sammle es bei den Schlangengruppen für den Bonus im Valley of the Titans.",
                 "If you still need the Kabala Clan Relic, collect it from serpent packs for the bonus in Valley of the Titans.",
                 check=LOST_CITY_RELIC, blocks_exit=True,

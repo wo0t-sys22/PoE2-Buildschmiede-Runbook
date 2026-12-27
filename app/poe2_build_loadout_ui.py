@@ -11,8 +11,8 @@ from poe2_build_items import item_card, item_rarity, rarity_color, render_item_c
 from poe2_build_loadout import CHARM_SLOTS, GemGroup, resolve_asset, slot_label
 from poe2_language import display_label
 from poe2_lexicon import GERMAN_ITEM_TYPES
-from poe2_overlay_controls import FlowRow, RoundedSurface
-from poe2_overlay_theme_art import BUILD_TOPIC_ACCENTS, mix_color
+from poe2_overlay_controls import FlowRow, RoundButton, RoundedSurface
+from poe2_overlay_theme_art import BUILD_TOPIC_ACCENTS, card_color, mix_color
 from poe2_round_art import as_font, disc_icon, fit_pill, pill_image
 from poe2_website_content import localized_text
 
@@ -61,17 +61,21 @@ def _wrapping(widget, window, inset):
 
 
 def section_tile(window, parent, *, padx=5, pady=3):
-    """A card edged like the gem cards. On a see-through build page it brings its own surface, as the page has none;
-    inside a card it keeps that card's surface."""
+    """A section's tile. On a see-through build page it brings its own surface, as the page has none, and no edge
+    (Fabi, 22.12.2026: no frames); inside a card it keeps that card's surface and has a line around it."""
     px = window.layout.px
     see_through = getattr(parent, "see_through", False)
-    surface = window.card_surface if see_through else getattr(parent, "guide_card_color", window.theme.control)
-    tile = tk.Frame(parent, bg=surface, padx=px(padx), pady=px(pady),
-                    highlightbackground=window.theme.edge, highlightthickness=px(1))
-    tile.guide_card_color = surface
     if see_through:
-        tile.card_backdrop_color = window.theme.control
-    return tile
+        color = card_color(window.theme)
+        surface = window._card_surface(color)
+        tile = tk.Frame(parent, bg=surface, padx=px(padx + 1), pady=px(pady + 1), highlightthickness=0)
+        tile.card_backdrop_color = color
+    else:
+        surface = getattr(parent, "guide_card_color", window.theme.control)
+        tile = tk.Frame(parent, bg=surface, padx=px(padx), pady=px(pady),
+                        highlightbackground=window.theme.edge, highlightthickness=px(1))
+    tile.guide_card_color = surface
+    return window.round_off(tile)
 
 
 def _message(window, parent, text, *, tone="text", points=10):
@@ -109,16 +113,15 @@ def _gem_group_values(group, language):
     """The HUD keeps a skill short: its level, a disabled group and a single weapon set.
 
     Quality and "both weapon sets" stay in the Blueprint planner."""
-    english = language == "en"
     values = []
     if group.skill.level is not None:
-        values.append(f"{'Level' if english else 'Stufe'} {group.skill.level}")
+        values.append(f"{'Stufe' if language == 'de' else 'Level'} {group.skill.level}")
     if not group.enabled:
-        values.append("Disabled" if english else "Deaktiviert")
-    weapon_sets = {"I": ("Waffenset I", "Weapon Set I"), "II": ("Waffenset II", "Weapon Set II"),
-                   "1": ("Waffenset I", "Weapon Set I"), "2": ("Waffenset II", "Weapon Set II")}
-    if group.weapon_set in weapon_sets:
-        values.append(weapon_sets[group.weapon_set][english])
+        values.append("Disabled" if language == "en" else "Deaktiviert")
+    # Hybrid names them as the client does in English, like the scopes of the passive tree.
+    weapon_set = {"1": "I", "2": "II"}.get(group.weapon_set, group.weapon_set)
+    if weapon_set in ("I", "II"):
+        values.append(f"{'Waffenset' if language == 'de' else 'Weapon Set'} {weapon_set}")
     return values
 
 
@@ -157,6 +160,7 @@ def _gem_detail(window, parent, gem, lines, tags):
     if tags:
         band = tk.Frame(body, bg=bg, highlightbackground=window.theme.edge,
                         highlightthickness=px(1))
+        window.round_off(band)
         band.guide_card_color = bg
         band.pack(fill="x", pady=(px(2), 0))
         window.pack_message(band, "  ·  ".join(tags), body_color=window.theme.accent,
@@ -236,7 +240,7 @@ class SkillBar:
         self.language = window.app.language
         self.ground = getattr(parent, "guide_card_color", None) or parent.cget("bg")
         # The slots share the cards' grey, as in the draft; on a see-through HUD both are equally visible.
-        self.card_fill = mix_color(theme.control, theme.text, .05)
+        self.card_fill = card_color(theme)
         self.slot_fill = self.card_fill
         self.slot_hover = mix_color(self.card_fill, theme.text, .06)
         self.active = theme.active
@@ -251,7 +255,7 @@ class SkillBar:
         self.frame.guide_card_color = self.ground
         self.frame.see_through = getattr(parent, "see_through", False)
         self.frame.bar = self
-        self.frame.pack(fill="x")
+        self.frame.pack(fill="x", pady=(0, px(6)))
         self.strip = tk.Frame(self.frame, bg=self.ground, height=1)
         self.strip.pack(fill="x")
         self.strip.bind("<Configure>", self._configure, add="+")
@@ -312,10 +316,25 @@ class SkillBar:
         gap, pad = px(6), px(8)
         # Two columns, three where each slot keeps SKILL_COLUMN points; a single skill keeps a slot's width.
         columns = 3 if len(self.groups) > 2 and (width - 2 * gap) / 3 >= px(SKILL_COLUMN) else 2
-        slot_width = max(px(60), (width - gap * (columns - 1)) // columns)
-        inner = slot_width - 2 * (self.slots[0].inset if self.slots else 0)
-        self.text_width = max(px(40), inner - 2 * px(6))
+        # One size for all names, smaller where a word is wider than its slot: Tk breaks it anywhere
+        # („Schrapnellfall/e“, 22.12.2026). Two columns where three have no room for it in any size.
+        words = {word for group in self.groups for word in group.skill.name.split()}
+        fonts = [self.window.ui_font(points, "bold") for points in (11, 10, 9, 8)]
+        for columns in (3, 2) if columns == 3 else (2,):
+            slot_width = max(px(60), (width - gap * (columns - 1)) // columns)
+            inner = slot_width - 2 * (self.slots[0].inset if self.slots else 0)
+            self.text_width = max(px(40), inner - 2 * px(6))
+            fitting = next((font for font in fonts
+                            if all(font.measure(word) <= self.text_width for word in words)), None)
+            self.name_font = fitting or fonts[-1]
+            if fitting:
+                break
+        self.socket_size = _icon_size(self.window, 20)
         self.per_row = max(1, (inner - 2 * pad + px(5)) // (self.socket_size + px(5)))
+        # Three supports share one row where a third less of a socket is enough for that.
+        three = (inner - 2 * pad + px(5)) // 3 - px(5)
+        if self.per_row == 2 and three >= self.socket_size * .7 and any(len(group.sockets) > 2 for group in self.groups):
+            self.socket_size, self.per_row = three, 3
         heights = []
         for shell, group in zip(self.slots, self.groups):
             probe = shell.canvas.create_text(0, 0, text=group.skill.name, font=self.name_font, width=self.text_width,
@@ -563,11 +582,12 @@ class SkillBar:
         _gem_tooltip(window, icon, gem)
         row.icon = icon
         row.name = self._label(top, gem.name, points=12 if title else 11, bold=True, color=color, inset=4)
-        row.name.grid(row=0, column=1, sticky="ew")
+        # A support says nothing more about itself; a skill among them is named as one.
+        sub = "" if title else gem.note or (display_label(("Fertigkeit", "Skill", "Skill"), language)
+                                            if gem.kind == "skill" else "")
+        row.name.grid(row=0, column=1, rowspan=1 if sub else 2, sticky="ew")
         row.sub = None
-        if not title:
-            kind = (("Fertigkeit", "Skill", "Skill") if gem.kind == "skill" else ("Support", "Support", "Support"))
-            sub = gem.note or display_label(kind, language)
+        if sub:
             row.sub = self._label(top, sub, points=10, bold=True,
                                   color=mix_color(self.theme.text, logical, .22), inset=4)
             row.sub.grid(row=1, column=1, sticky="ew")
@@ -621,10 +641,9 @@ def render_gem_references(window, parent, references):
     _message(window, parent, label, tone="muted", points=9)
     surface = parent.guide_card_color
     for gem in references:
-        tile = tk.Frame(parent, bg=surface, padx=px(6), pady=px(4),
-                        highlightbackground=window.theme.edge, highlightthickness=px(1))
+        tile = tk.Frame(parent, bg=surface, padx=px(6), pady=px(4))
         tile.guide_card_color = surface
-        tile.pack(fill="x", pady=(0, px(4)))
+        tile.pack(fill="x", pady=(0, px(6)))
         _gem_header(window, tile, GemGroup(replace(gem, note=""), ()))
         _message(window, tile, gem.note, tone="muted", points=9)
 
@@ -774,9 +793,9 @@ class GearDoll:
                 _, column, _, span = layout[position]
                 each = int(cell * span / 2) - gap
                 for index, value in enumerate(("1", "2")):
-                    tab = tk.Button(self.board, text="I" if value == "1" else "II", font=font, bd=0, relief="flat",
-                                    overrelief="flat", highlightthickness=0, cursor="hand2", padx=0, pady=0,
-                                    command=lambda value=value: self.switch(value))
+                    tab = RoundButton(self.board, radius=px(6), text="I" if value == "1" else "II", font=font, bd=0,
+                                      relief="flat", overrelief="flat", highlightthickness=0, cursor="hand2", padx=0,
+                                      pady=0, command=lambda value=value: self.switch(value))
                     tab.place(x=int(column * cell) + gap // 2 + index * (each + gap), y=0, width=each, height=height)
                     self.tabs.append((value, tab))
             top = height + gap
@@ -885,7 +904,7 @@ class GearDoll:
             empty = display_label(("leer", "empty", "empty"), language)
             text, color = f"{slot_label(key, language)}  ·  {empty}", self.muted
         else:
-            text = display_label(("Platz anklicken für Details", "Click a slot for details",
+            text = display_label(("Platz anklicken für Details", "Platz anklicken für Details",
                                   "Click a slot for details"), language)
             color = self.muted
         self.caption.configure(text=text, fg=color)

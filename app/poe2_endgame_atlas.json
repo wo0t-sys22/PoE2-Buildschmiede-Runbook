@@ -154,17 +154,56 @@
     "Untainted Paradise",
     "Vaal Village",
     "Vaults of Kamasa",
-    "Wharf"
+    "Wharf",
+    "Barren Marsh",
+    "Besieged Village",
+    "Bleached Shoals",
+    "Coastal Warcamp",
+    "Commune of the Lost",
+    "Craggy Peninsula",
+    "Crux of Nothingness",
+    "Defiled Village",
+    "Desert Forum",
+    "Dried Cistern",
+    "Exhumed Ruins",
+    "Fortified Penitentiary",
+    "Frenzied Village",
+    "Frigid Bluffs",
+    "Frozen Lake",
+    "Gemling Sanctum",
+    "Grazed Prairie",
+    "Guarded Manse",
+    "Hostage Encampment",
+    "Impenetrable Fortress",
+    "Lazarin Castle",
+    "Lush Isle",
+    "Merciless Tribe",
+    "Moor of Fallen Skies",
+    "Morukoa Castle",
+    "Necromancer's Gathering",
+    "Neglected Lighthouse",
+    "Noble Necropolis",
+    "Ominous Altar",
+    "Outlaw Convoy",
+    "Rathmire Castle",
+    "Raucous Menagerie",
+    "Scorched Cay",
+    "Serpent Territory",
+    "Sloughed Gully",
+    "Stagnant Basin",
+    "The Burning Monolith",
+    "The Matriarch Halls",
+    "The Origin Tower",
+    "The Patriarch Halls",
+    "The Sanguar Sanctuary",
+    "The Well of Souls",
+    "Treacherous Dig Site",
+    "Vulnerable Colony"
   ],
   "sources": {
     "tablet-unlock": {
-      "label": "PoE2DB · 0.4.0 tablet crafting changes",
-      "url": "https://poe2db.tw/us/Version_0.4.0",
-      "status": "Reference"
-    },
-    "atlas-update": {
-      "label": "PoE2DB · 0.5.0 changes",
-      "url": "https://poe2db.tw/us/Version_0.5.0",
+      "label": "PoE2DB · Atlas passives",
+      "url": "https://poe2db.tw/us/Atlas_passive_skill",
       "status": "Reference"
     },
     "waystones": {
@@ -463,8 +502,8 @@
       "url": "https://poe2db.tw/us/Omen"
     },
     "site-expedition": {
-      "label": "PoE2DB · Expedition 0.5.5",
-      "url": "https://poe2db.tw/us/Version_0.5.5"
+      "label": "PoE2DB · Expedition",
+      "url": "https://poe2db.tw/us/Expedition"
     },
     "site-atlas": {
       "label": "Buildschmiede · Endgame & Atlas",
@@ -481,9 +520,9 @@
       "url": "https://www.pathofexile.com/forum/view-thread/3932540",
       "status": "Reference"
     },
-    "ggg-atlas-055": {
-      "label": "Grinding Gear Games · 0.5.5",
-      "url": "https://www.pathofexile.com/forum/view-thread/4000864",
+    "ggg-atlas-100": {
+      "label": "Grinding Gear Games · 1.0.0",
+      "url": "https://pathofexile2.com/community/post/683",
       "status": "Reference"
     },
     "ggg-atlas-055c": {
@@ -556,7 +595,7 @@
         },
         "compact_milestones": {
           "de": [
-            "Wegstein bei Doryani holen → identifizieren, Mods lesen, erreichbare Karte öffnen und Kartenboss besiegen.",
+            "Wegstein bei Doryani holen → identifizieren, Mods lesen, erreichbare Map öffnen und Kartenboss besiegen.",
             "Ersten Wegbereiter-Turm abschließen → Leuchtfeuer aktivieren und zur Wegbereiter-Festung."
           ],
           "hybrid": [
@@ -637,7 +676,7 @@
         },
         "compact_advanced": {
           "de": [
-            "3–5 sichere Mods bei stabiler Ausrüstung. Karten mit gut spielbaren Bossen wählen.",
+            "3–5 sichere Mods bei stabiler Ausrüstung. Maps mit gut spielbaren Bossen wählen.",
             "Bei beiden Rätselkammer-Bossen anwesend sein. Punkte für Tafelherstellung nach Freischaltung setzen.",
             "Wegbereiter-Türme für Sicht nutzen. Dichte schrittweise erhöhen, riskante Mods neu würfeln."
           ],
@@ -675,7 +714,7 @@
         ],
         "milestones": [
           "After the Arbiter of Ash, follow Doryani's quest to the Origin Tower. Be present for both boss kills and activate the Ancient Curiosity after each one to collect the Origin Spark in the Patriarch Halls and the Origin Cradle in the Matriarch Halls.",
-          "Combine the two pieces at the reactor at the foot of the tower. Take the Origin Core up the lift and use it at the summit to fight the Arbiter of Divinity. The quest version advances the story and does not complete a Fortress section. A kill with a non-quest Origin Core completes the entire Precursor Fortress for the map owner."
+          "Combine the two pieces at the reactor at the foot of the tower. Take the Origin Core up the lift and use it at the summit to fight the Arbiter of Divinity. The quest version advances the story. Since 1.0 this kill no longer completes Fortress maps for you."
         ],
         "quick": {
           "basis": [
@@ -691,20 +730,20 @@
         "compact_milestones": {
           "de": [
             "Turm des Ursprungs → beide Hallenbosse besiegen. Jeweils die Uralte Kuriosität aktivieren und Funken bzw. Wiege einsammeln.",
-            "Reaktor → Kern des Ursprungs → Aufzug → Richter der Göttlichkeit. Aufgabenkern für Geschichte, regulärer Kern für ganze Festung."
+            "Reaktor → Kern des Ursprungs → Aufzug → Richter der Göttlichkeit. Der Sieg schließt seit 1.0 keine Festungs-Maps mehr ab."
           ],
           "hybrid": [
             "Origin Tower → beide Hallenbosse besiegen. Jeweils die Ancient Curiosity aktivieren und Origin Spark bzw. Origin Cradle einsammeln.",
-            "Reactor → Origin Core → Lift → Arbiter of Divinity. Quest-Core für Story, regulärer Core für gesamte Precursor Fortress des Map Owners."
+            "Reactor → Origin Core → Lift → Arbiter of Divinity. Der Kill schließt seit 1.0 keine Fortress Maps mehr ab."
           ],
           "en": [
             "Origin Tower → be present for both hall bosses. Activate each Ancient Curiosity to collect the Origin Spark and Cradle.",
-            "Reactor → Origin Core → lift → Arbiter of Divinity. Quest Core for story, regular Core for the map owner’s full Fortress clear."
+            "Reactor → Origin Core → lift → Arbiter of Divinity. Since 1.0 the kill no longer completes Fortress maps."
           ]
         },
         "compact_advanced": {
           "de": [
-            "EP auf vertrauten Karten. Erst Gruppengröße oder Magiegruppen, Schlagkraft bei stabilem Tempo.",
+            "EP auf vertrauten Maps. Erst Gruppengröße oder Magiegruppen, Schlagkraft bei stabilem Tempo.",
             "Tafeln im Kartenapparat stapeln. Zusatzschaden, Durchdringung, weniger Erholung und Krit-Kombinationen aussortieren.",
             "Jackpot-Mods separat farmen. Sichere Ersatzsteine behalten, Endbosse außerhalb des EP-Farmens testen."
           ],
@@ -725,7 +764,7 @@
       "waystones",
       "tablet-wiki",
       "ggg-atlas-050",
-      "ggg-atlas-055",
+      "ggg-atlas-100",
       "ggg-atlas-055c",
       "quest-fortress"
     ],
@@ -776,12 +815,12 @@
     },
     "compact_notes": {
       "city_bonus": {
-        "de": "Geschichte der Wegbereiter → wahlweise +1 Tafel auf Stadtkarten, dafür −25 % Wirkung aller Tafel-Mods.",
+        "de": "Geschichte der Wegbereiter → wahlweise +1 Tafel auf Stadt-Maps, dafür −25 % Wirkung aller Tafel-Mods.",
         "hybrid": "History of the Precursors → wahlweise +1 Tablet auf City Maps, dafür −25 % Wirkung aller Tablet-Mods.",
         "en": "History of the Precursors → optionally +1 Tablet on City maps, at −25% effect of all tablet modifiers."
       },
       "note": {
-        "de": "Widerstände und Beutefilter sind Richtwerte. Charakterwerte in der Stadt plus Kartenmods prüfen.",
+        "de": "Widerstände und Beutefilter sind Richtwerte. Charakterwerte in der Stadt plus Map-Mods prüfen.",
         "hybrid": "Resists und Loot Filter sind Richtwerte. Charakterwerte in der Stadt plus Map-Mods prüfen.",
         "en": "Resists and filter milestones are targets. Check town stats and the next map’s mods."
       }
@@ -3225,7 +3264,7 @@
           }
         ],
         "compact_tip": {
-          "de": "Zusätzliche Ritual-Tafel → weiterer Altar bei Platz. Neuwürfeln dem Kartenbesitzer überlassen.",
+          "de": "Zusätzliche Ritual-Tafel → weiterer Altar bei Platz. Neuwürfeln dem Map-Besitzer überlassen.",
           "hybrid": "Zusätzliches Ritual Tablet → weiterer Altar bei Platz. Favours rerollt der Map Owner.",
           "en": "Extra Ritual Tablet → extra altar if there’s room. The map owner handles reward rerolls."
         }
@@ -3427,7 +3466,7 @@
       {
         "id": "expedition",
         "label": "Expedition Tablet",
-        "tip": "In 0.5.5 these tablets can drop in Standard and Forbidden Rites, but not in Runes of Aldur. One adds an Expedition. The second adds a Verisium Remnant and 35% density, the third adds an Expedition, and the fourth adds another Remnant and another 35% density.",
+        "tip": "One tablet adds an Expedition. The second adds a Verisium Remnant and 35% density, the third adds an Expedition, and the fourth adds another Remnant and another 35% density.",
         "source_ids": [
           "tablet-affixes"
         ],
@@ -3464,9 +3503,9 @@
           }
         ],
         "compact_tip": {
-          "de": "0.5.5-Funde: Standard und Verbotene Riten. Tafeln 1 und 3 → je eine Expedition. 2 und 4 → je Verisium-Relikt und +35 % Dichte.",
-          "hybrid": "0.5.5-Drops: Standard und Forbidden Rites. Tablets 1 und 3 → je eine Expedition. 2 und 4 → je Verisium Remnant und +35 % Density.",
-          "en": "0.5.5 drops: Standard and Forbidden Rites. Tablets 1 and 3 → one Expedition each. 2 and 4 → one Verisium Remnant and +35% density each."
+          "de": "Tafeln 1 und 3 → je eine Expedition. Tafeln 2 und 4 → je ein Verisium-Relikt und +35 % Dichte.",
+          "hybrid": "Tablets 1 und 3 → je eine Expedition. Tablets 2 und 4 → je ein Verisium Remnant und +35 % Density.",
+          "en": "Tablets 1 and 3 → one Expedition each. Tablets 2 and 4 → one Verisium Remnant and +35% density each."
         }
       },
       {
@@ -3474,8 +3513,7 @@
         "label": "Temple Tablet",
         "tip": "Use when you can complete the Vaal Beacon and want Temple progress.",
         "source_ids": [
-          "tablet-affixes",
-          "atlas-update"
+          "tablet-affixes"
         ],
         "affixes": [
           {
@@ -3503,22 +3541,6 @@
           "de": "Vaal-Leuchtfeuer sicher abschließen → Tempelfortschritt.",
           "hybrid": "Vaal Beacon sicher abschließen → Temple-Fortschritt.",
           "en": "Clear Vaal Beacons reliably → Temple progress."
-        }
-      },
-      {
-        "id": "basic",
-        "label": "Basic Tablet",
-        "tip": "This tablet uses the shared pool of general modifiers. To find Basic Tablets yourself, unlock their drops on the Atlas passive tree.",
-        "source_ids": [
-          "tablet-affixes",
-          "atlas-update"
-        ],
-        "affixes": [],
-        "shared_type": "irradiated",
-        "compact_tip": {
-          "de": "Gemeinsamer Mod-Pool. Basistafel-Funde im Atlasbaum freischalten.",
-          "hybrid": "Allgemeiner Mod-Pool. Basic Tablet Drops im Atlas Tree freischalten.",
-          "en": "Shared mod pool. Unlock Basic Tablet drops on the Atlas tree."
         }
       }
     ],
@@ -3592,7 +3614,7 @@
           "Take Breach when you can reliably stabilise it. Use an Overseer spirit roll only when you know the map boss.",
           "Stack the selected mechanic on a reliable rare. Sequence Ritual rerolls with enough Tribute to defer a jackpot.",
           "Match Delirium mirrors to your route; save stacked fog and empowered bosses for dedicated runs.",
-          "Breach stabilisation is +1–2 rares in 0.5.5f. Abyss of Champions is +2–3 rares. Use eligible Overseer rolls for Azmeri Spirits."
+          "Breach Tablets with the suffix “of the Invasion” add 1–2 Rare Monsters when you stabilise an Unstable Breach. Abyss Tablets with “of Champions” add 2–3 Rare Monsters from Abysses. Overseer Tablets with “of Wisps” add 1–2 Azmeri Spirits."
         ],
         "veteran": [
           "Stack one mechanic. Save Tribute to defer valuable Ritual rewards.",
@@ -3621,6 +3643,9 @@
       {
         "id": "ritual-farming",
         "label": "Ritual Farming Strategy (experimental)",
+        "search_aliases": [
+          "Ritual Farm Strategie (experimentell)"
+        ],
         "experimental": true,
         "setup": "The big Ritual payouts are expensive Omens and Tier 0 Uniques such as Mageblood. Start with low-cost Omen farming or invest in more Tribute and rerolls for Tier 0. Valuable Omens can offset part of the Tablet cost in either setup.",
         "sections": [
@@ -3705,7 +3730,7 @@
         "pattern": "\"irradiated tablet\" \" experience gain \"",
         "pattern_de": "\"bestrahlte tafel\" \" erfahrungsgewinn in\"",
         "compact_tooltip": {
-          "de": "Bestrahlte Tafeln → mehr Erfahrung in der Karte.",
+          "de": "Bestrahlte Tafeln → mehr Erfahrung in der Map.",
           "hybrid": "Irradiated Tablets → mehr XP in der Map.",
           "en": "Irradiated Tablets → more map experience."
         }
@@ -3761,9 +3786,9 @@
       {
         "id": "jackpot",
         "label": "Target league rewards",
-        "pattern": "\"tablet\" \"chance to be omens|simulacrum splinters|1 additional abyss\"",
+        "pattern": "\"tablet\" \"chance to be omens|simulacrum splinters|an additional abyss\"",
         "tooltip": "Look for Ritual Omens, Simulacrum Splinters or one additional Abyss. A reward from an Abyss Pit is a different modifier.",
-        "pattern_de": "\"tafel\" \"chance, omen zu sein|simulacrum-splitter|1 zusätzliche[nr]? abgr\"",
+        "pattern_de": "\"tafel\" \"chance, omen zu sein|simulacrum-splitter|einen zusätzlichen abgrund\"",
         "compact_tooltip": {
           "de": "Ritual-Omen, Simulacrum-Splitter, zusätzlicher Abgrund. Grubenbelohnungen sind ein eigener Mod.",
           "hybrid": "Ritual Omens, Simulacrum Splinters, zusätzlicher Abyss. Pit Rewards sind ein eigener Mod.",
@@ -3797,8 +3822,8 @@
       "body": {
         "de": [
           "Prüfe Doryanis Angebot und ob in deiner Truhe ein niedrigerer Wegstein liegt.",
-          "Spiele eine Karte mit verträglichen Modifikatoren und einem bekannten Boss. Mit einem niedrigeren passenden Tier baust du deinen Vorrat wieder auf.",
-          "Am Umschmiedetisch kannst du drei unverdorbene Wegsteine derselben Stufe kombinieren. Ihre Seltenheit darf unterschiedlich sein. Sind es deine letzten spielbaren Steine, behalte einen als Reserve."
+          "Spiele eine Map mit verträglichen Modifikatoren und einem bekannten Boss. Mit einem niedrigeren passenden Tier baust du deinen Vorrat wieder auf.",
+          "An der Schmiedemeister-Werkbank kannst du drei unverdorbene Wegsteine derselben Stufe kombinieren. Ihre Seltenheit darf unterschiedlich sein. Sind es deine letzten spielbaren Steine, behalte einen als Reserve."
         ],
         "hybrid": [
           "Doryanis Shop und Stash prüfen. Einen sicheren Waystone als Reserve behalten.",
@@ -3819,8 +3844,8 @@
       "compact": {
         "de": [
           "Doryanis Angebot und Truhe prüfen. Sicheren Wegstein als Reserve behalten.",
-          "Bei knappem Vorrat eine niedrige Karte mit sicheren Mods und bekanntem Boss spielen.",
-          "3 unverdorbene Wegsteine derselben Stufe am Umschmiedetisch kombinieren. Seltenheit egal."
+          "Bei knappem Vorrat eine niedrige Map mit sicheren Mods und bekanntem Boss spielen.",
+          "3 unverdorbene Wegsteine derselben Stufe an der Schmiedemeister-Werkbank kombinieren. Seltenheit egal."
         ],
         "hybrid": [
           "Doryanis Shop und Stash prüfen. Sicheren Waystone als Reserve behalten.",
@@ -3844,7 +3869,7 @@
       },
       "body": {
         "de": [
-          "Ziel: Bewegungsgeschwindigkeit und die Resistenz, die dir im nächsten Abschnitt fehlt.",
+          "Ziel: Bewegungsgeschwindigkeit und der Widerstand, der dir im nächsten Abschnitt fehlt.",
           "Behalte die alten Stiefel. Prüfe auf einer neuen Basis das Itemlevel und genügend Platz für den gewünschten Affix.",
           "Wenn der erste brauchbare Wurf dein Problem löst, rüste die Stiefel aus. Fehlt die Bewegungsgeschwindigkeit weiterhin, behalte die alte Ausrüstung und probiere eine andere Basis aus."
         ],
@@ -3864,7 +3889,7 @@
       ],
       "compact": {
         "de": [
-          "Stiefelziel: Bewegungsgeschwindigkeit und fehlende Resistenz.",
+          "Stiefelziel: Bewegungsgeschwindigkeit und fehlender Widerstand.",
           "Alte Stiefel behalten. Gegenstandsstufe und freie Affixe der neuen Basis prüfen.",
           "Brauchbaren Wurf ausrüsten. Fehlt Bewegungsgeschwindigkeit, andere Basis nehmen."
         ],
@@ -3931,7 +3956,7 @@
       "id": "first-atlas-gear",
       "placement": "atlas-details",
       "title": {
-        "de": "Ausrüstung für deine ersten Karten",
+        "de": "Ausrüstung für deine ersten Maps",
         "hybrid": "Ausrüstung für deine ersten Maps",
         "en": "Gear for your first maps"
       },
@@ -4029,7 +4054,7 @@
       ],
       "compact": {
         "de": [
-          "Ersten Wegstein bei Doryani holen, identifizieren und Mods prüfen. Erreichbare Karte öffnen, Boss besiegen."
+          "Ersten Wegstein bei Doryani holen, identifizieren und Mods prüfen. Erreichbare Map öffnen, Boss besiegen."
         ],
         "hybrid": [
           "Ersten Waystone bei Doryani holen, identifizieren, Mods prüfen. Erreichbare Map öffnen, Boss besiegen."
@@ -4050,7 +4075,7 @@
       "body": {
         "de": [
           "Lege das Ziel fest: Wegstein-Nachschub, Erfahrung oder Ligabelohnungen. Wähle die Tafel danach und prüfe ihre verbleibenden Nutzungen sowie die freien Fächer.",
-          "Lies den Wegstein vor dem Öffnen ganz. Zusätzlicher Schaden, Durchdringung und weniger Erholung können zusammen eine sichere Karte gefährlich machen."
+          "Lies den Wegstein vor dem Öffnen ganz. Zusätzlicher Schaden, Durchdringung und weniger Erholung können zusammen eine sichere Map gefährlich machen."
         ],
         "hybrid": [
           "Entscheide, ob du Waystones, XP oder League Rewards farmst. Tablet, verbleibende Nutzungen und freie Slots prüfen.",
@@ -4127,9 +4152,9 @@
       "Check Ocean and Island secondary biomes.": "Zweitbiome von Ozean- und Inselknoten prüfen.",
       "Prioritise pack size and magic monsters. Compare net XP/h.": "Gruppengröße und magische Monster priorisieren. Netto-EP/h vergleichen.",
       "Check Waystones for stacked damage and recovery penalties.": "Wegsteine auf gestapelten Schaden und verringerte Erholung prüfen.",
-      "Plan fast routes with Tower reveals.": "Mit den aufgedeckten Turmkarten schnelle Routen planen.",
+      "Plan fast routes with Tower reveals.": "Mit den aufgedeckten Turm-Maps schnelle Routen planen.",
       "Stack one mechanic. Save Tribute to defer valuable Ritual rewards.": "Eine Mechanik stapeln. Tribut für das Aufbewahren wertvoller Ritualgaben sparen.",
-      "Save heavy Delirium for dedicated maps.": "Starkes Delirium für separate Karten aufsparen.",
+      "Save heavy Delirium for dedicated maps.": "Starkes Delirium für separate Maps aufsparen.",
       "Target extra rares with Breach, Abyss or Azmeri Spirits.": "Zusätzliche seltene Gegner über Riss, Abgrund oder Azmeri-Geister suchen.",
       "Back": "Zurück",
       "Previous": "Zurück",
@@ -4137,7 +4162,7 @@
       "Page": "Seite",
       "Base farming & iLvl breakpoints": "Basen farmen und Gegenstandsstufen prüfen",
       "Base farming & iLvl": "Basen & Gegenstandsstufe",
-      "Regular maps": "Reguläre Karten",
+      "Regular maps": "Reguläre Maps",
       "Irradiated": "Bestrahlt",
       "Waystone progression": "Wegsteinstufen",
       "Atlas milestones & Map Device": "Atlas-Etappen & Kartenapparat",
@@ -4175,43 +4200,43 @@
       "Tablet crafting": "Tafeln herstellen",
       "Atlas data could not be loaded.": "Die Atlas-Daten konnten nicht geladen werden.",
       "Retry": "Erneut versuchen",
-      "Copy a search and paste it into the stash. Read the full modifier lines before opening a map.": "Füge die kopierte Suche im Truhenfach ein. Lies die vollständigen Modifikatoren, bevor du eine Karte öffnest.",
-      "Resistance and filter milestones are gearing targets. Use your character sheet in town and account for the next map's modifiers.": "Die Werte für Widerstände und Beutefilter sind Richtwerte. Prüfe dein Charakterfenster in der Stadt und rechne die Modifikatoren deiner nächsten Karte ein.",
+      "Copy a search and paste it into the stash. Read the full modifier lines before opening a map.": "Füge die kopierte Suche im Truhenfach ein. Lies die vollständigen Modifikatoren, bevor du eine Map öffnest.",
+      "Resistance and filter milestones are gearing targets. Use your character sheet in town and account for the next map's modifiers.": "Die Werte für Widerstände und Beutefilter sind Richtwerte. Prüfe dein Charakterfenster in der Stadt und rechne die Modifikatoren deiner nächsten Map ein.",
       "Waystones T1–T5": "Wegsteine T1–T5",
       "Waystones T6–T10": "Wegsteine T6–T10",
       "Waystones T11–T15+": "Wegsteine T11–T15+",
       "75% each before tougher rolls": "Jeweils 75 % anstreben, bevor du härtere Modifikatoren spielst.",
-      "75% each; spare resists for map penalties": "Jeweils 75 %, mit Reserve für Kartenabzüge.",
+      "75% each; spare resists for map penalties": "Jeweils 75 %, mit Reserve für Map-Abzüge.",
       "75% each; audit penetration and −max res": "Jeweils 75 %. Durchdringung und gesenkte Maximalwerte einrechnen.",
       "Take Doryani's first Waystone and identify it. Use a blue (magic) stone with one or two manageable modifiers while gearing.": "Nimm Doryanis ersten Wegstein, identifiziere ihn und prüfe seine Modifikatoren. Ein magischer Wegstein mit ein bis zwei passenden Mods ist ein guter Start.",
       "Try a yellow (rare) stone once bosses and recovery feel steady. More modifiers give more tablet slots and fewer revives.": "Teste einen seltenen Wegstein, sobald du Kartenbosse zuverlässig besiegst und dich im Kampf ausreichend erholst. Mehr Mods öffnen mehr Tafelfächer und lassen weniger Wiederbelebungen übrig.",
       "Build a small reserve. If drops lag, buy from Doryani or reforge three matching Waystones of the same tier when it helps.": "Lege Wegsteine als Reserve zurück. Bei knappen Drops hilft Doryanis Angebot oder das Umschmieden dreier Wegsteine derselben Stufe.",
       "Run clean 1–2-mod blues until resists and boss time are stable. Bank a fallback tier.": "Magische Wegsteine mit 1–2 sicheren Mods spielen. Niedrigere Stufe als Reserve halten.",
       "Boss and move on. Skip dangerous league encounters and avoid stacking penetration with extra damage.": "Kartenboss besiegen und weiterziehen. Durchdringung mit zusätzlichem Schaden vermeiden.",
-      "Clear the first useful Tower for reveal and its Tablet. Apply Tablets in the Map Device.": "Ersten Wegbereiter-Turm für Sicht und Tafel abschließen. Tafeln in der Kartenapparat einsetzen.",
+      "Clear the first useful Tower for reveal and its Tablet. Apply Tablets in the Map Device.": "Ersten Wegbereiter-Turm für Sicht und Tafel abschließen. Tafeln im Kartenapparat einsetzen.",
       "Start with a blue Waystone with one or two safe modifiers.": "Beginne mit einem magischen Wegstein mit ein bis zwei gut beherrschbaren Modifikatoren.",
       "Try a rare Waystone once you can kill bosses and recover comfortably.": "Wechsle zu seltenen Wegsteinen, wenn Kartenbosse und deine Erholung zuverlässig sind.",
-      "Blue maps with 1–2 safe mods. Bank a fallback tier.": "Magische Karten mit 1–2 sicheren Mods. Niedrigere Stufe als Reserve halten.",
+      "Blue maps with 1–2 safe mods. Bank a fallback tier.": "Magische Maps mit 1–2 sicheren Mods. Niedrigere Stufe als Reserve halten.",
       "Penetration + Extra Damage.": "Durchdringung zusammen mit zusätzlichem Schaden.",
       "Missing weapon upgrade? Mid-tier +skill rolls open at iLvl 55.": "Waffe fehlt? Mittlere Stufen der Fertigkeitsmodifikatoren auf den aufgeführten Waffen beginnen bei Gegenstandsstufe 55.",
       "Run yellow stones when you can handle all their modifiers. Drop back to a safe blue if the boss takes too long or recovery struggles.": "Wähle seltene Wegsteine, deren Modifikatoren du beherrschst. Wechsle auf einen sicheren magischen Stein, falls Kartenbosse oder Erholung dich ausbremsen.",
       "Choose one mechanic for gear or currency and make progress on its Atlas tree as you travel.": "Wähle eine Mechanik für Ausrüstung oder Währung und schalte auf deiner Route passende Atlas-Passive frei.",
-      "Run 3–5 safe mods once stable. Pick bossable layouts and protect net XP per hour.": "Bei stabiler Ausrüstung 3–5 sichere Mods. Schnelle Karten mit zuverlässigen Bossen für Netto-EP pro Stunde.",
+      "Run 3–5 safe mods once stable. Pick bossable layouts and protect net XP per hour.": "Bei stabiler Ausrüstung 3–5 sichere Mods. Schnelle Maps mit zuverlässigen Bossen für Netto-EP pro Stunde.",
       "Plan Tower reveals for pathing. Add one source of density at a time and reroll bad mod combinations.": "Turmsicht zur Routenplanung nutzen. Dichte schrittweise erhöhen und riskante Mod-Kombinationen aussortieren.",
       "Try 3–5 manageable modifiers when bosses feel easy.": "Spiele drei bis fünf sichere Mods, sobald dir die Kartenbosse leichtfallen.",
       "Use a blue Waystone if recovery or boss damage is holding you back.": "Nimm einen magischen Wegstein, wenn Erholung oder Bossschaden nicht ausreichen.",
       "Use 3–5 safe mods and familiar bosses.": "3–5 sichere Mods mit bekannten Kartenbossen.",
       "Extra Damage + Reduced Recovery.": "Zusätzlicher Schaden zusammen mit verringerter Erholung.",
       "T7 for resists. T9 bosses or T10 rares reach iLvl 75 for +3 amulets.": "T7 für Einzelwiderstände. T9-Bosse oder seltene Gegner in T10 erreichen Gegenstandsstufe 75 für +3-Amulette.",
-      "Use rare Waystones when your clear and boss kills are consistent. Keep a lower-risk batch for hard Atlas paths.": "Spiele seltene Wegsteine, wenn du Karten und Bosse zuverlässig abschließt. Halte eine sichere Auswahl für schwere Atlasrouten zurück.",
-      "A six-mod Waystone opens three tablet slots. On City maps the History of the Precursors choice adds a fourth; all tablet modifiers then work 25% weaker.": "Sechs Mods öffnen drei Tafelfächer. Auf Stadtkarten fügt die Wahl bei „Geschichte der Wegbereiter“ ein viertes hinzu, dann wirken alle Tafel-Mods 25 % schwächer.",
+      "Use rare Waystones when your clear and boss kills are consistent. Keep a lower-risk batch for hard Atlas paths.": "Spiele seltene Wegsteine, wenn du Maps und Bosse zuverlässig abschließt. Halte eine sichere Auswahl für schwere Atlasrouten zurück.",
+      "A six-mod Waystone opens three tablet slots. On City maps the History of the Precursors choice adds a fourth; all tablet modifiers then work 25% weaker.": "Sechs Mods öffnen drei Tafelfächer. Auf Stadt-Maps fügt die Wahl bei „Geschichte der Wegbereiter“ ein viertes hinzu, dann wirken alle Tafel-Mods 25 % schwächer.",
       "Keep good T15s for progression. Vaal Orbs on spare T15s can produce T16; check every corrupted outcome.": "Behalte gute T15-Steine für den Fortschritt. Eine Vaalsphäre auf T15 kann T16 erzeugen. Lies jedes verderbte Ergebnis vor dem Einsatz.",
-      "Push safe net XP/h on familiar layouts. Start with pack size or magic packs; add Effectiveness only with clear-speed headroom.": "Netto-EP pro Stunde auf bekannten Karten verbessern. Erst Gruppengröße oder magische Gruppen, dann bei stabilem Tempo Schlagkraft ergänzen.",
-      "Use direct Map Device stacks. Leave bonus damage, penetration, reduced recovery and nasty crit combinations out of the XP batch.": "Tafeln direkt in der Kartenapparat kombinieren. Zusatzschaden, Durchdringung, weniger Erholung und gefährliche Krit-Kombinationen für EP-Farmen aussortieren.",
+      "Push safe net XP/h on familiar layouts. Start with pack size or magic packs; add Effectiveness only with clear-speed headroom.": "Netto-EP pro Stunde auf bekannten Maps verbessern. Erst Gruppengröße oder magische Gruppen, dann bei stabilem Tempo Schlagkraft ergänzen.",
+      "Use direct Map Device stacks. Leave bonus damage, penetration, reduced recovery and nasty crit combinations out of the XP batch.": "Tafeln direkt im Kartenapparat kombinieren. Zusatzschaden, Durchdringung, weniger Erholung und gefährliche Krit-Kombinationen für EP-Farmen aussortieren.",
       "Keep jackpot rolls for a dedicated farm. Preserve clean backup stones and avoid testing a Pinnacle boss during an XP push.": "Jackpot-Mods separat farmen. Sichere Ersatzsteine behalten und schwere Endbosse außerhalb des EP-Farmens erproben.",
-      "For XP, start with pack size or magic monsters on a familiar layout.": "Für Erfahrung zuerst Gruppengröße oder magische Gegner auf einer bekannten Karte wählen.",
+      "For XP, start with pack size or magic monsters on a familiar layout.": "Für Erfahrung zuerst Gruppengröße oder magische Gegner auf einer bekannten Map wählen.",
       "Advance when you can clear the next tier safely and consistently.": "Steige auf, sobald du die nächste Stufe sicher und in gleichbleibender Zeit abschließt.",
-      "Take familiar layouts with Pack Size or Magic Monsters.": "Bekannte Karten mit Gruppengröße oder magischen Monstern.",
+      "Take familiar layouts with Pack Size or Magic Monsters.": "Bekannte Maps mit Gruppengröße oder magischen Monstern.",
       "T11 for +3 amulet bases · T14 iLvl 78 weapons · T15 Irradiated iLvl 81–82.": "T11 für +3-Amulettbasen, T14 für Waffen mit Gegenstandsstufe 78, bestrahltes T15 für Gegenstandsstufe 81–82.",
       "Normal and magic monsters drop at monster level. Rares add +1 iLvl and unique bosses add +2. Irradiation adds +1 monster level.": "Normale und magische Monster lassen Gegenstände auf ihrer Monsterstufe fallen. Seltene Monster geben +1, einzigartige Bosse +2. Bestrahlung erhöht die Monsterstufe um 1.",
       "+2 Minion on helmets, +2 Melee on gloves and +2 Spell on foci already unlock at iLvl 41. Mid-tier +skill rolls on the listed weapons unlock at iLvl 55.": "Bereits ab Gegenstandsstufe 41 sind +2 Kreaturenstufen auf Helmen, +2 Nahkampfstufen auf Handschuhen und +2 Zauberstufen auf Foki möglich. Mittlere Fertigkeitsstufen auf den genannten Waffen beginnen bei Gegenstandsstufe 55.",
@@ -4232,7 +4257,7 @@
       "Weapon": "Waffe",
       "Pick the base your skill uses and check its item level.": "Wähle eine Basis für deine Fertigkeit. Prüfe, ob ihre Gegenstandsstufe die gewünschten Mods zulässt.",
       "Use a regular Essence on a matching magic base to make a rare with a guaranteed mod. Compare the result to your current weapon.": "Setze eine reguläre Essenz auf einer passenden magischen Basis ein. Vergleiche die seltene Waffe mit garantiertem Mod mit deiner aktuellen Waffe.",
-      "Keep the first weapon that improves your clear and boss damage. Finish quality and relevant sockets.": "Behalte eine Waffe, die deine Karten und Bosse beschleunigt. Ergänze danach Qualität und passende Fassungen.",
+      "Keep the first weapon that improves your clear and boss damage. Finish quality and relevant sockets.": "Behalte eine Waffe, die deine Maps und Bosse beschleunigt. Ergänze danach Qualität und passende Fassungen.",
       "Attacks: compare weapon DPS and accuracy. Spells: seek relevant +levels. Sceptre: hit your Spirit breakpoint.": "Angriffe: Waffen-DPS und Treffgenauigkeit. Zauber: passende Fertigkeitsstufen. Zepter: benötigter Wille.",
       "Build around two useful mods. Add a targeted layer only after checking its side, mod group and the cost of losing a keeper.": "Zwei brauchbare Mods sichern. Affix-Seite, Mod-Gruppe und Verlust einer guten Basis vor gezieltem Craft einrechnen.",
       "Craft on a spare. Stop once the replacement delivers the upgrade under race conditions.": "Ersatzbasis nutzen. Bei einer Verbesserung für den aktuellen Inhalt aufhören.",
@@ -4248,7 +4273,7 @@
       "Use the next available upgrade with two useful stats. Socket a resistance rune if you have a compatible socket.": "Nimm die nächste Verbesserung mit zwei passenden Werten. Ergänze bei freier Fassung eine Widerstandsrune.",
       "Add item rarity when the helmet already meets your defence needs.": "Ergänze Gegenstandsseltenheit, sobald der Helm deinen Verteidigungsbedarf deckt.",
       "Anchor Life or the correct local defence prefix. Use the helmet to close Chaos or elemental suffix gaps.": "Leben oder passende lokale Verteidigung als Präfix sichern. Fehlende Chaos- oder Elementarwiderstände als Suffix ergänzen.",
-      "Add rarity only if the defensive replacement holds up in your current maps.": "Seltenheit ergänzen, wenn die Verteidigung für deine Karten ausreicht.",
+      "Add rarity only if the defensive replacement holds up in your current maps.": "Seltenheit ergänzen, wenn die Verteidigung für deine Maps ausreicht.",
       "Reserve an armour Desecration for an eligible open suffix and a spare base.": "Entweihung auf einer geeigneten Ersatzbasis mit passendem freiem Suffix versuchen.",
       "Gloves": "Handschuhe",
       "Start with Life or Energy Shield and a resistance you need.": "Beginne mit Leben oder Energieschild und einem fehlenden Widerstand.",
@@ -4263,7 +4288,7 @@
       "Use a rune to finish a resistance gap.": "Schließe einen fehlenden Widerstand mit einer Rune.",
       "Keep 30% while gearing. Chase 35% on iLvl 82 with a backup pair.": "30 % Tempo behalten. 35 % ab Gegenstandsstufe 82 mit Ersatzpaar anstreben.",
       "Protect movement speed before gambling with prefix removal. Fill Chaos or elemental suffixes as needed.": "Tempo vor riskantem Entfernen von Präfixen schützen. Fehlende Widerstände in Suffixen ausgleichen.",
-      "Test the upgrade in a familiar map before adding dangerous Waystone mods.": "Verbesserung auf bekannter Karte erproben, bevor du gefährliche Wegstein-Mods ergänzt.",
+      "Test the upgrade in a familiar map before adding dangerous Waystone mods.": "Verbesserung auf bekannter Map erproben, bevor du gefährliche Wegstein-Mods ergänzt.",
       "Rings & Amulet": "Ringe & Amulett",
       "Use ring implicits to cover missing resists. Look for flat Life or the defence your build uses.": "Nutze implizite Ringwerte für fehlende Widerstände. Suche zusätzlich Leben oder die Verteidigung, die dein Build nutzt.",
       "Choose an amulet for attributes, Spirit, skill levels or Life. Make sure you can still equip your gear.": "Wähle ein Amulett für Attribute, Wille, Fertigkeitsstufen oder Leben. Prüfe weiterhin die Anforderungen deiner Ausrüstung.",
@@ -4312,7 +4337,7 @@
       "Perfect Essence of the Infinite": "Perfekte Essenz des Unendlichen",
       "Amulet: 7–10% increased Strength, Dexterity or Intelligence. Check the selected outcome in the item preview.": "Amulett: 7–10 % erhöhte Stärke, Geschick oder Intelligenz. Prüfe das Ergebnis in der Währungsvorschau.",
       "Runes": "Runen",
-      "Add a socket to compatible gear with an Artificer's Orb, then fit a rune. Use it to cover the resistance missing from your character sheet.": "Füge geeigneter Ausrüstung mit einer Sphäre des Kunsthandwerkers eine Fassung hinzu. Setze eine Rune ein, die etwa einen fehlenden Widerstand ergänzt.",
+      "Add a socket to compatible gear with an Artificer's Orb, then fit a rune. Use it to cover the resistance missing from your character sheet.": "Füge geeigneter Ausrüstung mit einer Handwerkersphäre eine Fassung hinzu. Setze eine Rune ein, die etwa einen fehlenden Widerstand ergänzt.",
       "Budget sockets against resistance, local offence and recovery. Check the item-class effect and any item-specific exception before spending.": "Fassungen für Widerstände, lokalen Schaden und Erholung einplanen. Effekt im verwendeten Ausrüstungsplatz prüfen.",
       "Greater Desert Rune": "Große Wüsten-Rune",
       "Armour effect: +18% Fire Resistance.": "Rüstungseffekt: +18 % Feuerwiderstand.",
@@ -4504,15 +4529,15 @@
       "If both mods are useful, use a Regal when rare Tablet crafting is unlocked. Exalt until the permitted cap.": "Sind beide Mods gut und ist seltenes Crafting freigeschaltet, nutze eine Hoheitliche Sphäre. Mit einer Erhabenen Sphäre kannst du bis zum erlaubten Limit ergänzen. Umgekehrte Transkription setzt den Abschluss des Brennenden Monolithen voraus. Teilübersetzung setzt den Sieg über den Endboss der Wegbereiter-Festung voraus. Jede der beiden zugewiesenen Fertigkeiten erlaubt die Herstellung seltener Tafeln. Mit einer sind bis zu drei explizite Modifikatoren möglich, mit beiden bis zu vier.",
       "Alchemy can reroll an eligible magic Tablet into a rare, or upgrade a normal one. Three matching unwanted tablets can be reforged.": "Die Sphäre der Alchemie kann eine zulässige normale oder magische Tafel selten machen. Drei gleiche Tafeln von mindestens magischer Seltenheit kannst du umschmieden. Restnutzungen addieren sich bis zum Limit.",
       "Transmute + Aug. Keep two useful mods, then Regal + Exalt up to four with both rare-crafting Atlas nodes.": "Umwandlungs- und Aufwertungssphäre für zwei gute Mods. Danach Hoheitliche und Erhabene Sphäre bis zum Limit einsetzen.",
-      "Alchemy a normal or magic spare; use the Forgemaster's Bench for three matching, at least magic inputs. Remaining uses combine up to the cap.": "Alchemie auf normaler oder magischer Ersatztafel. An der Umschmiedebank drei gleiche Tafeln, mindestens magisch. Restnutzungen addieren sich bis zum Limit.",
+      "Alchemy a normal or magic spare; use the Forgemaster's Bench for three matching, at least magic inputs. Remaining uses combine up to the cap.": "Alchemie auf normaler oder magischer Ersatztafel. An der Schmiedemeister-Werkbank drei gleiche Tafeln, mindestens magisch. Restnutzungen addieren sich bis zum Limit.",
       "Use Alchemy on normal or magic Tablets once rare crafting is available. Reforge a bad rare Tablet with matching inputs. Check the in-game currency preview.": "Prüfe vor dem Verbrauch die Währungsvorschau. Für eine unbrauchbare seltene Tafel kommt das Umschmieden mit passenden Tafeln infrage.",
       "Rankings are recommendations by farming goal. Pool, roll range and mod side are patch facts.": "Die Reihenfolge sind Empfehlungen je Farmziel. Pool, Wertebereich und Affix-Seite entsprechen dem Patchstand.",
-      "Ritual Farming Strategy (experimental)": "Ritual Farm Strategie (experimentell)",
+      "Ritual Farming Strategy (experimental)": "Ritual-Farm (experimentell)",
       "The big Ritual payouts are expensive Omens and Tier 0 Uniques such as Mageblood. Start with low-cost Omen farming or invest in more Tribute and rerolls for Tier 0. Valuable Omens can offset part of the Tablet cost in either setup.": "Die großen Ritualfunde sind teure Omen und Tier-0-Unikate wie Magierblut. Du kannst günstig auf Omen farmen oder für Tier 0 in mehr Tribut und mehr Neuwürfe investieren. Wertvolle Omen können bei beiden Setups einen Teil der Tafelkosten decken.",
       "Tribute and Tablets": "Tribut und Tafeln",
-      "Use at least one Ritual Tablet to guarantee the encounter on each farm map. One is enough to add Ritual to a mixed setup. Aim for three Ritual Tablets when you dedicate the map to Ritual.": "Setze pro Farmkarte mindestens eine Ritual-Tafel ein, damit Ritual sicher dabei ist. Für eine Mischstrategie reicht eine zum Zuschalten. Für gezielten Ritual-Farm peile drei Ritual-Tafeln an.",
-      "Look for Tablet affixes that grant more Tribute from sacrificed monsters. Clear the monsters inside each altar circle before starting it and finish the map's altars before spending.": "Nutze Tafel-Affixe, die mehr Tribut für geopferte Monster bringen. Töte vor dem Start die Monster im Ritualkreis. Schließe alle Altäre der Karte ab, bevor du Tribut ausgibst.",
-      "Keep enough Tribute to buy or defer a valuable Favour. Invest in cheaper rerolls before adding more rerolls than you can afford. In normal maps, spare Tribute can go towards an Audience with the King.": "Halte genug Tribut zum Kaufen oder Aufbewahren wertvoller Gaben zurück. Priorisiere günstigere Neuwürfe, bevor du zusätzliche einplanst. Übrigen Tribut kannst du auf normalen Karten für die Audienz beim König opfern.",
+      "Use at least one Ritual Tablet to guarantee the encounter on each farm map. One is enough to add Ritual to a mixed setup. Aim for three Ritual Tablets when you dedicate the map to Ritual.": "Setze pro Farm-Map mindestens eine Ritual-Tafel ein, damit Ritual sicher dabei ist. Für eine Mischstrategie reicht eine zum Zuschalten. Für gezielten Ritual-Farm peile drei Ritual-Tafeln an.",
+      "Look for Tablet affixes that grant more Tribute from sacrificed monsters. Clear the monsters inside each altar circle before starting it and finish the map's altars before spending.": "Nutze Tafel-Affixe, die mehr Tribut für geopferte Monster bringen. Töte vor dem Start die Monster im Ritualkreis. Schließe alle Altäre der Map ab, bevor du Tribut ausgibst.",
+      "Keep enough Tribute to buy or defer a valuable Favour. Invest in cheaper rerolls before adding more rerolls than you can afford. In normal maps, spare Tribute can go towards an Audience with the King.": "Halte genug Tribut zum Kaufen oder Aufbewahren wertvoller Gaben zurück. Priorisiere günstigere Neuwürfe, bevor du zusätzliche einplanst. Übrigen Tribut kannst du auf normalen Maps für die Audienz beim König opfern.",
       "At least one Ritual Tablet guarantees Ritual. Aim for three when dedicating the map to Ritual.": "Mindestens eine Ritual-Tafel für Ritual. Beim gezielten Farm drei Ritual-Tafeln anpeilen.",
       "More Tribute and cheaper rerolls first. Reserve Tribute to buy or defer before rerolling.": "Zuerst mehr Tribut und günstigere Neuwürfe. Vor dem Neuwurf Tribut zum Kaufen oder Aufbewahren zurücklegen.",
       "Low-cost Omen farming": "Omen mit kleinem Budget",
@@ -4524,34 +4549,34 @@
       "Tier 0 Uniques and Mageblood": "Tier-0-Unikate und Magierblut",
       "Start with three Ritual Tablets. Build on Tribute and cheaper rerolls, then buy extra rerolls only if you can actually pay for them at the altar. Add Omen chance so valuable Omens can offset some of the cost while you look for Tier 0 Uniques.": "Starte mit drei Ritual-Tafeln. Sichere mehr Tribut und günstigere Neuwürfe. Kaufe dann zusätzliche Neuwürfe ein, die du am Altar auch bezahlen kannst. Nimm Chance auf Omen mit, damit teure Omen einen Teil der Tafelkosten decken können, während du auf Tier-0-Unikate gehst.",
       "Freedom of Faith doubles the available rerolls and makes Favours cost more Tribute. Consider it before paying for high extra-reroll rolls on several rare Tablets.": "Freiheit des Glaubens verdoppelt die verfügbaren Neuwürfe und erhöht die Tributkosten der Gaben. Prüfe diese Option, bevor du mehrere seltene Tafeln mit hohen Rollen für zusätzliche Neuwürfe kaufst.",
-      "For the next upgrade, take the extra tablet at History of the Precursors for a fourth slot on City maps; every tablet then works 25% weaker. The Rite of the Nameless is optional. Its map options can help fund the extra rerolls, especially when you can combine a City map and four Tablets.": "Für den vierten Tafelplatz wähle auf Stadtkarten die zusätzliche Tafel bei „Geschichte der Wegbereiter“, dann wirkt jede Tafel 25 % schwächer. Der Ritus der Namenlosen ist optional. Seine Kartenoptionen können mehr Tribut für die Neuwürfe liefern. Besonders viel Spielraum hast du, wenn Ritus und Stadtkarte mit vier Tafeln zusammenpassen.",
-      "For a named Mageblood Favour, defeat the King in the Mists, take his head to Caer Tarth and start the Rite of the Nameless. Allocate Hour of the Nameless when unlocked. If the preview names Mageblood, reserve enough Tribute to buy it from that map's first Favour list before rerolling.": "Für Magierblut als angekündigte Gabe besiege den König in den Nebeln, bring seinen Kopf nach Caer Tarth und beginne den Ritus der Namenlosen. Belege nach der Freischaltung „Die Stunde der Namenlosen“. Steht Magierblut in der Vorschau, plane genug Tribut für den Kauf in der ersten Gabenliste dieser Karte ein.",
-      "Extra rerolls can make each map expensive, and several maps can go by without a big hit. Test what the Omens actually recover before paying for the maximum setup. Mageblood can also drop as random loot on a normal map.": "Zusätzliche Neuwürfe können jede Karte teuer machen. Auch mehrere Karten ohne großen Treffer sind möglich. Prüfe, wie viel die Omen tatsächlich einspielen, bevor du das volle Setup bezahlst. Magierblut kann auch in einer gewöhnlichen Karte als Zufallsdrop fallen.",
+      "For the next upgrade, take the extra tablet at History of the Precursors for a fourth slot on City maps; every tablet then works 25% weaker. The Rite of the Nameless is optional. Its map options can help fund the extra rerolls, especially when you can combine a City map and four Tablets.": "Für den vierten Tafelplatz wähle auf Stadt-Maps die zusätzliche Tafel bei „Geschichte der Wegbereiter“, dann wirkt jede Tafel 25 % schwächer. Der Ritus der Namenlosen ist optional. Seine Map-Optionen können mehr Tribut für die Neuwürfe liefern. Besonders viel Spielraum hast du, wenn Ritus und Stadt-Map mit vier Tafeln zusammenpassen.",
+      "For a named Mageblood Favour, defeat the King in the Mists, take his head to Caer Tarth and start the Rite of the Nameless. Allocate Hour of the Nameless when unlocked. If the preview names Mageblood, reserve enough Tribute to buy it from that map's first Favour list before rerolling.": "Für Magierblut als angekündigte Gabe besiege den König in den Nebeln, bring seinen Kopf nach Caer Tarth und beginne den Ritus der Namenlosen. Belege nach der Freischaltung „Die Stunde der Namenlosen“. Steht Magierblut in der Vorschau, plane genug Tribut für den Kauf in der ersten Gabenliste dieser Map ein.",
+      "Extra rerolls can make each map expensive, and several maps can go by without a big hit. Test what the Omens actually recover before paying for the maximum setup. Mageblood can also drop as random loot on a normal map.": "Zusätzliche Neuwürfe können jede Map teuer machen. Auch mehrere Maps ohne großen Treffer sind möglich. Prüfe, wie viel die Omen tatsächlich einspielen, bevor du das volle Setup bezahlst. Magierblut kann auch in einer gewöhnlichen Map als Zufallsdrop fallen.",
       "Three Ritual Tablets. Combine Tribute and cheaper rerolls with only as many extra rerolls as you can afford. Include Omen chance.": "Drei Ritual-Tafeln. Mehr Tribut und günstigere Neuwürfe mit bezahlbaren zusätzlichen Neuwürfen kombinieren. Chance auf Omen mitnehmen.",
-      "Freedom of Faith doubles rerolls. Upgrade with City maps for a fourth Tablet, then combine with the Rite for more Tribute.": "Freiheit des Glaubens verdoppelt Neuwürfe. Für Platz vier Stadtkarten nutzen. Ritus der Namenlosen für mehr Tribut kombinieren.",
+      "Freedom of Faith doubles rerolls. Upgrade with City maps for a fourth Tablet, then combine with the Rite for more Tribute.": "Freiheit des Glaubens verdoppelt Neuwürfe. Für Platz vier Stadt-Maps nutzen. Ritus der Namenlosen für mehr Tribut kombinieren.",
       "Hour of the Nameless lets Mageblood appear in the Rite preview. Reserve Tribute to buy it. A random drop is also possible.": "Die Stunde der Namenlosen ermöglicht Magierblut in der Ritus-Vorschau. Tribut für den Kauf zurücklegen. Zufallsdrop ebenfalls möglich.",
-      "Budget for several maps without a Tier 0 hit. Review Omen proceeds before adding expensive rerolls.": "Plane mehrere Karten ohne Tier-0-Treffer ein. Omen-Ertrag prüfen, bevor du teure zusätzliche Neuwürfe kaufst.",
+      "Budget for several maps without a Tier 0 hit. Review Omen proceeds before adding expensive rerolls.": "Plane mehrere Maps ohne Tier-0-Treffer ein. Omen-Ertrag prüfen, bevor du teure zusätzliche Neuwürfe kaufst.",
       "Cheaper Favour deferrals": "Günstigeres Aufbewahren von Gaben",
       "Tablet Sustain & Farm": "Tafel-Nachschub & Farmen",
-      "Run up to three Irradiated Tablets in the Map Device; on City maps the History of the Precursors choice allows a fourth at 25% less tablet effect.": "Setze im Kartenapparat bis zu drei Bestrahlte Tafeln ein. Auf Stadtkarten erlaubt die Wahl bei „Geschichte der Wegbereiter“ eine vierte, bei 25 % weniger Tafelwirkung.",
+      "Run up to three Irradiated Tablets in the Map Device; on City maps the History of the Precursors choice allows a fourth at 25% less tablet effect.": "Setze im Kartenapparat bis zu drei Bestrahlte Tafeln ein. Auf Stadt-Maps erlaubt die Wahl bei „Geschichte der Wegbereiter“ eine vierte, bei 25 % weniger Tafelwirkung.",
       "Start with a safe Waystone and one available tablet slot. The Cartographer roll helps replace the Waystone you spend.": "Starte mit einem sicheren Wegstein und einem freien Tafelfach. Ein Mod für gefundene Wegsteine hilft, den verbrauchten Stein zu ersetzen.",
       "Use Mountain Mastery and Propagating Secrets for Tablet drops. Use more slots once you can clear the additional difficulty.": "Nutze Atlas-Passive für gefundene Tafeln. Belege mehr Fächer, sobald du die zusätzliche Schwierigkeit beherrschst.",
       "3–4 Irradiated copies on a safe rare. Prioritise Waystones for the map pool and add Rares/Effectiveness only at stable clear speed.": "3–4 Bestrahlte Tafeln auf sicherem seltenem Wegstein. Für Nachschub Menge der Wegsteine priorisieren, dann seltene Gegner oder Schlagkraft ergänzen.",
       "Use Jado's Partial Translations for 0–40% increased explicit Tablet effect. Doryani's Disengaged Safeties supplies Irradiation for a mixed setup.": "Jados Option kann bis zu 40 % Effekt expliziter Tafel-Mods hinzufügen. Doryanis Option für Bestrahlung ermöglicht gemischte Tafel-Sets.",
       "Ocean and Island nodes can count as another biome. Check the node's secondary biome before choosing a route.": "Ozean- und Inselknoten können zusätzlich zu einem anderen Biom zählen. Prüfe das zweite Biom bei der Routenwahl.",
       "Level 100 XP Push": "Erfahrung bis Stufe 100",
-      "Use two to three compatible Tablets on a familiar layout. One source of Irradiation gives +1 monster level.": "Nutze zwei bis drei passende Tafeln auf einer bekannten Karte. Eine Quelle für Bestrahlung gibt +1 Monsterstufe.",
+      "Use two to three compatible Tablets on a familiar layout. One source of Irradiation gives +1 monster level.": "Nutze zwei bis drei passende Tafeln auf einer bekannten Map. Eine Quelle für Bestrahlung gibt +1 Monsterstufe.",
       "Use a blue stone if recovery or boss fights feel unsafe. Move to a carefully rolled rare when you have enough defences.": "Wenn Erholung oder Bosse unsicher sind, nutze einen magischen Wegstein. Wechsle zu seltenen, sobald deine Verteidigung reicht.",
       "Prioritise pack size, magic monsters and XP. Add Effectiveness only if kill time and net XP/hour still improve.": "Gruppengröße, magische Monster und Erfahrung priorisieren. Schlagkraft erst ergänzen, wenn Netto-EP pro Stunde weiter steigen.",
       "Screen every Waystone for stacked damage, penetration, crit and recovery penalties. Leave additional random modifiers for farming.": "Zusatzschaden, Durchdringung, Krit und verringerte Erholung prüfen. Zufällige Zusatzmods für separate Farmrunden zurücklegen.",
-      "Use Tower reveals to plan a fast route. Tablet effects are applied per map in the device.": "Turmsicht für schnelle Wege nutzen. Tafel-Effekte im Kartenapparat auf die einzelne Karte legen.",
+      "Use Tower reveals to plan a fast route. Tablet effects are applied per map in the device.": "Turmsicht für schnelle Wege nutzen. Tafel-Effekte im Kartenapparat auf die einzelne Map legen.",
       "Jackpot & SSF Crafting": "Jackpot & SSF-Herstellung",
       "Pick a league mechanic for the reward you need. Read its affix list below before investing in multiple copies.": "Wähle eine Ligamechanik für die gewünschte Belohnung. Prüfe ihre Affixe, bevor du mehrere Tafeln einsetzt.",
       "Use Ritual for Omens and rerolls, Delirium for Simulacrum Splinters, or Abyss for Desecrated currency.": "Ritual für Omen und Neuwürfe, Delirium für Simulacrum-Splitter oder Abgrund für entweihte Währung.",
-      "Take Breach when you can reliably stabilise it. Use an Overseer spirit roll only when you know the map boss.": "Spiele Riss, wenn du ihn zuverlässig stabilisierst. Nutze Geister-Mods der Aufseher-Tafel auf Karten mit vertrautem Boss.",
+      "Take Breach when you can reliably stabilise it. Use an Overseer spirit roll only when you know the map boss.": "Spiele Riss, wenn du ihn zuverlässig stabilisierst. Nutze Geister-Mods der Aufseher-Tafel auf Maps mit vertrautem Boss.",
       "Stack the selected mechanic on a reliable rare. Sequence Ritual rerolls with enough Tribute to defer a jackpot.": "Passende Tafeln auf sicherem seltenem Wegstein kombinieren. Für Ritual genügend Tribut zum Aufbewahren wertvoller Gaben zurücklegen.",
-      "Match Delirium mirrors to your route; save stacked fog and empowered bosses for dedicated runs.": "Delirium-Spiegel auf deine Route abstimmen. Dichten Nebel und verstärkte Bosse auf separaten Karten spielen.",
-      "Breach stabilisation is +1–2 rares in 0.5.5f. Abyss of Champions is +2–3 rares. Use eligible Overseer rolls for Azmeri Spirits.": "Stand 0.5.5f: Instabile Risse können nach Stabilisierung 1–2 weitere seltene Monster erzeugen. Abgründe der Champions 2–3. Für Azmeri-Geister geeignete Aufseher-Mods nutzen.",
+      "Match Delirium mirrors to your route; save stacked fog and empowered bosses for dedicated runs.": "Delirium-Spiegel auf deine Route abstimmen. Dichten Nebel und verstärkte Bosse auf separaten Maps spielen.",
+      "Breach Tablets with the suffix “of the Invasion” add 1–2 Rare Monsters when you stabilise an Unstable Breach. Abyss Tablets with “of Champions” add 2–3 Rare Monsters from Abysses. Overseer Tablets with “of Wisps” add 1–2 Azmeri Spirits.": "Riss-Tafeln mit dem Suffix „der Invasion“ bringen 1–2 zusätzliche seltene Monster, wenn du einen Instabilen Riss stabilisierst. Abgrund-Tafeln mit „der Champions“ bringen 2–3 zusätzliche seltene Monster aus Abgründen. Aufseher-Tafeln mit „der Irrlichter“ bringen 1–2 zusätzliche Azmeri-Geister.",
       "Irradiation adds one monster level to the area. Use additional copies for their rolled affixes.": "Bestrahlung erhöht die Monsterstufe um 1. Weitere Exemplare lohnen sich für ihre gewürfelten Affixe.",
       "Choose open layouts. Extra copies can intensify the fog; test your clear before stacking.": "Wähle offene Gebiete. Mehr Tafeln können den Nebel verstärken. Prüfe dein Tempo zuerst.",
       "Breach": "Riss",
@@ -4565,8 +4590,8 @@
       "30–40% increased Quantity of Waystones found in Map": "30–40 % erhöhte Menge gefundener Wegsteine in der Karte",
       "Monster effectiveness": "Schlagkraft der Monster",
       "Monsters have 10–15% increased Effectiveness": "Monster haben 10–15 % erhöhte Schlagkraft",
-      "More reward and XP per monster, with more monster Life. Compare clear speed.": "Mehr Ertrag und Erfahrung pro Monster bei mehr Monsterleben. Vergleiche dein Kartentempo.",
-      "Extra map modifiers": "Zusätzliche Karten-Mods",
+      "More reward and XP per monster, with more monster Life. Compare clear speed.": "Mehr Ertrag und Erfahrung pro Monster bei mehr Monsterleben. Vergleiche dein Map-Tempo.",
+      "Extra map modifiers": "Zusätzliche Map-Mods",
       "Map has 1–2 additional random Modifiers": "Karte verfügt über 1–2 zufällige zusätzliche Modifikatoren",
       "Value roll for a tested build. Treat as a danger roll for an XP push.": "Farm-Mod für einen erprobten Build. Beim Erfahrung-Farmen kann er gefährlich werden.",
       "Rare monsters": "Seltene Monster",
@@ -4575,7 +4600,7 @@
       "Map has 30–40% increased Magic Monsters": "Karte hat 30–40 % erhöhte magische Monster",
       "Pack size": "Gruppengröße",
       "5–7% increased Pack Size in Map": "5–7 % erhöhte Gruppengröße in der Karte",
-      "Map experience": "Kartenerfahrung",
+      "Map experience": "Map-Erfahrung",
       "12–18% increased Experience gain in Map": "12–18 % erhöhter Erfahrungsgewinn in der Karte",
       "Extra Favour rerolls": "Zusätzliche Neuwürfe",
       "Ritual Altars allow rerolling Favours 1–3 additional times": "Gaben von Ritual-Altären können 1–3 zusätzliche Male gewürfelt werden.",
@@ -4627,30 +4652,30 @@
       "Waystone sustain": "Wegstein-Nachschub",
       "Find Irradiated Tablets that increase the quantity of Waystones found in a map.": "Finde Bestrahlte Tafeln mit erhöhter Menge gefundener Wegsteine.",
       "Experience": "Erfahrung",
-      "Find Irradiated Tablets with increased experience gain in the map.": "Finde Bestrahlte Tafeln mit erhöhtem Erfahrungsgewinn in der Karte.",
+      "Find Irradiated Tablets with increased experience gain in the map.": "Finde Bestrahlte Tafeln mit erhöhtem Erfahrungsgewinn in der Map.",
       "Omens from Ritual": "Omen aus Ritualen",
       "Find Ritual Tablets whose modifier increases the chance for Ritual Favours to be Omens.": "Finde Ritual-Tafeln mit erhöhter Chance, dass Ritualgaben Omen sind.",
       "Abyssal Depths": "Abgründige Tiefen",
       "Find Abyss Tablets that increase the chance for an Abyss to lead to the Abyssal Depths.": "Finde Abgrund-Tafeln mit erhöhter Chance auf Abgründige Tiefen.",
       "Breach Pack Size": "Riss-Gruppengröße",
       "Find Breach Tablets whose modifier adds larger monster packs inside Breaches.": "Finde Riss-Tafeln mit erhöhter Gruppengröße innerhalb der Risse.",
-      "On City maps, History of the Precursors offers the choice of an additional tablet. Explicit modifiers on tablets then have 25% reduced effect. It is one of three choices of the node.": "Auf Stadtkarten bietet „Geschichte der Wegbereiter“ die Wahl einer zusätzlichen Tafel. Explizite Modifikatoren auf Tafeln wirken dann 25 % schwächer. Es ist eine von drei Wahlen der Atlasfertigkeit.",
-      "Pick the lowest safe tier that can drop your target base at the required item level. For example, a tier 15 map is area level 79. Irradiation adds one monster level and a unique boss drop adds two item levels, so the boss can drop item level 82 boots. That unlocks the 35% movement speed roll on eligible boots without guaranteeing it.": "Wähle eine Kartenstufe, die du sicher spielen kannst und auf der die benötigte Basis mit der passenden Gegenstandsstufe fallen kann. Beispiel: Eine Karte der Stufe 15 hat Gebietsstufe 79. Bestrahlung erhöht die Monsterstufe um eins, der Fund eines einzigartigen Bosses die Gegenstandsstufe um zwei. So kann der Boss Stiefel der Gegenstandsstufe 82 fallen lassen. Auf geeigneten Stiefeln sind damit 35 % Bewegungsgeschwindigkeit möglich.",
+      "On City maps, History of the Precursors offers the choice of an additional tablet. Explicit modifiers on tablets then have 25% reduced effect. It is one of three choices of the node.": "Auf Stadt-Maps bietet „Geschichte der Wegbereiter“ die Wahl einer zusätzlichen Tafel. Explizite Modifikatoren auf Tafeln wirken dann 25 % schwächer. Es ist eine von drei Wahlen der Atlasfertigkeit.",
+      "Pick the lowest safe tier that can drop your target base at the required item level. For example, a tier 15 map is area level 79. Irradiation adds one monster level and a unique boss drop adds two item levels, so the boss can drop item level 82 boots. That unlocks the 35% movement speed roll on eligible boots without guaranteeing it.": "Wähle eine Map-Stufe, die du sicher spielen kannst und auf der die benötigte Basis mit der passenden Gegenstandsstufe fallen kann. Beispiel: Eine Map der Stufe 15 hat Gebietsstufe 79. Bestrahlung erhöht die Monsterstufe um eins, der Fund eines einzigartigen Bosses die Gegenstandsstufe um zwei. So kann der Boss Stiefel der Gegenstandsstufe 82 fallen lassen. Auf geeigneten Stiefeln sind damit 35 % Bewegungsgeschwindigkeit möglich.",
       "Aim for 0% or better as a gearing target.": "Peile als Ausrüstungsziel mindestens 0 % an.",
-      "In the Ziggurat Refuge, ask Doryani for a Waystone. Identify it, read the modifiers and open a connected map. Defeat its boss to complete it.": "Sprich in der Zikkurat-Zuflucht mit Doryani. Identifiziere deinen Wegstein, lies seine Modifikatoren und öffne eine verbundene Karte. Besiege den Kartenboss, um sie abzuschließen.",
+      "In the Ziggurat Refuge, ask Doryani for a Waystone. Identify it, read the modifiers and open a connected map. Defeat its boss to complete it.": "Sprich in der Zikkurat-Zuflucht mit Doryani. Identifiziere deinen Wegstein, lies seine Modifikatoren und öffne eine verbundene Map. Besiege den Kartenboss, um sie abzuschließen.",
       "Reach your first Precursor Tower and activate its beacon. Follow the newly revealed route towards the Precursor Fortress.": "Erreiche deinen ersten Wegbereiter-Turm und aktiviere sein Leuchtfeuer. Folge der aufgedeckten Route zur Wegbereiter-Festung.",
       "Aim for +30% or better as a gearing target.": "Peile als Ausrüstungsziel mindestens +30 % an.",
-      "Check the tablet slots in your Map Device. Each placed tablet normally spends a use when the map opens. Each empty slot contributes to random league content, including locked slots.": "Prüfe die Tafelplätze im Kartengerät. Eine eingelegte Tafel verbraucht beim Öffnen der Karte normalerweise eine Nutzung. Jeder leere Platz trägt zu zufälligen Liga-Begegnungen bei, auch ein gesperrter.",
+      "Check the tablet slots in your Map Device. Each placed tablet normally spends a use when the map opens. Each empty slot contributes to random league content, including locked slots.": "Prüfe die Tafelplätze im Kartenapparat. Eine eingelegte Tafel verbraucht beim Öffnen der Map normalerweise eine Nutzung. Jeder leere Platz trägt zu zufälligen Liga-Begegnungen bei, auch ein gesperrter.",
       "For the two fragments, be present for the bosses in both Enigma Chambers. Spend Atlas points on tablet crafting once the relevant node is unlocked.": "Für die beiden Fragmente musst du beim Tod der Bosse in beiden Rätselkammern anwesend sein. Sobald die Herstellung seltener Tafeln im Atlasbaum zugänglich ist, kannst du dort Punkte vergeben.",
       "At the Burning Monolith, one of the three quest fragments is already in the gate. Follow the western and eastern paths to the two Enigma Chambers. Defeat Count Geonor in the Western Enigma Chamber for the Ancient Crisis Fragment and Doryani in the Eastern Enigma Chamber for the Weathered Crisis Fragment. Be present for each kill to collect your fragments, including in a party.": "Am Brennenden Monolithen steckt eines der drei Aufgabenfragmente bereits im Tor. Folge den Wegen nach Westen und Osten zu den beiden Rätselkammern. Besiege Graf Geonor in der Westlichen Rätselkammer für das Uralte Krisenfragment und Doryani in der Östlichen Rätselkammer für das Verwitterte Krisenfragment. Du musst bei beiden Siegen anwesend sein, um deine Fragmente aufheben zu können. Das gilt auch in der Gruppe.",
       "Place both fragments in the gate at the Burning Monolith. Defeat the Arbiter of Ash, inspect the Fourth Edict, take the lift and speak to Doryani.": "Setze beide Fragmente in das Tor am Brennenden Monolithen ein. Besiege den Richter der Asche, untersuche das Vierte Edikt und sprich nach der Aufzugfahrt mit Doryani.",
       "Aim for +50% while gearing and work towards 75%.": "Peile beim Ausrüsten +50 % an und arbeite auf 75 % hin.",
       "After the Arbiter of Ash, follow Doryani's quest to the Origin Tower. Be present for both boss kills and activate the Ancient Curiosity after each one to collect the Origin Spark in the Patriarch Halls and the Origin Cradle in the Matriarch Halls.": "Folge nach dem Richter der Asche Doryanis Aufgabe zum Turm des Ursprungs. Sei bei beiden Bosskämpfen bis zum Sieg anwesend und aktiviere danach jeweils die Uralte Kuriosität. Den Funken des Ursprungs findest du in den Hallen des Patriarchen, die Wiege des Ursprungs in den Hallen der Matriarchin.",
-      "Combine the two pieces at the reactor at the foot of the tower. Take the Origin Core up the lift and use it at the summit to fight the Arbiter of Divinity. The quest version advances the story and does not complete a Fortress section. A kill with a non-quest Origin Core completes the entire Precursor Fortress for the map owner.": "Verbinde beide Teile im Wegbereiter-Reaktor am Fuß des Turms des Ursprungs. Fahre mit dem Kern des Ursprungs nach oben und setze ihn auf der Spitze ein, um den Richter der Göttlichkeit zu bekämpfen. Mit dem Aufgabenkern setzt du die Geschichte fort. Ein Festungsabschnitt wird dadurch nicht abgeschlossen. Besiegst du den Richter mit einem gewöhnlichen Kern des Ursprungs, zählt die gesamte Festung für den Kartenbesitzer als abgeschlossen.",
+      "Combine the two pieces at the reactor at the foot of the tower. Take the Origin Core up the lift and use it at the summit to fight the Arbiter of Divinity. The quest version advances the story. Since 1.0 this kill no longer completes Fortress maps for you.": "Verbinde beide Teile im Wegbereiter-Reaktor am Fuß des Turms des Ursprungs. Fahre mit dem Kern des Ursprungs nach oben und setze ihn auf der Spitze ein, um den Richter der Göttlichkeit zu bekämpfen. Mit dem Aufgabenkern setzt du die Geschichte fort. Seit 1.0 schließt dieser Sieg keine Festungs-Maps mehr für dich ab.",
       "Irradiated Tablet": "Bestrahlte Tafel",
       "This helps with Waystone drops. It does not increase Tablet quantity. Check separate Atlas passives for that target.": "Dieser Wert hilft beim Nachschub an Wegsteinen. Für mehr Tafelfunde brauchst du eigene Atlasfertigkeiten, die deren Menge erhöhen.",
       "Ritual Tablet": "Ritual-Tafel",
-      "Using more than one Ritual Tablet adds an extra altar if the map has room. In party play, accompanying players cannot reroll their own reward selection.": "Mehr als eine Ritual-Tafel fügt einen weiteren Altar hinzu, wenn die Karte Platz hat. In einer Gruppe können Mitspieler ihre eigene Belohnungsauswahl nicht neu würfeln.",
+      "Using more than one Ritual Tablet adds an extra altar if the map has room. In party play, accompanying players cannot reroll their own reward selection.": "Mehr als eine Ritual-Tafel fügt einen weiteren Altar hinzu, wenn die Map Platz hat. In einer Gruppe können Mitspieler ihre eigene Belohnungsauswahl nicht neu würfeln.",
       "Delirium Tablet": "Delirium-Tafel",
       "Breach Tablet": "Riss-Tafel",
       "With the additional rare monsters modifier, stabilising the Breach spawns extra rare enemies. The pack size modifier serves a different purpose: larger Breach packs.": "Hast du den Modifikator für zusätzliche seltene Monster, erscheinen diese beim Stabilisieren des Risses. Erhöhte Gruppengröße vergrößert dagegen die Monstergruppen im Riss.",
@@ -4659,12 +4684,10 @@
       "Overseer Tablet": "Aufseher-Tafel",
       "An Overseer Tablet empowers the map boss. Unlock its drops on the Atlas passive tree if you want to find it yourself. Try a familiar boss before adding rolls for extra Azmeri Spirits.": "Die Aufseher-Tafel verstärkt den Kartenboss. Für eigene Funde musst du die Tafel im Atlasbaum freischalten. Teste den Kampf an einem bekannten Boss, bevor du zusätzliche Azmeri-Geister einplanst.",
       "Expedition Tablet": "Expedition-Tafel",
-      "In 0.5.5 these tablets can drop in Standard and Forbidden Rites, but not in Runes of Aldur. One adds an Expedition. The second adds a Verisium Remnant and 35% density, the third adds an Expedition, and the fourth adds another Remnant and another 35% density.": "In 0.5.5 können diese Tafeln in Standard und Verbotene Riten fallen. In Runen von Aldur fallen sie nicht. Eine Tafel fügt eine Expedition hinzu. Die zweite bringt ein Verisium-Relikt und 35 % mehr Expeditionsdichte, die dritte eine weitere Expedition und die vierte ein weiteres Relikt sowie weitere 35 % Dichte.",
+      "One tablet adds an Expedition. The second adds a Verisium Remnant and 35% density, the third adds an Expedition, and the fourth adds another Remnant and another 35% density.": "Eine Tafel fügt eine Expedition hinzu. Die zweite bringt ein Verisium-Relikt und 35 % mehr Expeditionsdichte, die dritte eine weitere Expedition und die vierte ein weiteres Relikt sowie weitere 35 % Dichte.",
       "Temple Tablet": "Tempel-Tafel",
-      "Basic Tablet": "Basistafel",
-      "This tablet uses the shared pool of general modifiers. To find Basic Tablets yourself, unlock their drops on the Atlas passive tree.": "Diese Tafel nutzt den gemeinsamen Vorrat allgemeiner Modifikatoren. Damit Basistafeln bei dir fallen können, musst du ihren Fund im Atlasbaum freischalten.",
-      "For tablet drops, take 60% more Tablets found at Mountain Mastery, or Uncommon Alliances for a 5% chance of Rogue Exiles to drop an extra Tablet. For a fourth slot, take the extra tablet at History of the Precursors on a City map; tablet modifiers then work 25% weaker.": "Für mehr Tafelfunde nimm bei „Meisterschaft: Gebirge“ 60 % mehr gefundene Tafeln oder „Ungewöhnliche Allianzen“ für 5 % Chance auf eine zusätzliche Tafel von Abtrünnigen Verbannten. Den vierten Platz gibt auf Stadtkarten die Wahl bei „Geschichte der Wegbereiter“, dann wirken Tafel-Mods 25 % schwächer.",
-      "Start with pack size and magic monsters. Compare experience gained divided by time played across several maps of similar layouts. Include deaths and time spent between maps when comparing two setups.": "Beginne mit Gruppengröße und magischen Monstern. Vergleiche für mehrere ähnliche Karten den tatsächlichen Erfahrungsgewinn pro Spielstunde. Zähle für beide Varianten auch Tode und die Zeit zwischen den Karten mit.",
+      "For tablet drops, take 60% more Tablets found at Mountain Mastery, or Uncommon Alliances for a 5% chance of Rogue Exiles to drop an extra Tablet. For a fourth slot, take the extra tablet at History of the Precursors on a City map; tablet modifiers then work 25% weaker.": "Für mehr Tafelfunde nimm bei „Meisterschaft: Gebirge“ 60 % mehr gefundene Tafeln oder „Ungewöhnliche Allianzen“ für 5 % Chance auf eine zusätzliche Tafel von Abtrünnigen Verbannten. Den vierten Platz gibt auf Stadt-Maps die Wahl bei „Geschichte der Wegbereiter“, dann wirken Tafel-Mods 25 % schwächer.",
+      "Start with pack size and magic monsters. Compare experience gained divided by time played across several maps of similar layouts. Include deaths and time spent between maps when comparing two setups.": "Beginne mit Gruppengröße und magischen Monstern. Vergleiche für mehrere ähnliche Maps den tatsächlichen Erfahrungsgewinn pro Spielstunde. Zähle für beide Varianten auch Tode und die Zeit zwischen den Maps mit.",
       "Reverse Transcription requires completing the Burning Monolith. Partial Translation requires defeating the Precursor Fortress pinnacle boss. Either allocated passive enables rare tablet crafting. With one you can craft up to three explicit modifiers; with both, up to four.": "Umgekehrte Transkription setzt den Abschluss des Brennenden Monolithen voraus. Teilübersetzung setzt den Sieg über den Endboss der Wegbereiter-Festung voraus. Jede der beiden zugewiesenen Fertigkeiten erlaubt die Herstellung seltener Tafeln. Mit einer sind bis zu drei explizite Modifikatoren möglich, mit beiden bis zu vier.",
       "Useful tablet modifiers": "Nützliche Tafelmodifikatoren",
       "Paste the search in your stash. It highlights lines for Waystone quantity, pack size or experience. Read the complete item before choosing it.": "Füge den Suchtext in deiner Truhe ein. Er findet Tafeln mit Wegsteinmenge, Gruppengröße oder Erfahrungsgewinn. Lies vor der Auswahl den ganzen Gegenstand.",
@@ -4734,9 +4757,9 @@
       "Atlas data could not be loaded.": "Die Atlas-Daten konnten nicht geladen werden.",
       "Retry": "Erneut versuchen",
       "Copy a search and paste it into the stash. Read the full modifier lines before opening a map.": "Füge die kopierte Suche im Stash ein. Lies alle Mods, bevor du eine Map öffnest.",
-      "Resistance and filter milestones are gearing targets. Use your character sheet in town and account for the next map's modifiers.": "Die Werte für Widerstände und Beutefilter sind Richtwerte. Prüfe dein Charakterfenster in der Stadt und rechne die Modifikatoren deiner nächsten Karte ein.",
+      "Resistance and filter milestones are gearing targets. Use your character sheet in town and account for the next map's modifiers.": "Die Werte für Widerstände und Beutefilter sind Richtwerte. Prüfe dein Charakterfenster in der Stadt und rechne die Modifikatoren deiner nächsten Map ein.",
       "75% each before tougher rolls": "Jeweils 75 % anstreben, bevor du härtere Modifikatoren spielst.",
-      "75% each; spare resists for map penalties": "Jeweils 75 %, mit Reserve für Kartenabzüge.",
+      "75% each; spare resists for map penalties": "Jeweils 75 %, mit Reserve für Map-Abzüge.",
       "75% each; audit penetration and −max res": "Jeweils 75 %. Durchdringung und gesenkte Maximalwerte einrechnen.",
       "Take Doryani's first Waystone and identify it. Use a blue (magic) stone with one or two manageable modifiers while gearing.": "Nimm Doryanis ersten Waystone, identifiziere ihn und prüfe seine Modifikatoren. Ein magischer Waystone mit ein bis zwei passenden Mods ist ein guter Start.",
       "Try a yellow (rare) stone once bosses and recovery feel steady. More modifiers give more tablet slots and fewer revives.": "Teste einen seltenen Waystone, sobald du Map Bosses zuverlässig besiegst und dich im Kampf ausreichend erholst. Mehr Mods öffnen mehr Tafelfächer und lassen weniger Wiederbelebungen übrig.",
@@ -4746,48 +4769,48 @@
       "Clear the first useful Tower for reveal and its Tablet. Apply Tablets in the Map Device.": "Ersten Precursor Tower für Sicht und Tablet abschließen. Tablets in der Map Device einsetzen.",
       "Start with a blue Waystone with one or two safe modifiers.": "Beginne mit einem magischen Waystone mit ein bis zwei gut beherrschbaren Modifikatoren.",
       "Try a rare Waystone once you can kill bosses and recover comfortably.": "Wechsle zu seltenen Waystones, wenn Map Bosses und deine Erholung zuverlässig sind.",
-      "Blue maps with 1–2 safe mods. Bank a fallback tier.": "Magische Karten mit 1–2 sicheren Mods. Niedrigere Stufe als Reserve halten.",
+      "Blue maps with 1–2 safe mods. Bank a fallback tier.": "Magische Maps mit 1–2 sicheren Mods. Niedrigere Stufe als Reserve halten.",
       "Penetration + Extra Damage.": "Penetration zusammen mit Extra Damage.",
       "Missing weapon upgrade? Mid-tier +skill rolls open at iLvl 55.": "Waffe fehlt? Mittlere Stufen der Fertigkeitsmodifikatoren auf den aufgeführten Waffen beginnen bei Itemlevel 55.",
       "Run yellow stones when you can handle all their modifiers. Drop back to a safe blue if the boss takes too long or recovery struggles.": "Wähle seltene Waystones, deren Modifikatoren du beherrschst. Wechsle auf einen sicheren magischen Stein, falls Map Bosses oder Erholung dich ausbremsen.",
       "Choose one mechanic for gear or currency and make progress on its Atlas tree as you travel.": "Wähle eine Mechanik für Ausrüstung oder Währung und schalte auf deiner Route passende Atlas-Passive frei.",
-      "Run 3–5 safe mods once stable. Pick bossable layouts and protect net XP per hour.": "Bei stabiler Ausrüstung 3–5 sichere Mods. Schnelle Karten mit zuverlässigen Bossen für Netto-EP pro Stunde.",
+      "Run 3–5 safe mods once stable. Pick bossable layouts and protect net XP per hour.": "Bei stabiler Ausrüstung 3–5 sichere Mods. Schnelle Maps mit zuverlässigen Bossen für Netto-EP pro Stunde.",
       "Plan Tower reveals for pathing. Add one source of density at a time and reroll bad mod combinations.": "Turmsicht zur Routenplanung nutzen. Dichte schrittweise erhöhen und riskante Mod-Kombinationen aussortieren.",
       "Try 3–5 manageable modifiers when bosses feel easy.": "Spiele drei bis fünf sichere Mods, sobald dir die Map Bosses leichtfallen.",
       "Use a blue Waystone if recovery or boss damage is holding you back.": "Nimm einen magischen Waystone, wenn Erholung oder Bossschaden nicht ausreichen.",
-      "Use 3–5 safe mods and familiar bosses.": "3–5 sichere Mods mit bekannten Kartenbossen.",
+      "Use 3–5 safe mods and familiar bosses.": "3–5 sichere Mods mit bekannten Map Bosses.",
       "Extra Damage + Reduced Recovery.": "Extra Damage zusammen mit Reduced Recovery.",
       "T7 for resists. T9 bosses or T10 rares reach iLvl 75 for +3 amulets.": "T7 für Einzelwiderstände. T9-Bosse oder seltene Gegner in T10 erreichen Itemlevel 75 für +3-Amulette.",
-      "Use rare Waystones when your clear and boss kills are consistent. Keep a lower-risk batch for hard Atlas paths.": "Spiele seltene Waystones, wenn du Karten und Bosse zuverlässig abschließt. Halte eine sichere Auswahl für schwere Atlasrouten zurück.",
+      "Use rare Waystones when your clear and boss kills are consistent. Keep a lower-risk batch for hard Atlas paths.": "Spiele seltene Waystones, wenn du Maps und Bosse zuverlässig abschließt. Halte eine sichere Auswahl für schwere Atlasrouten zurück.",
       "A six-mod Waystone opens three tablet slots. On City maps the History of the Precursors choice adds a fourth; all tablet modifiers then work 25% weaker.": "Sechs Mods öffnen drei Tafelfächer. Auf City Maps fügt die Wahl bei History of the Precursors ein viertes hinzu, dann wirken alle Tablet-Mods 25 % schwächer.",
       "Keep good T15s for progression. Vaal Orbs on spare T15s can produce T16; check every corrupted outcome.": "Behalte gute T15-Steine für den Fortschritt. Eine Vaal Orb auf T15 kann T16 erzeugen. Lies jedes verderbte Ergebnis vor dem Einsatz.",
-      "Push safe net XP/h on familiar layouts. Start with pack size or magic packs; add Effectiveness only with clear-speed headroom.": "Netto-EP pro Stunde auf bekannten Karten verbessern. Erst Pack Size oder magische Gruppen, dann bei stabilem Tempo Effectiveness ergänzen.",
+      "Push safe net XP/h on familiar layouts. Start with pack size or magic packs; add Effectiveness only with clear-speed headroom.": "Netto-EP pro Stunde auf bekannten Maps verbessern. Erst Pack Size oder magische Gruppen, dann bei stabilem Tempo Effectiveness ergänzen.",
       "Use direct Map Device stacks. Leave bonus damage, penetration, reduced recovery and nasty crit combinations out of the XP batch.": "Tablets direkt in der Map Device kombinieren. Zusatzschaden, Durchdringung, weniger Erholung und gefährliche Krit-Kombinationen für EP-Farmen aussortieren.",
       "Keep jackpot rolls for a dedicated farm. Preserve clean backup stones and avoid testing a Pinnacle boss during an XP push.": "Jackpot-Mods separat farmen. Sichere Ersatzsteine behalten und schwere Endbosse außerhalb des EP-Farmens erproben.",
-      "For XP, start with pack size or magic monsters on a familiar layout.": "Für Erfahrung zuerst Pack Size oder magische Gegner auf einer bekannten Karte wählen.",
+      "For XP, start with pack size or magic monsters on a familiar layout.": "Für Erfahrung zuerst Pack Size oder magische Gegner auf einer bekannten Map wählen.",
       "Advance when you can clear the next tier safely and consistently.": "Steige auf, sobald du die nächste Stufe sicher und in gleichbleibender Zeit abschließt.",
-      "Take familiar layouts with Pack Size or Magic Monsters.": "Bekannte Karten mit Pack Size oder magischen Monstern.",
+      "Take familiar layouts with Pack Size or Magic Monsters.": "Bekannte Maps mit Pack Size oder magischen Monstern.",
       "T11 for +3 amulet bases · T14 iLvl 78 weapons · T15 Irradiated iLvl 81–82.": "T11 für +3-Amulettbasen, T14 für Waffen mit Itemlevel 78, bestrahltes T15 für Itemlevel 81–82.",
-      "Normal and magic monsters drop at monster level. Rares add +1 iLvl and unique bosses add +2. Irradiation adds +1 monster level.": "Normale und magische Monster lassen Gegenstände auf ihrer Monsterstufe fallen. Seltene Monster geben +1, einzigartige Bosse +2. Irradiation erhöht die Monsterstufe um 1.",
-      "+2 Minion on helmets, +2 Melee on gloves and +2 Spell on foci already unlock at iLvl 41. Mid-tier +skill rolls on the listed weapons unlock at iLvl 55.": "Bereits ab Itemlevel 41 sind +2 Kreaturenstufen auf Helmen, +2 Nahkampfstufen auf Handschuhen und +2 Zauberstufen auf Foki möglich. Mittlere Fertigkeitsstufen auf den genannten Waffen beginnen bei Itemlevel 55.",
-      "36–40% Fire, Cold or Lightning Resistance on an eligible single-resistance suffix.": "36–40 % Feuer-, Kälte- oder Blitzwiderstand auf einem passenden Einzelwiderstands-Suffix.",
+      "Normal and magic monsters drop at monster level. Rares add +1 iLvl and unique bosses add +2. Irradiation adds +1 monster level.": "Items droppen auf dem Monster Level normaler und magischer Monster. Rares geben +1, Unique Bosse +2. Irradiation erhöht das Monster Level um 1.",
+      "+2 Minion on helmets, +2 Melee on gloves and +2 Spell on foci already unlock at iLvl 41. Mid-tier +skill rolls on the listed weapons unlock at iLvl 55.": "Schon ab iLvl 41 möglich: +2 Minion auf Helmets, +2 Melee auf Gloves und +2 Spell auf Foci. Mittlere +Skill-Rolls auf den genannten Waffen beginnen bei iLvl 55.",
+      "36–40% Fire, Cold or Lightning Resistance on an eligible single-resistance suffix.": "36–40 % Fire, Cold oder Lightning Resistance auf einem passenden Single-Resistance-Suffix.",
       "T5 boss · T6 rares · T7 normal/magic": "T5 Boss · T6 seltene Monster · T7 normal/magisch",
       "T4 boss · T5 rares · T6 normal/magic": "T4 Boss · T5 seltene Monster · T6 normal/magisch",
-      "+3 to a matching skill group on amulets: Spell, Minion, Projectile or Melee. Also top flat attack damage on rings and gloves.": "+3 zu passenden Zauber-, Kreaturen-, Projektil- oder Nahkampffertigkeiten auf Amuletten. Auch die höchsten flachen Angriffsschadens-Mods auf Ringen und Handschuhen.",
+      "+3 to a matching skill group on amulets: Spell, Minion, Projectile or Melee. Also top flat attack damage on rings and gloves.": "+3 zu passenden Spell, Minion, Projectile oder Melee Skills auf Amulets. Auch die höchsten Flat-Attack-Damage-Mods auf Rings und Gloves.",
       "T9 boss · T10 rares · T11 normal/magic": "T9 Boss · T10 seltene Monster · T11 normal/magisch",
       "T8 boss · T9 rares · T10 normal/magic": "T8 Boss · T9 seltene Monster · T10 normal/magisch",
-      "Wand +4 all Spell, staff +5–6 all Spell, sceptre +4 Minion.": "Zauberstab +4 zu allen Zauberfertigkeiten, Stab +5–6, Zepter +4 zu Kreaturenfertigkeiten.",
+      "Wand +4 all Spell, staff +5–6 all Spell, sceptre +4 Minion.": "Wand +4 zu allen Spell Skills, Staff +5–6, Sceptre +4 zu Minion Skills.",
       "T12 boss · T13 rares · T14 normal/magic": "T12 Boss · T13 seltene Monster · T14 normal/magisch",
       "T11 boss · T12 rares · T13 normal/magic": "T11 Boss · T12 seltene Monster · T13 normal/magisch",
-      "Wand/staff +5/+7 to a matching Spell family such as Lightning. Bow/crossbow +4/+5 Projectile. One-hand mace +4 Melee; quarterstaff/talisman +5.": "Passende Zauberfamilie: Zauberstab +5, Stab +7. Projektil: Bogen +4, Armbrust +5. Nahkampf: Einhandstreitkolben +4, Kampfstab oder Talisman +5.",
+      "Wand/staff +5/+7 to a matching Spell family such as Lightning. Bow/crossbow +4/+5 Projectile. One-hand mace +4 Melee; quarterstaff/talisman +5.": "Passende Spell-Familie: Wand +5, Staff +7. Projectile: Bow +4, Crossbow +5. Melee: One-Hand Mace +4, Quarterstaff oder Talisman +5.",
       "T15 boss · T16 rares": "T15 Boss · T16 seltene Monster",
       "T14 boss · T15 rares · T16 normal/magic": "T14 Boss · T15 seltene Monster · T16 normal/magisch",
-      "35% Movement Speed boots and 41–45% single Elemental Resistance. The listed skill suffixes already unlock by iLvl 81.": "35 % Movement Speed auf Stiefeln und 41–45 % einzelner Elementarwiderstand. Die aufgeführten Fertigkeitsmodifikatoren sind bereits ab Itemlevel 81 möglich.",
+      "35% Movement Speed boots and 41–45% single Elemental Resistance. The listed skill suffixes already unlock by iLvl 81.": "35 % Movement Speed auf Boots und 41–45 % einzelne Elemental Resistance. Die genannten Skill-Suffixe gibt es schon ab iLvl 81.",
       "T16 boss": "T16 Boss",
       "Weapon": "Waffe",
       "Pick the base your skill uses and check its item level.": "Wähle eine Basis für deine Fertigkeit. Prüfe, ob ihre Itemlevel die gewünschten Mods zulässt.",
       "Use a regular Essence on a matching magic base to make a rare with a guaranteed mod. Compare the result to your current weapon.": "Setze eine reguläre Essenz auf einer passenden magischen Basis ein. Vergleiche die seltene Waffe mit garantiertem Mod mit deiner aktuellen Waffe.",
-      "Keep the first weapon that improves your clear and boss damage. Finish quality and relevant sockets.": "Behalte eine Waffe, die deine Karten und Bosse beschleunigt. Ergänze danach Qualität und passende Fassungen.",
+      "Keep the first weapon that improves your clear and boss damage. Finish quality and relevant sockets.": "Behalte eine Waffe, die deine Maps und Bosse beschleunigt. Ergänze danach Qualität und passende Fassungen.",
       "Attacks: compare weapon DPS and accuracy. Spells: seek relevant +levels. Sceptre: hit your Spirit breakpoint.": "Angriffe: Waffen-DPS und Treffgenauigkeit. Zauber: passende Fertigkeitsstufen. Zepter: benötigter Spirit.",
       "Build around two useful mods. Add a targeted layer only after checking its side, mod group and the cost of losing a keeper.": "Zwei brauchbare Mods sichern. Affix-Seite, Mod-Gruppe und Verlust einer guten Basis vor gezieltem Craft einrechnen.",
       "Craft on a spare. Stop once the replacement delivers the upgrade under race conditions.": "Ersatzbasis nutzen. Bei einer Verbesserung für den aktuellen Inhalt aufhören.",
@@ -4801,7 +4824,7 @@
       "Use the next available upgrade with two useful stats. Socket a resistance rune if you have a compatible socket.": "Nimm die nächste Verbesserung mit zwei passenden Werten. Ergänze bei freier Fassung eine Widerstandsrune.",
       "Add item rarity when the helmet already meets your defence needs.": "Ergänze Gegenstandsseltenheit, sobald der Helmet deinen Verteidigungsbedarf deckt.",
       "Anchor Life or the correct local defence prefix. Use the helmet to close Chaos or elemental suffix gaps.": "Leben oder passende lokale Verteidigung als Präfix sichern. Fehlende Chaos- oder Elementarwiderstände als Suffix ergänzen.",
-      "Add rarity only if the defensive replacement holds up in your current maps.": "Seltenheit ergänzen, wenn die Verteidigung für deine Karten ausreicht.",
+      "Add rarity only if the defensive replacement holds up in your current maps.": "Seltenheit ergänzen, wenn die Verteidigung für deine Maps ausreicht.",
       "Reserve an armour Desecration for an eligible open suffix and a spare base.": "Desecration auf einer geeigneten Ersatzbasis mit passendem freiem Suffix versuchen.",
       "Start with Life or Energy Shield and a resistance you need.": "Beginne mit Leben oder Energy Shield und einem fehlenden Widerstand.",
       "For attacks, look for flat damage or attack speed if you can keep your defences.": "Angriffs-Builds profitieren meist von flachem Schaden oder Angriffsgeschwindigkeit, solange die Verteidigung ausreicht.",
@@ -4814,7 +4837,7 @@
       "Use a rune to finish a resistance gap.": "Schließe einen fehlenden Widerstand mit einer Rune.",
       "Keep 30% while gearing. Chase 35% on iLvl 82 with a backup pair.": "30 % Tempo behalten. 35 % ab Itemlevel 82 mit Ersatzpaar anstreben.",
       "Protect movement speed before gambling with prefix removal. Fill Chaos or elemental suffixes as needed.": "Tempo vor riskantem Entfernen von Präfixen schützen. Fehlende Widerstände in Suffixen ausgleichen.",
-      "Test the upgrade in a familiar map before adding dangerous Waystone mods.": "Verbesserung auf bekannter Karte erproben, bevor du gefährliche Waystone-Mods ergänzt.",
+      "Test the upgrade in a familiar map before adding dangerous Waystone mods.": "Verbesserung auf bekannter Map erproben, bevor du gefährliche Waystone-Mods ergänzt.",
       "Rings & Amulet": "Ringe & Amulett",
       "Use ring implicits to cover missing resists. Look for flat Life or the defence your build uses.": "Nutze implizite Ringwerte für fehlende Widerstände. Suche zusätzlich Leben oder die Verteidigung, die dein Build nutzt.",
       "Choose an amulet for attributes, Spirit, skill levels or Life. Make sure you can still equip your gear.": "Wähle ein Amulett für Attribute, Spirit, Fertigkeitsstufen oder Leben. Prüfe weiterhin die Anforderungen deiner Ausrüstung.",
@@ -4863,7 +4886,7 @@
       "Alchemy a normal or magic spare; use the Forgemaster's Bench for three matching, at least magic inputs. Remaining uses combine up to the cap.": "Alchemie auf normaler oder magischer Ersatztafel. An der Forgemaster's Bench drei gleiche Tablets, mindestens magisch. Restnutzungen addieren sich bis zum Limit.",
       "Use Alchemy on normal or magic Tablets once rare crafting is available. Reforge a bad rare Tablet with matching inputs. Check the in-game currency preview.": "Prüfe vor dem Verbrauch die Währungsvorschau. Für eine unbrauchbare seltene Tablet kommt das Umschmieden mit passenden Tablets infrage.",
       "Rankings are recommendations by farming goal. Pool, roll range and mod side are patch facts.": "Die Reihenfolge sind Empfehlungen je Farmziel. Pool, Wertebereich und Affix-Seite entsprechen dem Patchstand.",
-      "Ritual Farming Strategy (experimental)": "Ritual Farm Strategie (experimentell)",
+      "Ritual Farming Strategy (experimental)": "Ritual-Farm (experimentell)",
       "The big Ritual payouts are expensive Omens and Tier 0 Uniques such as Mageblood. Start with low-cost Omen farming or invest in more Tribute and rerolls for Tier 0. Valuable Omens can offset part of the Tablet cost in either setup.": "Die großen Ritualfunde sind teure Omens und Tier-0-Uniques wie Mageblood. Du kannst günstig auf Omens farmen oder für Tier 0 in mehr Tribute und Rerolls investieren. Wertvolle Omens können bei beiden Setups einen Teil der Tablet-Kosten decken.",
       "Tribute and Tablets": "Tribute und Tablets",
       "Use at least one Ritual Tablet to guarantee the encounter on each farm map. One is enough to add Ritual to a mixed setup. Aim for three Ritual Tablets when you dedicate the map to Ritual.": "Setze pro Farm-Map mindestens ein Ritual Tablet ein, damit Ritual sicher dabei ist. Für ein gemischtes Setup reicht eins zum Zuschalten. Für dedizierten Ritual-Farm peile drei Ritual Tablets an.",
@@ -4896,22 +4919,22 @@
       "Use Jado's Partial Translations for 0–40% increased explicit Tablet effect. Doryani's Disengaged Safeties supplies Irradiation for a mixed setup.": "Jados Option kann bis zu 40 % Effekt expliziter Tablet-Mods hinzufügen. Doryanis Option für Irradiation ermöglicht gemischte Tablet-Sets.",
       "Ocean and Island nodes can count as another biome. Check the node's secondary biome before choosing a route.": "Ozean- und Inselknoten können zusätzlich zu einem anderen Biom zählen. Prüfe das zweite Biom bei der Routenwahl.",
       "Level 100 XP Push": "XP Push bis Level 100",
-      "Use two to three compatible Tablets on a familiar layout. One source of Irradiation gives +1 monster level.": "Nutze zwei bis drei passende Tablets auf einer bekannten Karte. Eine Quelle für Irradiation gibt +1 Monsterstufe.",
+      "Use two to three compatible Tablets on a familiar layout. One source of Irradiation gives +1 monster level.": "Nutze zwei bis drei passende Tablets auf einer bekannten Map. Eine Quelle für Irradiation gibt +1 Monsterstufe.",
       "Use a blue stone if recovery or boss fights feel unsafe. Move to a carefully rolled rare when you have enough defences.": "Wenn Erholung oder Bosse unsicher sind, nutze einen magischen Waystone. Wechsle zu seltenen, sobald deine Verteidigung reicht.",
       "Prioritise pack size, magic monsters and XP. Add Effectiveness only if kill time and net XP/hour still improve.": "Pack Size, magische Monster und Erfahrung priorisieren. Effectiveness erst ergänzen, wenn Netto-EP pro Stunde weiter steigen.",
       "Screen every Waystone for stacked damage, penetration, crit and recovery penalties. Leave additional random modifiers for farming.": "Zusatzschaden, Durchdringung, Krit und verringerte Erholung prüfen. Zufällige Zusatzmods für separate Farmrunden zurücklegen.",
-      "Use Tower reveals to plan a fast route. Tablet effects are applied per map in the device.": "Turmsicht für schnelle Wege nutzen. Tablet-Effekte im Map Device auf die einzelne Karte legen.",
+      "Use Tower reveals to plan a fast route. Tablet effects are applied per map in the device.": "Turmsicht für schnelle Wege nutzen. Tablet-Effekte im Map Device auf die einzelne Map legen.",
       "Pick a league mechanic for the reward you need. Read its affix list below before investing in multiple copies.": "Wähle eine Ligamechanik für die gewünschte Belohnung. Prüfe ihre Affixe, bevor du mehrere Tablets einsetzt.",
       "Use Ritual for Omens and rerolls, Delirium for Simulacrum Splinters, or Abyss for Desecrated currency.": "Ritual für Omen und Neuwürfe, Delirium für Simulacrum Splinters oder Abgrund für entweihte Währung.",
-      "Take Breach when you can reliably stabilise it. Use an Overseer spirit roll only when you know the map boss.": "Spiele Riss, wenn du ihn zuverlässig stabilisierst. Nutze Geister-Mods der Aufseher-Tablet auf Karten mit vertrautem Boss.",
+      "Take Breach when you can reliably stabilise it. Use an Overseer spirit roll only when you know the map boss.": "Spiele Riss, wenn du ihn zuverlässig stabilisierst. Nutze Geister-Mods der Aufseher-Tablet auf Maps mit vertrautem Boss.",
       "Stack the selected mechanic on a reliable rare. Sequence Ritual rerolls with enough Tribute to defer a jackpot.": "Passende Tablets auf sicherem seltenem Waystone kombinieren. Für Ritual genügend Tribut zum Aufbewahren wertvoller Gaben zurücklegen.",
-      "Match Delirium mirrors to your route; save stacked fog and empowered bosses for dedicated runs.": "Delirium-Spiegel auf deine Route abstimmen. Dichten Nebel und verstärkte Bosse auf separaten Karten spielen.",
-      "Breach stabilisation is +1–2 rares in 0.5.5f. Abyss of Champions is +2–3 rares. Use eligible Overseer rolls for Azmeri Spirits.": "Stand 0.5.5f: Instabile Risse können nach Stabilisierung 1–2 weitere seltene Monster erzeugen. Abgründe der Champions 2–3. Für Azmeri Spirits geeignete Aufseher-Mods nutzen.",
+      "Match Delirium mirrors to your route; save stacked fog and empowered bosses for dedicated runs.": "Delirium-Spiegel auf deine Route abstimmen. Dichten Nebel und verstärkte Bosse auf separaten Maps spielen.",
+      "Breach Tablets with the suffix “of the Invasion” add 1–2 Rare Monsters when you stabilise an Unstable Breach. Abyss Tablets with “of Champions” add 2–3 Rare Monsters from Abysses. Overseer Tablets with “of Wisps” add 1–2 Azmeri Spirits.": "Breach Tablets mit dem Suffix „of the Invasion“ bringen 1–2 zusätzliche Rare Monsters, wenn du einen Unstable Breach stabilisierst. Abyss Tablets mit „of Champions“ bringen 2–3 zusätzliche Rare Monsters aus Abysses. Overseer Tablets mit „of Wisps“ bringen 1–2 zusätzliche Azmeri Spirits.",
       "Irradiation adds one monster level to the area. Use additional copies for their rolled affixes.": "Irradiation erhöht die Monsterstufe um 1. Weitere Exemplare lohnen sich für ihre gewürfelten Affixe.",
       "Choose open layouts. Extra copies can intensify the fog; test your clear before stacking.": "Wähle offene Gebiete. Mehr Tablets können den Nebel verstärken. Prüfe dein Tempo zuerst.",
       "Target extra Abysses, Abyssal rares and crafting currency. Pit rewards and additional Abysses are separate modifiers.": "Zusätzliche Abgründe, seltene Gegner und entweihte Währung farmen. Belohnungen von Gruben und zusätzliche Abgründe sind verschiedene Mods.",
       "Use when you can complete the Vaal Beacon and want Temple progress.": "Nutze die Tablet für Tempelfortschritt, wenn du das Vaal-Leuchtfeuer zuverlässig abschließt.",
-      "More reward and XP per monster, with more monster Life. Compare clear speed.": "Mehr Ertrag und Erfahrung pro Monster bei mehr Monsterleben. Vergleiche dein Kartentempo.",
+      "More reward and XP per monster, with more monster Life. Compare clear speed.": "Mehr Ertrag und Erfahrung pro Monster bei mehr Monsterleben. Vergleiche dein Map-Tempo.",
       "Value roll for a tested build. Treat as a danger roll for an XP push.": "Farm-Mod für einen erprobten Build. Beim Erfahrung-Farmen kann er gefährlich werden.",
       "The verified roll adds an Abyss encounter. No separate +1 Pit roll was verified.": "Der Mod fügt einen Abgrund hinzu. Ein separater Mod für genau eine zusätzliche Grube ist nicht belegt.",
       "S-tier": "S-Tier",
@@ -4920,7 +4943,7 @@
       "Waystone sustain": "Waystone-Nachschub",
       "Find Irradiated Tablets that increase the quantity of Waystones found in a map.": "Finde Irradiated Tablets mit erhöhter Menge gefundener Waystones.",
       "Experience": "XP",
-      "Find Irradiated Tablets with increased experience gain in the map.": "Finde Irradiated Tablets mit erhöhtem Erfahrungsgewinn in der Karte.",
+      "Find Irradiated Tablets with increased experience gain in the map.": "Finde Irradiated Tablets mit erhöhtem Erfahrungsgewinn in der Map.",
       "Omens from Ritual": "Omens aus Ritual",
       "Find Ritual Tablets whose modifier increases the chance for Ritual Favours to be Omens.": "Finde Ritual-Tablets mit erhöhter Chance, dass Ritual Favours Omen sind.",
       "Find Abyss Tablets that increase the chance for an Abyss to lead to the Abyssal Depths.": "Finde Abgrund-Tablets mit erhöhter Chance auf Abyssal Depths.",
@@ -4937,14 +4960,13 @@
       "Place both fragments in the gate at the Burning Monolith. Defeat the Arbiter of Ash, inspect the Fourth Edict, take the lift and speak to Doryani.": "Setze beide Fragmente in das Tor am Burning Monolith ein. Besiege den Arbiter of Ash, untersuche das Fourth Edict und sprich nach der Aufzugfahrt mit Doryani.",
       "Aim for +50% while gearing and work towards 75%.": "Peile beim Gear-Ausbau +50 % an und arbeite auf 75 % hin.",
       "After the Arbiter of Ash, follow Doryani's quest to the Origin Tower. Be present for both boss kills and activate the Ancient Curiosity after each one to collect the Origin Spark in the Patriarch Halls and the Origin Cradle in the Matriarch Halls.": "Folge nach dem Arbiter of Ash Doryanis Quest zum Origin Tower. Sei bei beiden Bosskills anwesend und aktiviere danach jeweils die Ancient Curiosity. Der Origin Spark liegt in den Patriarch Halls und die Origin Cradle in den Matriarch Halls.",
-      "Combine the two pieces at the reactor at the foot of the tower. Take the Origin Core up the lift and use it at the summit to fight the Arbiter of Divinity. The quest version advances the story and does not complete a Fortress section. A kill with a non-quest Origin Core completes the entire Precursor Fortress for the map owner.": "Verbinde beide Teile im Precursor Reactor am Fuß des Origin Tower. Nimm den Origin Core mit dem Lift zur Spitze und setze ihn dort für den Arbiter of Divinity ein. Mit dem Quest-Core setzt du die Story fort und schließt keinen Festungsabschnitt ab. Ein Kill mit einem regulären Origin Core schließt die gesamte Precursor Fortress für den Map Owner ab.",
+      "Combine the two pieces at the reactor at the foot of the tower. Take the Origin Core up the lift and use it at the summit to fight the Arbiter of Divinity. The quest version advances the story. Since 1.0 this kill no longer completes Fortress maps for you.": "Verbinde beide Teile im Precursor Reactor am Fuß des Origin Tower. Nimm den Origin Core mit dem Lift zur Spitze und setze ihn dort für den Arbiter of Divinity ein. Mit dem Quest-Core setzt du die Story fort. Seit 1.0 schließt dieser Kill keine Fortress Maps mehr für dich ab.",
       "This helps with Waystone drops. It does not increase Tablet quantity. Check separate Atlas passives for that target.": "Dieser Mod hilft beim Waystone Sustain. Für mehr Tablet Drops brauchst du separate Atlas Passives mit Tablet Quantity.",
       "Using more than one Ritual Tablet adds an extra altar if the map has room. In party play, accompanying players cannot reroll their own reward selection.": "Mehr als ein Ritual Tablet fügt einen zusätzlichen Altar hinzu, wenn die Map Platz hat. Party-Mitglieder können ihre eigene Auswahl an Favours nicht rerollen.",
       "With the additional rare monsters modifier, stabilising the Breach spawns extra rare enemies. The pack size modifier serves a different purpose: larger Breach packs.": "Mit dem Mod für zusätzliche Rare Monsters spawnen diese beim Stabilisieren des Breach. Der Pack-Size-Mod vergrößert stattdessen die Breach-Packs.",
       "Rare monsters after stabilisation": "Rare Monsters nach Stabilisierung",
       "An Overseer Tablet empowers the map boss. Unlock its drops on the Atlas passive tree if you want to find it yourself. Try a familiar boss before adding rolls for extra Azmeri Spirits.": "Das Overseer Tablet verstärkt den Map Boss. Für eigene Drops musst du das Tablet im Atlas Tree freischalten. Teste einen bekannten Boss, bevor du zusätzliche Azmeri Spirits einplanst.",
-      "In 0.5.5 these tablets can drop in Standard and Forbidden Rites, but not in Runes of Aldur. One adds an Expedition. The second adds a Verisium Remnant and 35% density, the third adds an Expedition, and the fourth adds another Remnant and another 35% density.": "In 0.5.5 können Expedition Tablets in Standard und Forbidden Rites droppen. In Runes of Aldur droppen sie nicht. Ein Tablet fügt eine Expedition hinzu. Das zweite bringt einen Verisium Remnant und 35 % Expedition Density, das dritte eine weitere Expedition und das vierte einen weiteren Remnant sowie weitere 35 % Density.",
-      "This tablet uses the shared pool of general modifiers. To find Basic Tablets yourself, unlock their drops on the Atlas passive tree.": "Dieses Tablet nutzt den gemeinsamen Pool allgemeiner Mods. Für eigene Basic Tablet Drops musst du den Fund im Atlas Tree freischalten.",
+      "One tablet adds an Expedition. The second adds a Verisium Remnant and 35% density, the third adds an Expedition, and the fourth adds another Remnant and another 35% density.": "Ein Tablet fügt eine Expedition hinzu. Das zweite bringt einen Verisium Remnant und 35 % Expedition Density, das dritte eine weitere Expedition und das vierte einen weiteren Remnant sowie weitere 35 % Density.",
       "For tablet drops, take 60% more Tablets found at Mountain Mastery, or Uncommon Alliances for a 5% chance of Rogue Exiles to drop an extra Tablet. For a fourth slot, take the extra tablet at History of the Precursors on a City map; tablet modifiers then work 25% weaker.": "Für Tablet Drops nimm bei Mountain Mastery 60 % mehr gefundene Tablets oder Uncommon Alliances für 5 % Chance auf ein zusätzliches Tablet von Rogue Exiles. Für Slot vier wähle auf einer City Map das zusätzliche Tablet bei History of the Precursors, dann wirken Tablet-Mods 25 % schwächer.",
       "Start with pack size and magic monsters. Compare experience gained divided by time played across several maps of similar layouts. Include deaths and time spent between maps when comparing two setups.": "Starte mit Pack Size und Magic Monsters. Vergleiche bei mehreren Maps mit ähnlichen Layouts die gewonnenen XP pro Stunde. Rechne bei beiden Setups Tode und die Zeit zwischen den Maps mit.",
       "Reverse Transcription requires completing the Burning Monolith. Partial Translation requires defeating the Precursor Fortress pinnacle boss. Either allocated passive enables rare tablet crafting. With one you can craft up to three explicit modifiers; with both, up to four.": "Für Reverse Transcription musst du den Burning Monolith abschließen. Für Partial Translation musst du den Pinnacle Boss der Precursor Fortress besiegen. Jeder belegte Node erlaubt Rare Tablet Crafting. Mit einem kannst du bis zu drei explizite Mods herstellen, mit beiden bis zu vier.",
@@ -4960,7 +4982,7 @@
       "The shared core is Whirling Slash in set 1 and Twister in set 2. For the full critical-strike support setup and boss rotation, open the Crit Swap variant in GuyThatDies’ linked endgame guide. Keep your previous cold setup until the switch works.": "Der gemeinsame Kern ist Whirling Slash in Set 1 und Twister in Set 2. Öffne für die vollständigen Crit-Supports und die Bossrotation die Variante „Crit Swap“ in GuyThatDies’ verlinktem Endgame-Guide. Behalte dein Kälte-Setup, bis die neue Variante funktioniert."
     },
     "en": {
-      "Combine the two pieces at the reactor at the foot of the tower. Take the Origin Core up the lift and use it at the summit to fight the Arbiter of Divinity. The quest version advances the story and does not complete a Fortress section. A kill with a non-quest Origin Core completes the entire Precursor Fortress for the map owner.": "Combine both pieces in the Precursor Reactor at the foot of the Origin Tower. Take the Origin Core up the lift and use it at the summit to fight the Arbiter of Divinity. The quest version advances the story and does not complete a Fortress section. A kill with a non-quest Origin Core completes the entire Precursor Fortress for the map owner.",
+      "Combine the two pieces at the reactor at the foot of the tower. Take the Origin Core up the lift and use it at the summit to fight the Arbiter of Divinity. The quest version advances the story. Since 1.0 this kill no longer completes Fortress maps for you.": "Combine both pieces in the Precursor Reactor at the foot of the Origin Tower. Take the Origin Core up the lift and use it at the summit to fight the Arbiter of Divinity. The quest version advances the story. Since 1.0 this kill no longer completes Fortress maps for you.",
       "If both mods are useful, use a Regal when rare Tablet crafting is unlocked. Exalt until the permitted cap.": "If both mods are useful, use a Regal when rare Tablet crafting is unlocked. Exalt until the permitted cap. Reverse Transcription requires completing the Burning Monolith. Partial Translation requires defeating the Precursor Fortress pinnacle boss. Either allocated passive enables rare tablet crafting. With one you can craft up to three explicit modifiers; with both, up to four.",
       "Alchemy can reroll an eligible magic Tablet into a rare, or upgrade a normal one. Three matching unwanted tablets can be reforged.": "Alchemy can reroll an eligible magic Tablet into a rare, or upgrade a normal one. Three matching unwanted tablets can be reforged. Reforge matching Tablets of magic rarity or higher. Their remaining uses combine up to the cap."
     }
@@ -4988,20 +5010,20 @@
     "At the Burning Monolith, one of the three quest fragments is already in the gate. Follow the western and eastern paths to the two Enigma Chambers. Defeat Count Geonor in the Western Enigma Chamber for the Ancient Crisis Fragment and Doryani in the Eastern Enigma Chamber for the Weathered Crisis Fragment. Be present for each kill to collect your fragments, including in a party.": "Follow the Fortress gates to the Enigma Chambers for the Crisis Fragments.",
     "Place both fragments in the gate at the Burning Monolith. Defeat the Arbiter of Ash, inspect the Fourth Edict, take the lift and speak to Doryani.": "Defeat the Arbiter of Ash when ready. Check the tablet crafting nodes before investing in rare tablets.",
     "After the Arbiter of Ash, follow Doryani's quest to the Origin Tower. Be present for both boss kills and activate the Ancient Curiosity after each one to collect the Origin Spark in the Patriarch Halls and the Origin Cradle in the Matriarch Halls.": "After Ash, follow the Origin Tower and the Patriarch and Matriarch Halls into the Arbiter of Divinity quest.",
-    "Combine the two pieces at the reactor at the foot of the tower. Take the Origin Core up the lift and use it at the summit to fight the Arbiter of Divinity. The quest version advances the story and does not complete a Fortress section. A kill with a non-quest Origin Core completes the entire Precursor Fortress for the map owner.": "In 0.5.5, the non-quest Origin Core kill completes the Fortress for its owner. The quest kill advances the quest.",
+    "Combine the two pieces at the reactor at the foot of the tower. Take the Origin Core up the lift and use it at the summit to fight the Arbiter of Divinity. The quest version advances the story. Since 1.0 this kill no longer completes Fortress maps for you.": "In 0.5.5, the non-quest Origin Core kill completes the Fortress for its owner. The quest kill advances the quest.",
     "This helps with Waystone drops. It does not increase Tablet quantity. Check separate Atlas passives for that target.": "Sustains Waystones. For Tablet drops use Atlas passives that specify Tablet quantity.",
     "Using more than one Ritual Tablet adds an extra altar if the map has room. In party play, accompanying players cannot reroll their own reward selection.": "Stacking more than one Ritual Tablet can add an altar in 0.5.5 if the map has room.",
     "With the additional rare monsters modifier, stabilising the Breach spawns extra rare enemies. The pack size modifier serves a different purpose: larger Breach packs.": "Stabilise the encounter to receive the extra rare wave.",
     "An Overseer Tablet empowers the map boss. Unlock its drops on the Atlas passive tree if you want to find it yourself. Try a familiar boss before adding rolls for extra Azmeri Spirits.": "Empowers Map Bosses. Use spirit-focused rolls on known layouts where you can control the possession target.",
-    "In 0.5.5 these tablets can drop in Standard and Forbidden Rites, but not in Runes of Aldur. One adds an Expedition. The second adds a Verisium Remnant and 35% density, the third adds an Expedition, and the fourth adds another Remnant and another 35% density.": "Available in Standard and Forbidden Rites in 0.5.5. Additional copies add encounters and Remnants.",
-    "This tablet uses the shared pool of general modifiers. To find Basic Tablets yourself, unlock their drops on the Atlas passive tree.": "Use the same generic value rolls for clear speed, Waystone sustain or XP.",
+    "One tablet adds an Expedition. The second adds a Verisium Remnant and 35% density, the third adds an Expedition, and the fourth adds another Remnant and another 35% density.": "Available in Standard and Forbidden Rites in 0.5.5. Additional copies add encounters and Remnants.",
     "For tablet drops, take 60% more Tablets found at Mountain Mastery, or Uncommon Alliances for a 5% chance of Rogue Exiles to drop an extra Tablet. For a fourth slot, take the extra tablet at History of the Precursors on a City map; tablet modifiers then work 25% weaker.": "For actual Tablet sustain: Mountain Mastery (+50% in Mountains) and Propagating Secrets (+8% per affecting Tablet). Route to eligible Cities for slot four.",
     "Start with pack size and magic monsters. Compare experience gained divided by time played across several maps of similar layouts. Include deaths and time spent between maps when comparing two setups.": "Start with pack size and magic monsters. Compare how quickly you finish maps before adding tougher monsters.",
-    "Reverse Transcription requires completing the Burning Monolith. Partial Translation requires defeating the Precursor Fortress pinnacle boss. Either allocated passive enables rare tablet crafting. With one you can craft up to three explicit modifiers; with both, up to four.": "Reverse Transcription and Partial Translation each grant +1 max modifier and enable rare crafting when allocated. Defeat Ash on the way to those nodes."
+    "Reverse Transcription requires completing the Burning Monolith. Partial Translation requires defeating the Precursor Fortress pinnacle boss. Either allocated passive enables rare tablet crafting. With one you can craft up to three explicit modifiers; with both, up to four.": "Reverse Transcription and Partial Translation each grant +1 max modifier and enable rare crafting when allocated. Defeat Ash on the way to those nodes.",
+    "Breach Tablets with the suffix “of the Invasion” add 1–2 Rare Monsters when you stabilise an Unstable Breach. Abyss Tablets with “of Champions” add 2–3 Rare Monsters from Abysses. Overseer Tablets with “of Wisps” add 1–2 Azmeri Spirits.": "Breach stabilisation is +1–2 rares in 0.5.5f. Abyss of Champions is +2–3 rares. Use eligible Overseer rolls for Azmeri Spirits."
   },
   "compact_farming": {
     "rule": {
-      "de": "Niedrigste sichere Kartenstufe für die benötigte Basis. Beispiel: T15 mit Bestrahlung und Kartenboss → Stiefel der Gegenstandsstufe 82, 35 % Bewegungsgeschwindigkeit möglich.",
+      "de": "Niedrigste sichere Map-Stufe für die benötigte Basis. Beispiel: T15 mit Bestrahlung und Kartenboss → Stiefel der Gegenstandsstufe 82, 35 % Bewegungsgeschwindigkeit möglich.",
       "hybrid": "Niedrigstes sicheres Tier für das nötige Base-iLvl. Beispiel: T15 mit Irradiation und Map Boss → iLvl 82 Boots, 35 % Movement Speed möglich.",
       "en": "Run the lowest safe tier for your target base. Irradiated T15 boss → iLvl 82 boots, eligible for 35% Movement Speed."
     },

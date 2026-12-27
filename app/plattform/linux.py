@@ -16,17 +16,15 @@ slider maps to the window opacity (needs a compositing desktop, which KDE and GN
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import ctypes as c
 import ctypes.util
-from csv import DictReader
 import errno
-from io import StringIO
 import logging
 import os
 from pathlib import Path
 from shutil import which
 import signal
-import struct
 import subprocess
 import tempfile
 from threading import Event, Thread
@@ -36,11 +34,11 @@ from urllib.parse import urlsplit
 from urllib.request import url2pathname
 
 from plattform import (CLIPBOARD_IMAGE_MAX_BYTES, FocusGate, clipboard_image_files, clipboard_image_png,
-                        game_boss_header_region, game_panel_header_height, is_poe2_window, is_poe_executable,
-                        panel_bitmap)
+                        is_poe2_window, is_poe_executable)
+from plattform.linux_ocr import LinuxPanelOCR, has_picture
 from poe2_hotkeys import (HIDEOUT_ACTION, HIDEOUT_COMMAND, ITEM_COPY_ACTIONS, ITEM_COPY_WAIT,
-                         HideoutHotkey, HotkeyRegistrationError, HotkeyUpdates, KEYPAD_ENTER, PRICE_CLOSE_ACTION,
-                         PRICE_CLOSE_KEY, SYMBOL_KEY)
+                         HideoutHotkey, HotkeyRegistrationError, HotkeyUpdates, ItemCopyHotkey, KEYPAD_ENTER,
+                         PRICE_CLOSE_ACTION, PRICE_CLOSE_KEY, SYMBOL_KEY)
 from poe2_overlay_version import BUILD, BUILD_LABEL, running_guide_build
 
 IMAGE_MIME_TYPES = ("image/png", "image/jpeg", "image/jpg")
@@ -108,6 +106,7 @@ DEFAULT_RESOURCE_MASK = 0x1FFFFF
 STATE_REMOVE, STATE_ADD = 0, 1  # _NET_WM_STATE client message
 FOCUS_EMPTY_ROUNDS = 5  # an empty _NET_ACTIVE_WINDOW for 0.1 s: a Wayland program is in front
 SINK_ROUNDS = 5  # with another program in front, the Runbook's windows are looked at again every 0.1 s
+ITEM_COPY_ANSWER = .6  # how long the game may take to answer a copy (s): X11 has no counter that would tell
 
 
 def x_modifiers(flags):
@@ -483,6 +482,8 @@ class Xlib:
                                   c.POINTER(ul), c.POINTER(i), c.POINTER(ul), c.POINTER(ul), c.POINTER(p))
         self.get_geometry = _bind(x11, "XGetGeometry", i, p, ul, c.POINTER(ul), c.POINTER(i), c.POINTER(i),
                                   c.POINTER(ui), c.POINTER(ui), c.POINTER(ui), c.POINTER(ui))
+        self.translate_coordinates = _bind(x11, "XTranslateCoordinates", i, p, ul, ul, i, i, c.POINTER(i),
+                                           c.POINTER(i), c.POINTER(ul))
         self.query_tree = _bind(x11, "XQueryTree", i, p, ul, c.POINTER(ul), c.POINTER(ul), c.POINTER(p),
                                 c.POINTER(ui))
         self.free = _bind(x11, "XFree", i, p)
@@ -652,7 +653,7 @@ class LinuxOverlay:
         self.queue = None
         self.extra_hotkeys = {}
         self.item_copy_ready = Event()
-        self.item_copy_state = False
+        self.item_copy_state = self.item_copy_waiting = False
         self.hotkey_updates = HotkeyUpdates()
         self.wheel_target = None
         self.lock = None
@@ -663,9 +664,6 @@ class LinuxOverlay:
         self._argb = None  # XVisualInfo of a 32-bit ARGB visual, False if none
         self.mirrors = {}  # Tk window path -> ARGB mirror window state
         self.tray = None  # system tray icon state, see show_tray_icon
-        self._panel_ocr = which("tesseract")
-        self.game_panel_detection = bool(self._panel_ocr)
-        self.boss_fight_detection = True
 
     def _x_error(self, display, event):
         # Xlib's default handler would end the process, e.g. when another program owns a hotkey.
@@ -883,6 +881,12 @@ class LinuxOverlay:
         image = self.x.get_image(self.display, xid, 0, 0, width, height, ALL_PLANES, ZPIXMAP)
         if not image or len(self.errors) > before:
             return None
+        pixels = self._image_pixels(image, width, height)
+        return pixels and (window.winfo_rootx(), window.winfo_rooty(), width, height, pixels)
+
+    @staticmethod
+    def _image_pixels(image, width, height):
+        """The rows of an XImage top-down, each pixel as B, G, R, X, and frees it; None for another pixel format."""
         try:
             source = image.contents
             if source.bits_per_pixel != 32 or source.byte_order != 0:  # B, G, R, X as GDI stores it
@@ -893,7 +897,7 @@ class LinuxOverlay:
             IMAGE_DESTROY(image.contents.funcs[1])(image)
         if stride != width * 4:
             pixels = b"".join(pixels[row:row + width * 4] for row in range(0, stride * height, stride))
-        return window.winfo_rootx(), window.winfo_rooty(), width, height, pixels
+        return pixels
 
     def window_alpha(self, window):
         """The window's alpha on screen, 0-255: a mirrored window shows its mirror's."""
@@ -1040,14 +1044,25 @@ class LinuxOverlay:
         title = self._panel_property(window, b"_NET_WM_NAME", 8) or self._panel_property(window, b"WM_NAME", 8)
         if not title or not is_poe2_window(title):
             return None
+        return self._window_view(window)
+
+    def _window_view(self, window):
+        """(window, x, y, width, height) with its place on screen, None for a window too small for the game."""
+        size = self._window_size(window)
+        x, y, child = c.c_int(), c.c_int(), c.c_ulong()
+        if (not size or not (640 <= size[0] <= 7680 and size[1] >= 360)
+                or not self.x.translate_coordinates(self.display, window, self.root, 0, 0, c.byref(x), c.byref(y),
+                                                    c.byref(child))):
+            return None
+        return window, x.value, y.value, *size
+
+    def _window_size(self, window):
         root, x, y = c.c_ulong(), c.c_int(), c.c_int()
         width, height, border, depth = (c.c_uint() for _ in range(4))
         if not self.x.get_geometry(self.display, window, c.byref(root), c.byref(x), c.byref(y), c.byref(width),
                                    c.byref(height), c.byref(border), c.byref(depth)):
             return None
-        if not (640 <= width.value <= 7680 and height.value >= 360):
-            return None
-        return window, width.value, height.value
+        return width.value, height.value
 
     def _focused_game_chat(self):
         view = self.game_panel_view()
@@ -1100,10 +1115,13 @@ class LinuxOverlay:
     def allow_item_copy(self):
         self.item_copy_ready.set()
 
+    def item_copy_retry(self, word):
+        pass  # one Ctrl+C per press: X11 has no copy counter that would tell a missed one
+
     def set_price_close(self, active):
         self.price_close_active = bool(active)
 
-    def return_to_game(self):
+    def return_to_game(self, companion=False):
         """The price window of an item from the game closed while it held the keyboard: ask the window manager to
         give the game its keyboard back, as a taskbar click would."""
         game = self.last_game
@@ -1126,8 +1144,20 @@ class LinuxOverlay:
     def clipboard_sequence(self):
         return None  # X11 has no copy counter: the guide compares the copied text instead
 
+    item_copy_waiting = False
+    item_copy_reason = None
+
     def item_copy_busy(self):
         return self.item_copy_state
+
+    def item_copy_unsent(self):
+        return self.item_copy_waiting
+
+    def item_copy_failure(self):
+        return self.item_copy_reason
+
+    def _note_copy_failure(self, reason):
+        self.item_copy_reason = reason
 
     def _copy_game_item(self, target, display, root, grabbed):
         self.last_game = target
@@ -1161,84 +1191,148 @@ class LinuxOverlay:
             self.x.ungrab_server(display)
             self.x.flush(display)
 
-    def capture_game_panel_headers(self, view):
-        window, width, height = view
-        height = game_panel_header_height(height)
-        pixels = self._capture_game_region(window, 0, 0, width, height)
-        return panel_bitmap(width, height, pixels) if pixels else None
+    # The game's picture ----------------------------------------------------------------------------------------------
 
-    def capture_game_boss_header(self, view):
-        window, width, height = view
-        if self._panel_property(self.root, b"_NET_ACTIVE_WINDOW", 32) != window:
-            return None
-        x, y, width, height = game_boss_header_region(width, height)
-        pixels = self._capture_game_region(window, x, y, width, height)
-        return (width, height, pixels) if pixels else None
-
-    def _capture_game_region(self, window, x, y, width, height):
-        image = self.x.get_image(self.display, window, x, y, width, height, ALL_PLANES, ZPIXMAP)
-        if not image:
-            return None
-        try:
-            source = image.contents
-            if (source.bits_per_pixel, source.byte_order, source.bytes_per_line) != (32, 0, width * 4):
-                return None
-            return c.string_at(source.data, width * height * 4)
-        finally:
-            IMAGE_DESTROY(image.contents.funcs[1])(image)
-
-    def read_game_panel_headers(self, bitmap):
-        return self._ocr_game_header(bitmap)
-
-    def _ocr_game_header(self, bitmap, *args):
-        try:
-            output = subprocess.run([self._panel_ocr, "stdin", "stdout", "--psm", "11", *args],
-                                    input=bitmap, capture_output=True, timeout=3, check=True)
-        except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as error:
-            raise OSError("Tesseract could not read the game panel headers") from error
-        return output.stdout.decode("utf-8", "replace")
-
-    def read_game_boss_header(self, bitmap):
-        if not self._panel_ocr:
-            return ""
-        width, height = struct.unpack_from("<ii", bitmap, 18)
-        lines = {}
-        for row in DictReader(StringIO(self._ocr_game_header(bitmap, "tsv")), delimiter="\t"):
-            if row.get("level") == "5" and (word := (row.get("text") or "").strip()):
-                key = row["block_num"], row["par_num"], row["line_num"]
-                left, top, size, tall = (int(row[field]) for field in ("left", "top", "width", "height"))
-                lines.setdefault(key, []).append((left, top, left + size, top + tall, word))
-        return "\n".join(" ".join(word[-1] for word in words) for words in lines.values()
-                         if .38 * width <= (words[0][0] + words[-1][2]) / 2 <= .62 * width
-                         and (words[0][1] + words[0][3]) / 2 <= abs(height) * .8)
-
-    def stop_game_panel_reader(self):
-        pass  # the individual OCR request has a timeout
-
-    # The Runeshape book is not read on Linux yet (runeshape_reading): its hotkey opens the overview instead.
-    runeshape_reading = False
-    busy_hotkeys = frozenset()
+    runeshape_reading = True  # the hotkey reads the Runeshape book and the stash on screen (linux_ocr)
+    one_picture_per_press = True
+    own_windows_in_picture = False  # the picture is the game window's own (_game_picture)
+    well_reading = False  # its light writing on black is not read here yet
+    busy_hotkeys = frozenset()  # X11 gives a key to one program alone: one that another took is not polled
+    _book_ocr = None
+    _shared_picture = None  # {window: picture} within one_picture
 
     def game_book_view(self):
-        return self.game_panel_view()
+        """The game window for the Runeshape key: the game in front, or, while a Runbook window has the keyboard (a
+        price check opened from a gem's chip, a click into the HUD), the topmost game window."""
+        view = self.game_panel_view()
+        if view is not None:
+            return view
+        active = self._panel_property(self.root, b"_NET_ACTIVE_WINDOW", 32)
+        if not active or not self._own_window(active):
+            return None
+        hidden = self.x.intern_atom(self.display, b"_NET_WM_STATE_HIDDEN", 1)
+        for window in reversed(self._property_list(self.root, b"_NET_CLIENT_LIST_STACKING")):
+            if self._front_kind(window, self.display) == "game":
+                # A minimised game has no picture: as without its window the note says to bring it to the front.
+                if hidden and hidden in self._property_list(window, b"_NET_WM_STATE"):
+                    return None
+                return self._window_view(window)
+        return None
 
     def foreground_program(self):
+        """The program whose window has the keyboard, for the log of a key that found no game: the class its window
+        names, "Runbook" for the Runbook's own, None when unknown (a program that runs without X11)."""
+        window = self._panel_property(self.root, b"_NET_ACTIVE_WINDOW", 32)
+        if not window:
+            return None
+        if self._own_window(window):
+            return "Runbook"
+        names = (self._panel_property(window, b"WM_CLASS", 8) or "").strip("\0").split("\0")
+        return names[-1] or None
+
+    @contextmanager
+    def one_picture(self):
+        """Every capture within shares one picture per game window: the stash and the book of one press of the key."""
+        self._shared_picture = {}
+        try:
+            yield
+        finally:
+            self._shared_picture = None
+
+    def _game_picture(self, view):
+        """The game window's pixels as B, G, R, X rows, None where X11 has no picture of it. A compositor (XWayland
+        always) keeps one for every window, so the Runbook's own windows over the game are not on it."""
+        shared, window = self._shared_picture, view[0]
+        if shared is not None and window in shared:
+            return shared[window]
+        started = time.monotonic()
+        pixels = self._window_picture(*view)
+        if pixels is None or not has_picture(pixels, view[3]):
+            # Proton draws into a window inside the game's; some drivers show only that one's picture.
+            inner = self._largest_child(window)
+            pixels = self._window_picture(*inner) if inner and inner[1:] == view[1:] else None
+            if pixels is not None and not has_picture(pixels, view[3]):
+                pixels = None
+        logging.debug("Spielbild %d×%d in %d ms%s", *view[3:], (time.monotonic() - started) * 1000,
+                      "" if pixels else " leer")
+        if shared is not None:
+            shared[window] = pixels
+        return pixels
+
+    def _window_picture(self, window, x, y, width, height):
+        # The root window's size now: XDisplayWidth stays as it was at the start when a monitor is switched on later.
+        screen = self._window_size(self.root)
+        if screen is None:
+            return None
+        # X11 has pixels only for the part on screen, the rest of the window stays black.
+        left, top = max(0, -x), max(0, -y)
+        right, bottom = min(width, screen[0] - x), min(height, screen[1] - y)
+        if right <= left or bottom <= top:
+            return None
+        before = len(self.errors)
+        image = self.x.get_image(self.display, window, left, top, right - left, bottom - top, ALL_PLANES, ZPIXMAP)
+        if not image or len(self.errors) > before:
+            return None
+        if image.contents.depth not in (24, 32):
+            logging.warning("Spielbild mit Farbtiefe %d nicht lesbar.", image.contents.depth)
+        elif pixels := self._image_pixels(image, right - left, bottom - top):
+            if (right - left, bottom - top) == (width, height):
+                return pixels
+            stride = (right - left) * 4
+            before_row, after_row = bytes(left * 4), bytes((width - right) * 4)
+            return (bytes(top * width * 4)
+                    + b"".join(before_row + pixels[row:row + stride] + after_row
+                               for row in range(0, len(pixels), stride))
+                    + bytes((height - bottom) * width * 4))
         return None
 
-    def capture_game_book(self, view):
-        return None
+    def _largest_child(self, window):
+        """The view of the largest window directly inside this one, None without one."""
+        root, parent, children, count = c.c_ulong(), c.c_ulong(), c.c_void_p(), c.c_uint()
+        if not self.x.query_tree(self.display, window, c.byref(root), c.byref(parent), c.byref(children),
+                                 c.byref(count)):
+            return None
+        try:
+            inner = list(c.cast(children, c.POINTER(c.c_ulong))[:count.value]) if children else []
+        finally:
+            if children:
+                self.x.free(children)
+        sizes = {child: size for child in inner if (size := self._window_size(child))}
+        largest = max(sizes, key=lambda child: sizes[child][0] * sizes[child][1], default=None)
+        return self._window_view(largest) if largest else None
 
-    def capture_game_area(self, view, area, size=48):
-        return None
+    def capture_game_book(self, view, area=None):
+        """The game's picture for read_game_lines, None without one. `area` belongs to the Atlas import, which only
+        Windows has."""
+        pixels = self._game_picture(view)
+        return (view, pixels) if pixels else None
+
+    def read_game_lines(self, capture):
+        """((text, x, y, width, height), ...) of every line of dark writing on paper in a capture_game_book picture, on
+        screen."""
+        (_, x, y, width, height), pixels = capture
+        return tuple((text, x + left, y + top, wide, high)
+                     for text, left, top, wide, high in self._ocr().read_lines(width, height, pixels))
+
+    def _ocr(self):
+        if self._book_ocr is None:
+            self._book_ocr = LinuxPanelOCR()
+        return self._book_ocr
+
+    def recognition_hint(self):
+        return self._ocr().install_hint()
 
     # The Atlas tree is not taken over from the game on Linux yet: the page hides its button.
     atlas_reading = False
 
-    def capture_game_screen(self, view, height=1080):
-        return None
+    def screen_drawn(self):
+        """Nothing to wait for: the game window's own picture never holds a window over it."""
 
-    def read_game_lines(self, capture):
-        return ()
+    def capture_game_screen(self, view, height=1080):
+        """(width, height, pixels) of the game's picture as large as it is, for the stash value; None without one, or
+        where a smaller one is asked for (the Atlas import, Windows only)."""
+        pixels = self._game_picture(view) if height >= view[4] else None
+        return (*view[3:], pixels) if pixels else None
 
     def place(self, hwnd, x, y, width, height):
         hwnd.geometry(f"{width}x{height}+{x}+{y}")
@@ -1567,6 +1661,12 @@ class LinuxOverlay:
             except Exception:
                 pass
 
+    def place_below(self, handle, window, rect):
+        """Not used: without a colour key the HUD has no place for the browser's window, it opens the player's own."""
+
+    def note_game(self):
+        pass  # only for the browser's page
+
     def stack_below(self, window, target, rect):
         self.place(window, *rect)
         window.lower(target)
@@ -1707,9 +1807,15 @@ class LinuxOverlay:
         bindings, grabbed, held = None, {}, set()
         hideout = HideoutHotkey(self._focused_game_chat, self._chat_keys_released,
                                lambda target: self._send_hideout(target, display, root, grabbed))
-        item_copy = HideoutHotkey(self._focused_game_chat, self._chat_keys_released,
-                                  lambda target: self._copy_game_item(target, display, root, grabbed),
-                                  self.item_copy_ready, ITEM_COPY_WAIT)
+        copied = 0.  # until when the game may still answer the last copy
+
+        def copy_item(target):
+            nonlocal copied
+            self._copy_game_item(target, display, root, grabbed)
+            copied = time.monotonic() + ITEM_COPY_ANSWER
+
+        item_copy = ItemCopyHotkey(self._focused_game_chat, self._chat_keys_released, copy_item, self.item_copy_ready,
+                                   ITEM_COPY_WAIT, self._note_copy_failure)
         event = XEvent()
         close_grab = None  # Escape while a price window is open, see _sync_price_close
         # Only over and in PoE2 and the Runbook (set_focus_rules): keys_on says whether the grabs are with the X server
@@ -1780,7 +1886,8 @@ class LinuxOverlay:
                     item_copy.poll()
                 else:
                     item_copy.pending = None
-                self.item_copy_state = item_copy.pending is not None
+                self.item_copy_state = item_copy.pending is not None or time.monotonic() < copied
+                self.item_copy_waiting = item_copy.pending is not None
                 self.stop.wait(.02)
         finally:
             self._ungrab(display, root, {**grabbed, PRICE_CLOSE_ACTION: close_grab} if close_grab else grabbed)

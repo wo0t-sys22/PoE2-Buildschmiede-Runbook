@@ -1,29 +1,46 @@
-"""The crafting workbench as its own window, in the look of the Blueprint planner.
+"""The crafting workbench as its own window with four tabs over one item and one list of wishes (Fabi, 22.12.2026:
+"Ich will A-D haben mit einem Umschalter für die verschiedenen Modi oben als Reiter").
 
-Base on the left, the item in the middle, crafting on the right: the crafting helper suggests the next steps towards
-the desired affixes, manual crafting applies any material the item allows. The rules are those of the website's
-workbench (poe2_crafting_engine); every step rolls with the catalogue weights and can be undone.
+"Werkbank", "Wunsch-Item", "Rezepte" and "Schritt für Schritt" are drawn by poe2_crafting_tabs; this window keeps what
+they share: item, wishes, budget, the way there (poe2_crafting_path), prices, undo and the list of bases, which opens
+as a drawer on the left. The rules are those of the website's workbench (poe2_crafting_engine); every step rolls with
+the catalogue weights and can be undone.
 """
 
+import json
+import math
 import random
 import re
+import time
 import tkinter as tk
+import webbrowser
 from tkinter import ttk
 import tkinter.font  # noqa: F401  (chip widths)
+from urllib.parse import quote, urlencode
 
-from poe2_build_import_interface_controls import Notice, PlanLooks, PlanMenu, Pill, RoundCard
+from poe2_build_art import build_icon
+from poe2_build_import_interface_controls import Notice, PlanLooks, Pill, RoundCard
 from poe2_build_import_interface_inventory import _ScrollColumn
 from poe2_build_import_interface_workspace import chrome_family, plan_palette, schmiedeplan_theme
-from poe2_build_items import SECTIONS, ItemCard, _display_line, _items, item_art_ref, render_item_card
+from poe2_build_items import _display_line, _items, item_art_ref
 from poe2_build_values_ui import STAT_COLORS
 import poe2_crafting_engine as engine
+import poe2_crafting_finish as finish
+from poe2_crafting_guides import Guide
+from poe2_crafting_export import item_text
 from poe2_crafting_import import ImportProblem, read_item
-from poe2_overlay_controls import BrandTitle, brand_sand, brand_title, title_close, watch
+from poe2_language import pair_text
+import poe2_crafting_path as crafting
+import poe2_crafting_play as play
+from poe2_crafting_tabs import (ALL_RECIPES, BenchTab, RecipesTab, StepsTab, TargetTab, TierPicker,
+                                WishPicker, bare, count_text, percent, shorten)
+from poe2_overlay_controls import FlowRow, bind_own, brand_title, watch
+from poe2_overlay_layout import text_share
 from poe2_overlay_theme_art import mix_color
 from poe2_round_art import pill_image
+from poe2_sheet import HeadBar, Hint, ModeTrack, SearchField
+from poe2_tool_dock import tool_window
 
-ACCENT = "#e7bc83"  # the crafting accent of the website's rulebook
-GOOD, NEW, LOST = "#afd391", "#c3e89b", "#ffa994"
 # The groups follow the trade site: shields, bucklers, foci and quivers (slot "off") are armour.
 SLOT_GROUPS = (
     ("weapons", "Waffen", "Weapons", ("main",)),
@@ -34,28 +51,40 @@ SLOT_GROUPS = (
 )
 TYPE_LABELS = engine.TYPE_LABELS
 SEARCH_DELAY = 160  # ms after the last keystroke before the base list follows the search
+AT_ONCE = .02  # seconds a long sum takes in one piece before the window goes on
+ART_AT_ONCE = 10  # so many pictures of the list of bases are read before the window answers again
 AUTO_OPEN = 60  # a search with at most this many hits opens their classes by itself
-ATTRIBUTES = (("str", "STR"), ("dex", "DEX"), ("int", "INT"))
+# Exactly these attributes, one choice at a time: a pure INT chest is another thing than a DEX/INT one (feedback of
+# 23.12.2026: "wanted INT, got DEX/INT").
+ATTRIBUTES = (("str",), ("dex",), ("int",), ("str", "dex"), ("str", "int"), ("dex", "int"), ("str", "dex", "int"))
 CATEGORY_LABELS = {
-    "Currency": ("Sphären", "Currency", "Orbs"), "Essences": ("Essenzen", "Essences", "Essences"),
+    "Currency": ("Sphären", "Orbs", "Orbs"), "Essences": ("Essenzen", "Essences", "Essences"),
     "Abyss": ("Entweihung", "Desecration", "Desecration"), "Ritual": ("Omen", "Omens", "Omens"),
-    "Expedition": ("Legierungen", "Alloys", "Alloys"), "premium": ("Seltene und teure Materialien",
-                                                                   "Rare and expensive materials",
-                                                                   "Seltene und teure Materialien"),
+    "Expedition": ("Legierungen", "Alloys", "Alloys"),
+    "premium": ("Größere, Perfekte und Teures", "Greater, Perfect and expensive", "Greater, Perfect und Teures"),
 }
-STRATEGIES = (("auto", "Automatisch", "Automatic", "Automatisch"), ("prefix", "Präfixe zuerst", "Prefixes first",
-                                                                     "Prefixes zuerst"),
-              ("suffix", "Suffixe zuerst", "Suffixes first", "Suffixes zuerst"),
-              ("target", "Wunschaffix treffen", "Hit target affix", "Wunschaffix treffen"))
-STATUS_LABELS = {
-    "guaranteed": ("Garantiert", "Guaranteed"), "reveal": ("Jetzt aufdecken", "Reveal now"),
-    "revealRoll": ("Aufdecken · Zielwert zufällig", "Reveal · target value is random"),
-    "random": ("Kann rollen", "Can roll"), "divine": ("Wert neu würfeln", "Reroll value"),
-    "desecrate": ("Entweihen → aufdecken", "Desecrate → reveal"), "echo": ("Enthüllung neu würfeln", "Reroll reveal"),
-    "setup": ("Kann den Weg freimachen", "Can make room"), "retryReveal": ("Enthüllen und neu ansetzen", "Reveal and retry"),
-}
-KIND_SUFFIX = {"crafted": " (crafted)", "fractured": " (fractured)", "desecrated": " (desecrated)"}
+MODES = (("bench", "Werkbank", "Workbench", BenchTab), ("target", "Wunsch-Item", "Dream item", TargetTab),
+         ("recipes", "Rezepte", "Recipes", RecipesTab))
+# A recipe's way step by step is the other page of the recipes tab (Fabi, 23.12.2026).
+VIEWS = (*MODES, ("steps", "Schritt für Schritt", "Step by step", StepsTab))
+EXPERT_KEY = "crafting_expert"  # the settings keep whether the expert mode is on
+RARITIES = {"normal": ("Normal", "Normal"), "magic": ("Magisch", "Magic", "Magic"), "rare": ("Selten", "Rare", "Rare")}
+KINDS = {"crafted": ("angefertigt", "crafted", "crafted"), "fractured": ("brüchig", "fractured", "fractured"),
+         "desecrated": ("entweiht", "desecrated", "desecrated")}
+# The marks of the Conquerors league on an item, by engine.mark_name: the client's names (KeywordPopups, German client).
+MARKS = {"Forgemark": "Schmiedespur", "Greater Forgemark": "Größere Schmiedespur",
+         "Perfect Forgemark": "Perfekte Schmiedespur", "Upgrading Forgemark": "Aufwertende Schmiedespur",
+         "Bloodmark": "Blutspur"}
+MARKET_WAIT, MARKET_TRIES = 700, 45  # ms between looks at prices still on their way, and how many
+ROLL_WAIT, ROLL_LOOK, ROLL_SHOW = .04, 30, 250  # seconds a roll may hold the window, ms between looks and pictures of it
 PLACEHOLDER = 97531
+# What stands in for a number through the translation: a tier's range, or the "#" of a desired affix without its tier
+# ("+# to maximum Life" stayed English in the German view, L112).
+# Lines an item has as a flat number and as a percentage: there the % must stay to tell them apart.
+FLAT_TOO = ("increased Armour", "increased Evasion Rating", "increased Energy Shield", "increased Physical Damage",
+            "increased maximum Life", "increased maximum Mana", "increased maximum Energy Shield",
+            "increased Accuracy Rating", "increased Spirit")
+HELD = re.compile(f"(?:{engine.RANGE.pattern})|#", engine.RANGE.flags)
 
 
 def _base_group(base):
@@ -86,12 +115,14 @@ def _pair_hover(button, chip):
 
 
 class BaseRow:
-    """A base drawn on its class's canvas: the ids of its surface, name, level chip and the chip's number."""
+    """A base drawn on its class's canvas: the ids of its surface, picture, name, level chip and the chip's
+    number, and the picture itself, which Tk forgets otherwise."""
 
-    __slots__ = ("name", "top", "surface", "label", "chip", "level")
+    __slots__ = ("name", "top", "surface", "picture", "label", "chip", "level", "art")
 
-    def __init__(self, name, top, surface, label, chip, level):
-        self.name, self.top, self.surface, self.label, self.chip, self.level = name, top, surface, label, chip, level
+    def __init__(self, name, top, surface, picture, label, chip, level):
+        self.name, self.top, self.surface, self.picture = name, top, surface, picture
+        self.label, self.chip, self.level, self.art = label, chip, level, None
 
 
 class BaseSection:
@@ -119,6 +150,7 @@ class BaseSection:
         self.box.bind("<Leave>", lambda _event: self.hover(None))
         self.box.bind("<ButtonRelease-1>", self.click)
         self.rows, self.shown, self.matches, self.open, self.total = {}, [], list(names), False, None
+        self.bare = []  # bases whose picture is still to come
         self.width, self.lit = 0, None
         owner.base_list.bind_wheel(self.frame)
 
@@ -153,6 +185,19 @@ class BaseSection:
         for index, name in enumerate(names):
             self.rows[name] = owner.draw_row(box, name, index * owner.row_pitch, self.width)
         box.configure(height=max(1, len(names) * owner.row_pitch - owner.row_gap))
+        self.bare = list(names)
+        self.draw_art()
+
+    def draw_art(self):
+        """The pictures of the bases, a handful at a time: a new one takes a few milliseconds to read."""
+        now, self.bare = self.bare[:ART_AT_ONCE], self.bare[ART_AT_ONCE:]
+        for name in now:
+            row = self.rows[name]
+            row.art = build_icon(self.box, item_art_ref(name, name), self.owner.row_art)
+            if row.art:
+                self.box.itemconfigure(row.picture, image=row.art)
+        if self.bare:
+            self.owner.when_idle(f"art-{self.kind}", self.draw_art)
 
     def resized(self, event):
         if event.width > 1 and event.width != self.width and self.shown:
@@ -202,14 +247,17 @@ class CraftingWindow:
         self.theme = schmiedeplan_theme(app.theme)
         self.palette = plan_palette(app.theme)
         colors = self.palette
-        # Design C: STR, DEX and INT wear their attribute colours; the mode switch sits in a round track.
-        for key, stat in (("str", "strength"), ("dex", "dexterity"), ("int", "intelligence")):
-            tint = STAT_COLORS.get(stat, colors.accent)
-            colors.tones[f"attr-{key}"] = (colors.card, mix_color(colors.card, tint, .5), tint,
-                                           mix_color(colors.card, tint, .16))
-            colors.tones[f"attr-{key}-on"] = (mix_color(colors.card, tint, .28), tint, mix_color(tint, "#ffffff", .3),
-                                              mix_color(colors.card, tint, .36))
-        colors.tones["track"] = (colors.rail, colors.rail, colors.muted, mix_color(colors.rail, colors.text, .07))
+        # Design C: STR, DEX and INT wear their attribute colours, chosen on a tint of it; two together the mix.
+        stats = {key: STAT_COLORS.get(stat, colors.accent)
+                 for key, stat in (("str", "strength"), ("dex", "dexterity"), ("int", "intelligence"))}
+        for keys in ATTRIBUTES:
+            key, tint = "/".join(keys), stats[keys[0]]
+            for index, other in enumerate(keys[1:], 2):
+                tint = mix_color(tint, stats[other], 1 / index)
+            chosen = mix_color(colors.card, tint, .34)
+            colors.tones[f"attr-{key}"] = (colors.field, colors.field, tint, mix_color(colors.field, tint, .16))
+            colors.tones[f"attr-{key}-on"] = (chosen, chosen, mix_color(tint, "#ffffff", .3),
+                                              mix_color(colors.card, tint, .42))
         # A class heading in the base list: flat on the rail, lit under the pointer.
         colors.tones["section"] = (colors.rail, colors.rail, colors.muted, mix_color(colors.rail, colors.text, .07))
         self.row_styles = {}
@@ -217,26 +265,37 @@ class CraftingWindow:
         self.sections = {}
         self.search_job = None
         self.marked = None
-        self.window = tk.Toplevel(app.root)
+        self.jobs = set()
+        self.picker = None  # (base, open WishPicker)
+        self.window = tool_window(app)
+        self.hint = Hint(self)
         self.window.title(brand_title(self.text("Crafting-Werkbank", "Crafting workbench")))
         scale = max(1.0, self.window.winfo_fpixels("1i") / 96)
         self.looks = PlanLooks.of(self.window, self.palette, chrome_family(app), scale,
-                                  heading_family=chrome_family(app, heading=True), native=getattr(app, "native", None))
+                                  heading_family=chrome_family(app, heading=True), native=getattr(app, "native", None),
+                                  zoom=text_share(app))
         self.px = self.looks.px
         self.family = chrome_family(app)
-        width = min(self.window.winfo_screenwidth() - 40, self.px(1320))
-        height = min(self.window.winfo_screenheight() - 80, self.px(820))
+        width = min(self.window.winfo_screenwidth() - 40, self.px(1400))
+        height = min(self.window.winfo_screenheight() - 80, self.px(900))
         x = (self.window.winfo_screenwidth() - width) // 2
         y = max(0, (self.window.winfo_screenheight() - height - 34) // 2)
         self.window.geometry(f"{width}x{height}+{x}+{y}")
-        self.window.minsize(min(width, self.px(980)), min(height, self.px(560)))
+        self.window.minsize(min(width, self.px(980)), min(height, self.px(640)))
         self.window.configure(bg=self.palette.shell)
         self.window.protocol("WM_DELETE_WINDOW", self.close)
+        bind_own(self.window, "<Destroy>", self.stop)  # also when it goes without close()
         state = getattr(app, "crafting_bench_state", None) or {}
         self.item = state.get("item")
         self.wishes = state.get("wishes", {})
         self.plans = state.get("plans", {})
-        self.mode = state.get("mode", "helper")
+        self.mode = state.get("mode")
+        if self.mode not in [key for key, *_ in VIEWS]:
+            self.mode = "bench"
+        self.under_way = self.mode == "steps"  # the page the recipes tab was left on
+        self.expert = bool((getattr(app, "prefs", None) or {}).get(EXPERT_KEY, state.get("expert")))
+        self.budget = state.get("budget", "balanced")
+        self.misses = dict(state.get("misses", {}))  # base: white bases that missed the first step
         self.group = state.get("group", "armour")
         self.attributes = set(state.get("attributes", ()))
         self.undo, self.redo = list(state.get("undo", ())), list(state.get("redo", ()))
@@ -246,14 +305,28 @@ class CraftingWindow:
         if "expanded" not in state and self.item and self.item["base"] in self.entries:
             self.expanded.add(self.entries[self.item["base"]].kind)
         self.collapsed = set()
-        self.options_open = False
+        self.materials_open = False
+        self.rolling = None  # the simulator's rolls under way (poe2_crafting_play.Run)
+        self.prices, self.market_tries = crafting.Prices(), 0
+        self.paths, self.recipes, self.waiting = {}, {}, {}
+        self.guide = None  # (Guide, its planning) that next_recipe is at
+        self.starts = list(state.get("starts", ()))  # recipes started: (item, wishes of its base before, the recipe's)
+        # What "Item entfernen" took away, for Undo while this window is open; remember() leaves it out.
+        self.removed, self.removed_at = None, 0.0
+        self.groups_of, self.choice_of, self.outcome_of = {}, None, {}
+        self.level_boxes = {}
         self.last_change = None
+        self.raised = None  # (item, best_tiers of it)
         self.unread = []  # lines of a copied item the workbench could not place
-        self.row_font = (self.looks.family, 9, "normal")
+        self.row_font = self.font(11)
         self.row_metrics()
         self.build()
         self.fill_bases()
+        self.load_prices()
         self.refresh()
+        self.seen_clip = self.clipboard()
+        # Only now: Tk runs events while it waits for another program's clipboard, and came_back needs the text above.
+        self.window.bind("<FocusIn>", self.came_back, add="+")
         self.window.lift()
         self.looks.dress(self.window, caption=self.palette.bar)
 
@@ -264,15 +337,17 @@ class CraftingWindow:
             return en
         if self.language == "hybrid" and hybrid is not None:
             return hybrid
-        return de
+        return pair_text(de, en, self.language)
 
     def label(self, labels):
         return self.text(*labels)
 
     def font(self, size=10, weight="normal"):
-        return (self.family, size, weight)
+        return (self.family, self.looks.pt(size), weight)
 
     def material_name(self, name):
+        if name == engine.REFORGE:
+            return self.text("Umschiedewerkbank", name, name)
         record = self.db.currencies.get(name) or {}
         return record.get("de") or name if self.language == "de" else name
 
@@ -289,28 +364,117 @@ class CraftingWindow:
     def line(self, text):
         return _display_line(text, self.language)
 
+    def short_line(self, text):
+        """An English line, ranges and all, short and in the view's language."""
+        return shorten(self.template(text))
+
     def template(self, text):
-        """A tier line with its ranges, translated: the ranges stand in as numbers through the translation."""
+        """A tier line with its ranges (or "#"), translated: they stand in as numbers through the translation."""
         ranges = []
 
         def hold(match):
             ranges.append(match.group(0))
             return str(PLACEHOLDER + len(ranges) - 1)
 
-        held = engine.RANGE.sub(hold, text)
-        translated = self.line(held)
+        held = HELD.sub(hold, text)
+        translated = " / ".join(map(self.line, held.split(" / ")))  # a modifier of two lines
         for index, value in enumerate(ranges):
             translated = translated.replace(str(PLACEHOLDER + index), value, 1)
         return translated
 
     def wish_text(self, wish):
-        family = self.db.family(wish["id"])
-        text = self.template(engine.wish_label(family, wish.get("rank")))
-        if wish.get("rank"):
-            text += f" · T{wish['rank']}" + (self.text(" oder besser", " or better") if wish.get("minimum") else "")
+        """(short text in the view's language, English line for its sign) of a wish: "≥ 25 % Movement Speed"."""
+        labels = {" / ".join(crafting.generic(line) for line in family["tiers"][0]["lines"])
+                  for ident in wish.get("ids") or [wish["id"]] if (family := self.db.family(ident))}
+        if len(labels) > 1:
+            line, text = crafting.ANY_RESISTANCE, self.any_resistance("#% ")
+        else:
+            line = next(iter(labels), "")
+            text = shorten(self.template(line))
         if wish.get("value") is not None:
-            text += " · ≥ " + engine._plain(wish["value"])
-        return text
+            value = "≥ " + engine._plain(wish["value"])
+            text = re.sub(r"[+−-]?#(%?)", lambda match: value + match.group(1), text, count=1)
+        else:
+            text = bare(text, percent=any(line.endswith(flat) for flat in FLAT_TOO))
+        if wish.get("rank"):
+            text += f" · T{wish['rank']}" + ("+" if wish.get("minimum") else "")
+        return text, line
+
+    def any_resistance(self, before=""):
+        return before + self.text("Feuer-, Kälte- oder Blitzwiderstand", "Fire, Cold or Lightning Resistance",
+                                  "Fire, Cold oder Lightning Resistance")
+
+    def group_text(self, group):
+        """How the list of wishes writes a modifier; "% Evasion Rating" beside "Evasion Rating"."""
+        if group.label == crafting.ANY_RESISTANCE:
+            return self.any_resistance("% ")
+        return bare(shorten(self.template(group.label)))
+
+    def mod_text(self, row):
+        """(short text, English line for its sign, (whole line, its tier and kind) for the pointer) of a modifier."""
+        kind = self.text(*KINDS[row["kind"]]) if row["kind"] in KINDS else ""
+        if row.get("pendingReveal"):
+            text = self.text("Unenthüllter Mod", "Unrevealed modifier")
+            return text, "", (text, self.text("Wird am Brunnen der Seelen aufgedeckt.", "Revealed at the Well of Souls.",
+                                              "Wird am Well of Souls aufgedeckt."))
+        lines = engine.row_lines(row, self.db)
+        if row["kind"] == "forged":
+            name = engine.mark_name(row)
+            text = self.text(MARKS[name], name, name)
+            if row["group"]:
+                text = shorten(self.line(lines[0])) + f" ({text})"
+            return text, lines[0] if row["group"] else "", (text, self.text(
+                "Wird an der Umschiedewerkbank zu einem brüchigen Mod.", "Becomes a fractured modifier at the Reforging "
+                "Bench.", "Wird an der Reforging Bench zu einem fractured Mod."))
+        if engine.enhanced(row, self.item, self.db):
+            lines = engine.enhance(lines, engine.catalyst_quality(self.item))
+        tier = self.tier_of(row)
+        facts = [f"T{tier['t']} · {self.level_name()} {tier['ilvl']}" if tier else "",
+                 self.side_name(row["side"], one=True) if row["side"] else "", kind,
+                 f"× {row['factor']:.2f}".replace(".", "." if self.language == "en" else ",") if row.get("factor") else ""]
+        text = " / ".join(shorten(self.line(line)) for line in lines) + (f" ({kind})" if kind else "")
+        return text, " / ".join(lines), ("\n".join(self.line(line) for line in lines), " · ".join(filter(None, facts)))
+
+    def side_name(self, side, one=False):
+        if side == "prefix":
+            return self.text("Präfix", "Prefix", "Prefix") if one else self.text("Präfixe", "Prefixes", "Prefixes")
+        return "Suffix" if one else self.text("Suffixe", "Suffixes", "Suffixes")
+
+    def tier_of(self, row):
+        return self.db.tier(row["group"], row["tier"], row.get("t")) if row.get("group") else None
+
+    def rarity_name(self, key=None):
+        return self.text(*RARITIES[key or self.item["rarity"]])
+
+    def level_name(self):
+        return self.text("Gegenstandsstufe", "Item level", "Itemlevel")
+
+    def rarities(self):
+        magic_only = self.db.bases[self.item["base"]].get("rarity") == "magic"
+        return [key for key in RARITIES if key != "rare" or not magic_only]
+
+    def grade_name(self, name):
+        return next((self.text(*names) for grade, names in (
+            ("Lesser ", ("Geringere", "Lesser", "Lesser")), ("Greater ", ("Größere", "Greater", "Greater")),
+            ("Perfect ", ("Perfekte", "Perfect", "Perfect"))) if name.startswith(grade)), "Normal")
+
+    def material_effect(self, name):
+        if name == engine.REFORGE:
+            return self.text("Macht aus jeder Spur auf dem Item einen brüchigen Mod aus seinem normalen Pool.",
+                             "Turns every mark on the item into a fractured modifier of its normal pool.",
+                             "Macht aus jeder Mark auf dem Item einen fractured Mod aus seinem normalen Pool.")
+        if self.item and (words := finish.effect(self, name)):
+            return words
+        record = self.db.currencies.get(name) or {}
+        return self.detail(" ".join(engine._record_text(record, self.language).split()))
+
+    def detail(self, text):
+        return re.sub(r"[+]?\(?[\d.]+(?:—|–|-)[\d.]+\)?[^·/]*", lambda m: self.template(m.group(0)), text) \
+            if self.language == "de" else text
+
+    def first_words(self):
+        return self.text("Eigenes Item: im Spiel mit der Maus darauf, Strg+C, dann hier importieren.",
+                         "Your own item: point at it in the game, press Ctrl+C, then import it here.")
 
     def key(self):
         return self.item["base"] if self.item else ""
@@ -323,30 +487,54 @@ class CraftingWindow:
 
     def remember(self):
         self.app.crafting_bench_state = {"item": self.item, "wishes": self.wishes, "plans": self.plans,
-                                         "mode": self.mode, "group": self.group, "attributes": sorted(self.attributes),
+                                         "mode": self.mode, "expert": self.expert, "budget": self.budget, "misses": self.misses,
+                                         "group": self.group, "attributes": sorted(self.attributes),
                                          "expanded": sorted(self.expanded),
-                                         "undo": self.undo[-50:], "redo": self.redo[-50:]}
+                                         "undo": self.undo[-50:], "redo": self.redo[-50:], "starts": self.starts}
 
-    def close(self):
+    def stop(self):
+        """Calls off what still waits: its command goes with the window."""
+        if self.rolling:
+            self.rolling.stop()
+            self.rolling = None
         if self.search_job:
             self.window.after_cancel(self.search_job)
             self.search_job = None
+        for job in self.jobs:
+            self.window.after_cancel(job)
+        self.jobs.clear()
+        self.hint.hide()  # the tip still to come as well
+
+    def close(self):
+        self.stop()
         self.remember()
         self.window.destroy()
 
+    def later(self, delay, work):
+        """Runs work after a pause; the window's end calls off what still waits."""
+        def run():
+            self.jobs.discard(job)
+            work()
+
+        job = self.window.after(delay, run)
+        self.jobs.add(job)
+
     def notify(self, text):
-        self.notice.show(text, seconds=4)
+        self.notice.show_beside(self.brand, text, right=self.px(20), seconds=5)
 
     def error_text(self, code):
         return {
-            "level": self.text("Gib eine ganze Gegenstandsstufe von 1 bis 100 ein.", "Enter a whole item level from 1 to 100."),
+            "level": self.text("Gib eine ganze Gegenstandsstufe von 1 bis 100 ein.",
+                               "Enter a whole item level from 1 to 100.", "Gib ein ganzes Itemlevel von 1 bis 100 ein."),
             "tier-level": self.text("Die gewählten Affixe erfordern eine höhere Gegenstandsstufe.",
-                                    "The selected affixes require a higher item level."),
+                                    "The selected affixes require a higher item level.",
+                                    "Die gewählten Affixe erfordern ein höheres Itemlevel."),
             "capacity": self.text("Auf dieser Affixseite ist kein Platz mehr frei.",
                                   "No slot is free on this affix side."),
             "magic-cap": self.text("Ein magisches Item trägt höchstens einen Präfix und einen Suffix. Entferne zuerst "
                                    "Mods.", "A magic item holds at most one prefix and one suffix. Remove modifiers "
-                                   "first."),
+                                   "first.", "Ein magic Item trägt höchstens einen Prefix und einen Suffix. Entferne "
+                                   "zuerst Mods."),
             "group": self.text("Diese Modgruppe liegt schon auf dem Item.", "This modifier group is already on the item."),
             "rarity": self.text("Die Seltenheit passt nicht zu diesem Craft.", "The rarity does not allow this craft."),
             "pool": self.text("Kein passender Mod im Pool.", "No eligible modifier in the pool."),
@@ -360,86 +548,101 @@ class CraftingWindow:
         content = tk.Frame(self.window, bg=colors.shell)
         content.pack(fill="both", expand=True)
         self.notice = Notice(content, self.looks)
-        bar = tk.Frame(content, bg=colors.bar, padx=px(12), pady=px(8))
-        bar.pack(fill="x")
         # The brand in place of the window's name (Fabi, 20.12.2026): icon, "Buildschmiede Runbook", sand dot, name.
-        self.brand = BrandTitle(bar, self.text("Crafting-Werkbank", "Crafting workbench"), px=px, family=self.family,
-                                heading_family=self.looks.heading_family, text=colors.text,
-                                sand=brand_sand(self.app.theme))
-        self.brand.pack(side="left")
-        self.mode_pills = {}
-        track = RoundCard(bar, self.looks, fill=colors.rail, edge=mix_color(colors.line, colors.rail, .35),
-                          ground=colors.bar, padx=4, pady=4, radius=px(12))
-        track.pack(side="left", padx=(px(12), 0))
-        for key, de, en in (("helper", "Crafting-Helfer", "Crafting helper"), ("manual", "Manuell craften", "Manual crafting")):
-            pill = Pill(track.body, self.text(de, en), lambda key=key: self.set_mode(key), looks=self.looks,
-                        ground=colors.rail, tone="track", pady=2)
-            pill.pack(side="left", padx=(0 if key == "helper" else px(2), 0))
-            self.mode_pills[key] = pill
-        # Windows: the brand line is the title bar, its X at the right end (poe2_overlay_controls.title_close).
-        self.close_mark = title_close(self.window, bar, self.brand, looks=self.looks, points=10, pady=5)
-        if self.close_mark is not None:
-            self.close_mark.pack(side="right", padx=(px(12), 0))
-        self.redo_pill = Pill(bar, self.text("Wiederholen", "Redo"), self.redo_step, looks=self.looks, ground=colors.bar)
+        bar = HeadBar(content, self, self.text("Crafting-Werkbank", "Crafting workbench"), alone=True)
+        self.brand, self.close_mark = bar.brand, bar.close_mark
+        head = tk.Frame(content, bg=colors.shell, padx=px(20))
+        head.pack(fill="x", pady=(px(12), 0))
+        self.track = ModeTrack(head, self, [(key, self.text(de, en)) for key, de, en, _tab in MODES],
+                               self.pick_tab)
+        self.track.frame.grid(row=0, column=0, sticky="w")
+        head.columnconfigure(0, weight=1)
+        self.mode_pills = self.track.pills
+        self.tools = tk.Frame(head, bg=colors.shell)
+        head.bind("<Configure>", lambda event: self.lay_tools(event.width))
+        self.redo_pill = Pill(self.tools, self.text("Vor", "Redo"), self.redo_step, looks=self.looks, ground=colors.shell)
         self.redo_pill.pack(side="right")
-        self.undo_pill = Pill(bar, self.text("Rückgängig", "Undo"), self.undo_step, looks=self.looks, ground=colors.bar)
+        self.undo_pill = Pill(self.tools, self.text("Zurück", "Undo"), self.undo_step, looks=self.looks, ground=colors.shell)
         self.undo_pill.pack(side="right", padx=(0, px(4)))
-        Pill(bar, self.text("Neu beginnen", "Start over"), self.restart, looks=self.looks,
-             ground=colors.bar).pack(side="right", padx=(0, px(12)))
         # An item copied in the game (Ctrl+C, best Ctrl+Alt+C) as the starting point; Ctrl+V does the same.
-        Pill(bar, self.text("Item aus dem Spiel einfügen", "Paste item from the game"), self.paste_item,
-             looks=self.looks, ground=colors.bar).pack(side="right", padx=(0, px(4)))
+        Pill(self.tools, self.text("Item importieren", "Import item"), self.paste_item, looks=self.looks,
+             ground=colors.shell).pack(side="right", padx=(0, px(12)))
+        # The way back out (Fabi, 24.12.2026): the item as the game would copy it, for Path of Building; Ctrl+C as well.
+        self.copy_pill = Pill(self.tools, self.text("Item kopieren", "Copy item"), self.copy_item, looks=self.looks,
+                              ground=colors.shell)
+        self.copy_pill.pack(side="right", padx=(0, px(4)))
+        self.base_pill = Pill(self.tools, self.text("Basis wählen", "Choose a base"), self.toggle_bases,
+                              looks=self.looks, ground=colors.shell)
+        self.base_pill.pack(side="right", padx=(0, px(4)))
+        self.expert_pill = Pill(self.tools, self.text("Expertenmodus", "Expert mode"), self.toggle_expert,
+                                looks=self.looks, ground=colors.shell, tone="selected" if self.expert else "plain")
+        self.expert_pill.pack(side="right", padx=(0, px(4)))
+        self.lay_tools(0)
         for sequence in ("<Control-v>", "<Control-V>"):
             self.window.bind(sequence, self.paste_shortcut)
-        tk.Frame(content, bg=colors.line, height=1).pack(fill="x")
-        body = tk.Frame(content, bg=colors.shell)
-        body.pack(fill="both", expand=True)
-        body.columnconfigure(0, minsize=px(290))
-        body.columnconfigure(1, weight=5, uniform="bench")
-        body.columnconfigure(2, weight=6, uniform="bench")
-        body.rowconfigure(0, weight=1)
-        self.build_bases(body)
-        self.centre = _ScrollColumn(body, colors.shell)
-        self.centre.frame.grid(row=0, column=1, sticky="nsew", padx=(px(12), px(6)), pady=px(10))
-        self.right = _ScrollColumn(body, colors.shell)
-        self.right.frame.grid(row=0, column=2, sticky="nsew", padx=(px(6), px(12)), pady=px(10))
-        for column in (self.centre, self.right):
-            self.slim_scrollbar(column, colors.shell)
+        for sequence in ("<Control-c>", "<Control-C>"):
+            self.window.bind(sequence, self.copy_shortcut)
+        self.window.bind("<Escape>", lambda _event: self.close_bases())
+        self.stage = tk.Frame(content, bg=colors.shell)
+        self.stage.pack(fill="both", expand=True)
+        self.stage.columnconfigure(0, weight=1)
+        self.stage.rowconfigure(0, weight=1)
+        self.tabs = {}
+        self.build_bases(self.stage)
+
+    def lay_tools(self, width):
+        """The buttons beside the tabs, or below them where the window is too narrow for both."""
+        px, needed = self.px, self.track.frame.winfo_reqwidth() + self.tools.winfo_reqwidth()
+        beside = needed + px(52) <= width
+        self.tools.grid(row=0 if beside else 1, column=1 if beside else 0, sticky="e", pady=0 if beside else (px(8), 0))
+
+    def tab(self, mode=None):
+        """A tab, built when it first shows."""
+        mode = mode or self.mode
+        if mode not in self.tabs:
+            self.tabs[mode] = next(tab for key, _de, _en, tab in VIEWS if key == mode)(self, self.stage)
+        return self.tabs[mode]
 
     def build_bases(self, parent):
         colors, px = self.palette, self.px
-        rail = tk.Frame(parent, bg=colors.rail, padx=px(10), pady=px(10))
-        rail.grid(row=0, column=0, sticky="nsew")
-        tk.Label(rail, text=self.text("Basis wählen", "Choose a base"), bg=colors.rail, fg=colors.text,
-                 font=self.font(11, "bold"), anchor="w").pack(fill="x")
+        # A drawer over the tab: the list of bases is only needed for a moment.
+        self.drawer = tk.Frame(parent, bg=colors.shell)
+        card = RoundCard(self.drawer, self.looks, fill=colors.rail, ground=colors.shell)
+        card.pack(fill="both", expand=True)
+        rail = card.body
+        self.bases_open = False
+        head = tk.Frame(rail, bg=colors.rail)
+        head.pack(fill="x")
+        tk.Label(head, text=self.text("Basis wählen", "Choose a base"), bg=colors.rail, fg=colors.text,
+                 font=self.font(14, "bold"), anchor="w").pack(side="left")
+        Pill(head, self.text("Schließen", "Close"), self.close_bases, looks=self.looks, ground=colors.rail,
+             size=10).pack(side="right")
         self.search = tk.StringVar()
-        entry = ttk.Entry(rail, textvariable=self.search, style=self.looks.entry(colors.rail), font=self.font(10))
+        entry = SearchField(rail, self.looks, self.text("Basis suchen", "Search a base"), variable=self.search)
         entry.pack(fill="x", pady=(px(6), px(6)))
         # Typing only restarts a short timer; the list follows once the keys rest, Enter at once.
         watch(entry, self.search, lambda *_: self.schedule_search())
         entry.bind("<Return>", lambda _e: self.flush_search())
-        groups = tk.Frame(rail, bg=colors.rail)
-        groups.pack(fill="x")
+        groups = FlowRow(rail, bg=colors.rail, gap=px(5))
+        groups.pack(fill="x", pady=(0, px(6)))
         self.group_pills = {}
-        for index, (key, de, en, _) in enumerate(SLOT_GROUPS):
-            pill = Pill(groups, self.text(de, en), lambda key=key: self.set_group(key), looks=self.looks, size=9,
-                        ground=colors.rail, padx=6, pady=2)
-            pill.grid(row=index // 3, column=index % 3, sticky="w", padx=(0, px(4)), pady=(0, px(4)))
-            self.group_pills[key] = pill
-        attributes = tk.Frame(rail, bg=colors.rail)
+        for key, de, en, _ in SLOT_GROUPS:
+            self.group_pills[key] = Pill(groups, self.text(de, en), lambda key=key: self.set_group(key),
+                                         looks=self.looks, size=11, ground=colors.rail, padx=9, pady=3)
+        attributes = FlowRow(rail, bg=colors.rail, gap=px(5))
         attributes.pack(fill="x", pady=(0, px(6)))
         self.attribute_pills = {}
-        for key, label in ATTRIBUTES:
-            pill = Pill(attributes, label, lambda key=key: self.toggle_attribute(key), looks=self.looks, size=9,
-                        ground=colors.rail, padx=6, pady=2, tone=f"attr-{key}")
-            pill.pack(side="left", padx=(0, px(4)))
-            self.attribute_pills[key] = pill
+        for keys in ATTRIBUTES:
+            key = "/".join(keys)
+            self.attribute_pills[keys] = Pill(attributes, key.upper(), lambda keys=keys: self.toggle_attribute(keys),
+                                              looks=self.looks, size=11, ground=colors.rail, padx=9, pady=3,
+                                              tone=f"attr-{key}")
         self.base_list = _ScrollColumn(rail, colors.rail)
         self.base_list.frame.pack(fill="both", expand=True)
         self.slim_scrollbar(self.base_list, colors.rail)
         self.no_bases = tk.Label(self.base_list.body, text=self.text("Keine passende Basis gefunden.",
                                                                      "No matching base found."),
-                                 bg=colors.rail, fg=colors.muted, font=self.font(9), anchor="w")
+                                 bg=colors.rail, fg=colors.muted, font=self.font(11), anchor="w")
         # The wheel scrolls the list over its empty end too; sections and rows bind themselves when built.
         self.base_list.bind_wheel(self.base_list.canvas)
 
@@ -450,10 +653,11 @@ class CraftingWindow:
             column.frame.columnconfigure(1, minsize=bar.winfo_reqwidth())
 
     def row_metrics(self):
-        """Height, gap and pitch of a drawn base row, as tall as the round row buttons were."""
+        """Size of the picture, height, gap and pitch of a drawn base row."""
         font = tk.font.Font(root=self.window, font=self.row_font)
         _, border = self.looks.image(self.palette.rail, self.palette.rail, self.palette.rail)
-        self.row_height = max(font.metrics("linespace") + 2 * self.px(4), 2 * border)
+        self.row_art = self.px(34)
+        self.row_height = max(font.metrics("linespace") + 2 * self.px(4), self.row_art + 2 * self.px(3), 2 * border)
         self.row_gap = self.px(3)
         self.row_pitch = self.row_height + self.row_gap
 
@@ -481,14 +685,16 @@ class CraftingWindow:
         return image
 
     def draw_row(self, canvas, name, top, width):
-        """A base as a round row on its class's canvas: the name on the left, the drop level as a chip at the end."""
+        """A base as a round row on its class's canvas: the picture and the name on the left, the drop level as a
+        chip at the end."""
         colors, px = self.palette, self.px
         entry = self.entries[name]
         tone = "selected" if self.item and self.item["base"] == name else "plain"
         fill, _, ink, _ = colors.tones[tone]
         middle = top + self.row_height // 2
         surface = canvas.create_image(0, top, anchor="nw", image=self.row_image(tone, False, width))
-        label = canvas.create_text(px(10), middle, anchor="w", text=entry.shown, fill=ink, font=self.row_font)
+        picture = canvas.create_image(px(8) + self.row_art // 2, middle)
+        label = canvas.create_text(px(16) + self.row_art, middle, anchor="w", text=entry.shown, fill=ink, font=self.row_font)
         text = str(entry.level)
         image = self.chip_image(text, mix_color(fill, colors.text, .1))
         right = width - px(8)
@@ -498,12 +704,16 @@ class CraftingWindow:
         # A long name stops short of the chip.
         limit = right - image.width() - px(6)
         box = canvas.bbox(label)
+        for size in (10, 9):
+            if box and box[2] > limit:
+                canvas.itemconfigure(label, font=self.font(size))
+                box = canvas.bbox(label)
         if box and box[2] > limit:
             shown = entry.shown
             while shown and (box := canvas.bbox(label)) and box[2] > limit:
                 shown = shown[:-1]
                 canvas.itemconfigure(label, text=shown.rstrip() + "…")
-        return BaseRow(name, top, surface, label, chip, level)
+        return BaseRow(name, top, surface, picture, label, chip, level)
 
     def paint_row(self, canvas, row, width, lit=False):
         colors = self.palette
@@ -516,7 +726,7 @@ class CraftingWindow:
 
     def section_style(self):
         if "section" not in self.row_styles:
-            name = "Head." + self.looks.button("section", self.palette.rail, size=9)
+            name = "Head." + self.looks.button("section", self.palette.rail, size=11)
             self.looks.style.configure(name, anchor="w", padding=(self.px(6), self.px(3), self.px(40), self.px(3)))
             self.row_styles["section"] = name
         return self.row_styles["section"]
@@ -544,17 +754,88 @@ class CraftingWindow:
             self.row_styles[key] = name
         return self.row_styles[key]
 
-    def chip(self, parent, text, *, fill, ink, ground, size=8):
-        """A round chip: a capsule picture behind the text of a plain label."""
-        image = self.chip_image(text, fill, size)
-        label = ttk.Label(parent, text=text, image=image, compound="center", style=self.chip_style(ground, ink, size))
-        label.image = image
-        return label
-
     # ------------------------------------------------------------------ state changes
 
+    def pick_tab(self, mode):
+        """A tab's pill. The recipes come back on the page they were left on, a second click shows all of them."""
+        if mode == "recipes" and self.mode != "steps" and self.under_way and self.item:
+            mode = "steps"
+        self.set_mode(mode)
+
     def set_mode(self, mode):
-        self.mode = mode
+        self.mode = mode if any(mode == key for key, *_ in VIEWS) else "bench"
+        self.close_bases()
+        self.refresh()
+
+    def open_bases(self):
+        self.bases_open = True
+        # As wide as the long names of the runeforged bases need it in the writing chosen (Review 26.12.2026).
+        self.drawer.place(x=0, y=0, relheight=1, width=min(self.px(460) * max(1, self.looks.zoom),
+                                                           self.window.winfo_width() - self.px(40)))
+        self.drawer.lift()
+        self.base_pill.set_tone("selected")
+
+    def close_bases(self):
+        self.bases_open = False
+        self.drawer.place_forget()
+        self.base_pill.set_tone("plain")
+
+    def open_kind(self, kind):
+        """The list of bases at one class, from its picture on the empty bench."""
+        self.attributes = set()
+        self.expanded, self.collapsed = {kind}, set()
+        self.search.set("")
+        self.group = self.entries[self.kinds[kind][0]].group
+        self.fill_bases()
+        self.open_bases()
+        self.window.update_idletasks()
+        whole = self.base_list.body.winfo_reqheight()
+        self.base_list.canvas.yview_moveto(self.sections[kind].frame.winfo_y() / whole if whole else 0)
+
+    def start_kinds(self):
+        """[(group, [(class, a base with its picture)])] for the empty bench."""
+        found = []
+        for key, de, en, _slots in SLOT_GROUPS:
+            kinds = [(kind, next((name for name in self.kinds[kind] if item_art_ref(name, name)), self.kinds[kind][0]))
+                     for kind in self.kinds_of(key)
+                     if any(self.db.bases[name].get("craftable") is not False for name in self.kinds[kind])]
+            if kinds:
+                found.append((self.text(de, en), kinds))
+        return found
+
+    def toggle_expert(self):
+        """"Was kann noch drauf?" beside the item: off at first, it is much at once for a beginner (Fabi, 23.12.2026)."""
+        self.expert = not self.expert
+        self.expert_pill.set_tone("selected" if self.expert else "plain")
+        save = getattr(self.app, "save_preferences", None)
+        if save is not None:
+            save(**{EXPERT_KEY: self.expert})
+        self.tab("bench").view = "mods"
+        if self.expert:
+            self.set_mode("bench")
+        else:
+            self.refresh()
+
+    def toggle_bases(self):
+        (self.close_bases if self.bases_open else self.open_bases)()
+
+    def own_goal(self):
+        """"Eigenes Ziel": the dream item without a recipe, starting with its base."""
+        self.set_mode("target")
+        if not self.item:
+            self.open_bases()
+
+    def set_budget(self, key):
+        self.budget = key
+        self.refresh()
+
+    def toggle_materials(self):
+        self.materials_open = not self.materials_open
+        self.refresh()
+
+    def flip(self, key):
+        plan = self.plan()
+        plan.enabled = [k for k in plan.enabled if k != key] if key in plan.enabled else [*plan.enabled, key]
         self.refresh()
 
     def set_group(self, key):
@@ -564,8 +845,8 @@ class CraftingWindow:
             self.search.set("")
         self.fill_bases()
 
-    def toggle_attribute(self, key):
-        self.attributes ^= {key}
+    def toggle_attribute(self, keys):
+        self.attributes = set() if self.attributes == set(keys) else set(keys)
         self.fill_bases()
 
     def toggle_section(self, kind):
@@ -589,12 +870,17 @@ class CraftingWindow:
         if self.search_job:
             self.fill_bases()
 
-    def change(self, item, note="", unread=()):
+    def change(self, item, note="", unread=(), fresh=False, rolled=False):
+        """A new state of the item; a fresh one starts over, so nothing shows as gained or lost. What the simulator
+        counted and said holds for the item it `rolled`: one changed on the bench keeps only the item of the start."""
         if item is None:
             return
+        if not rolled and (item.get("guide") or {}).get("rolls"):
+            item = {**item, "guide": {key: item["guide"][key] for key in ("place", "start")}}
+        self.drop_offer()
         self.undo.append(self.item)
         self.redo.clear()
-        self.last_change = (self.item, item)
+        self.last_change = None if fresh else (self.item, item)
         self.item = item
         self.unread = list(unread)
         self.refresh()
@@ -602,33 +888,93 @@ class CraftingWindow:
             self.notify(note)
 
     def undo_step(self):
+        self.drop_offer()
+        if self.item is None and not self.undo and self.removed:
+            self.put_back()
+            return
         self.unread = []
+        self.close_picker()  # the wishes may be others now
         if self.undo:
+            for item, before, _wishes in self.starts:
+                if item is self.item:  # the recipe's start: the own wishes come back with the own item
+                    self.wishes[item["base"]] = before
             self.redo.append(self.item)
             self.item = self.undo.pop()
             self.last_change = None
             self.refresh()
 
     def redo_step(self):
+        self.drop_offer()
         self.unread = []
+        self.close_picker()
         if self.redo:
             self.undo.append(self.item)
             self.item = self.redo.pop()
+            for item, _before, wishes in self.starts:
+                if item is self.item:
+                    self.wishes[item["base"]] = wishes
             self.last_change = None
             self.refresh()
 
-    def restart(self):
+    def restart(self, ask=False):
+        """A new white base; `ask`: a new item, for which the guide asks again where one crafts."""
         if self.item:
-            self.change(engine.new_item(self.item["base"], self.item["level"], self.db))
+            self.misses.pop(self.key(), None)
+            guide = {"guide": self.guide_state()} if self.place() and not ask else {}
+            self.change({**engine.new_item(self.item["base"], self.item["level"], self.db), **guide}, fresh=True)
+
+    def remove_item(self):
+        """The empty bench again (Fabi, 26.12.2026: "ich will dieses Item jetzt nicht mehr hier sehen"): the item goes
+        with its history, its wishes and the materials chosen for its way. Other bases keep their wishes. Undo brings
+        all of it back until the window closes."""
+        if not self.item:
+            return
+        key = self.key()
+        self.close_picker()
+        self.removed = {
+            "attributes": {name: getattr(self, name) for name in ("item", "undo", "redo", "starts", "budget", "unread",
+                                                                  "materials_open", "under_way", "removed")},
+            "of_base": [(kept, key, kept.pop(key)) for kept in (self.wishes, self.plans, self.misses) if key in kept]}
+        self.item, self.last_change, self.unread = None, None, []
+        self.undo, self.redo, self.starts = [], [], []
+        self.budget, self.materials_open, self.under_way = "balanced", False, False
+        self.close_bases()
+        self.refresh()
+        self.removed_at = time.monotonic()
+        self.notice.show_offer(self.brand, self.text("Item entfernt", "Item removed"), self.text("Rückgängig", "Undo"),
+                               self.undo_step, right=self.px(20), seconds=8)
+
+    def put_back(self):
+        """Undo of remove_item."""
+        removed = self.removed
+        for name, value in removed["attributes"].items():
+            setattr(self, name, value)
+        for kept, key, value in removed["of_base"]:
+            kept[key] = value
+        self.refresh()
+
+    def drop_offer(self):
+        """"Rückgängig" beside "Item entfernt" speaks of the last step only."""
+        if self.notice.offer is not None:
+            self.notice.hide()
+
+    def new_item(self):
+        """After a finished item: the next one starts at the recipes."""
+        self.restart(ask=True)
+        self.set_mode("recipes")
 
     def choose_base(self, name):
         level = self.item["level"] if self.item else 82
         level = max(level, self.db.bases[name].get("dropLevel") or 1)
-        self.change(engine.new_item(name, level, self.db))
+        self.close_bases()
+        if self.mode == "recipes":
+            self.mode = "bench"
+        self.change(engine.new_item(name, level, self.db), fresh=True)
 
-    def take_goal(self, base, level, wishes=()):
+    def take_goal(self, base, level, wishes=(), *, source=None):
         """A build guide's slot on the workbench (Fabi, 18.12.2026): its base as a normal item at the phase's level, the
-        families of its stat priorities as desired affixes and the helper open. False for a base the data lacks."""
+        families of its stat priorities as wishes and "Wunsch-Item" open. False for a base the data lacks. source names
+        where the goal comes from, (German, English); without it that is the guide."""
         if base not in self.db.bases:
             self.notify(self.text("Diese Basis kennt die Werkbank noch nicht.", "The workbench does not know this base yet."))
             return False
@@ -638,47 +984,142 @@ class CraftingWindow:
             self.set_group(entry.group)
         if entry and entry.kind in self.sections and not self.sections[entry.kind].open:
             self.toggle_section(entry.kind)
-        self.mode = "helper"
-        self.change(engine.new_item(base, level, self.db), self.text(f"Aus dem Build-Guide: {self.base_name(base)}",
-                                                                     f"From the build guide: {self.base_name(base)}"))
+        self.mode = "target"
+        self.close_bases()
+        source, name = self.text(*(source or ("Aus dem Build-Guide", "From the build guide"))), self.base_name(base)
+        self.change(engine.new_item(base, level, self.db), f"{source}: {name}")
         listed = self.wishes.setdefault(self.key(), [])
+        reasons, dropped = [], []
+        groups = [group for group in self.groups() if group.label != crafting.ANY_RESISTANCE]
         for ident in wishes:
-            if ident and self.db.family(ident) and not any(wish["id"] == ident for wish in listed):
-                listed.append({"id": ident})
+            if not ident or not self.db.family(ident):
+                continue
+            # The modifier whatever puts it there: rolled or by an essence.
+            group = next((group for group in groups if ident in group.ids), None)
+            wish = crafting.make_wish(group) if group else {"id": ident}
+            if any(other["id"] == wish["id"] for other in listed):
+                continue
+            # A guide can name more than one item holds: no way leads there (feedback 25.12.2026).
+            if reason := self.wish_refusal(wish, listed):
+                reasons.append(reason)
+                dropped.append(self.wish_text(wish)[0])
+            else:
+                listed.append(wish)
         self.refresh()
+        if dropped:
+            self.notify(" ".join((*dict.fromkeys(reasons), self.text("Nicht übernommen: ", "Left out: ")
+                                  + ", ".join(dropped) + ".")))
         return True
 
     def paste_item(self):
         """The item in the clipboard, as the game copies it, becomes the item on the workbench: base, rarity, item level
         and its modifiers with tier and roll. Lines it cannot place stay listed under the item."""
-        try:
-            text = self.window.clipboard_get()
-        except tk.TclError:
-            text = ""
+        text = self.seen_clip = self.clipboard()
         try:
             result = read_item(text, self.db, self.language)
         except ImportProblem as problem:
             self.notify(self.import_text(str(problem)))
             return
-        item = result.item
+        self.take_item(result)
+
+    def take_item(self, result):
+        # On an item not read for certain nothing says which modifier an Omen of Whittling takes.
+        item = result.item if result.exact else {**result.item, "vague": True}
+        self.close_bases()
+        # On the way in the game: a step that came good stays on the rail below, a miss leaves it the next one.
+        if self.mode == "steps" and self.place() == "game" and self.item["base"] == item["base"]:
+            item["guide"], item["trail"] = {"place": "game"}, list(self.item.get("trail", ()))
+            steps = self.way()[1].steps if self.wish_list() and self.crafted_on(item) else ()
+            if steps:
+                rules = self.game_rules()
+                rolled = rules.judge(steps[0], item)
+                if rolled.hit or rolled.opened or rules.count(item) > rules.count(self.item):  # another wish came: a step as well
+                    item["trail"].append(self.step_names(steps[0]))
+                elif rolled.wrong and rolled.gone:
+                    item["guide"]["said"] = self.said_of(rolled, "side")
         # The list shows the pasted base: its group, its class open.
         entry = self.entries.get(item["base"])
         if entry and entry.group != self.group and not self.search.get().strip():
             self.set_group(entry.group)
         if entry and entry.kind in self.sections and not self.sections[entry.kind].open:
             self.toggle_section(entry.kind)
-        rarity = {"normal": ("normal", "normal"), "magic": ("magisch", "magic"), "rare": ("selten", "rare")}
-        count = len(item["mods"])
-        self.change(item, self.text(f"Übernommen: {self.base_name(item['base'])}, {rarity[item['rarity']][0]}, "
+        if self.mode == "recipes":
+            self.mode = "bench"
+        rarity = {"normal": "normal", "magic": self.text("magisch", "magic", "magic"),
+                  "rare": self.text("selten", "rare", "rare")}[item["rarity"]]
+        count, state = len(item["mods"]), finish.state_name(self, item)
+        state = f", {state if self.language == 'hybrid' else state.casefold()}" if state else ""
+        self.change(item, self.text(f"Übernommen: {self.base_name(item['base'])}, {rarity}{state}, "
                                     f"{count} {'Mod' if count == 1 else 'Mods'}",
-                                    f"Taken over: {self.base_name(item['base'])}, {rarity[item['rarity']][1]}, "
+                                    f"Taken over: {self.base_name(item['base'])}, {rarity}{state}, "
                                     f"{count} modifier{'' if count == 1 else 's'}"), unread=result.unread)
+
+    def crafted_on(self, item):
+        """Whether the item read shows a craft since the last look at it: not the same item read once more, nor the one
+        the answers of the guide already counted: they only guessed which modifier came."""
+        if self.item.get("guessed"):
+            return (self.item["rarity"], len(self.item["mods"])) != (item["rarity"], len(item["mods"]))
+        before, now = (sorted([row["group"], row["tier"], row.get("t"), row["rolls"]] for row in each["mods"])
+                       for each in (self.item, item))
+        return self.item["rarity"] != item["rarity"] or before != now
+
+    def clipboard(self):
+        try:
+            return self.window.clipboard_get()
+        except tk.TclError:
+            return ""
+
+    def came_back(self, event):
+        if event.widget is self.window:
+            self.later(120, self.look_at_clipboard)
+
+    def look_at_clipboard(self):
+        """"Schritt für Schritt": the item copied in the game after a craft shows as soon as the window has the focus
+        again. Only the same base counts, and Back takes it away. The simulator's item stays its own."""
+        text = self.clipboard()
+        if not text or text == self.seen_clip:  # empty, or another program holds it: the text read last still counts
+            return
+        self.seen_clip = text
+        if self.mode != "steps" or not self.item or not self.wish_list() or self.place() == "sim":
+            return
+        try:
+            result = read_item(text, self.db, self.language)
+        except ImportProblem:
+            return
+        if result.item["base"] == self.item["base"]:
+            self.take_item(result)
 
     def paste_shortcut(self, event):
         # Ctrl+V in a text field pastes there as always.
         if isinstance(event.widget, (tk.Entry, ttk.Entry, tk.Text)):
             return None
         self.paste_item()
+        return "break"
+
+    def copyable(self):
+        return bool(self.item) and "destroyed" not in (self.item.get("state") or ())
+
+    def copy_item(self):
+        """The item of the workbench into the clipboard, as if copied in the game."""
+        if not self.copyable():
+            return
+        text = item_text(self.item, self.db)
+        try:
+            self.window.clipboard_clear()
+            self.window.clipboard_append(text)
+        except tk.TclError:  # another program holds the clipboard
+            self.notify(self.text("Die Zwischenablage ist gerade belegt. Versuch es noch einmal.",
+                                  "The clipboard is in use right now. Try again."))
+            return
+        self.seen_clip = text  # its own item is none to take over
+        self.notify(self.text("Item kopiert. In Path of Building mit Strg+V einfügen.",
+                              "Item copied. Paste it into Path of Building with Ctrl+V."))
+
+    def copy_shortcut(self, event):
+        # Ctrl+C in a text field copies its words as always.
+        if isinstance(event.widget, (tk.Entry, ttk.Entry, tk.Text)):
+            return None
+        self.copy_item()
         return "break"
 
     def import_text(self, code):
@@ -719,25 +1160,32 @@ class CraftingWindow:
         except engine.CraftError as error:
             self.notify(self.error_text(str(error)))
             return
-        self.change(result, self.material_name(action.name) if action.step != "reveal" else "")
+        self.change(result)
 
     # ------------------------------------------------------------------ rendering
 
     def refresh(self):
-        for key, pill in self.mode_pills.items():
-            pill.set_tone("selected" if key == self.mode else "track")
-        self.undo_pill.button.state(["!disabled"] if self.undo else ["disabled"])
+        if self.picker and self.picker[0] != self.key():
+            self.close_picker()  # its modifiers are another base's
+        if self.rolling and self.rolling.key != self.rolling_key():
+            self.rolling.stop()  # another item, wish or budget: what it brings no longer counts
+            self.rolling = None
+        if self.mode in ("recipes", "steps"):
+            self.under_way = self.mode == "steps"
+        self.track.show("recipes" if self.mode == "steps" else self.mode)
+        self.copy_pill.button.state(["!disabled"] if self.copyable() else ["disabled"])
+        self.undo_pill.button.state(["!disabled"] if self.undo or not self.item and self.removed else ["disabled"])
         self.redo_pill.button.state(["!disabled"] if self.redo else ["disabled"])
         self.mark_selection()
-        for column in (self.centre, self.right):
-            for child in column.body.winfo_children():
-                child.destroy()
-        self.draw_item(self.centre.body)
-        if self.item:
-            (self.draw_helper if self.mode == "helper" else self.draw_manual)(self.right.body)
-        for column in (self.centre, self.right):
-            column.canvas.yview_moveto(0)
-            column.bind_wheel(column.body)
+        self.hint.hide()
+        tab = self.tab()
+        for each in self.tabs.values():
+            if each is not tab:
+                each.frame.grid_remove()
+        tab.frame.grid(row=0, column=0, sticky="nsew")
+        if self.bases_open:
+            self.drawer.lift()
+        tab.refresh()
         self.remember()
 
     def build_index(self):
@@ -779,12 +1227,12 @@ class CraftingWindow:
             self.last_words = words
         for key, pill in self.group_pills.items():
             pill.set_tone("selected" if key == self.group and not words else "plain")
-        for key, pill in self.attribute_pills.items():
-            pill.set_tone(f"attr-{key}-on" if key in self.attributes else f"attr-{key}")
+        for keys, pill in self.attribute_pills.items():
+            pill.set_tone(f"attr-{'/'.join(keys)}" + ("-on" if self.attributes == set(keys) else ""))
         plan = []
         for kind in self.kinds_of(None if words else self.group):
             names = [name for name in self.kinds[kind]
-                     if (not self.attributes or self.attributes <= self.entries[name].attrs)
+                     if (not self.attributes or self.attributes == self.entries[name].attrs)
                      and all(word in self.entries[name].words for word in words)]
             if names:
                 plan.append((kind, names))
@@ -816,207 +1264,896 @@ class CraftingWindow:
                 section.paint(name)
         self.marked = current
 
-    def card(self):
-        item, db = self.item, self.db
-        base = db.bases[item["base"]]
-        sections = []
-        if base.get("implicit"):
-            sections.append((SECTIONS["implicit"][0], [self.template(line) for line in base["implicit"]]))
-        lines = []
-        for row in item["mods"]:
-            suffix = KIND_SUFFIX.get(row["kind"], "")
-            if row.get("pendingReveal"):
-                lines.append(self.text("Unenthüllter Modifikator", "Unrevealed modifier") + suffix)
-                continue
-            for text in engine.row_lines(row, db):
-                lines.append(self.line(text) + suffix)
-        if lines:
-            sections.append((SECTIONS["explicit"][0], lines))
-        status = [f"{self.text('Gegenstandsstufe', 'Item Level')}: {item['level']}"]
-        if item.get("quality"):
-            status.insert(0, f"{self.text('Qualität', 'Quality')}: +{item['quality']}%")
-        sections.insert(0, (SECTIONS["properties"][0], status))
-        if item.get("omens"):
-            sections.append((SECTIONS["status"][0], [self.text("Aktive Omen: ", "Active omens: ")
-                                                     + ", ".join(self.material_name(n) for n in item["omens"])]))
-        rarity = item["rarity"]
-        title = self.base_name(item["base"])
-        label = {"normal": ("Normal", "Normal"), "magic": ("Magisch", "Magic"), "rare": ("Selten", "Rare")}[rarity]
-        return ItemCard(title, self.text(*label), rarity, item_art_ref(item["base"], item["base"]), tuple(sections),
-                        self.text(*label))
+    # ------------------------------------------------------------------ what the tabs show
 
-    def draw_item(self, parent):
-        colors, px = self.palette, self.px
-        if not self.item:
-            tk.Label(parent, text=self.text("Wähle links eine Basis oder füge ein Item aus dem Spiel ein (im Spiel "
-                                            "Strg+Alt+C, hier Strg+V). Danach craftest du Schritt für Schritt mit den "
-                                            "Mod-Pools von 1.0.",
-                                            "Choose a base on the left or paste an item from the game (Ctrl+Alt+C in "
-                                            "the game, Ctrl+V here). Then craft it step by step with the modifier "
-                                            "pools of 1.0."),
-                     bg=colors.shell, fg=colors.muted, font=self.font(10), justify="left", wraplength=px(380),
-                     anchor="w").pack(fill="x", pady=px(20))
-            return
-        item, db = self.item, self.db
-        base = db.bases[item["base"]]
-        holder = tk.Frame(parent, bg=colors.shell)
-        holder.pack(fill="x")
-        # The workbench shows its item large: the art pack holds item pictures up to 96 pixels.
-        render_item_card(holder, self.card(), self.theme, px=px, font=lambda size, weight="normal": self.font(size, weight),
-                         language=self.language, icon_size=96).pack(fill="x")
-        row = tk.Frame(parent, bg=colors.shell)
-        row.pack(fill="x", pady=(px(8), 0))
-        tk.Label(row, text="iLvl", bg=colors.shell, fg=colors.muted, font=self.font(9)).pack(side="left")
-        level = tk.StringVar(value=str(item["level"]))
-        # Design C: − and + pills around the level; the number itself stays editable.
-        Pill(row, "−", lambda: self.set_level(self.item["level"] - 1), looks=self.looks, ground=colors.shell, size=9,
-             padx=2, pady=0).pack(side="left", padx=(px(6), px(2)))
-        spin = ttk.Entry(row, width=3, textvariable=level, justify="center", style=self.looks.entry(colors.shell),
-                         font=self.font(11, "bold"))
-        spin.pack(side="left")
-        Pill(row, "+", lambda: self.set_level(self.item["level"] + 1), looks=self.looks, ground=colors.shell, size=9,
-             padx=2, pady=0).pack(side="left", padx=(px(2), px(12)))
-        spin.bind("<Return>", lambda _e: self.set_level(level.get()))
-        spin.bind("<FocusOut>", lambda _e: level.get() != str(self.item["level"]) and self.set_level(level.get()))
-        info = engine.inspect(item, db)
-        free = []
-        for side, count in (("Prefix", info["freePrefixes"]), ("Suffix", info["freeSuffixes"])):
-            # A normal item has no affix slot yet; by hand, adding a modifier raises the rarity when it can.
-            if self.mode == "manual":
-                full = not engine.manual_families(item, db, side.lower())
-            else:
-                full = count == 0 and item["rarity"] != "normal"
-            if full:
-                free.append(side + self.text("seite voll", " side full"))
-        for text in free:
-            self.chip(row, text, fill=colors.card, ink=colors.muted, ground=colors.shell).pack(side="left",
-                                                                                              padx=(0, px(4)))
-        self.draw_weights(parent, base)
-        if self.unread:
-            self.note(parent, self.text("Nicht übernommen", "Not taken over"),
-                      "\n".join(self.unread) + "\n\n" + self.text(
-                          "Diese Zeilen passen zu keinem Mod dieser Basis. Beim einfachen Strg+C zählt das Spiel gleiche "
-                          "Werte zusammen; mit Strg+Alt+C kopiert erkennt die Werkbank jeden Mod einzeln.",
-                          "These lines fit no modifier of this base. A plain Ctrl+C sums equal values; copied with "
-                          "Ctrl+Alt+C, the workbench reads every modifier on its own."))
-        if self.mode == "manual":
-            self.draw_affix_rows(parent)
-        if self.last_change:
-            self.draw_delta(parent)
+    def draw_unread(self, sheet, width, y):
+        """The lines of a copied item the workbench could not place, behind a chip under the item."""
+        if not self.unread:
+            return y
+        count = len(self.unread)
+        why = self.text("Diese Zeilen passen zu keinem Mod dieser Basis. Mit Strg+Alt+C kopiert erkennt die Werkbank jeden "
+                        "Mod einzeln; beim einfachen Strg+C zählt das Spiel gleiche Werte zusammen.",
+                        "These lines fit no modifier of this base. Copied with Ctrl+Alt+C, the workbench reads every "
+                        "modifier on its own; a plain Ctrl+C sums equal values.")
+        return sheet.chips(0, width, y + self.px(6), [{
+            "text": self.text(f"{count} {'Zeile' if count == 1 else 'Zeilen'} nicht erkannt",
+                              f"{count} line{'' if count == 1 else 's'} not recognised"),
+            "tone": "bad", "tip": ("\n".join(self.unread), why)}])
 
-    def draw_weights(self, parent, base):
-        """Where the chances come from. GGG publishes no modifier weights and the game files hold none; the workbench
-        uses the community's estimates as PoE2DB shows them for 1.0 (tools/import_poe2db_weights.py). Modifiers
-        without an estimate, mostly new in 1.0, roll with a placeholder and count in no chance.
+    def draw_change(self, sheet, width, y):
+        """What the last craft did."""
+        before, after = self.last_change or (None, None)
+        if not before or not after or before["base"] != after["base"]:
+            return y
+        chips = finish.changes(self, before, after)
+        return sheet.chips(0, width, y + self.px(6), chips, size=10, height=28) if chips else y
+
+    def level_box(self, sheet):
+        """− and + around the item level; the number itself stays editable."""
+        box = self.level_boxes.get(sheet)
+        if box is None:
+            ground = sheet.ground
+            frame = tk.Frame(sheet, bg=ground)
+            tk.Label(frame, text=self.level_name(), bg=ground, fg=self.palette.muted, font=self.font(11)).pack(side="left")
+            level = tk.StringVar()
+            Pill(frame, "−", lambda: self.set_level(self.item["level"] - 1), looks=self.looks, ground=ground, padx=3,
+                 pady=0).pack(side="left", padx=(self.px(8), self.px(3)))
+            spin = ttk.Entry(frame, width=3, textvariable=level, justify="center", style=self.looks.entry(ground),
+                             font=self.font(12, "bold"))
+            spin.pack(side="left")
+            Pill(frame, "+", lambda: self.set_level(self.item["level"] + 1), looks=self.looks, ground=ground, padx=3,
+                 pady=0).pack(side="left", padx=(self.px(3), 0))
+            spin.bind("<Return>", lambda _event: self.set_level(level.get()))
+            spin.bind("<FocusOut>", lambda _event: self.item and level.get() != str(self.item["level"])
+                      and self.set_level(level.get()))
+            box = self.level_boxes[sheet] = frame, level
+        box[1].set(str(self.item["level"]))
+        return box[0]
+
+    def weights_text(self, name=None):
+        """(attribution, title, explanation) of the chances on a base. GGG publishes no modifier weights and the game
+        files hold none; the workbench uses the community's estimates as PoE2DB shows them for 1.0
+        (tools/import_poe2db_weights.py). Modifiers without an estimate, mostly new in 1.0, roll with a placeholder and
+        count in no chance.
 
         The estimates are under CC BY-NC-SA 3.0 (Fabi's decision, 18.12.2026: they stay, with this attribution
-        wherever they show; DRITTANBIETER.md). The line names source and licence under every item whose pool holds
-        them."""
-        colors, px = self.palette, self.px
-        profile = base.get("profile")
+        wherever they show; DRITTANBIETER.md)."""
+        profile = self.db.bases[name or self.item["base"]].get("profile")
         state = self.db.weights.get(profile)
-        if state != "unknown":
-            tk.Label(parent, text=self.text(
-                "Gewichte: PoE2DB (poe2db.tw), Schätzungen von Krakenbul (Prohibited Library), CC BY-NC-SA 3.0, "
-                "von uns aufbereitet.",
-                "Weights: PoE2DB (poe2db.tw), estimates by Krakenbul (Prohibited Library), CC BY-NC-SA 3.0, adapted "
-                "by us."), bg=colors.shell, fg=colors.muted, font=self.font(8), anchor="w", justify="left",
-                wraplength=px(420)).pack(fill="x", pady=(px(6), 0))
+        line = "" if state == "unknown" else self.text(
+            "Gewichte: PoE2DB (poe2db.tw), Schätzungen von Krakenbul (Prohibited Library), CC BY-NC-SA 3.0, von uns "
+            "aufbereitet.",
+            "Weights: PoE2DB (poe2db.tw), estimates by Krakenbul (Prohibited Library), CC BY-NC-SA 3.0, adapted by us.")
         if state not in ("partial", "unknown"):
-            return
-        missing = sum(1 for ident in self.db.profiles.get(profile, ())
-                      if (family := self.db.family(ident)) and family["source"] == "Base"
-                      and any(not tier.get("rollWeight") for tier in family["tiers"]))
+            return line, "", ""
         if state == "unknown":
-            title = self.text("Für diese Basis gibt es noch keine Gewichte", "No weights for this base yet")
-            text = self.text(
+            return line, self.text("Noch keine Gewichte", "No weights yet"), self.text(
                 "GGG veröffentlicht keine Mod-Gewichte, und in den Spieldateien stehen sie nicht. Die Werkbank nutzt "
                 "Schätzungen der Community (PoE2DB), und für diese Basis gibt es noch keine. Craften geht trotzdem: "
                 "Jeder Mod rollt hier gleich wahrscheinlich, deshalb zeigt die Werkbank keine Prozent-Chancen.",
                 "GGG publishes no modifier weights, and the game files hold none. The workbench uses the community's "
                 "estimates (PoE2DB), and there are none for this base yet. Crafting works all the same: every "
                 "modifier rolls alike here, so the workbench shows no percent chances.")
+        missing = sum(1 for ident in self.db.profiles.get(profile, ())
+                      if (family := self.db.family(ident)) and family["source"] == "Base"
+                      and any(not tier.get("rollWeight") for tier in family["tiers"]))
+        return line, self.text(f"{missing} {'Mod' if missing == 1 else 'Mods'} ohne Gewicht",
+                               f"{missing} modifier{'' if missing == 1 else 's'} without a weight"), self.text(
+            "Die Chancen beruhen auf Schätzungen der Community (PoE2DB, Prohibited Library), denn GGG veröffentlicht "
+            "keine Gewichte. Für diese Mods, meist neu in 1.0, gibt es noch keine Schätzung: Sie rollen hier nur selten, "
+            "und eine Chance, die von ihnen abhängt, zeigt die Werkbank nicht.",
+            "The chances rest on community estimates (PoE2DB, Prohibited Library), as GGG publishes no weights. These "
+            "modifiers, mostly new in 1.0, have no estimate yet: they rarely roll here, and the workbench shows no "
+            "chance that depends on them.")
+
+    # Prices ---------------------------------------------------------------------------------------------------
+
+    def load_prices(self):
+        """The market's prices as loaded now; what is still on its way is looked at again a moment later."""
+        market = getattr(self.app, "market", None)
+        if market is None:
+            return
+        from poe2_device_strip import trade_league
+
+        # The item check's league, as "Basis auf Trade" opens. The website has no prices for a private one: then those
+        # of the league it shows itself.
+        for options in ({"league": trade_league(self.app)}, {"current": True}):
+            prices, waiting = self.market_prices(market, **options)
+            if prices or waiting:
+                break
+        if prices.values != self.prices.values:
+            self.prices = prices
+            self.paths.clear()
+            self.recipes.clear()
+            self.guide = None
+            if self.tabs:
+                self.refresh()
+        self.market_tries += 1
+        if waiting and self.market_tries < MARKET_TRIES:
+            self.later(MARKET_WAIT, self.load_prices)
+
+    def market_prices(self, market, **options):
+        """(prices of a league, whether some are still on their way)"""
+        online = getattr(self.app, "website_enabled", True) is True
+        snapshots, waiting = [], False
+        for category in crafting.MARKETS:
+            try:
+                state = market.get(category, online=online, **options)
+            except (OSError, ValueError):
+                continue
+            waiting = waiting or state.status == "loading"
+            snapshots.append(state.snapshot)
+        return crafting.Prices(snapshots), waiting
+
+    def price_text(self, exalted):
+        return self.prices.label(exalted, self.language) if exalted else ""
+
+    def unpriced(self, names):
+        """Whether the market has no price for one of the materials, while it has for others."""
+        return bool(self.prices) and self.prices.of(names) is None
+
+    def open_price(self):
+        title = self.text("Preis offen", "Price open")
+        return {"text": title, "tone": "dim", "tip": (title, self.text(
+            "Der Markt hat dafür gerade keinen Preis.", "The market has no price for it right now."))}
+
+    # The way --------------------------------------------------------------------------------------------------
+
+    def wish_list(self):
+        return self.wishes.setdefault(self.key(), []) if self.item else []
+
+    def groups(self):
+        """The modifiers one can wish for on this base at this item level."""
+        key = self.item["base"], self.item["level"]
+        if key not in self.groups_of:
+            self.groups_of = {key: crafting.wish_groups(self.item, self.db)}
+        return self.groups_of[key]
+
+    def path_key(self, budget, item=None):
+        return self.way_key(item or self.item, self.wish_list(), self.plan().enabled, budget)
+
+    @staticmethod
+    def way_key(item, wishes, enabled, budget):
+        item = {key: value for key, value in item.items() if key not in ("trail", "guessed", "vague", "guide")}
+        return json.dumps((item, wishes, sorted(enabled), budget), sort_keys=True, default=str)
+
+    def path(self, budget):
+        key = self.path_key(budget)
+        if key not in self.paths:
+            if len(self.paths) > 60:
+                self.paths.clear()
+            self.paths[key] = crafting.find_path(self.plain(self.item), self.db, self.wish_list(), budget, self.prices,
+                                                 self.plan())
+        return self.paths[key]
+
+    def ways(self):
+        """[(budget, way, chosen)] of the budgets, those with the same steps as one and always under the same name, so
+        that no button changes its name on a click. Ways not worked out yet follow a moment later."""
+        missing = [budget for budget in crafting.BUDGETS
+                   if budget != self.budget and self.path_key(budget) not in self.paths]
+        if missing:
+            self.when_idle("ways", lambda: self.item and (self.path(missing[0]), self.tab().refresh()))
         else:
-            title = self.text(f"{missing} {'Mod' if missing == 1 else 'Mods'} ohne Gewicht",
-                              f"{missing} modifier{'' if missing == 1 else 's'} without a weight")
-            text = self.text(
-                "Die Chancen beruhen auf Schätzungen der Community (PoE2DB, Prohibited Library), denn GGG "
-                "veröffentlicht keine Gewichte. Für diese Mods, meist neu in 1.0, gibt es noch keine Schätzung: Sie "
-                "rollen hier nur selten, und eine Chance, die von ihnen abhängt, zeigt die Werkbank nicht.",
-                "The chances rest on community estimates (PoE2DB, Prohibited Library), as GGG publishes no weights. "
-                "These modifiers, mostly new in 1.0, have no estimate yet: they rarely roll here, and the workbench "
-                "shows no chance that depends on them.")
-        self.note(parent, title, text)
+            ways = crafting.settled({budget: self.path(budget) for budget in crafting.BUDGETS})
+            self.paths.update((self.path_key(budget), way) for budget, way in ways.items())
+        found = {}
+        for budget in crafting.BUDGETS:
+            if budget in missing:
+                continue
+            way = self.path(budget)
+            same = tuple(step.names for step in way.steps)
+            name, shown, chosen = found.get(same, (budget, way, False))
+            if budget == self.budget:
+                shown, chosen = way, True
+            found[same] = "balanced" if budget == "balanced" else name, shown, chosen
+        return sorted(found.values(), key=lambda entry: crafting.BUDGETS.index(entry[0]))
 
-    def note(self, parent, title, text):
-        colors, px = self.palette, self.px
-        card = RoundCard(parent, self.looks, fill=colors.card, ground=colors.shell, padx=12, pady=9)
-        card.pack(fill="x", pady=(px(10), 0))
-        tk.Label(card.body, text=title, bg=colors.card, fg=ACCENT, font=self.font(10, "bold"), anchor="w",
-                 justify="left").pack(fill="x")
-        if text:
-            tk.Label(card.body, text=text, bg=colors.card, fg=colors.text, font=self.font(9), anchor="w", justify="left",
-                     wraplength=px(420)).pack(fill="x", pady=(px(3), 0))
-        return card
+    def way(self):
+        return self.budget, self.path(self.budget)
 
-    def draw_delta(self, parent):
-        before, after = self.last_change
-        if not before or not after or before["base"] != after["base"]:
+    def when_idle(self, kind, work):
+        """Longer sums one at a time, so that the window keeps answering; of a kind only the last one asked for."""
+        def run():
+            task = self.waiting.pop(next(iter(self.waiting)))
+            if self.waiting:
+                self.later(5, run)
+            task()
+
+        if not self.waiting:
+            self.later(5, run)
+        self.waiting[kind] = work
+
+    def recipe_path(self, recipe):
+        """The way of a recipe, None until it is worked out."""
+        if recipe.key not in self.recipes:
+            self.when_idle("recipes", lambda: self.next_recipe(AT_ONCE))
+            return None
+        return self.recipes[recipe.key]
+
+    def next_recipe(self, seconds=math.inf):
+        """Works out the next recipe; a guide that takes longer than that goes on when the window is idle again: the
+        three hundred items behind the double fracture held it for half a second (24.12.2026)."""
+        recipe = next((each for each in ALL_RECIPES if each.key not in self.recipes), None)
+        if recipe is None:
             return
-        old = {(r["group"], r["tier"], tuple(r["rolls"]), r["kind"]) for r in before["mods"]}
-        new = {(r["group"], r["tier"], tuple(r["rolls"]), r["kind"]) for r in after["mods"]}
-        added = [r for r in after["mods"] if (r["group"], r["tier"], tuple(r["rolls"]), r["kind"]) not in old]
-        removed = [r for r in before["mods"] if (r["group"], r["tier"], tuple(r["rolls"]), r["kind"]) not in new]
-        if not added and not removed:
-            return
-        colors, px = self.palette, self.px
-        box = tk.Frame(parent, bg=colors.shell)
-        box.pack(fill="x", pady=(px(8), 0))
-        for rows, color, label in ((added, NEW, self.text("Neu", "New")), (removed, LOST, self.text("Entfernt", "Removed"))):
-            for row in rows:
-                text = (self.text("Unenthüllter Modifikator", "Unrevealed modifier") if row.get("pendingReveal")
-                        else " / ".join(self.line(line) for line in engine.row_lines(row, self.db)))
-                tk.Label(box, text=f"{label} · {text}", bg=colors.shell, fg=color, font=self.font(9), anchor="w",
-                         justify="left", wraplength=px(420)).pack(fill="x")
+        if isinstance(recipe, Guide):
+            if self.guide is None or self.guide[0] is not recipe:
+                self.guide = recipe, recipe.planning(self.db, self.prices)
+            path, end = None, time.perf_counter() + seconds
+            while path is None:
+                if time.perf_counter() > end:
+                    self.when_idle("recipes", lambda: self.next_recipe(AT_ONCE))
+                    return
+                path = next(self.guide[1])
+            self.guide = None
+        else:
+            path = crafting.find_path(recipe.item(self.db), self.db, recipe.targets(self.db), "balanced", self.prices)
+        self.recipes[recipe.key] = path
+        if self.mode == "recipes":
+            self.tab().refresh()
 
-    def draw_affix_rows(self, parent):
-        colors, px = self.palette, self.px
-        card = RoundCard(parent, self.looks, fill=colors.card, ground=colors.shell, padx=12, pady=9)
-        card.pack(fill="x", pady=(px(10), 0))
-        # The rarity by hand, to start from an item one already has (Fabi, 18.12.2026).
-        rarity = tk.Frame(card.body, bg=colors.card)
-        rarity.pack(fill="x", pady=(0, px(8)))
-        tk.Label(rarity, text=self.text("Seltenheit", "Rarity"), bg=colors.card, fg=colors.text,
-                 font=self.font(10, "bold")).pack(side="left")
-        magic_only = self.db.bases[self.item["base"]].get("rarity") == "magic"
-        self.rarity_pills = {}
-        for key, de, en in (("rare", "Selten", "Rare"), ("magic", "Magisch", "Magic"), ("normal", "Normal", "Normal")):
-            pill = Pill(rarity, self.text(de, en), lambda key=key: self.set_rarity(key), looks=self.looks, size=9,
-                        ground=colors.card, padx=6, pady=2, tone="selected" if self.item["rarity"] == key else "plain")
-            pill.pack(side="right", padx=(px(4), 0))
-            if key == "rare" and magic_only:
-                pill.button.state(["disabled"])
-            self.rarity_pills[key] = pill
-        head = tk.Frame(card.body, bg=colors.card)
-        head.pack(fill="x")
-        tk.Label(head, text=self.text("Affixe", "Affixes"), bg=colors.card, fg=colors.text,
-                 font=self.font(10, "bold")).pack(side="left")
-        for side, de, en in (("suffix", "+ Suffix", "+ Suffix"), ("prefix", "+ Präfix", "+ Prefix")):
-            Pill(head, self.text(de, en), lambda side=side: self.pick_affix(side), looks=self.looks, size=9,
-                 ground=colors.card, padx=6, pady=2).pack(side="right", padx=(px(4), 0))
-        for row in engine.rows(self.item, self.db):
-            line = tk.Frame(card.body, bg=colors.card)
-            line.pack(fill="x", pady=(px(3), 0))
-            side = "P" if row["side"] == "prefix" else "S"
-            text = (self.text("Unenthüllter Modifikator", "Unrevealed modifier") if row.get("pendingReveal")
-                    else " / ".join(self.line(t) for t in engine.row_lines(row, self.db)))
-            tier = f"T{row['t']} · " if row.get("t") else ""
-            tk.Label(line, text=f"{side} · {tier}{text}", bg=colors.card, fg=colors.text, font=self.font(9), anchor="w",
-                     justify="left", wraplength=px(360)).pack(side="left", fill="x", expand=True)
-            if row["editable"]:
-                tk.Button(line, text="×", relief="flat", bd=0, bg=colors.card, fg=colors.muted, cursor="hand2",
-                          activebackground=colors.card, activeforeground=LOST, font=self.font(10, "bold"),
-                          command=lambda index=row["index"]: self.remove_affix(index)).pack(side="right")
+    def start_recipe(self, recipe):
+        item, wishes = recipe.item(self.db), [dict(wish) for wish in recipe.targets(self.db)]
+        self.starts = [*self.starts[-9:], (item, self.wishes.get(item["base"], []), wishes)]
+        self.wishes[item["base"]] = wishes
+        self.misses.pop(item["base"], None)
+        # The way finder does not know a guide's craft: its item goes on the bench to try it there.
+        self.budget, self.mode = "balanced", "bench" if isinstance(recipe, Guide) else "steps"
+        self.close_bases()
+        self.close_picker()
+        self.change(item, fresh=True)
+        if isinstance(recipe, Guide):
+            # The first material lies ready beside the item.
+            path, tab = self.recipes.get(recipe.key), self.tab()
+            if name := next((step.names[0] for step in path.steps if step.names), "") if path else "":
+                tab.pick = tab.family_of(name), name
+                tab.refresh()
+
+    def material_chips(self):
+        enabled = self.plan().enabled
+        return [{"text": self.text(*CATEGORY_LABELS[key]), "tone": "blue" if key in enabled else "dim",
+                 "command": lambda key=key: self.flip(key)} for key in engine.CATEGORIES]
+
+    def no_way_tip(self):
+        if engine.sealed(self.item):
+            return (finish.locked_words(self, self.item),
+                    self.text("Normale Währungen gehen nicht mehr. Nimm eine frische Basis oder geh einen Schritt zurück.",
+                              "Normal currency no longer works. Take a fresh base or go a step back.",
+                              "Normale Currency geht nicht mehr. Nimm eine frische Basis oder geh einen Schritt zurück."))
+        title = self.text("Kein Weg gefunden", "No way found")
+        for wish in self.way()[1].left if self.wish_list() else ():
+            why, what = engine.never(self.item, self.db, wish)
+            goal = self.wish_text(wish)[0]
+            if why == "level":
+                return title, self.text(
+                    f"„{goal}“ gibt es erst ab Gegenstandsstufe {what}, dein Item hat {self.item['level']}.",
+                    f"“{goal}” needs item level {what}, your item has {self.item['level']}.",
+                    f"„{goal}“ gibt es erst ab Itemlevel {what}, dein Item hat {self.item['level']}.")
+            if why == "fractured":
+                name = self.mod_text(what)[0]
+                return title, self.text(f"{name} geht nicht mehr weg und lässt „{goal}“ nicht zu. Nimm eine andere Basis.",
+                                        f"{name} can no longer go and rules out “{goal}”. Take another base.")
+        return (title,
+                self.text("Mit den erlaubten Materialien kommt dieser Mod nicht mehr auf das Item. Unter Materialien lässt "
+                          "sich mehr erlauben, sonst hilft eine frische Basis.",
+                          "The allowed materials cannot put this modifier on the item any more. Allow more under "
+                          "Materials, or take a fresh base."))
+
+    def way_facts(self, path):
+        """The chips above a way: how likely it works on an item one already has. No average cost and no difficulty:
+        "232 Divine" for four plain modifiers helps nobody (Fabi, 26.12.2026)."""
+        chips = []
+        if not path.fresh and path.chance is not None and path.chance < 1:
+            chips.append({"text": self.text(f"klappt zu {percent(path.chance, self.language)}",
+                                            f"works in {percent(path.chance, self.language)}")})
+        return chips
+
+    # Steps ----------------------------------------------------------------------------------------------------
+
+    def step_names(self, step):
+        """Its materials; revealing a modifier takes none, there the bone that hid it stands for the step."""
+        hidden = (row.get("currency") for row in step.before["mods"] if row.get("pendingReveal")) if not step.names else ()
+        return step.names or (next(filter(None, hidden), "Preserved Rib"),)
+
+    def step_title(self, step):
+        if not step.names:
+            return self.text("Mod aufdecken", "Reveal the modifier")
+        return " + ".join(self.material_name(name) for name in self.step_names(step))
+
+    def step_goal(self, step):
+        """What the step is for, in words: "mindestens 25 % Movement Speed"."""
+        texts = dict.fromkeys(self.wish_text(wish)[0].replace("≥", self.text("mindestens", "at least"))
+                              for wish in step.wishes)
+        return self.text(" oder ", " or ").join(texts)
+
+    def wish_names(self, wishes):
+        """Wishes without their values, for a sentence: "maximales Leben oder Feuerwiderstand"."""
+        return self.text(" oder ", " or ").join(dict.fromkeys(
+            self.wish_text({key: value for key, value in wish.items() if key not in ("value", "rank")})[0] for wish in wishes))
+
+    def obstacle(self, item, wishes):
+        """(wish, the modifiers in its way, whether its side is full as well) of the first wish without a place."""
+        for wish in wishes:
+            if (found := engine.obstacle(item, self.db, wish, self.plan().enabled)) and (found[0] or found[1]):
+                return wish, *found
+        return None
+
+    def free_place(self, side):
+        """"ein freies Präfix"."""
+        return (self.text("ein freies Präfix", "a free prefix", "ein freies Prefix") if side == "prefix" else
+                self.text("ein freies Suffix", "a free suffix"))
+
+    def lacking(self, item, wishes):
+        """What a wish still needs before it can come: "Maximales Leben braucht ein freies Präfix."."""
+        if not (found := self.obstacle(item, wishes)):
+            return ""
+        wish, going, full = found
+        name = self.wish_names([wish])
+        name = name[:1].upper() + name[1:]
+        if full:
+            place = self.free_place(self.db.family(wish["id"])["side"])
+            return self.text(f"{name} braucht {place}.", f"{name} needs {place}.")
+        gone = self.mod_text(going[0])[0]
+        return self.text(f"{name} kommt erst, wenn {gone} weg ist.", f"{name} can only come once {gone} is gone.")
+
+    def risked(self, step):
+        """The best modifier the step may take, in words; "" where none of worth can go."""
+        return self.mod_text(step.at_risk[0])[0] if step.at_risk and len(step.places) > 1 else ""
+
+    def step_chips(self, step):
+        if step.status == "prepare" or step.status == "setup" and step.chance is None:
+            chips = []
+        elif step.sure:
+            # Certain is the new modifier, not that every wished one stays.
+            chips = [{"text": self.text("100 % sicher", "100 % certain") if step.safe == 1 else
+                      self.text("Mod kommt sicher", "Modifier is certain"), "tone": "good"}]
+        elif step.chance is not None:
+            chips = [{"text": percent(step.chance, self.language, step.about) + self.text(" Chance", " chance")}]
+        else:
+            title = self.text("Chance offen", "Chance open")
+            chips = [{"text": title, "tone": "dim", "tip": (title, self.text(
+                "Für diesen Mod gibt es noch kein Gewicht der Community. Eine Zahl wäre geraten.",
+                "The community has no weight for this modifier yet. A number would be a guess."))}]
+        if price := self.price_text(step.price):
+            chips.append({"text": price})
+        elif self.unpriced(step.names):
+            chips.append(self.open_price())
+        if step.at_risk and len(step.places) > 1:
+            title = self.text("Kann gute Mods treffen", "May hit good modifiers")
+            chips.append({"text": title, "tone": "bad", "tip": (title, "\n".join(self.mod_text(row)[0] for row in step.at_risk))})
+        elif step.risk and step.status != "setup":
+            chips.append({"text": self.text("Kann Mods entfernen", "May remove modifiers"), "tone": "bad"})
+        return chips
+
+    def anew_chip(self):
+        """That a new white base would cost less than this item, None where it is worth going on with."""
+        budget, path = self.way()
+        if not self.prices or not crafting.better_anew(path, self.plain(self.item), self.db, self.wish_list(), budget,
+                                                       self.prices, self.plan()):
+            return None
+        title = self.text("Neue Basis wäre günstiger", "A new base would be cheaper")
+        return {"text": title, "tone": "dim", "tip": (title, self.text(
+            "Mit einer frischen weißen Basis kommst du für weniger ans Ziel als mit diesem Item.",
+            "A fresh white base gets you there for less than this item."))}
+
+    def try_chip(self, step):
+        """How often the step goes: on new white bases, or on the free places of the item. The simulator counts its own."""
+        if step.sure or step.status in ("prepare", "setup"):
+            return None
+        if not step.tries:
+            misses = self.misses.get(self.key(), 0)
+            if misses and self.place() != "sim":
+                return {"text": self.text(f"Basis Nummer {misses + 1}", f"Base number {misses + 1}")}
+            return None
+        if step.tries > 1:
+            return {"text": self.text(f"{step.tries} Versuche frei", f"{step.tries} tries left")}
+        return None
+
+    def rarity_after(self, step):
+        return {"magic": self.text("magisch", "magic", "magic"), "rare": self.text("selten", "rare", "rare")}.get(
+            step.after["rarity"], "")
+
+    def step_words(self, step):
+        """(what it is for, what happens otherwise, why it comes now) of a step."""
+        goal, kind, name = self.step_goal(step), step.action.step, self.material_name(self.step_names(step)[-1])
+        if not step.names:
+            return (self.text(f"Ziel: {goal}", f"Goal: {goal}") if step.wishes else
+                    self.text("Dein Item hat einen verborgenen Mod.", "Your item has a hidden modifier."),
+                    self.text("Du wählst einen von drei Mods. Einer muss bleiben.",
+                              "You choose one of three modifiers. One of them has to stay."),
+                    self.text("Aufdecken kostet nichts, und danach steht fest, was noch fehlt.",
+                              "Revealing costs nothing, and then it is clear what is still missing."))
+        if step.status == "prepare" and kind == "exalt":
+            return (self.text("Füllt einen freien Platz.", "Fills a free place."),
+                    self.text("Welcher Mod kommt, ist egal.", "Which modifier comes does not matter."),
+                    self.text("Das nächste Material nimmt dafür einen zufälligen Mod. Ohne diesen hier träfe es sicher "
+                              "einen, den du behalten willst.",
+                              "The next material takes a random modifier in return. Without this one it would surely hit "
+                              "one you want to keep."))
+        if step.status == "prepare":
+            rarity = self.rarity_after(step)
+            return (self.text(f"Macht dein Item {rarity}.", f"Makes your item {rarity}."),
+                    self.text("Dabei kommt ein zufälliger Mod dazu.", "It adds one random modifier."),
+                    self.text("Das nächste Material braucht diese Seltenheit. Darum erst dieser Schritt.",
+                              "The next material needs this rarity, so this step comes first."))
+        if step.status == "setup":
+            return self.setup_words(step)
+        risked = self.risked(step)
+        if step.sure:
+            # An alloy goes on a rare item and takes a random modifier; an essence makes a magic one rare.
+            if step.risk and kind in ("guaranteed", "essence"):
+                kind = "essence"
+            elif kind == "guaranteed" and step.before["rarity"] == "rare":
+                kind = ""
+            detail = {
+                "guaranteed": self.text("Dein Item wird selten, alle Mods bleiben.",
+                                        "Your item becomes rare and keeps its modifiers.",
+                                        "Dein Item wird rare, alle Mods bleiben."),
+                "essence": self.text("Dafür verschwindet ein anderer Mod.", "Another modifier goes in return.")
+                if step.safe == 1 else self.text("Dafür verschwindet ein zufälliger Mod, vielleicht auch einer, den du "
+                                                 "behalten willst.",
+                                                 "A random modifier goes in return, perhaps one you want to keep."),
+                "reveal": self.text("Wähle beim Aufdecken genau diesen Mod.", "Choose this very modifier when you reveal."),
+            }.get(kind, "")
+            why = {
+                "guaranteed": self.text(f"{name} bringt genau diesen Mod, ganz ohne Glück, und macht das Item gleich "
+                                        "selten. Danach sind wieder Plätze frei.",
+                                        f"{name} brings this very modifier without any luck and makes the item rare. "
+                                        "After that there is room again.",
+                                        f"{name} bringt genau diesen Mod, ganz ohne Glück, und macht das Item gleich "
+                                        "rare. Danach sind wieder Plätze frei."),
+            }.get(kind, self.text("Dieser Mod kommt so ohne Glück auf dein Item.",
+                                  "This way the modifier comes without any luck."))
+            goal = goal[:1].upper() + goal[1:]
+            return self.text(f"{goal} kommt sicher drauf.", f"{goal} is certain."), detail, why
+        detail = {
+            # What follows a miss stands on the red answer, or in what the simulator says of its roll.
+            "transmute": "", "augment": "",
+            "regal": self.text("Dein Item wird selten, alle Mods bleiben.",
+                               "Your item becomes rare and keeps its modifiers.",
+                               "Dein Item wird rare, alle Mods bleiben."),
+            "exalt": self.text("Alles andere bleibt. Ein Fehlversuch kostet einen freien Platz.",
+                               "Everything else stays. A miss takes one free place."),
+            "chaos": self.text(f"Dafür geht {self.mod_text(step.before['mods'][step.places[0]])[0]}.",
+                               f"In return {self.mod_text(step.before['mods'][step.places[0]])[0]} goes.")
+            if len(step.places) == 1 else self.text(f"Ein zufälliger Mod geht dafür, auch {risked} ist möglich.",
+                                                    f"A random modifier goes for it, even {risked} is possible.")
+            if risked else self.text("Ein zufälliger Mod geht dafür. Es kann auch ein guter sein.",
+                               "A random modifier goes for it, perhaps a good one."),
+            "bone": self.text("Der verborgene Mod wird gleich mit aufgedeckt, der beste von dreien bleibt.",
+                              "The hidden modifier is revealed right away, and the best of three stays.")
+            if self.place() == "sim" else self.text("Danach am Brunnen der Seelen aufdecken und einen von drei Mods wählen.",
+                              "Reveal it at the Well of Souls and choose one of three modifiers.",
+                              "Danach am Well of Souls aufdecken und einen von drei Mods wählen."),
+            "divine": self.text("Würfelt alle Werte neu. Sie können auch sinken.",
+                                "Rerolls every value. They may also go down."),
+        }.get(kind, self.material_effect(self.step_names(step)[-1]))
+        if kind == "bone":
+            if engine.ECHO in step.names:
+                detail += self.text(" Passt keiner, würfelst du die drei einmal neu.",
+                                    " If none fits, you reroll the three once.")
+            if step.risk:
+                detail = self.text(f"Dafür geht ein zufälliger Mod, auch {risked} ist möglich. ",
+                                   f"A random modifier goes for it, even {risked} is possible. ") + detail if risked else \
+                    self.text("Dafür geht ein zufälliger Mod. ", "A random modifier goes for it. ") + detail
+        if step.room and kind == "chaos":
+            place = self.free_place(self.db.family(step.room[0]["id"])["side"])
+            return self.text(f"Ziel: {goal}", f"Goal: {goal}"), detail, self.text(
+                f"Trifft es nicht, ist danach oft {place} da. Das kostet weniger als eine Sphäre der Annullierung.",
+                f"Even a miss often leaves {place}. That costs less than an Orb of Annulment.",
+                f"Trifft es nicht, ist danach oft {place} da. Das kostet weniger als ein Orb of Annulment.")
+        why = {
+            "bone": self.text("Dein Item hat keinen entweihten Mod. Hier hast du drei Mods zur Wahl statt einem, das erhöht "
+                              "deine Chance.",
+                              "Your item has no desecrated modifier. Here you choose from three modifiers instead of "
+                              "getting one, which raises your chance.",
+                              "Dein Item hat keinen desecrated Mod. Hier hast du drei Mods zur Wahl statt einem, das erhöht "
+                              "deine Chance."),
+            "transmute": self.text("Der schwerste Mod kommt zuerst, solange ein Versuch fast nichts kostet: Geht er "
+                                   "daneben, ist nur eine weiße Basis weg.",
+                                   "The hardest modifier comes first, while a try costs next to nothing: a miss only "
+                                   "loses a white base."),
+            "augment": self.text("Ein magisches Item hat Platz für einen Präfix und einen Suffix. Die zweite Seite füllst "
+                                 "du jetzt, solange es billig ist.",
+                                 "A magic item holds one prefix and one suffix. You fill the second side now, while it is "
+                                 "cheap.",
+                                 "Ein magic Item hat Platz für einen Prefix und einen Suffix. Die zweite Seite füllst du "
+                                 "jetzt, solange es billig ist."),
+            "regal": self.text("Damit wird das Item selten und bekommt mehr Platz. Der neue Mod kann schon der richtige "
+                               "sein.", "It makes the item rare with more room. The new modifier may already be the right "
+                               "one.", "Damit wird das Item rare und bekommt mehr Platz. Der neue Mod kann schon der "
+                               "richtige sein."),
+            "exalt": self.text("Das Item hat noch freie Plätze. Hier füllst du sie, ohne etwas zu verlieren.",
+                               "The item still has free places. Here you fill them without losing anything."),
+        }.get(kind, self.text("Von allen Materialien, die jetzt passen, ist das für dein Budget der beste Weg.",
+                              "Of all materials that fit now this is the best way for your budget."))
+        return self.text(f"Ziel: {goal}", f"Goal: {goal}"), detail, why
+
+    def setup_words(self, step):
+        """step_words of a craft that makes room: for which side, what may go instead and what would be safer."""
+        found, rows = self.obstacle(step.before, step.room), [step.before["mods"][index] for index in step.places]
+        if not found:
+            return (self.text("Macht Platz für deinen Wunsch.", "Makes room for your wish."),
+                    self.text("Welcher Mod geht, ist Zufall.", "Which modifier goes is chance."),
+                    self.text("Ein Mod muss gehen, bevor der richtige kommen kann.",
+                              "One modifier has to go before the right one can come."))
+        wish, going, full = found
+        name, side = self.wish_names([wish]), self.db.family(wish["id"])["side"]
+        blocked = self.mod_text(going[0])[0] if going else ""
+        if full:
+            place = self.free_place(side)
+            goal = self.text(f"Schafft {place} für {name}.", f"Makes {place} for {name}.")
+            why = self.text(f"Alle {self.side_name(side)} sind belegt. Erst wenn eins geht, hat {name} Platz.",
+                            f"All {self.side_name(side).lower()} are taken. Once one goes there is room for {name}.")
+        else:
+            goal = self.text(f"Macht den Weg frei für {name}.", f"Clears the way for {name}.")
+            why = (self.text("Ein Item trägt nur einen entweihten Mod. ", "An item holds only one desecrated modifier. ",
+                             "Ein Item trägt nur einen desecrated Mod. ") if going[0]["kind"] == "desecrated" else
+                   self.text("Ein Item trägt nur einen angefertigten Mod. ", "An item holds only one crafted modifier. ",
+                             "Ein Item trägt nur einen crafted Mod. ") if going[0]["kind"] == "crafted" else "")
+            why += self.text(f"Erst wenn {blocked} weg ist, kann {name} kommen.", f"Only once {blocked} is gone can {name} come.")
+        if step.safer:
+            names = " + ".join(self.material_name(each) for each in step.safer)
+            why += self.text(f" Sicherer, aber teurer: {names}.", f" Safer, but dearer: {names}.")
+        if len(rows) == 1:
+            detail = self.text(f"Weg kommt {self.mod_text(rows[0])[0]}.", f"{self.mod_text(rows[0])[0]} goes.")
+        elif risked := self.risked(step):
+            detail = self.text(f"Welcher Mod geht, ist Zufall. Es kann auch {risked} treffen.",
+                               f"Which modifier goes is chance. It may also hit {risked}.")
+        else:
+            detail = self.text("Welcher Mod geht, ist Zufall.", "Which modifier goes is chance.")
+        return goal, detail, why
+
+    def recipe_chips(self, step):
+        """What a step of a recipe says beside its materials: the chance of one try and its price."""
+        chance = step.chance
+        if not hasattr(step, "action"):  # a guide's (poe2_crafting_guides)
+            chips = [{"text": percent(chance, self.language) + self.text(" Chance", " chance")}] if chance and chance < 1 else []
+        else:
+            chips = [chip for chip in self.step_chips(step)[:1]
+                     if step.status != "prepare" and (step.status != "setup" or step.chance is not None)]
+        if step.names and (price := self.price_text(step.price)):
+            chips.append({"text": price, "tip": (self.text("Preis pro Versuch", "Price of one try"), self.price_age())})
+        elif step.names and self.unpriced(step.names):
+            chips.append(self.open_price())
+        return chips
+
+    def price_age(self):
+        when = time.strftime("%d.%m. %H:%M", time.localtime(self.prices.timestamp)) if self.prices.timestamp else "–"
+        return self.text(f"Preise vom {when}.", f"Prices of {when}.")
+
+    def step_line(self, step):
+        """A step as a line of a recipe; its chance stands beside it (recipe_chips)."""
+        if not hasattr(step, "action"):
+            return self.text(*step.text)
+        goal, name = self.step_goal(step), self.step_title(step)
+        if step.status == "prepare" and step.action.step == "exalt":
+            return self.text(f"{name} füllt einen freien Platz.", f"{name} fills a free place.")
+        if step.status == "prepare":
+            rarity = self.rarity_after(step)
+            return self.text(f"{name} macht das Item {rarity}.", f"{name} makes the item {rarity}.")
+        if step.status == "setup":
+            if (found := self.obstacle(step.before, step.room)) and found[2]:
+                place = self.free_place(self.db.family(found[0]["id"])["side"])
+                return self.text(f"{name} schafft {place}.", f"{name} makes {place}.")
+            return self.text(f"{name} macht Platz.", f"{name} makes room.")
+        if step.sure:
+            return self.text(f"{name}: {goal} kommt sicher.", f"{name}: {goal} for certain.")
+        if not step.tries:
+            return self.text(f"{name} auf weiße Basen, bis {goal} kommt.", f"{name} on white bases until {goal} comes.")
+        if step.tries > 1:
+            return self.text(f"{name}: {goal}, {step.tries} Versuche.", f"{name}: {goal}, {step.tries} tries.")
+        return f"{name}: {goal}."
+
+    # The guide: here or in the game (Fabi, 26.12.2026: "was soll geklappt haben? Wo kann ich jetzt drücken?") -------
+
+    def guide_state(self):
+        """What the guide keeps on the item, so Back and a new item take it along: `place` "sim" or "game"; in the
+        simulator from the first roll on also the item it `start`ed with, its `rolls`, `bases` and `used` materials and
+        what it `said`."""
+        return (self.item or {}).get("guide") or {}
+
+    def place(self):
+        return self.guide_state().get("place", "")
+
+    @staticmethod
+    def plain(item):
+        return {key: value for key, value in item.items() if key != "guide"}
+
+    def set_place(self, place):
+        """"Hier ausprobieren" or "Im Spiel mitcraften". Back in the game lies the item the simulator started with."""
+        guide = self.guide_state()
+        if self.item and place != guide.get("place"):
+            self.begin(guide.get("start") or self.item, place)
+
+    def begin(self, item, place):
+        self.change({**self.plain(item), "guide": {"place": place}}, fresh=True)
+
+    def roll_again(self):
+        """The simulator from its start once more."""
+        self.begin(self.guide_state()["start"], "sim")
+
+    def game_rules(self):
+        """The simulator's rules for a step made in the game (play.Game.judge)."""
+        return play.Game(self.item, self.db, self.wish_list(), self.prices, None, enabled=self.plan().enabled)
+
+    def said_of(self, rolled, kind):
+        """What a craft brought, for roll_words."""
+        return {"kind": kind, "rolls": 1, "gained": rolled.gained, "gone": rolled.gone, "hit": rolled.hit,
+                "fresh": rolled.fresh, "wishes": list(self.wish_list()), "missing": rolled.missing,
+                "room": list(rolled.step.room)}
+
+    def rolling_key(self):
+        return id(self.item), self.path_key(self.budget) if self.item else ""
+
+    def roll(self, until=False):
+        """Uses the material of the next step here, once or until it hit. The dice fall beside the window, which goes on
+        answering; a result counts only for the item, the wishes and the budget it was rolled for."""
+        if self.rolling or not self.item or not self.way()[1].steps:
+            return
+        wishes, plan, budget, prices, known = (list(self.wish_list()), engine.Plan(), self.budget, self.prices,
+                                               dict(self.paths))
+        plan.enabled = list(self.plan().enabled)
+
+        def way(item):
+            key = self.way_key(item, wishes, plan.enabled, budget)
+            if key not in known:
+                known[key] = crafting.find_path(item, self.db, wishes, budget, prices, plan)
+            return known[key]
+
+        item = {key: value for key, value in self.item.items() if key not in ("guide", "trail", "guessed")}
+        game = play.Game(item, self.db, wishes, prices, way, random.Random(self.rng.random()), plan.enabled)
+        run = self.rolling = play.Run(game, item, self.item.get("trail", ()), until)
+        run.key, run.way, run.prices, run.shown = self.rolling_key(), way, prices, time.monotonic()
+        run.start()
+        run.wait(ROLL_WAIT)
+        self.look_at_rolls(run)
+
+    def look_at_rolls(self, run):
+        if run is not self.rolling:
+            return
+        if not run.done:
+            if time.monotonic() - run.shown > ROLL_SHOW / 1000 and self.mode == "steps":
+                run.shown = time.monotonic()
+                self.tab().middle.draw()
+            self.later(ROLL_LOOK, lambda: self.look_at_rolls(run))
+            return
+        self.rolling = None
+        if run.key == self.rolling_key():
+            self.take_rolls(run)
+
+    def take_rolls(self, run):
+        played, guide = run.played, self.guide_state()
+        if played is None:
+            self.refresh()
+            self.notify(self.text("Das ließ sich gerade nicht würfeln. Versuch es noch einmal.",
+                                  "That could not be rolled right now. Try again."))
+            return
+        last, used = played.last, dict(guide.get("used") or {})
+        for name, count in played.used.items():
+            used[name] = used.get(name, 0) + count
+        kind = ("open" if run.until and not played.reached and played.rolls > 1 else
+                "prepare" if last.step.status == "prepare" else
+                ("full" if last.lost else "setup" if last.hit else "side") if last.step.status == "setup" else
+                "opened" if last.opened else
+                "hit" if last.hit and not last.lost else "also" if last.also else "lost" if last.lost else "missed")
+        said = {**self.said_of(last, kind), "rolls": played.rolls}
+        if run.prices is self.prices:  # the market's may have come meanwhile: then the way is worked out with them
+            self.paths[self.path_key(self.budget, played.item)] = run.way(played.item)
+        self.change({**played.item, "trail": played.trail, "guide": {
+            "start": self.plain(self.item), **guide, "rolls": guide.get("rolls", 0) + played.rolls,
+            "bases": guide.get("bases", 0) + played.bases, "used": used, "said": said}}, rolled=True)
+
+    def roll_words(self):
+        """(tone, what the last roll brought, what follows) of the simulator."""
+        said = self.guide_state().get("said")
+        if self.rolling:
+            return ("plain", self.text("Das Runbook würfelt, bis es klappt.", "The Runbook rolls until it hits.")
+                    if self.rolling.until else self.text("Das Runbook würfelt.", "The Runbook rolls."), "")
+        if not said or said["wishes"] != self.wish_list():  # hit or missed was meant for the wishes of then
+            return "plain", self.text("Drück auf den Knopf, das Runbook würfelt für dich.",
+                                      "Press the button and the Runbook rolls for you."), ""
+        names = {key: " + ".join(self.mod_text(row)[0] for row in said[key]) for key in ("gained", "gone", "missing")}
+        came, went, rolls = names["gained"] or self.text("nichts Neues", "nothing new"), names["gone"], count_text(said["rolls"], self.language)
+        good = self.text(f"Ein guter Mod ging: {names['missing']}.", f"A good modifier went: {names['missing']}.")
+        then = (self.text("Eine neue weiße Basis liegt bereit.", "A new white base is ready.") if said["fresh"] else
+                self.text("Der Weg ist angepasst.", "The way has adapted."))
+        kind = said["kind"]
+        if kind == "open":
+            return "bad", self.text(f"Nach {rolls} Würfen noch nicht getroffen.", f"Not hit after {rolls} rolls."), self.text(
+                "Würfel einfach weiter.", "Just keep rolling.")
+        if kind == "prepare":
+            return "plain", self.text(f"Dabei kam: {came}", f"It added: {came}"), ""
+        if kind == "setup":
+            return "good", self.text(f"Platz ist frei, weg ist: {went}", f"There is room now, gone: {went}"), ""
+        if kind == "side":
+            # Fabi, 27.12.2026: no green while the side the wish needs is still full.
+            side = said["gone"][0]["side"]
+            return "plain", (self.text(f"Weg ist {went}, ein Präfix.", f"{went} went, a prefix.", f"Weg ist {went}, ein Prefix.")
+                             if side == "prefix" else self.text(f"Weg ist {went}, ein Suffix.", f"{went} went, a suffix.")
+                             ), self.lacking(self.item, said.get("room") or ())
+        if kind == "full":
+            return "bad", good, then
+        if kind == "hit":
+            return "good", (self.text(f"Getroffen: {came}", f"Hit: {came}") if said["rolls"] == 1 else
+                            self.text(f"Nach {rolls} Würfen getroffen: {came}", f"Hit after {rolls} rolls: {came}")), ""
+        if kind == "also":
+            return "good", self.text(f"Auch gut, {came} steht ebenfalls auf deinem Wunsch.",
+                                     f"Good as well: {came} is on your wish list, too."), ""
+        if kind == "lost" and said["hit"]:
+            return "bad", self.text(f"{came} ist drauf, dafür ging: {went}.", f"{came} is on, but this went: {went}."), then
+        missed = self.text(f"Daneben, es kam: {came}.", f"Missed, it was: {came}.")
+        if kind == "opened":
+            return "plain", missed, self.text("Dafür ist jetzt Platz für deinen Wunsch.", "But now there is room for your wish.")
+        if kind == "lost":
+            missed = f"{missed} {good}" if said["gained"] else good
+        return "bad", missed, then
+
+    def roll_chips(self):
+        """How often the simulator rolled, on how many bases, and what it would have cost."""
+        guide = self.guide_state()
+        rolls, bases, used = guide.get("rolls", 0), guide.get("bases", 0), guide.get("used") or {}
+        if not rolls:
+            return []
+        chips = [{"text": self.text(f"{count_text(rolls, self.language)} {'Wurf' if rolls == 1 else 'Würfe'}",
+                                    f"{count_text(rolls, self.language)} roll{'' if rolls == 1 else 's'}")}]
+        if bases:
+            chips.append({"text": self.text(f"{count_text(bases + 1, self.language)} Basen", f"{count_text(bases + 1, self.language)} bases")})
+        prices = [self.prices.of((name,)) for name in used]
+        if self.prices and None in prices:
+            chips.append(self.open_price())
+        elif self.prices and (price := self.price_text(sum(map(lambda each, count: each * count, prices, used.values())))):
+            chips.append({"text": self.text("bisher ≈ ", "so far ≈ ") + price})
+        return chips
+
+    def question(self, step):
+        """(what the guide asks after a step in the game, the good answer, the bad one, what follows the bad one)."""
+        adapts = self.text("Der Weg passt sich an", "The way adapts")
+        if step.sure:
+            return (self.text("Sind deine anderen Mods noch da?", "Are your other modifiers still there?"),
+                    self.text("Ja, alle noch da", "Yes, all there"), self.text("Nein, einer fehlt", "No, one is gone"), adapts)
+        goal = self.step_goal(step)
+        if not step.tries:
+            adapts = self.text("Nimm die nächste weiße Basis", "Take the next white base")
+        elif step.safe < 1:
+            adapts = self.text("Oder ein guter Mod ist weg. Der Weg passt sich an",
+                               "Or a good modifier is gone. The way adapts")
+        return (self.text("Was ist im Spiel draufgekommen?", "What did you get in game?"), goal[:1].upper() + goal[1:],
+                self.text("Etwas anderes", "Something else"), adapts)
+
+    @staticmethod
+    def certain(step):
+        """Whether nothing can go wrong with a step, so there is nothing to ask."""
+        if step.status == "setup":
+            return len(step.places) == 1 and step.safe == 1
+        return step.sure and step.safe == 1 or step.status == "prepare"
+
+    def next_words(self, path):
+        """What follows the good answer: "Weiter zu Schritt 3"."""
+        number = len(self.item.get("trail") or ()) + 2
+        if len(path.steps) == 1 and not path.left:
+            return self.text("Dein Item ist fertig", "Your item is done")
+        return self.text(f"Weiter zu Schritt {number}", f"On to step {number}")
+
+    def advance(self, item, step=None, guessed=True, said=None):
+        """On with the item of a step in the game; the step stands on the rail once it is done."""
+        guide = {"guide": {"place": self.place(), **({"said": said} if said else {})}} if self.place() else {}
+        trail = [*self.item.get("trail", ()), *([self.step_names(step)] if step else ())]
+        self.change({**item, "trail": trail, "guessed": guessed, **guide})
+
+    def step_done(self):
+        """The step hit: its modifier is on the item. The rolled value only stands in until the item is read."""
+        self.notice.hide()
+        steps = self.way()[1].steps
+        if steps:
+            self.advance(steps[0].after, steps[0])
+
+    def step_gone(self, index):
+        """The answer to "Welcher Mod ist weg?": the modifier at this place of the item."""
+        self.notice.hide()  # what the try before said no longer holds
+        steps = self.way()[1].steps
+        if not steps:
+            return
+        step, guessed = steps[0], bool(self.item.get("guessed"))
+        rolled = self.game_rules().judge(step, engine.remove({**self.plain(self.item), "omens": []}, self.db, index))
+        if rolled.hit:
+            self.advance(rolled.came, step, guessed)
+        elif rolled.wrong:
+            self.advance(rolled.came, None, guessed, self.said_of(rolled, "side"))
+            if self.tab().low():  # no room for it above the step
+                self.notify(" ".join(self.roll_words()[1:]))
+        elif not self.start_again(rolled.came):
+            self.advance(rolled.came, None, guessed)
+            self.notify(self.text("Der Weg ist angepasst.", "The way has adapted."))
+
+    def start_again(self, item):
+        """Whether a new white base costs less than going on with an item that missed; then the guide starts over."""
+        on, fresh = (crafting.find_path(each, self.db, self.wish_list(), self.budget, self.prices, self.plan())
+                     for each in (item, engine.new_item(self.item["base"], self.item["level"], self.db)))
+        if fresh.left or crafting.worth_saving(on, fresh, self.prices, crafting.treasure(item, self.db)):
+            return False
+        self.restart()
+        self.notify(self.text("Lieber eine neue weiße Basis: Das kostet weniger als dieses Item zu retten.",
+                              "Better a new white base: that costs less than saving this item."))
+        return True
+
+    def step_missed(self):
+        """The step missed: a white base is simply the next one; otherwise some other modifier took the place."""
+        steps = self.way()[1].steps
+        if not steps:
+            return
+        step, wishes = steps[0], self.wish_list()
+        if not step.tries:
+            self.misses[self.key()] = self.misses.get(self.key(), 0) + 1
+            self.refresh()
+            return
+        before = sum(row is not None for row in crafting.reached(self.item, self.db, wishes))
+        for _ in range(80):
+            try:
+                draft = step.action.apply(self.rng)
+                reveals = [action for action in engine.choices(draft, self.db, "en") if action.step == "reveal"]
+                if reveals:
+                    draft = self.rng.choice(reveals).apply(self.rng)
+            except engine.CraftError:
+                continue
+            if sum(row is not None for row in crafting.reached(draft, self.db, wishes)) <= before:
+                draft = {**draft, "omens": []}
+                if not self.start_again(draft):
+                    self.advance(draft)
+                    self.notify(self.text("Ein Beispiel-Mod steht jetzt drauf. Mit „Item importieren“ stimmt es genau.",
+                                          "An example modifier is on it now. Import the item to have it exact."))
+                return
+        self.paste_item()
+
+    # The bench ------------------------------------------------------------------------------------------------
+
+    def actions(self):
+        if self.choice_of is None or self.choice_of[0] is not self.item:
+            self.choice_of = self.item, engine.choices(self.item, self.db, self.language)
+            self.outcome_of = {}
+        return self.choice_of[1]
+
+    def outcomes(self, action):
+        if action.name not in self.outcome_of:
+            self.outcome_of[action.name] = crafting.outcomes(self.item, self.db, action)
+        return self.outcome_of[action.name]
+
+    def drop_omen(self, name):
+        self.change({**self.item, "omens": [omen for omen in self.item["omens"] if omen != name]})
+
+    def pick_augment(self, index=None):
+        """What goes in a socket of the item; without an index in the next free one, a new one where none is."""
+        from poe2_crafting_sockets import AugmentPicker, place_for
+
+        self.close_picker()
+        if place := place_for(self, index):
+            self.picker = self.key(), AugmentPicker(self, *place)
+
+    def put_augment(self, index, name):
+        """The augment into its socket; one the item does not have yet comes with the orb that adds it, a step of its
+        own for Back."""
+        from poe2_crafting_sockets import socket_action
+
+        if index >= engine.socket_count(self.item, self.db) and (action := socket_action(self)):
+            self.run(action)
+        try:
+            self.change(engine.set_augment(self.item, self.db, index, name))
+        except engine.CraftError as error:
+            self.notify(self.error_text(str(error)))
+
+    def risk_chip(self, action):
+        if action is None:
+            return None
+        if chip := finish.risk(self, action):
+            return chip
+        if action.step == "divine":
+            return {"text": self.text("Werte können sinken", "Values may go down"), "tone": "bad"}
+        if action.step in ("annul", "chaos") or action.removals or action.removes_existing \
+                or action.step == "alchemy" and self.item["mods"]:
+            return {"text": self.text("Kann Mods entfernen", "May remove modifiers"), "tone": "bad"}
+        if action.targets:
+            return {"text": self.text("Du wählst, welcher Mod geht", "You choose which modifier goes"), "tone": "plain"}
+        return {"text": self.text("Nichts geht verloren", "Nothing is lost"), "tone": "good"}
 
     def remove_affix(self, index):
         try:
@@ -1024,304 +2161,152 @@ class CraftingWindow:
         except engine.CraftError as error:
             self.notify(self.error_text(str(error)))
 
+    def set_tier(self, index, tier):
+        try:
+            self.change(engine.set_mod(self.item, self.db, self.item["mods"][index]["group"], tier["id"], tier["t"],
+                                       index=index))
+        except engine.CraftError as error:
+            self.notify(self.error_text(str(error)))
+
+    def pick_tier(self, index):
+        """Another tier for a modifier that is on the item."""
+        self.close_picker()
+        self.picker = self.key(), TierPicker(self, index)
+
+    def best_tiers(self):
+        """The item with every modifier at the best tier its level allows; None when there is nothing to raise."""
+        if self.raised is None or self.raised[0] is not self.item:
+            item = self.item
+            for row in engine.rows(self.item, self.db):
+                now = self.tier_of(row) if row["editable"] and row["side"] else None
+                tiers = [tier for tier in self.db.family(row["group"])["tiers"] if tier["ilvl"] <= item["level"]] if now else ()
+                best = min(tiers, key=lambda tier: tier["t"], default=None)
+                if best is None or best["t"] >= now["t"]:
+                    continue
+                try:
+                    item = engine.set_mod(item, self.db, row["group"], best["id"], best["t"], index=row["index"])
+                except engine.CraftError:
+                    continue
+            self.raised = self.item, None if item is self.item else item
+        return self.raised[1]
+
+    def raise_tiers(self):
+        item = self.best_tiers()
+        if item is None:
+            return
+        self.change(item)
+        low = sum(1 for row in item["mods"] if row["side"] and (tier := self.tier_of(row))
+                  and tier["t"] > min(each["t"] for each in self.db.family(row["group"])["tiers"]))
+        if low:
+            self.notify(self.text(f"{'Ein Mod braucht' if low == 1 else f'{low} Mods brauchen'} für T1 eine höhere "
+                                  "Gegenstandsstufe.",
+                                  f"{'One modifier needs' if low == 1 else f'{low} modifiers need'} a higher item level "
+                                  "for T1.",
+                                  f"{'Ein Mod braucht' if low == 1 else f'{low} Mods brauchen'} für T1 ein höheres "
+                                  "Itemlevel."))
+
     def pick_affix(self, side):
+        """A modifier by hand on the bench: every modifier of the side with its tiers."""
         # A normal item offers both sides too: adding the modifier raises the rarity it needs.
         families = engine.manual_families(self.item, self.db, side)
         if not families:
             self.notify(self.error_text("capacity"))
             return
-        choices = []
-        for entry in families:
-            for tier in entry["tiers"]:
-                label = f"T{tier['t']} · iLvl {tier['ilvl']} · " + " / ".join(self.template(l) for l in tier["lines"])
-                choices.append((label, entry["id"], tier))
+        groups = [crafting.WishGroup(entry["id"], (entry["id"],), side,
+                                     " / ".join(crafting.generic(line) for line in entry["tiers"][0]["lines"]), (),
+                                     tuple(((tier["id"], tier["t"]), tuple(tier["lines"])) for tier in entry["tiers"]), 0)
+                  for entry in families]
 
-        def add(choice):
-            _, group, tier = choice
+        def add(group, tier):
             try:
-                self.change(engine.manual_add(self.item, self.db, group, tier["id"], tier["t"]))
+                self.change(engine.manual_add(self.item, self.db, group.id, *tier))
             except engine.CraftError as error:
                 self.notify(self.error_text(str(error)))
 
-        title = self.text("Präfix hinzufügen", "Add prefix") if side == "prefix" else self.text("Suffix hinzufügen",
-                                                                                                 "Add suffix")
-        Picker(self, title, choices, add)
+        self.open_picker(groups, add, side=side, exact=True)
 
-    # ------------------------------------------------------------------ crafting helper
+    def open_picker(self, *args, **options):
+        """One picker at a time, for the base it was opened on."""
+        self.close_picker()
+        self.picker = self.key(), WishPicker(self, *args, **options)
 
-    def section(self, parent, title):
-        colors, px = self.palette, self.px
-        tk.Label(parent, text=title, bg=colors.shell, fg=colors.text, font=self.font(11, "bold"),
-                 anchor="w").pack(fill="x", pady=(px(10), px(4)))
+    def close_picker(self):
+        if self.picker and self.picker[1].top.winfo_exists():
+            self.picker[1].top.destroy()
+        self.picker = None
 
-    def draw_helper(self, parent):
-        colors, px = self.palette, self.px
-        item, db = self.item, self.db
-        wishes = self.wishes.setdefault(self.key(), [])
-        plan = self.plan()
-        head = tk.Frame(parent, bg=colors.shell)
-        head.pack(fill="x")
-        tk.Label(head, text=self.text("Item craften", "Craft item"), bg=colors.shell, fg=ACCENT,
-                 font=(self.looks.heading_family, 14, "bold")).pack(side="left")
-        open_wishes = [wish for wish in wishes if not engine.wish_reached(item, db, wish)]
-        if wishes and not open_wishes:
-            tk.Label(head, text=self.text("Crafting-Ziel erreicht", "Crafting target reached"), bg=colors.shell, fg=GOOD,
-                     font=self.font(10, "bold")).pack(side="left", padx=(px(10), 0))
-        self.section(parent, self.text("Wunschaffixe", "Desired affixes"))
-        for index, wish in enumerate(wishes):
-            reached = engine.wish_reached(item, db, wish)
-            row = tk.Frame(parent, bg=colors.shell)
-            row.pack(fill="x", pady=(0, px(2)))
-            tk.Label(row, text="✓" if reached else "○", bg=colors.shell, fg=GOOD if reached else colors.muted,
-                     font=self.font(10, "bold"), width=2).pack(side="left")
-            side = "P" if db.family(wish["id"])["side"] == "prefix" else "S"
-            tk.Label(row, text=f"{side} · {self.wish_text(wish)}", bg=colors.shell, fg=colors.text, font=self.font(9),
-                     anchor="w", justify="left", wraplength=px(400)).pack(side="left", fill="x", expand=True)
-            tk.Button(row, text="×", relief="flat", bd=0, bg=colors.shell, fg=colors.muted, cursor="hand2",
-                      activebackground=colors.shell, activeforeground=LOST, font=self.font(10, "bold"),
-                      command=lambda index=index: self.drop_wish(index)).pack(side="right")
-        # Design C: without a wish yet, choosing one is the gold next step.
-        Pill(parent, self.text("Wunschaffix wählen", "Choose a desired affix"), self.pick_wish, looks=self.looks,
-             tone="manage" if wishes else "primary", ground=colors.shell).pack(anchor="w", pady=(px(4), 0))
-        self.draw_plan(parent, plan, wishes)
-        if not wishes:
-            self.note(parent, self.text("Wähle zuerst ein Wunschaffix.", "Choose a desired affix first."), "")
-            return
-        wish = engine.pick_wish(item, db, wishes, plan)
-        if wish is None:
-            return
-        keep = [index for index, row in enumerate(item["mods"])
-                if any(engine.matches_target(row, w["id"], db) and engine.wish_reached({**item, "mods": [row]}, db, w)
-                       for w in wishes)]
-        routes = engine.recommend(item, db, wish, plan, self.language, keep=keep)
-        self.section(parent, self.text("Empfohlener Schritt", "Recommended step") + " · " + self.wish_text(wish))
-        if not routes:
-            self.note(parent, self.text("Kein passender Craft mit den freigegebenen Materialien.",
-                                        "No matching craft with the allowed materials."),
-                      self.text("Prüfe die Crafting-Optionen oder die Basis.", "Check the crafting options or the base."))
-            return
-        for index, route in enumerate(routes):
-            self.draw_route(parent, route, primary=index == 0, keep=keep)
+    # Wishes ---------------------------------------------------------------------------------------------------
 
-    def draw_route(self, parent, route, *, primary, keep):
-        colors, px = self.palette, self.px
-        action, info = route["action"], route["info"]
-        edge = GOOD if route["status"] in ("guaranteed", "reveal") else None
-        card = RoundCard(parent, self.looks, fill=colors.card, edge=edge, ground=colors.shell, padx=12, pady=9)
-        card.pack(fill="x", pady=(0, px(6)))
-        names = " + ".join(self.material_name(name) for name in route["names"]) or action.name
-        title = tk.Frame(card.body, bg=colors.card)
-        title.pack(fill="x")
-        tk.Label(title, text=names, bg=colors.card, fg=colors.text, font=self.font(10, "bold"), anchor="w",
-                 justify="left", wraplength=px(330)).pack(side="left", fill="x", expand=True)
-        Pill(title, self.text("Anwenden", "Apply"), lambda: self.run(action), looks=self.looks,
-             tone="primary" if primary else "plain", ground=colors.card, size=9, padx=8, pady=2).pack(side="right")
-        facts = [self.text(*STATUS_LABELS.get(route["status"], ("", "")))]
-        if info["chance"] is not None:
-            facts.append(self.text("Modellchance ", "Model chance ") + f"{info['chance']:.1f} %".replace(".", ","
-                                                                                                    if self.language == "de"
-                                                                                                    else "."))
-        elif route["status"] == "random":
-            facts.append(self.text("Zielchance offen", "Target chance open"))
-        if info["sides"]:
-            facts.append(" / ".join("Prefix" if side == "prefix" else "Suffix" for side in info["sides"]))
-        tk.Label(card.body, text=" · ".join(filter(None, facts)), bg=colors.card, fg=ACCENT, font=self.font(9),
-                 anchor="w").pack(fill="x", pady=(px(2), 0))
-        threatened = [index for index in info["threatened"] if index in keep]
-        risk = ""
-        if threatened:
-            risk = self.text("Gefährdet ein erreichtes Wunschaffix.", "Threatens a reached desired affix.")
-        elif route["risk"]:
-            risk = self.text("Möglicher Verlust eines vorhandenen Mods.", "May lose an existing modifier.")
-        if risk:
-            tk.Label(card.body, text=risk, bg=colors.card, fg=LOST, font=self.font(9), anchor="w").pack(fill="x")
-        if action.detail:
-            tk.Label(card.body, text=action.detail, bg=colors.card, fg=colors.muted, font=self.font(9), anchor="w",
-                     justify="left", wraplength=px(420)).pack(fill="x", pady=(px(2), 0))
+    def add_wish(self, group, value=None):
+        """A wish from the expert mode's list."""
+        if self.take_wish(group, value):
+            self.notify(self.text("Steht jetzt im Wunsch-Item.", "Now in your dream item."))
 
-    def draw_plan(self, parent, plan, wishes):
-        colors, px = self.palette, self.px
-        toggle = Pill(parent, self.text("Crafting-Vorschläge anpassen", "Adjust crafting suggestions")
-                      + (" ▴" if self.options_open else " ▾"), self.toggle_options, looks=self.looks, ground=colors.shell)
-        toggle.pack(anchor="w", pady=(px(10), 0))
-        if not self.options_open:
-            return
-        card = RoundCard(parent, self.looks, fill=colors.card, ground=colors.shell, padx=12, pady=9)
-        card.pack(fill="x", pady=(px(6), 0))
-        tk.Label(card.body, text=self.text("Was soll der Helfer priorisieren?", "What should the helper prioritise?"),
-                 bg=colors.card, fg=colors.text, font=self.font(9, "bold"), anchor="w").pack(fill="x")
-        row = tk.Frame(card.body, bg=colors.card)
-        row.pack(fill="x", pady=(px(3), px(6)))
-        for key, de, en, hybrid in STRATEGIES:
-            Pill(row, self.text(de, en, hybrid), lambda key=key: self.set_plan(plan, strategy=key), looks=self.looks,
-                 tone="selected" if plan.strategy == key else "plain", ground=colors.card, size=9, padx=6,
-                 pady=2).pack(side="left", padx=(0, px(3)))
-        if len(wishes) > 1 and plan.strategy == "target":
-            tk.Label(card.body, text=self.text("Vorrangiges Wunschaffix", "Priority affix"), bg=colors.card,
-                     fg=colors.text, font=self.font(9, "bold"), anchor="w").pack(fill="x")
-            for wish in wishes:
-                Pill(card.body, self.wish_text(wish), lambda ident=wish["id"]: self.set_plan(plan, target=ident),
-                     looks=self.looks, tone="selected" if plan.target == wish["id"] else "plain", ground=colors.card,
-                     size=9, padx=6, pady=2).pack(anchor="w", pady=(0, px(2)))
-        tk.Label(card.body, text=self.text("Welche Materialien darf der Helfer vorschlagen?",
-                                           "Which materials may the helper suggest?"), bg=colors.card, fg=colors.text,
-                 font=self.font(9, "bold"), anchor="w").pack(fill="x", pady=(px(4), 0))
-        grid = tk.Frame(card.body, bg=colors.card)
-        grid.pack(fill="x", pady=(px(3), 0))
-        for index, key in enumerate(engine.CATEGORIES):
-            Pill(grid, self.label(CATEGORY_LABELS[key]), lambda key=key: self.flip(plan, key), looks=self.looks,
-                 tone="selected" if key in plan.enabled else "plain", ground=colors.card, size=9, padx=6,
-                 pady=2).grid(row=index // 3, column=index % 3, sticky="ew", padx=(0, px(3)), pady=(0, px(3)))
-        for column in range(3):
-            grid.columnconfigure(column, weight=1)
+    def wish_refusal(self, wish, others, before=None):
+        """Why the item cannot hold a wish beside the others, "" when it can: its base's own limit of the side (a jewel
+        holds two, a flask one, a Dusk Ring four prefixes) and modifiers that exclude each other (feedback 25.12.2026).
+        `before` is the wish it replaces: another value of the same modifier always goes."""
+        if before and (before["id"], before.get("ids")) == (wish["id"], wish.get("ids")):
+            return ""
 
-    def toggle_options(self):
-        self.options_open = not self.options_open
+        def side_of(entry):
+            return (self.db.family(entry["id"]) or {}).get("side")
+
+        side = side_of(wish)
+        if side in engine.SIDES and not (before and side_of(before) == side):
+            limits = engine.limits(self.item, self.db, "rare") or engine.limits(self.item, self.db, "magic") or [3, 3]
+            most = limits[engine.SIDES.index(side)]
+            if sum(side_of(other) == side for other in others) >= most:
+                name, places = self.base_name(self.item["base"]), self.side_name(side, one=most == 1)
+                return self.text(f"{name}: höchstens {most} {places}.", f"{name}: no more than {most} {places.lower()}.",
+                                 f"{name}: höchstens {most} {places}.")
+        if other := crafting.wish_clash(wish, others, self.db):
+            text = self.wish_text(other)[0]
+            return self.text(f"Geht nicht zusammen mit „{text}“.", f"Does not go together with “{text}”.")
+        return ""
+
+    def take_wish(self, group, value=None, index=None):
+        """A new wish, or another one for the wish at an index; whether it went on the list."""
+        wishes = self.wish_list()
+        wish = crafting.make_wish(group, value=value) if group.values else crafting.make_wish(group, rank=value)
+        others = [other for place, other in enumerate(wishes) if place != index]
+        if group.label != crafting.ANY_RESISTANCE and any(other["id"] == wish["id"] and other.get("ids") == wish.get("ids")
+                                                          for other in others):
+            self.notify(self.text("Dieser Mod steht schon auf deiner Liste.", "This modifier is already on your list."))
+            return False
+        if reason := self.wish_refusal(wish, others, wishes[index] if index is not None else None):
+            self.notify(reason)
+            return False
+        if index is None:
+            wishes.append(wish)
+        else:
+            wishes[index] = wish
         self.refresh()
-
-    def set_plan(self, plan, **changes):
-        for key, value in changes.items():
-            setattr(plan, key, value)
-        self.refresh()
-
-    def flip(self, plan, key):
-        plan.enabled = [k for k in plan.enabled if k != key] if key in plan.enabled else [*plan.enabled, key]
-        self.refresh()
+        return True
 
     def drop_wish(self, index):
-        wishes = self.wishes.get(self.key(), [])
+        wishes = self.wish_list()
         if 0 <= index < len(wishes):
+            self.close_picker()  # it may stand on this wish or one that moves up
             del wishes[index]
             self.refresh()
 
-    def pick_wish(self):
-        choices = []
-        for ident, family in engine.wish_families(self.item, self.db):
-            side = "P" if family["side"] == "prefix" else "S"
-            source = "" if family["source"] == "Base" else f" · {family['source']}"
-            choices.append((f"{side} · {self.template(engine.wish_label(family))}{source}", ident, None))
-            for tier in family["tiers"]:
-                if tier["ilvl"] <= self.item["level"] and (tier.get("weight") or 0) > 0 or family["source"] != "Base":
-                    text = " / ".join(self.template(line) for line in tier["lines"])
-                    choices.append((f"{side} · T{tier['t']} {self.text('oder besser', 'or better')} · {text}", ident, tier))
+    def pick_wish(self, index=None, side=""):
+        """Chooses a new wish, or another one for the wish at an index."""
+        wishes = self.wish_list()
 
-        def add(choice):
-            _, ident, tier = choice
-            wish = {"id": ident}
-            if tier:
-                wish.update(rank=tier["t"], minimum=True)
-            wishes = self.wishes.setdefault(self.key(), [])
-            if any(other["id"] == ident for other in wishes):
-                self.notify(self.text("Dieses Wunschaffix steht schon auf der Liste.", "This affix is already listed."))
-                return
-            wishes.append(wish)
-            self.refresh()
+        self.open_picker(self.groups(), lambda group, value: self.take_wish(group, value, index), side=side, wish=wishes[index] if index is not None else None)
 
-        Picker(self, self.text("Wunschaffix wählen", "Choose a desired affix"), choices, add)
+    def open_trade(self, base, level):
+        """The trade site with white bases of this kind from an item level up."""
+        from poe2_device_strip import trade_league
+        from poe2_item_actions import TRADE_SITE, market_trade_type
+        from poe2_trade_site import trade_site_url
 
-    # ------------------------------------------------------------------ manual crafting
-
-    def draw_manual(self, parent):
-        colors, px = self.palette, self.px
-        tk.Label(parent, text=self.text("Manuell craften", "Manual crafting"), bg=colors.shell, fg=ACCENT,
-                 font=(self.looks.heading_family, 14, "bold"), anchor="w").pack(fill="x")
-        actions = engine.choices(self.item, self.db, self.language)
-        if not actions:
-            self.note(parent, self.text("Dieser Craft ist im aktuellen Itemzustand nicht möglich.",
-                                        "This craft is not possible in the current item state."), "")
-            return
-        order = ("Abyss", "Currency", "Essences", "Ritual", "Expedition")
-        groups = {}
-        for action in actions:
-            groups.setdefault(action.category, []).append(action)
-        for category in sorted(groups, key=lambda key: order.index(key) if key in order else len(order)):
-            self.section(parent, self.label(CATEGORY_LABELS.get(category, (category, category))))
-            for action in groups[category]:
-                self.draw_material(parent, action)
-
-    def draw_material(self, parent, action):
-        colors, px = self.palette, self.px
-        card = RoundCard(parent, self.looks, fill=colors.card, ground=colors.shell, padx=10, pady=6)
-        card.pack(fill="x", pady=(0, px(4)))
-        top = tk.Frame(card.body, bg=colors.card)
-        top.pack(fill="x")
-        name = action.name if action.step == "reveal" else self.material_name(action.name)
-        if action.step == "reveal":
-            name = " / ".join(self.line(line) for line in name.split(" / "))
-        tk.Label(top, text=name, bg=colors.card, fg=colors.disabled if action.disabled else colors.text,
-                 font=self.font(9, "bold"), anchor="w", justify="left", wraplength=px(330)).pack(side="left", fill="x",
-                                                                                                 expand=True)
-        pill = Pill(top, self.text("Anwenden", "Apply"), lambda: self.run(action), looks=self.looks, ground=colors.card,
-                    size=9, padx=6, pady=1)
-        pill.pack(side="right")
-        if action.disabled:
-            pill.button.state(["disabled"])
-        if action.detail:
-            tk.Label(card.body, text=self.detail(action.detail), bg=colors.card, fg=colors.muted, font=self.font(8),
-                     anchor="w", justify="left", wraplength=px(420)).pack(fill="x")
-
-    def detail(self, text):
-        return re.sub(r"[+]?\(?[\d.]+(?:—|–|-)[\d.]+\)?[^·/]*", lambda m: self.template(m.group(0)), text) \
-            if self.language == "de" else text
-
-
-class Picker:
-    """A searchable list in the window's look; choosing an entry calls back and closes."""
-
-    def __init__(self, owner, title, choices, callback):
-        self.owner, self.choices, self.callback = owner, choices, callback
-        colors, px = owner.palette, owner.px
-        top = self.top = tk.Toplevel(owner.window)
-        top.title(title)
-        top.transient(owner.window)
-        top.configure(bg=colors.shell)
-        top.geometry(f"{px(620)}x{px(520)}+{owner.window.winfo_rootx() + px(80)}+{owner.window.winfo_rooty() + px(60)}")
-        frame = tk.Frame(top, bg=colors.shell, padx=px(12), pady=px(12))
-        frame.pack(fill="both", expand=True)
-        tk.Label(frame, text=title, bg=colors.shell, fg=ACCENT, font=owner.font(12, "bold"), anchor="w").pack(fill="x")
-        self.query = tk.StringVar()
-        entry = ttk.Entry(frame, textvariable=self.query, style=owner.looks.entry(colors.shell), font=owner.font(10))
-        entry.pack(fill="x", pady=(px(6), px(6)))
-        watch(entry, self.query, lambda *_: self.fill())
-        holder = tk.Frame(frame, bg=colors.shell)
-        holder.pack(fill="both", expand=True)
-        self.box = tk.Listbox(holder, bg=colors.field, fg=colors.text, selectbackground=mix_color(colors.field, ACCENT, .35),
-                              selectforeground=colors.text, highlightthickness=0, bd=0, relief="flat", activestyle="none",
-                              font=owner.font(9))
-        scroll = ttk.Scrollbar(holder, orient="vertical", command=self.box.yview)
-        self.box.configure(yscrollcommand=scroll.set)
-        self.box.pack(side="left", fill="both", expand=True)
-        scroll.pack(side="right", fill="y")
-        self.box.bind("<Double-Button-1>", self.choose)
-        self.box.bind("<Return>", self.choose)
-        entry.bind("<Return>", self.choose)
-        entry.bind("<Down>", lambda _e: (self.box.focus_set(), self.box.selection_set(0)))
-        top.bind("<Escape>", lambda _e: top.destroy())
-        buttons = tk.Frame(frame, bg=colors.shell)
-        buttons.pack(fill="x", pady=(px(8), 0))
-        Pill(buttons, owner.text("Übernehmen", "Add"), self.choose, looks=owner.looks, tone="primary",
-             ground=colors.shell).pack(side="right")
-        Pill(buttons, owner.text("Abbrechen", "Cancel"), top.destroy, looks=owner.looks,
-             ground=colors.shell).pack(side="right", padx=(0, px(6)))
-        self.visible = []
-        self.fill()
-        owner.looks.dress(top, caption=colors.bar)
-        entry.focus_set()
-
-    def fill(self):
-        query = self.query.get().strip().casefold()
-        words = query.split()
-        self.visible = [choice for choice in self.choices if all(word in choice[0].casefold() for word in words)]
-        self.box.delete(0, "end")
-        for choice in self.visible[:1500]:
-            self.box.insert("end", choice[0])
-        if self.visible:
-            self.box.selection_set(0)
-
-    def choose(self, _event=None):
-        selection = self.box.curselection()
-        if not selection:
-            return
-        choice = self.visible[selection[0]]
-        self.top.destroy()
-        self.callback(choice)
+        query = {"query": {"status": {"option": "securable"}, "type": market_trade_type(base),
+                           "stats": [{"type": "and", "filters": []}],
+                           "filters": {"type_filters": {"filters": {"rarity": {"option": "normal"}, "ilvl": {"min": level}}}}},
+                 "sort": {"price": "asc"}}
+        url = (f"{TRADE_SITE}/{quote(trade_league(self.app), safe='')}?"
+               f"{urlencode({'q': json.dumps(query, separators=(',', ':'))})}")
+        webbrowser.open(trade_site_url(url, self.app))

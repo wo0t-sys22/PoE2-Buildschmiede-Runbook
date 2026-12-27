@@ -1,4 +1,4 @@
-"""File replacement that tolerates short Windows file locks."""
+"""Reading and replacing files while Windows briefly locks them."""
 
 from pathlib import Path
 import time
@@ -19,3 +19,14 @@ def replace_file(source, target):
         except PermissionError:
             time.sleep(delay)
     source.replace(target)
+
+
+def read_file(path):
+    """The bytes of ``path``, retrying while Windows reports a lock."""
+    path = Path(path)
+    for delay in REPLACE_RETRY_DELAYS:
+        try:
+            return path.read_bytes()
+        except PermissionError:
+            time.sleep(delay)
+    return path.read_bytes()

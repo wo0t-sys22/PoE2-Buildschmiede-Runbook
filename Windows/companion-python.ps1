@@ -63,11 +63,13 @@ try {
         Write-Host 'Du kannst jetzt "Buildschmiede Runbook starten.cmd" oeffnen.'
     } else {
         $guide = Join-Path $AppDirectory 'poe2_standalone_overlay.py'
+        # Compiled modules stay beside the settings: without them every start compiles all of them again.
+        $compiled = Join-Path $AppDirectory 'userdata\cache\pyc'
         $windowed = Join-Path (Split-Path -Parent $python) 'pythonw.exe'
         if (Test-Path -LiteralPath $windowed) {
-            Start-Process -FilePath $windowed -ArgumentList ('-E -B "{0}"' -f $guide)
+            Start-Process -FilePath $windowed -ArgumentList ('-E -X "pycache_prefix={0}" "{1}"' -f $compiled, $guide)
         } else {
-            & $python -E -B $guide
+            & $python -E -X "pycache_prefix=$compiled" $guide
             exit $LASTEXITCODE
         }
     }

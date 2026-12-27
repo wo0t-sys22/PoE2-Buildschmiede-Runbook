@@ -27,6 +27,7 @@ GEM_LEVEL_REQUIREMENTS = (0, 3, 6, 10, 14, 18, 22, 26, 31, 36, 41, 46, 52, 58, 6
 # A phase without an upper level ("Level 51+") is shown at this character level.
 OPEN_LEVEL = 90
 SLOT_NAMES = {key: name for name, key in POB_SLOTS.items()}
+SLOT_NAMES.update(lifeFlask="Flask 1", manaFlask="Flask 2")  # as the website's plans call them
 POB_RARITIES = {"normal": "NORMAL", "magic": "MAGIC", "rare": "RARE", "unique": "UNIQUE", "relic": "RELIC"}
 LEVEL_RANGE = re.compile(r"(\d{1,3})\s*(?:[–-]\s*(\d{1,3})|(\+))")
 LOADOUT_LIMIT = 50
@@ -101,12 +102,30 @@ class _Writer:
         if base not in self.items:
             return ""
         name = gear.get("unique") or gear.get("sourceName") or base
-        mods = [line.strip() for line in source.splitlines()[1:] if line.strip()]
+        implicits, mods = [], [line.strip() for line in source.splitlines()[1:] if line.strip()]
         rarity = POB_RARITIES.get(str(gear.get("rarity") or "").casefold()) or ("RARE" if mods else "NORMAL")
+        if not source:
+            implicits, mods, rarity = self.catalogue_lines(gear, rarity)
         if rarity == "UNIQUE" and not unique:
             rarity = "RARE"
         head = [f"Rarity: {rarity}"] + ([name, base] if rarity in ("RARE", "UNIQUE", "RELIC") else [base])
-        return "\n".join([*head, "Implicits: 0", *mods])
+        return "\n".join([*head, f"Implicits: {len(implicits)}", *implicits, *mods])
+
+    @staticmethod
+    def catalogue_lines(gear, rarity):
+        """(implicits, mods, rarity) of an item that names its modifiers by the catalogue, as the website's plans do:
+        PoB2 reads their words. Their number tells a magic item from a rare one where the plan does not."""
+        from poe2_blueprint_data import read_item
+
+        item = read_item("", gear, "en")
+        rows = [mod for mod in item.mods if mod.english] if item else []
+        implicits = [mod.english for mod in rows if mod.kind == "implicit"]
+        mods = [mod.english if mod.kind == "explicit" else f"{{{mod.kind}}}{mod.english}"
+                for mod in rows if mod.kind != "implicit"]
+        count = sum(mod.kind not in ("implicit", "rune", "enchant") for mod in rows)
+        if rarity == "NORMAL" and count:
+            rarity = "RARE" if count > 2 else "MAGIC"
+        return implicits, mods, rarity
 
     def item_id(self, gear, place):
         """The id of an item; phases share it in the same slot, two slots never do (two equal rings stay two)."""

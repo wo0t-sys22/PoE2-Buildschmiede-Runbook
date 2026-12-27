@@ -4,8 +4,8 @@ The book lists what each Remnant recipe gives: currency such as "1x Thaumaturgic
 ("Skill Level 20: Verisium Manifestations", "Support: Scouring Flame") and Verisium ("Verisium Pile"). With the book
 open the player presses the hotkey; the Runbook reads the game picture (no input to the game, GGG's rule of one
 action per key press counts only those) and prices each row it recognises: currency from the market prices, a gem from one Trade search per gem and level (poe.ninja
-lists no Kalguuran gems), kept an hour. Without a reading (Linux, or no book found) the overview lists what the book
-can give, by value.
+lists no Kalguuran gems), kept an hour. Without a reading (Linux without a picture of the game or Tesseract) the
+overview lists what the book can give, by value.
 """
 
 from __future__ import annotations
@@ -69,7 +69,11 @@ PILE_WORDS = {"pile", "haufen", "stapel", "berg"}
 # "1x ", which the OCR may read as "Ix ", "lx " or "|x ", and "10x ", read as "lox " (Fabi's 4K book of 20.12.2026: the
 # row "10x Chaos Orb" was no reward, its column lost the row).
 _COUNT = re.compile(r"^\W*([0-9ilo|]{1,3})\s*[x×]\s+", re.I)
+# A count that was not read is a word of at most this many characters before the name, mostly with its x: "$x", "ax",
+# "?x" (the Linux reader's for one it is unsure of), "ty".
+UNREAD_COUNT = 4
 _LEVEL = re.compile(r"\(?\b(?:level|stufe|lvl|lv)\.?\s*([0-9ilo|]{1,2})\b\)?", re.I)
+_LEVEL_WORD = re.compile(r"\b(?:level|stufe|lvl|lv)\b", re.I)
 _DIGITS = str.maketrans("ilo|IO", "110110")
 # Names hold no digits: a 1 or 0 the OCR read in a name is an l or o ("Grim Pi11ars").
 _LETTERS = str.maketrans("10", "lo")
@@ -86,7 +90,8 @@ class BookLine:
 class BookReward:
     """A reward row of the book. kind: "item" (market price), "skill" or "support" (Trade search), "verisium", or
     "other": a row of the book the Runbook cannot price, such as "Unique Jewellery" (which item it gives is not
-    known), named by its text. counted: the row writes its count, "1x Regal Orb" as well as "3x Exalted Orb". shown:
+    known), named by its text. counted: the row writes its count, "1x Regal Orb" as well as "3x Exalted Orb". unsure:
+    it writes one that was not read (`count` stays 1): the column shows "?×", its worth is not known (best_row). shown:
     the row's name as the book writes it, in the game client's language (book_name). market: the market category of
     an item only the market's names knew (item_names), "" for the Lexicon's."""
     kind: str
@@ -97,6 +102,7 @@ class BookReward:
     counted: bool = False
     shown: str = field(default="", compare=False)
     market: str = field(default="", compare=False)
+    unsure: bool = False
 
     @property
     def gem(self):
@@ -128,7 +134,7 @@ class BookReward:
             name = f"{name} ({'Stufe' if language == 'de' else 'Level'} {self.level})"
         if self.kind == "verisium":
             return "Verisium-Haufen" if language == "de" else "Verisium Pile"
-        prefix = f"{self.count}× " if self.kind == "item" and self.count > 1 else ""
+        prefix = "?× " if self.unsure else f"{self.count}× " if self.kind == "item" and self.count > 1 else ""
         return prefix + name
 
 
@@ -241,10 +247,25 @@ def _level_word(match):
 
 
 def _counted(text):
-    """(count, the text after it, whether the row writes a count) of a row's text: "3x Exalted Orb" -> 3."""
+    """(count, the text after it, whether the row writes a count) of a row's text: "3x Exalted Orb" -> 3; "0x", a
+    count misread, -> 0."""
     if counted := _COUNT.match(text):
-        return max(1, _number(counted[1]) or 1), text[counted.end():].strip(), True
+        return _number(counted[1]), text[counted.end():].strip(), True
     return 1, text, False
+
+
+def _uncounted_item(text, names):
+    """(the entry of the item named by a text without a readable count, None for another text; whether a count that was
+    not read stands before the name): "$x Chaos Orb"."""
+    key = search_text(text)
+    found = _closest(key, *names)
+    first, _, rest = text.partition(" ")
+    if rest and len(first) <= UNREAD_COUNT and not any(key.translate(_LETTERS) in index for index in names):
+        named = _closest(search_text(rest), *names)
+        # Another short word before a name is other text ("43 Gold"), unless the name was read with it.
+        if named and (named == found or first[-1] in "xX×"):
+            return named, True
+    return found, False
 
 
 def read_reward(line, names=None):
@@ -263,6 +284,8 @@ def read_reward(line, names=None):
             number = _number(level[1]) if level else None
             if number is not None and not 1 <= number <= GEM_LEVEL_MAX:
                 number = None
+            if kind == "skill" and number is None and _LEVEL_WORD.search(caption):
+                return None  # its level was not read: the price of level 1 would be another gem's
             if kind == "skill" and number:
                 shown = f"{shown} ({_level_word(level)} {number})"
             # Support gems have no level; a skill row without one gives the gem at level 1.
@@ -270,32 +293,20 @@ def read_reward(line, names=None):
     count, text, counted = _counted(text)
     words = search_text(text).split()
     if VERISIUM.casefold() in words and PILE_WORDS & set(words) and len(words) <= 4:
-        return BookReward("verisium", VERISIUM, line=line, shown=text)
+        return BookReward("verisium", VERISIUM, line=line, shown=text.removeprefix("?x "))
     level = None
     if match := _LEVEL.search(text):
         level = _number(match[1])
         text = text[:match.start()] + text[match.end():]
-    found = _closest(search_text(text), *(names or item_names()))
+    names = names or item_names()
+    found, unread = (_closest(search_text(text), *names), not count) if counted else _uncounted_item(text, names)
     if not found:
         return None
     name, shown, market = found
     if level is not None:
         shown = f"{shown} ({_level_word(match)} {level})"
-    return BookReward("item", name, level, count, line=line, counted=counted, shown=shown, market=market)
-
-
-# The book counts as closed when this share of its picture changed by more than BOOK_PIXEL_CHANGE grey steps: a tooltip
-# over a row covers less of it, the game behind a closed book nearly all (Fabi, 18.12.2026).
-BOOK_CLOSED_SHARE = .6
-BOOK_PIXEL_CHANGE = 28
-
-
-def changed_share(before, after, step=BOOK_PIXEL_CHANGE):
-    """The share of pixels of two equal grey pictures (capture_game_area) that differ by more than `step`; None
-    for pictures that cannot be compared."""
-    if not before or len(before) != len(after):
-        return None
-    return sum(abs(first - second) > step for first, second in zip(before, after)) / len(before)
+    return BookReward("item", name, level, count or 1, line=line, counted=counted or unread, shown=shown, market=market,
+                      unsure=unread)
 
 
 def book_area(rewards):
@@ -570,9 +581,9 @@ def _right_edge(rewards):
 
 def _same_row(one, other):
     """Whether two rows read may be the same row of the book: the same count and item; a row the Runbook cannot price
-    reads differently each time."""
-    return "other" in (one.kind, other.kind) or ((one.kind, one.name, one.level, one.count)
-                                                 == (other.kind, other.name, other.level, other.count))
+    reads differently each time, a count it did not read may be any."""
+    return "other" in (one.kind, other.kind) or ((one.kind, one.name, one.level) == (other.kind, other.name, other.level)
+                                                 and (one.count == other.count or one.unsure or other.unsure))
 
 
 def _twin(row, rows):
@@ -689,11 +700,20 @@ def row_worth(reward, quote, gem_state=None):
     return None
 
 
+# The largest count seen in a book ("10x Chaos Orb").
+MOST_COUNT = 10
+
+
 def best_row(rewards, quotes, gem_states):
-    """The index of the most valuable row (green in the column), None without a price."""
+    """The index of the most valuable row (green in the column), None without a price, or where a row whose count was
+    not read could be worth more than it with MOST_COUNT pieces."""
     worth = {index: value for index, reward in enumerate(rewards)
              if (value := row_worth(reward, quotes.get(index), gem_states.get(index))) is not None}
-    return max(worth, key=worth.get) if worth else None
+    best = max(worth, key=worth.get, default=None)
+    if any(rewards[index].unsure and index != best and value * MOST_COUNT > worth[best]
+           for index, value in worth.items()):
+        return None
+    return best
 
 
 # The column names every price in one currency (Fabi, 20.12.2026: a row with several pictures of currency confused):
@@ -819,9 +839,12 @@ def other_rows(rewards, lines):
 
 
 def other_reward(line):
-    """A row of the book the Runbook cannot price, named by its text; a count before it as the book writes it."""
+    """A row of the book the Runbook cannot price, named by its text; a count before it as the book writes it, "?x" one
+    the reader was unsure of."""
     count, text, counted = _counted(line.text.strip())
-    return BookReward("other", text, count=count, line=line, counted=counted)
+    if text.startswith("?x "):
+        count, text, counted = 0, text[3:], True
+    return BookReward("other", text, count=count or 1, line=line, counted=counted, unsure=not count)
 
 
 def gem_item_text(reward):

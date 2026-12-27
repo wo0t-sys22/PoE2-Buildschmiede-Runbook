@@ -18,7 +18,7 @@
         "en": "Jado"
       },
       "summary": {
-        "de": "Atlas-Meister für Anomalie-Karten. Sprich nach einem Questziel im Versteck mit ihm, um den Auftrag fortzusetzen.",
+        "de": "Atlas-Meister für Anomalie-Maps. Sprich nach einem Questziel im Versteck mit ihm, um den Auftrag fortzusetzen.",
         "hybrid": "Atlas-Meister für Anomaly Maps. Sprich nach einem Questziel im Hideout mit ihm, um den Auftrag fortzusetzen.",
         "en": "Atlas Master for Anomaly Maps. Speak to him in your hideout after completing an objective to continue his quest."
       },
@@ -772,7 +772,7 @@
         "en": "Aoife"
       },
       "summary": {
-        "de": "Ansprechpartnerin für die Ritual-Quest Vermächtnis der Maji. Nach den ersten Ritualen einer Karte triffst du sie in Caer Tarth.",
+        "de": "Ansprechpartnerin für die Ritual-Quest Vermächtnis der Maji. Nach den ersten Ritualen einer Map triffst du sie in Caer Tarth.",
         "hybrid": "Ansprechpartnerin für die Ritual-Quest Legacy of the Maji. Nach den ersten Ritualen einer Map triffst du sie in Caer Tarth.",
         "en": "Ritual quest NPC in Legacy of the Maji. After completing the first map’s rituals, meet her at Caer Tarth."
       },
@@ -946,7 +946,7 @@
         "en": "Ritual Tablet"
       },
       "summary": {
-        "de": "Tafel für den Kartenapparat, mit der du Ritual auf einer Karte hinzufügst. Ihre Affixe können etwa Tribut, Neuwürfe oder Omen-Chance beeinflussen.",
+        "de": "Tafel für den Kartenapparat, mit der du Ritual auf einer Map hinzufügst. Ihre Affixe können etwa Tribut, Neuwürfe oder Omen-Chance beeinflussen.",
         "hybrid": "Tablet für das Map Device, mit dem du Ritual auf einer Map hinzufügst. Die Mods können Tribute, Rerolls oder Omen Chance beeinflussen.",
         "en": "Add this Tablet at the Map Device to bring Ritual to a map. Its affixes can affect Tribute, rerolls or Omen chance."
       },
@@ -995,18 +995,20 @@
       "topic": "blue",
       "mechanic": true,
       "title": {
-        "de": "Stadtkarte",
+        "de": "Stadt-Map",
         "hybrid": "City Map",
         "en": "City map"
       },
       "summary": {
-        "de": "Karte des Stadttyps im Atlas. Auf geeigneten Stadtkarten kann der Atlaspunkt Industrielle Fortschritte einen zusätzlichen Tafelplatz öffnen.",
-        "hybrid": "City Map auf dem Atlas. Auf geeigneten City Maps kann Industrial Improvements einen zusätzlichen Tablet Slot öffnen.",
-        "en": "A City-type map on the Atlas. Eligible City maps can gain an extra Tablet slot from Industrial Improvements."
+        "de": "Map des Stadttyps im Atlas. Ab Gebietsstufe 75 kann der Atlasknoten „Geschichte der Wegbereiter“ hier einen zusätzlichen Tafelplatz öffnen.",
+        "hybrid": "City Map auf dem Atlas. Ab Area Level 75 kann der Atlas-Node „History of the Precursors“ hier einen zusätzlichen Tablet Slot öffnen.",
+        "en": "A City-type map on the Atlas. At area level 75 or higher the Atlas node “History of the Precursors” can open an extra Tablet slot here."
       },
       "aliases": [
+        "Stadtkarte",
         "Stadtkarten",
         "City Maps",
+        "Stadt-Maps",
         "Stadt-Karte",
         "Stadt-Karten"
       ],
@@ -1019,15 +1021,19 @@
       "topic": "info",
       "mechanic": true,
       "title": {
-        "de": "Industrielle Fortschritte",
-        "hybrid": "Industrial Improvements",
-        "en": "Industrial Improvements"
+        "de": "Geschichte der Wegbereiter",
+        "hybrid": "History of the Precursors",
+        "en": "History of the Precursors"
       },
       "summary": {
-        "de": "Atlasfertigkeit für einen zusätzlichen Tafelplatz auf geeigneten Stadtkarten ab Gebietsstufe 75. Schließe zuerst den Brennenden Monolithen ab.",
-        "hybrid": "Atlas Passive für einen zusätzlichen Tablet Slot auf geeigneten City Maps ab Area Level 75. Schließe zuerst den Burning Monolith ab.",
-        "en": "Atlas passive that adds a Tablet slot to eligible City maps at area level 75 or higher. Complete the Burning Monolith first."
+        "de": "Atlasknoten für Stadt-Maps ab Gebietsstufe 75. Er lässt dich einen Bonus wählen, zum Beispiel einen zusätzlichen Tafelplatz. Dafür wirken die expliziten Modifikatoren deiner Tafeln 25 % schwächer. Schließe zuerst den Brennenden Monolithen ab.",
+        "hybrid": "Atlas-Node für City Maps ab Area Level 75. Er lässt dich einen Bonus wählen, zum Beispiel einen zusätzlichen Tablet Slot. Dafür wirken die Explicit Modifiers deiner Tablets 25 % schwächer. Schließe zuerst den Burning Monolith ab.",
+        "en": "Atlas node for City maps of area level 75 or higher. It lets you choose a bonus, for example an extra Tablet slot. In return, explicit modifiers on your Tablets have 25% reduced effect. Complete the Burning Monolith first."
       },
+      "aliases": [
+        "Industrial Improvements",
+        "Industrielle Fortschritte"
+      ],
       "links": [{"label": "PoE2DB", "url": "https://poe2db.tw/us/Tablets"}]
     },
     {
@@ -1042,7 +1048,7 @@
         "en": "Rite of the Nameless"
       },
       "summary": {
-        "de": "Ritual-Kartenfolge, die du mit dem Kopf des Königs in Caer Tarth beginnst. Die Kartenvorschau zeigt die möglichen Modifikatoren und angekündigte Belohnungen.",
+        "de": "Folge von Ritual-Maps, die du mit dem Kopf des Königs in Caer Tarth beginnst. Die Vorschau der Map zeigt die möglichen Modifikatoren und angekündigte Belohnungen.",
         "hybrid": "Ritual-Mapfolge, die du mit dem Head of the King in Caer Tarth beginnst. In der Map-Vorschau siehst du Mods und Foretold Bounties.",
         "en": "A chain of Ritual maps you start in Caer Tarth with the Head of the King. The map preview shows modifiers and named Foretold Bounties."
       },
@@ -1094,7 +1100,7 @@
         "en": "Foretold Bounty"
       },
       "summary": {
-        "de": "Eine in der Ritus-Vorschau genannte Ritualgabe. Sie erscheint am Ritualaltar der zugehörigen Karte und wird mit Tribut gekauft.",
+        "de": "Eine in der Ritus-Vorschau genannte Ritualgabe. Sie erscheint am Ritualaltar der zugehörigen Map und wird mit Tribut gekauft.",
         "hybrid": "Ein in der Rite-Vorschau genannter Ritual Favour. Du findest ihn am Ritual Altar der zugehörigen Map und kaufst ihn mit Tribute.",
         "en": "A Ritual Favour named in the Rite preview. It appears at the Ritual Altar on the corresponding map and costs Tribute."
       },
@@ -1171,7 +1177,7 @@
         "en": "Abyss Tablet"
       },
       "summary": {
-        "de": "Tafel, die Abgrund-Begegnungen auf einer Karte hinzufügt. Sie lässt sich bei freiem Platz im Kartenapparat mit einer Tafel einer anderen Mechanik kombinieren.",
+        "de": "Tafel, die Abgrund-Begegnungen auf einer Map hinzufügt. Sie lässt sich bei freiem Platz im Kartenapparat mit einer Tafel einer anderen Mechanik kombinieren.",
         "hybrid": "Tablet, das Abyss auf einer Map hinzufügt. Lässt sich bei freiem Slot im Map Device mit einem Tablet einer anderen Mechanik kombinieren.",
         "en": "Tablet that adds Abyss encounters to a map. It can be combined with a Tablet for another mechanic if a Map Device slot is free."
       },

@@ -1,92 +1,123 @@
 Buildschmiede Runbook für Linux
-Kampagne, Bosse, Builds & Atlas · Stand v.0.21.0 · vorbereitet für PoE2 1.0
+Kampagne, Bosse, Builds, Preise & Atlas · für PoE2 1.0
 
-VORSCHAU: Die Linux-Fassung ist noch nicht im Spiel abgenommen.
-Rückmeldungen über „Feedback geben“ in den Optionen helfen sehr.
+VORSCHAU: Die Linux-Fassung ist jünger als die für Windows. Wenn etwas
+hakt, hilft uns „Problem melden“ in den Optionen sehr.
+
+Das ist das Archiv zum Entpacken. Auf https://buildschmiede.de/ gibt es
+auch ein AppImage, das sich selbst aktualisiert.
 
 SCHNELLSTART
 
-1. Das Archiv auf dem Linux-System in einen eigenen Ordner im
-   Home-Verzeichnis entpacken, zum Beispiel im Terminal:
-     tar -xzf Buildschmiede-Runbook-v.0.21.0-Linux.tar.gz
+1. Python 3.10 oder neuer mit Tkinter installieren:
+     Debian/Ubuntu: sudo apt install python3 python3-tk
+     Fedora:        sudo dnf install python3 python3-tkinter
+     Arch, CachyOS, Manjaro, EndeavourOS:  sudo pacman -S python tk
+   Für die Preise im Runenbuch dazu Tesseract mit Deutsch und Englisch:
+     Debian/Ubuntu: sudo apt install tesseract-ocr tesseract-ocr-deu
+     Fedora:        sudo dnf install tesseract tesseract-langpack-deu
+     Arch, CachyOS, Manjaro, EndeavourOS:
+       sudo pacman -S tesseract tesseract-data-eng tesseract-data-deu
+   Im AppImage ist beides schon dabei.
+2. Das Archiv in einen eigenen Ordner im Home-Verzeichnis entpacken, zum
+   Beispiel im Terminal:
+     tar -xzf Buildschmiede-Runbook-*-Linux.tar.gz
    Nicht in einen freigegebenen VM-Ordner, auf einen USB-Stick oder eine
-   Windows-Partition entpacken: Dort gehen die Ausführungsrechte verloren.
-2. Im Terminal in den Ordner wechseln und das Runbook starten:
-     cd Buildschmiede-Runbook-v.0.21.0-Linux
+   Windows-Partition: Dort gehen die Ausführungsrechte verloren.
+3. In den entpackten Ordner wechseln und das Runbook starten:
      sh Buildschmiede-Runbook-starten.sh
-   „sh …“ funktioniert immer, auch wenn die Datei nicht als ausführbar
-   markiert ist.
-3. Path of Exile 2 über Steam (Proton) im Fenster oder randlosen Fenster
-   starten und ein Gebiet betreten.
+4. Path of Exile 2 über Steam (Proton) im Fenster oder randlosen Fenster
+   starten und ein Gebiet betreten. Oben im Runbook steht dann dessen Name.
 
-Danach bequemer: „sh Desktop-Eintrag-anlegen.sh“ legt einmalig den Eintrag
-„Buildschmiede Runbook“ im Anwendungsmenü an. Ein Doppelklick auf die .sh-Datei
-öffnet sie je nach Dateimanager nur als Text, der Menüeintrag startet sicher.
+Bequemer: „sh Desktop-Eintrag-anlegen.sh“ legt einmalig den Eintrag
+„Buildschmiede Runbook“ im Anwendungsmenü an. Ein Doppelklick auf die
+.sh-Datei öffnet sie je nach Dateimanager nur als Text.
 
-Startet das Runbook nicht, zeigt der Starter den Grund an, ohne Terminal als
-Fenster. Details stehen in app/userdata/start.log und
-app/userdata/overlay_fehler.txt.
+Startet das Runbook nicht, zeigt der Starter den Grund an. Details stehen in
+app/userdata/start.log und app/userdata/overlay_fehler.txt.
 
-Voraussetzung ist Python 3.10 oder neuer mit Tkinter:
-  Debian/Ubuntu: sudo apt install python3 python3-tk
-  Fedora:        sudo dnf install python3 python3-tkinter
-  Arch, CachyOS, Manjaro, EndeavourOS:  sudo pacman -S python tk
+Beim ersten Start wählst du Sprache, Erfahrung und die Ansicht für die
+Kampagne. Alles lässt sich später in den Optionen ändern.
 
-DESKTOP UND WAYLAND
+TASTEN
 
-Das Runbook nutzt X11. Unter Wayland läuft er automatisch über XWayland,
-wie PoE2 unter Proton auch. KDE Plasma und GNOME bringen XWayland mit.
-Bei unscharfer oder falsch skalierter Anzeige mit zwei Monitoren einen
-festen Faktor setzen, zum Beispiel:
-  POE2_SCALE=1.5 sh Buildschmiede-Runbook-starten.sh
-KDE: Anzeige-Einstellungen → Legacy-Anwendungen (X11) →
-„Selbst skalieren lassen“ verhindert unscharfe Darstellung.
+F8                 Runbook ein- oder ausblenden
+F9                 Runbook sperren oder zum Verschieben entsperren
+F10                Runbook beenden
+Alt+R              Runbook-Taste: Preis vom Item unter der Maus, sonst
+                   Preise im Runenbuch und im Ritual-Fenster, Wert der
+                   Lagertruhe
+Alt+F              Itemfilter: FilterBlade im Browser öffnen
+Strg+Umschalt+F    In die Suche springen
+Strg+Umschalt+F9   Runbook zurückholen, wenn es sich nicht bedienen lässt
 
-PROTON
+Ändern kannst du sie unter Optionen → Alle Tasten: Feld anklicken, neue
+Taste drücken. Dort belegst du auch Tasten für den Speedrun-Timer und die
+Boss-Zeit, beide sind anfangs leer. Belegt ein anderes Programm eine Taste,
+steht das im Fehlerprotokoll.
 
-Viele Overlays brauchen eine bestimmte Proton-Version. Getestet unter
-CachyOS mit „Proton Hotfix“: In Steam bei Path of Exile 2 unter
-Eigenschaften → Kompatibilität → Bestimmtes Steam Play Kompatibilitäts-
-tool erzwingen → „Proton Hotfix“ wählen.
+Hast du das Runbook schon vor 2.3 benutzt, bleiben deine Tasten: Alt+E und
+Alt+R machen dann beide alles.
 
 UNTERSCHIEDE ZU WINDOWS
 
-• Der Hintergrund der Spielansicht ist durchsichtig wie unter Windows. Dafür zeigt der
-  Guide sein Bild in einem eigenen transparenten X11-Fenster (wie Electron-
-  Overlays, z. B. Exiled Exchange, unter XWayland). Das braucht einen
-  Desktop mit Compositing, KDE Plasma und GNOME haben das.
-  Unter Optionen → Anzeige → „Durchsichtiger Hintergrund“ lässt es sich
-  abschalten (deckender Hintergrund, wirkt nach Neustart). Notschalter,
-  falls die Spielansicht sich nicht mehr bedienen lässt:
+• Eine Taste für alles braucht die X11-Erweiterung XTEST, fast jeder Desktop
+  hat sie. Ohne sie öffnet Alt+E den Preis-Check und Alt+R liest nur.
+• Alt+R liest das Runenbuch, das Ritual-Fenster und die Lagertruhe. Die
+  Angebote am Brunnen der Seelen und der Atlasbaum aus dem Spiel gehen nur
+  unter Windows.
+• Alt+R macht pro Druck genau ein Bild vom Spiel. Geht das Buch gerade erst
+  auf, drück danach noch einmal. Findet das Runbook kein Bild oder kein
+  Tesseract, sagt es das nach dem Drücken und nennt den Grund. „?×“ vor
+  einem Preis heißt: Die Anzahl war nicht lesbar, schau im Buch nach.
+• Die Preise im Ritual-Fenster brauchen kein Tesseract, das Runbook erkennt
+  dort die Bilder der Items.
+• Mit dem Mausrad scrollst du nur, solange das Runbook entsperrt ist (F9).
+• Für die durchsichtigen Flächen braucht dein Desktop Compositing, KDE
+  Plasma und GNOME haben das. Lässt sich das Runbook nicht bedienen, starte
+  es mit deckendem Hintergrund:
     POE2_SHAPE=0 sh Buildschmiede-Runbook-starten.sh
-• Der Regler „Transparenz“ macht die ganze Spielansicht durchscheinend (benötigt
-  einen Desktop mit Compositing, KDE Plasma und GNOME haben das).
-• Im Spielmodus (F9) sind Reiter, Boss-Links und Schaltflächen anklickbar,
-  Klicks auf Text und freie Flächen gehen an PoE2.
-• Scrollen mit dem Mausrad funktioniert im Bearbeitungsmodus (F9).
+  Die Preise im Ritual-Fenster gibt es dann nicht.
+• Das Runbook-Symbol im Infobereich zeigt das Runbook per Klick, ein
+  Rechtsklick öffnet ein Menü mit Optionen und Beenden. Unter GNOME brauchst
+  du dafür die AppIndicator-Erweiterung.
 
-HOTKEYS
+DESKTOP UND WAYLAND
 
-F8 blendet das Runbook ein oder aus, F9 wechselt zwischen Spielmodus und
-Bearbeiten, F10 beendet das Runbook, Strg+Umschalt+F9 holt die Bedienung
-zurück. Die Stoppuhr zeigt die laufende Zeit rechts in der Runbook-Leiste.
-Klick auf die Zeit öffnet die Aktzeiten. Das Zusatzfenster folgt dem
-Transparenzregler unter Optionen → Spielansicht.
-F6 startet, pausiert und setzt den Speedrun-Timer fort. F7 setzt den Lauf
-zurück. F4 steuert die Boss-Zeit.
-Belegt ein anderes Programm eine Taste, steht das im Fehlerprotokoll.
+Das Runbook nutzt X11. Unter Wayland läuft es automatisch über XWayland, wie
+PoE2 unter Proton auch. KDE Plasma und GNOME bringen XWayland mit.
+Ist die Anzeige mit zwei Monitoren unscharf oder falsch skaliert, setze einen
+festen Faktor, zum Beispiel:
+  POE2_SCALE=1.5 sh Buildschmiede-Runbook-starten.sh
+Unter KDE hilft auch: Anzeige-Einstellungen → Legacy-Anwendungen (X11) →
+„Selbst skalieren lassen“.
 
-Das Runbook-Symbol im Infobereich der Leiste zeigt das Runbook per Klick.
-Ein Rechtsklick öffnet ein Menü mit Optionen und „Beenden“. Den Infobereich
-gibt es unter KDE Plasma, XFCE, MATE, Cinnamon und LXQt, unter GNOME mit der
-AppIndicator-Erweiterung.
+PROTON
+
+Viele Overlays brauchen eine bestimmte Proton-Version. Getestet ist das
+Runbook unter CachyOS mit „Proton Hotfix“: In Steam bei Path of Exile 2 unter
+Eigenschaften → Kompatibilität die Kompatibilitätsversion erzwingen und
+„Proton Hotfix“ wählen.
+
+UPDATE
+
+1. Das Runbook mit F10 beenden.
+2. Das neue Archiv in einen leeren Ordner entpacken.
+3. Den Ordner app/userdata aus der alten Fassung in den neuen Ordner app
+   kopieren. Darin liegen Einstellungen, Checklisten, Notizen und Builds.
+4. Das Runbook aus dem neuen Ordner starten. Hast du einen Menüeintrag, leg
+   ihn dort mit „sh Desktop-Eintrag-anlegen.sh“ neu an.
 
 HILFE
 
-• Gebiet wird nicht erkannt: In Optionen „Client.txt wählen“ anklicken.
-  Die Datei liegt im Ordner „logs“ der PoE2-Installation, etwa unter
+• Das Gebiet wird nicht erkannt: Optionen → Start & Updates →
+  „Client.txt wählen“. Die Datei liegt im Ordner „logs“ der
+  PoE2-Installation, etwa unter
   ~/.local/share/Steam/steamapps/common/Path of Exile 2/logs/
-• OBS-Browserquelle: http://127.0.0.1:8765/race-overlay.html
-• Diagnose: app/userdata/overlay_fehler.txt
+  Danach im Spiel einmal das Gebiet wechseln.
+• Du findest eine Einstellung nicht: In den Optionen Strg+F drücken und
+  schreiben, was dich stört.
+• Für OBS: Die Adresse der Browserquelle steht unter
+  Optionen → Streamen & Website.
 
-Im Ordner „app“ liegen Programm, Daten und die ausführliche Anleitung.
+Mehr zu allen Funktionen steht in app/README.md.

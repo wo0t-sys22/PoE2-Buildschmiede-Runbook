@@ -32,6 +32,7 @@ def show_checklist(window, state, zone, clues, bosses, checks, integrated=None):
     for ident, label in tasks:
         done = checks["checked"].get(ident, False)
         button = window.small_button(panel, "", lambda ident=ident, done=done: window.app.check_item(ident, not done))
+        button.configure(**window.quiet_colors())
         colors = window.route_term_colors(bosses)
         if ident in {"route:a1-red-vale-obelisks", "boss:rust-king"}:
             colors.update(dict.fromkeys(("Rune", "Runen", "runes"), GUIDE["palette"]["quest"]))

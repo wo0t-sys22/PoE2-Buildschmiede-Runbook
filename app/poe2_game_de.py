@@ -18,9 +18,6 @@ SUPPORT_NOTES = {
     "Overabundance_III": {
         "de": "Verdoppelt das Maximum einer unterstützten Fertigkeit. Bei jeder Nutzung triffst du dich selbst mit einem zufälligen Fluch. Dauerhafte Fertigkeiten sind ausgenommen.",
         "en": "Doubles a supported skill’s limit. Each use curses you at random. Persistent skills are ineligible."},
-    "Empowered_Sparks_II": {
-        "de": "Erzeugst du mit der unterstützten Fertigkeit eine Energie-Ladung, lösen deine nächsten drei Angriffe Funkenprojektile aus.",
-        "en": "When the supported skill generates a Power Charge, your next three attacks release Spark projectiles."},
     "Ricochet_III": {
         "de": "Deine Projektile durchbohren alle Ziele. Zusätzliche Projektile erhöhen stattdessen die Zahl der Verkettungen beim Abprallen von Gelände.",
         "en": "Your projectiles pierce every target. Additional projectiles instead grant extra chains from terrain."},
@@ -49,6 +46,11 @@ def inverted_stat(en, de):
             and "% verringerte" in de)
 
 
+# The Ascendancies of the 1.0 classes, as the client names them (Ascendancy.json 1.0.0.5.2).
+NEW_ASCENDANCIES = {"Master at Arms": "Waffenmeister", "Knight": "Ritter", "Assassin": "Assassine",
+                    "Infiltrator": "Spion"}
+
+
 def apply_game_de(data, supplement=None):
     if supplement is None:
         with gzip.open(Path(__file__).with_name("poe2_game_de.json.gz"), "rt", encoding="utf-8") as stream:
@@ -69,7 +71,7 @@ def apply_game_de(data, supplement=None):
                         existing[lang] = value
 
     translations = data.setdefault("plannerStatTranslations", {})
-    data["ascendancyLabelsDe"] = supplement["ascendancies"]
+    data["ascendancyLabelsDe"] = {**NEW_ASCENDANCIES, **supplement["ascendancies"]}
     tag_labels = data["affixUi"]["tagLabels"]
     for tag, german in supplement["tagLabels"].items():
         labels = tag_labels.setdefault(tag, {})

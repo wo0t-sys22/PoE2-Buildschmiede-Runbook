@@ -9,11 +9,12 @@ import tkinter as tk
 from poe2_build_art import backdrop_icon, build_icon, disc_icon
 from poe2_build_tree_routes import node_effective_record
 from poe2_item_frame import CARD, ItemHeader, fontin_installed, game_family, separator
+from poe2_build_pages_ui import info_mark
 from poe2_language import display_label
 from poe2_lexicon import NODE_KINDS, display_stats
 from poe2_overlay_controls import FlowRow, RoundedSurface
 from poe2_overlay_theme_art import mix_color
-from poe2_round_art import CARD_RADIUS, RoundPill, arrow_disc, as_font, fit_pill, pill_image
+from poe2_round_art import CARD_RADIUS, RoundPill, as_font, fit_pill, fold_disc, pill_image
 from poe2_tree_versions import planner_tree, tree_catalogue
 
 
@@ -43,6 +44,8 @@ KINDS = ("keystone", "notable", "socket", "attribute", "small", "root", "other")
 # where the lines meet.
 BACKGROUND_NODE_LIMIT = 150
 SMALL_NODE_LIMIT = 220
+# Drawn node pictures a tree keeps: one closest zoom level needs a few hundred, all of them together thousands.
+IMAGE_CACHE = 1200
 LANDMARK_KINDS = frozenset(("notable", "keystone", "jewel"))
 # Up to this many view widths and heights, the whole tree is drawn at once and a pan never reloads.
 WHOLE_TREE_SPAN = 2.5
@@ -330,14 +333,6 @@ class PassiveCardView:
             self.status.pack(fill="x", pady=(px(5), 0))
 
 
-def _muted(text, background):
-    """Text colour pulled towards its background, for secondary lines."""
-    try:
-        return mix_color(text, background, .42)
-    except (TypeError, ValueError, IndexError):
-        return text
-
-
 def _groups(nodes):
     groups = defaultdict(list)
     geometry = planner_tree()["nodes"]
@@ -362,16 +357,14 @@ def _disclosure(window, parent, label, populate):
     section = tk.Frame(parent, bg=ground)
     section.pack(fill="x", pady=(0, px(4)))
     fill = mix_color(ground, theme.text, .06)
-    shell = RoundedSurface(section, bg=ground, fill=fill, border=mix_color(ground, theme.text, .18),
-                           radius=px(CARD_RADIUS), inset=px(3))
+    shell = RoundedSurface(section, bg=ground, fill=fill, border="", radius=px(CARD_RADIUS), inset=px(3))
     shell.pack(fill="x")
     body = tk.Frame(section, bg=ground, padx=px(6))
     populated = False
     size = max(px(14), as_font(parent, window.ui_font(10)).metrics("linespace"))
 
     def chevron(opened):
-        lit = mix_color(fill, theme.accent, .16)
-        image = arrow_disc(arrow, size, -1 if opened else 1, lit, mix_color(fill, theme.accent, .55), theme.accent)
+        image = fold_disc(arrow, size, opened, fill, theme.accent)
         arrow.configure(image=image)
         arrow.image = image
 
@@ -536,7 +529,7 @@ class _PassiveTree:
                 self.path_buttons[key] = RoundPill(window, scopes, label, lambda key=key: self._choose(key),
                                                    toggle=True)
 
-        frame = RoundedSurface(parent, bg=bg, fill=TREE_SURFACE, border=mix_color(window.theme.edge, bg, .1),
+        frame = RoundedSurface(parent, bg=bg, fill=TREE_SURFACE, border=TREE_SURFACE,
                                radius=self.px(CARD_RADIUS), inset=self.px(3), border_inset=0)
         frame.pack(fill="x", padx=self.px(3))
         self.frame = frame
@@ -566,17 +559,13 @@ class _PassiveTree:
         english = self.language == "en"
         hint = ("Drag to pan · Wheel to zoom · Hover over nodes for stats" if english
                 else "Ziehen zum Verschieben · Mausrad zum Zoomen · Maus über Knoten für Werte")
-        theme = window.theme
-        # A quiet line: the controls explain themselves after the first look.
-        gesture_hint = tk.Label(parent, text=hint, anchor="w", justify="left", bg=bg,
-                                fg=_muted(theme.text, bg), font=window.ui_font(8))
-        gesture_hint.pack(fill="x", padx=self.px(4), pady=(self.px(1), 0))
-        gesture_hint.bind("<Configure>", lambda e: gesture_hint.configure(wraplength=max(1, e.width - self.px(6))))
         self._build_card(parent)
 
         controls = FlowRow(parent, bg=bg, gap=self.px(5))
         controls.pack(fill="x", padx=self.px(3), pady=(self.px(5), self.px(4)))
-        self.previous = RoundPill(window, controls, "‹ Previous" if english else "‹ Zurück", lambda: self._move(-1))
+        # Not the page's way back: it goes to the node before, with the arrow of the one beside it.
+        self.previous = RoundPill(window, controls, "‹ Previous node" if english else "‹ Voriger Knoten",
+                                  lambda: self._move(-1))
         self.following = RoundPill(window, controls, "Next node ›" if english else "Nächster Knoten ›",
                                    lambda: self._move(1), primary=True)
         self.zoom_out = RoundPill(window, controls, "−", lambda: self._scale(1 / 1.5))
@@ -586,6 +575,9 @@ class _PassiveTree:
         if self.blueprint is not None:
             # The large tree is one click away: the Blueprint planner opens on this phase, path and node.
             self.blueprint_pill = RoundPill(window, controls, "Blueprint ↗", self._open_blueprint)
+        # How to move the tree stands behind an i, not as a loose line below it (Fabi, 22.12.2026).
+        self.gesture_hint = info_mark(window, controls, display_label(("Passivbaum", "Passive Tree", "Passive tree"),
+                                                                      self.language), hint)
         self._update_selection()
 
     def _open_blueprint(self):
@@ -961,6 +953,8 @@ class _PassiveTree:
         canvas.delete("all")
         self.hits.clear()
         self.images.clear()
+        if len(self.icon_cache) > IMAGE_CACHE:
+            self.icon_cache.clear()
         if ascendancy_view:
             self._draw_backdrop(width, height)
         pad = self._overscan()
@@ -1137,6 +1131,8 @@ class _PassiveTree:
                                        anchor="w", fill=self.window.theme.text, font=font, tags=tags)
             x = canvas.bbox(label)[2] + px(10)
         left, top, right, bottom = canvas.bbox("legend")
-        plate = canvas.create_rectangle(left - px(5), top - px(3), right + px(5), bottom + px(3), fill=TREE_SURFACE,
-                                        outline=self.window.theme.edge, tags=tags)
+        # A round plate without an edge (Fabi, 22.12.2026: no frames, no square boxes).
+        canvas.legend_plate = pill_image(canvas, right - left + 2 * px(7), bottom - top + 2 * px(3),
+                                         mix_color(TREE_SURFACE, self.window.theme.text, .08))
+        plate = canvas.create_image(left - px(7), top - px(3), image=canvas.legend_plate, anchor="nw", tags=tags)
         canvas.tag_lower(plate, "legend")

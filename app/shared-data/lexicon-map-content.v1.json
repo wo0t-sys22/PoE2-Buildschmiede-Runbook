@@ -1,0 +1,3610 @@
+{
+ "schema": "buildschmiede.lexicon.v1",
+ "source": {
+  "site": "buildschmiede.de",
+  "revision": "sha256:53c2ea179cd30dbb8d7ccd133ca8b441eaed19a082bbf3bc5be5e4dbd0f02a83",
+  "patch": "1.0.1",
+  "client": {
+   "client": "Path of Exile 2, Steam-Installation",
+   "tables": "1.0.1.1-maps"
+  }
+ },
+ "entries": [
+  {
+   "id": "content.abyssal-depths",
+   "slug": "content-abyssal-depths",
+   "section": "map-content",
+   "kind": "content",
+   "client": "AbyssDepths",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Abgründige Tiefen",
+    "hybrid": "Abyssal Depths",
+    "en": "Abyssal Depths"
+   },
+   "summary": {
+    "de": "Gebiet enthält Abgründige Tiefen.",
+    "hybrid": "Gebiet enthält Abyssal Depths.",
+    "en": "Area contains an Abyssal Depths."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentabyssaldepths"
+  },
+  {
+   "id": "content.abyssal-fissure",
+   "slug": "content-abyssal-fissure",
+   "section": "map-content",
+   "kind": "content",
+   "client": "AbyssFissure",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Abgrund-Spalte",
+    "hybrid": "Abyssal Fissure",
+    "en": "Abyssal Fissure"
+   },
+   "summary": {
+    "de": "Gebiet enthält Abgründe. Karten entlang der Spalte enthalten stärkere Abgrund-Monster sowie zusätzliche Gruben.",
+    "hybrid": "Gebiet enthält Abysses. Maps entlang der Spalte enthalten stärkere Abyssal Monster sowie zusätzliche Gruben.",
+    "en": "Area contains Abysses. Maps further along the Fissure contain stronger Abyssal Monsters and additional pits."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentabyss"
+  },
+  {
+   "id": "content.advanced-tutelage",
+   "slug": "content-advanced-tutelage",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsGenericMapLevel",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Fortgeschrittene Ausbildung",
+    "hybrid": "Advanced Tutelage",
+    "en": "Advanced Tutelage"
+   },
+   "summary": {
+    "de": "Monster haben +1 zur Stufe.",
+    "hybrid": "Monster haben +1 zur Stufe.",
+    "en": "Monsters have +1 Level."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/mapduplication"
+  },
+  {
+   "id": "content.affluent-armies",
+   "slug": "content-affluent-armies",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ItemRarity",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Mächtige Heere",
+    "hybrid": "Affluent Armies",
+    "en": "Affluent Armies"
+   },
+   "summary": {
+    "de": "50% erhöhte Seltenheit im Gebiet gefundener Gegenstände.",
+    "hybrid": "50% erhöhte Rarity im Gebiet gefundener Items.",
+    "en": "50% increased Rarity of items found in area."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/bossmapdrops"
+  },
+  {
+   "id": "content.ancient-trove",
+   "slug": "content-ancient-trove",
+   "section": "map-content",
+   "kind": "content",
+   "client": "StrongboxUnique",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Uralter Schatz",
+    "hybrid": "Ancient Trove",
+    "en": "Ancient Trove"
+   },
+   "summary": {
+    "de": "Enthält einen einzigartigen Tresor.",
+    "hybrid": "Enthält eine Unique Strongbox.",
+    "en": "Contains a Unique Strongbox."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/strongboxnotable2"
+  },
+  {
+   "id": "content.arcane-hordes",
+   "slug": "content-arcane-hordes",
+   "section": "map-content",
+   "kind": "content",
+   "client": "MagicMonsters",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Arkane Horden",
+    "hybrid": "Arcane Hordes",
+    "en": "Arcane Hordes"
+   },
+   "summary": {
+    "de": "Alle Monster sind mindestens magisch.",
+    "hybrid": "Alle Monster sind mindestens Magic.",
+    "en": "All Monsters are at least Magic."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/itemquantityandrarity"
+  },
+  {
+   "id": "content.azmeri-bloodline",
+   "slug": "content-azmeri-bloodline",
+   "section": "map-content",
+   "kind": "content",
+   "client": "RogueExilePossesOnSpiritDeath",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Azmeri-Blutlinie",
+    "hybrid": "Azmeri Bloodline",
+    "en": "Azmeri Bloodline"
+   },
+   "summary": {
+    "de": "Enthält 1 zusätzlichen Abtrünnigen Verbannten und 2 zusätzliche Azmeri-Geister. Abtrünnige Verbannte werden von einem anderen zufälligen Azmeri-Geist besessen, wenn sie besessen werden.",
+    "hybrid": "Enthält 1 zusätzlichen Rogue Exile und 2 zusätzliche Azmeri Spirits. Rogue Exiles werden von einem anderen zufälligen Azmeri Spirit Possessed, wenn sie besessen werden.",
+    "en": "Contains an additional Rogue Exile and 2 additional Azmeri Spirits. Rogue Exiles are Possessed with another random Azmeri Spirit when Possessed."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/anarchy4"
+  },
+  {
+   "id": "content.azmeri-champion",
+   "slug": "content-azmeri-champion",
+   "section": "map-content",
+   "kind": "content",
+   "client": "AzmeriSpiritBossPossessed",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Azmerischer Streiter",
+    "hybrid": "Azmeri Champion",
+    "en": "Azmeri Champion"
+   },
+   "summary": {
+    "de": "Kartenboss ist besessen.",
+    "hybrid": "Map Boss ist Possessed.",
+    "en": "Map Boss is Possessed."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/bossnotableazmerispirit"
+  },
+  {
+   "id": "content.azmeri-energisation",
+   "slug": "content-azmeri-energisation",
+   "section": "map-content",
+   "kind": "content",
+   "client": "AzmeriSpiritHighPower",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Azmerische Energie",
+    "hybrid": "Azmeri Energisation",
+    "en": "Azmeri Energisation"
+   },
+   "summary": {
+    "de": "Enthält 2 zusätzliche Azmeri-Geister. Azmeri-Geister haben 1000% erhöhte maximale Verstärkung.",
+    "hybrid": "Enthält 2 zusätzliche Azmeri Spirits. Azmeri Spirits haben 1000% erhöhte maximale Verstärkung.",
+    "en": "Contains 2 additional Azmeri Spirits. Azmeri Spirits have 1000% increased maximum Empowerment."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/morewildwisps"
+  },
+  {
+   "id": "content.battle-buddies",
+   "slug": "content-battle-buddies",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsGenericDuplicatedRares",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Kampfkameraden",
+    "hybrid": "Battle Buddies",
+    "en": "Battle Buddies"
+   },
+   "summary": {
+    "de": "Alle seltenen Monster werden dupliziert.",
+    "hybrid": "Alle Rare Monster werden dupliziert.",
+    "en": "All Rare Monsters are Duplicated."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/genericminionnotable"
+  },
+  {
+   "id": "content.behemoths-bounty",
+   "slug": "content-behemoths-bounty",
+   "section": "map-content",
+   "kind": "content",
+   "client": "BossUniqueItem",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Kolossale Beute",
+    "hybrid": "Behemoth's Bounty",
+    "en": "Behemoth's Bounty"
+   },
+   "summary": {
+    "de": "Kartenboss lässt einen einzigartigen Gegenstand fallen.",
+    "hybrid": "Map Boss lässt ein Unique Item fallen.",
+    "en": "Map Boss drops a Unique item."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/exceptionalitemsweaponsshields"
+  },
+  {
+   "id": "content.blood-soaked-stones",
+   "slug": "content-blood-soaked-stones",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsSpecialVampireStoneCircle",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Blutgetränkte Steine",
+    "hybrid": "Blood Soaked Stones",
+    "en": "Blood Soaked Stones"
+   },
+   "summary": {
+    "de": "Enthält einen zusätzlichen Beschwörungskreis. Beschwörungskreise folgen dem Willen von Romira.",
+    "hybrid": "Enthält einen zusätzlichen Summoning Circle. Summoning Circles folgen dem Willen von Romira.",
+    "en": "Contains an additional Summoning Circle. Summoning Circles are bent to the will of Romira."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/tasteforblood"
+  },
+  {
+   "id": "content.bloodbound-feeder",
+   "slug": "content-bloodbound-feeder",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsSpecialVampireAzmeriSpirit",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Blutgebundener Fresser",
+    "hybrid": "Bloodbound Feeder",
+    "en": "Bloodbound Feeder"
+   },
+   "summary": {
+    "de": "Enthält einen blutgebundenen Fresser.",
+    "hybrid": "Enthält einen Bloodbound Feeder.",
+    "en": "Contains a Bloodbound Feeder."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/bloodmagenode"
+  },
+  {
+   "id": "content.bloodbound-rogues",
+   "slug": "content-bloodbound-rogues",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsSpecialVampireRogueExiles",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Blutgebundene Abtrünnige Verbannte",
+    "hybrid": "Bloodbound Rogues",
+    "en": "Bloodbound Rogues"
+   },
+   "summary": {
+    "de": "Enthält 2 zusätzliche blutgebundene Abtrünnige Verbannte.",
+    "hybrid": "Enthält 2 zusätzliche Bloodbound Rogue Exiles.",
+    "en": "Contains 2 additional Bloodbound Rogue Exiles."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/bloodphysicaldamageextragore"
+  },
+  {
+   "id": "content.breach-hive",
+   "slug": "content-breach-hive",
+   "section": "map-content",
+   "kind": "content",
+   "client": "BreachHive",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Riss-Schwarm",
+    "hybrid": "Breach Hive",
+    "en": "Breach Hive"
+   },
+   "summary": {
+    "de": "Enthält einen Riss-Schwarm.",
+    "hybrid": "Enthält einen Breach Hive.",
+    "en": "Contains a Breach Hive."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/breachnotable4"
+  },
+  {
+   "id": "content.chaotic-cacophony",
+   "slug": "content-chaotic-cacophony",
+   "section": "map-content",
+   "kind": "content",
+   "client": "OneOfAll",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Chaotische Kakophonie",
+    "hybrid": "Chaotic Cacophony",
+    "en": "Chaotic Cacophony"
+   },
+   "summary": {
+    "de": "Enthält jeweils jeden Inhaltstyp ein Mal zusätzlich.",
+    "hybrid": "Enthält jeweils jeden Inhaltstyp ein Mal zusätzlich.",
+    "en": "Contains an extra of each type of content."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/eldershapernotable1"
+  },
+  {
+   "id": "content.citadel-improved",
+   "slug": "content-citadel-improved",
+   "section": "map-content",
+   "kind": "content",
+   "client": "DisplayOnlyCitadelIsUpgraded",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Verbesserte Zitadelle",
+    "hybrid": "Citadel Improved",
+    "en": "Citadel Improved"
+   },
+   "summary": {
+    "de": "Boss der Zitadelle hat den Gipfel der Macht erreicht.",
+    "hybrid": "Boss der Citadel hat den Pinnacle of Power erreicht.",
+    "en": "Citadel Boss has reached their Pinnacle of Power."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/bossnotableplusonelevel"
+  },
+  {
+   "id": "content.corrupted-mirage",
+   "slug": "content-corrupted-mirage",
+   "section": "map-content",
+   "kind": "content",
+   "client": "CorruptionRandomArea",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Verderbtes Trugbild",
+    "hybrid": "Corrupted Mirage",
+    "en": "Corrupted Mirage"
+   },
+   "summary": {
+    "de": "Gebiet hat 2 zusätzliche zufällige Wegstein-Modifikatoren.",
+    "hybrid": "Gebiet hat 2 zusätzliche zufällige Waystone Modifiers.",
+    "en": "Area has 2 additional random Waystone Modifiers."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/corrupteddefences"
+  },
+  {
+   "id": "content.crimson-wildwood",
+   "slug": "content-crimson-wildwood",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsSpecialVampireWildwood",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Blutroter Finsterwald",
+    "hybrid": "Crimson Wildwood",
+    "en": "Crimson Wildwood"
+   },
+   "summary": {
+    "de": "Enthält den Blutroten Finsterwald.",
+    "hybrid": "Enthält den Crimson Wildwood.",
+    "en": "Contains The Crimson Wildwood."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/druidgenericshapeshiftnotable"
+  },
+  {
+   "id": "content.crystalised-twinning",
+   "slug": "content-crystalised-twinning",
+   "section": "map-content",
+   "kind": "content",
+   "client": "EssenceTwinned",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Kristallisierter Zwilling",
+    "hybrid": "Crystalised Twinning",
+    "en": "Crystalised Twinning"
+   },
+   "summary": {
+    "de": "Enthält 3 zusätzliche Essenz-Gruppen. Essenz-Gruppen im Gebiet enthalten ein zusätzliches seltenes Monster.",
+    "hybrid": "Enthält 3 zusätzliche Essence Packs. Essence Packs im Gebiet enthalten ein zusätzliches Rare Monster.",
+    "en": "Contains 3 additional Essence Packs. Essence Packs have an additional Rare Monster."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/essencenotable1"
+  },
+  {
+   "id": "content.desert-influence",
+   "slug": "content-desert-influence",
+   "section": "map-content",
+   "kind": "content",
+   "client": "DesertBiome",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Wüsteneinfluss",
+    "hybrid": "Desert Influence",
+    "en": "Desert Influence"
+   },
+   "summary": {
+    "de": "Zählt auch als Wüstengebiet.",
+    "hybrid": "Zählt auch als Desert Area.",
+    "en": "Also counts as a Desert Area."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/desertbiome"
+  },
+  {
+   "id": "content.domain-of-arachnoids",
+   "slug": "content-domain-of-arachnoids",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsAdditionalPacksShakari",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Reich der Spinnen",
+    "hybrid": "Domain of Arachnoids",
+    "en": "Domain of Arachnoids"
+   },
+   "summary": {
+    "de": "Enthält Karash, die Dünenwanderin und viele Gruppen von Spinnen.",
+    "hybrid": "Enthält Karash, The Dune Dweller und viele Gruppen von Spinnen.",
+    "en": "Contains Karash, The Dune Dweller and many packs of arachnoids."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/wildspeakercompaniondmgweapon"
+  },
+  {
+   "id": "content.domain-of-brambles",
+   "slug": "content-domain-of-brambles",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsAdditionalPacksCrowbell",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Reich der Dornen",
+    "hybrid": "Domain of Brambles",
+    "en": "Domain of Brambles"
+   },
+   "summary": {
+    "de": "Enthält die Schwarze Krähe und viele Gruppen von Dornenbestien.",
+    "hybrid": "Enthält The Black Crow und viele Gruppen von Dornenbestien.",
+    "en": "Contains The Black Crow and many packs of bramble beasts."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/wallofthorns2"
+  },
+  {
+   "id": "content.domain-of-brine",
+   "slug": "content-domain-of-brine",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsAdditionalPacksGreatWhiteOne",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Reich der Gischt",
+    "hybrid": "Domain of Brine",
+    "en": "Domain of Brine"
+   },
+   "summary": {
+    "de": "Enthält den Sandläufer und viele Gruppen mutierter Wasserbestien.",
+    "hybrid": "Enthält The Sandstrider und viele Gruppen mutierter Wasserbestien.",
+    "en": "Contains The Sandstrider and many packs aquatic mutations."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/waterdjinncommandoasis"
+  },
+  {
+   "id": "content.domain-of-great-apes",
+   "slug": "content-domain-of-great-apes",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsAdditionalPacksQuadrilla",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Reich der Großaffen",
+    "hybrid": "Domain of Great Apes",
+    "en": "Domain of Great Apes"
+   },
+   "summary": {
+    "de": "Enthält Zekoa, den Kopfzerbrecher und viele Gruppen brutaler Vierfüßler.",
+    "hybrid": "Enthält Zekoa, the Headcrusher und viele Gruppen brutaler Vierfüßler.",
+    "en": "Contains Zekoa, the Headcrusher and many packs of brutish quadrapeds."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/druidshapeshiftbearnotable"
+  },
+  {
+   "id": "content.domain-of-hyenas",
+   "slug": "content-domain-of-hyenas",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsAdditionalPacksRathbreaker",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Reich der Hyänen",
+    "hybrid": "Domain of Hyenas",
+    "en": "Domain of Hyenas"
+   },
+   "summary": {
+    "de": "Enthält Caedron, den Hyänenfürst und viele Gruppen kleinerer Bestien.",
+    "hybrid": "Enthält Caedron, the Hyena Lord und viele Gruppen kleinerer Bestien.",
+    "en": "Contains Caedron, the Hyena Lord and many packs of lesser beasts."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/multiplebeastcompanionskeystone"
+  },
+  {
+   "id": "content.domain-of-plague",
+   "slug": "content-domain-of-plague",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsAdditionalPacksMutantbird2",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Reich der Plage",
+    "hybrid": "Domain of Plague",
+    "en": "Domain of Plague"
+   },
+   "summary": {
+    "de": "Enthält Chetza, die Gefiederte Plage und viele Gruppen mutierter wilder Bestien.",
+    "hybrid": "Enthält Chetza, the Feathered Plague und viele Gruppen mutierter wilder Bestien.",
+    "en": "Contains Chetza, the Feathered Plague and many packs of mutated wildlife."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/bonesmasher"
+  },
+  {
+   "id": "content.domain-of-the-chimera",
+   "slug": "content-domain-of-the-chimera",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsAdditionalPacksChimerawetlands",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Reich der Chimäre",
+    "hybrid": "Domain of the Chimera",
+    "en": "Domain of the Chimera"
+   },
+   "summary": {
+    "de": "Enthält Xilozoma, das Schlundungeheuer und viele Gruppen von Bestien, die durch Elemente verstärkt werden.",
+    "hybrid": "Enthält Xilozoma, the Maw-Beast und viele Gruppen von Bestien, die durch Elemente verstärkt werden.",
+    "en": "Contains Xilozoma, the Maw-Beast and many packs of beasts infused with the elements."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/elementaldamageranger"
+  },
+  {
+   "id": "content.domain-of-vermin",
+   "slug": "content-domain-of-vermin",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsAdditionalPacksMudburrowerhead",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Reich des Ungeziefers",
+    "hybrid": "Domain of Vermin",
+    "en": "Domain of Vermin"
+   },
+   "summary": {
+    "de": "Enthält Gorian, die sich bewegende Erde und viele Gruppen von dessen Ungeziefer.",
+    "hybrid": "Enthält Gorian, the Moving Earth und viele Gruppen von dessen Ungeziefer.",
+    "en": "Contains Gorian, the Moving Earth and many packs of their brood of vermin."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/sanddjinncorpsebeetles"
+  },
+  {
+   "id": "content.echoes-of-power",
+   "slug": "content-echoes-of-power",
+   "section": "map-content",
+   "kind": "content",
+   "client": "DuplicatedRares",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Echos der Macht",
+    "hybrid": "Echoes of Power",
+    "en": "Echoes of Power"
+   },
+   "summary": {
+    "de": "5 seltene Monster werden dupliziert.",
+    "hybrid": "5 Rare Monster werden dupliziert.",
+    "en": "5 Rare Monsters are Duplicated."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/genericminionnotable"
+  },
+  {
+   "id": "content.energized-ley-lines",
+   "slug": "content-energized-ley-lines",
+   "section": "map-content",
+   "kind": "content",
+   "client": "TabletDoubleEffect",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Energetisierte Ley-Linien",
+    "hybrid": "Energized Ley Lines",
+    "en": "Energized Ley Lines"
+   },
+   "summary": {
+    "de": "Verdoppelt die Wirkung von Tafeln, die auf das Gebiet angewendet werden.",
+    "hybrid": "Verdoppelt die Wirkung von Tablets, die auf das Gebiet angewendet werden.",
+    "en": "Doubles Effect of Tablets used on Area."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/captivatedinterestkeystone"
+  },
+  {
+   "id": "content.energized-military",
+   "slug": "content-energized-military",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsGenericMagicMonsters",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Energiegeladenes Militär",
+    "hybrid": "Energized Military",
+    "en": "Energized Military"
+   },
+   "summary": {
+    "de": "Alle Monster sind mindestens magisch.",
+    "hybrid": "Alle Monster sind mindestens Magic.",
+    "en": "All Monsters are at least Magic."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/itemquantityandrarity"
+  },
+  {
+   "id": "content.envigorating-combat",
+   "slug": "content-envigorating-combat",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsGenericExperienceGain",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Belebender Kampf",
+    "hybrid": "Envigorating Combat",
+    "en": "Envigorating Combat"
+   },
+   "summary": {
+    "de": "Monster gewähren 200% erhöhte Erfahrung.",
+    "hybrid": "Monster gewähren 200% erhöhte Experience.",
+    "en": "Monsters grant 200% increased Experience."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/bossnotablegrantmoreexperience"
+  },
+  {
+   "id": "content.essence-trove",
+   "slug": "content-essence-trove",
+   "section": "map-content",
+   "kind": "content",
+   "client": "EssenceOverrun",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Essenzschatz",
+    "hybrid": "Essence Trove",
+    "en": "Essence Trove"
+   },
+   "summary": {
+    "de": "Alle seltenen Monster sind Essenz-Monster.",
+    "hybrid": "Alle Rare Monster sind Essence Monster.",
+    "en": "All Rare monsters are Essence monsters."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentessence"
+  },
+  {
+   "id": "content.exceptional-find",
+   "slug": "content-exceptional-find",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ExceptionalItemChance",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Außergewöhnlicher Fund",
+    "hybrid": "Exceptional Find",
+    "en": "Exceptional Find"
+   },
+   "summary": {
+    "de": "1000% erhöhte außergewöhnliche Gegenstände, die im Gebiet gefunden werden. Monster können beliebige außergewöhnliche Gegenstände fallen lassen.",
+    "hybrid": "1000% erhöhte Exceptional Items, die im Gebiet gefunden werden. Monster können beliebige Exceptional Items fallen lassen.",
+    "en": "1000% increased Exceptional Items found in Area. Monster may drop any Exceptional Items."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/exceptionalitemsbodyarmour"
+  },
+  {
+   "id": "content.expert-armies",
+   "slug": "content-expert-armies",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsGenericMonsterPotency",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Expertenarmeen",
+    "hybrid": "Expert Armies",
+    "en": "Expert Armies"
+   },
+   "summary": {
+    "de": "Monster haben 30% erhöhte Schlagkraft.",
+    "hybrid": "Monster haben 30% erhöhte Effectiveness.",
+    "en": "Monsters have 30% increased Effectiveness."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/areaofeffectofminionsnotable"
+  },
+  {
+   "id": "content.extra-technique",
+   "slug": "content-extra-technique",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsGenericAdditionalRareModifier",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Zusätzliche Technik",
+    "hybrid": "Extra Technique",
+    "en": "Extra Technique"
+   },
+   "summary": {
+    "de": "Seltene Monster haben 1 zusätzlichen zufälligen Modifikator.",
+    "hybrid": "Rare Monster haben 1 zusätzlichen zufälligen Modifier.",
+    "en": "Rare Monsters have 1 additional random Modifier."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/raremonstersnode"
+  },
+  {
+   "id": "content.ezomyte-castle",
+   "slug": "content-ezomyte-castle",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsEzomyteCastle",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Burg der Ezomyten",
+    "hybrid": "Ezomyte Castle",
+    "en": "Ezomyte Castle"
+   },
+   "summary": {
+    "de": "Eine mächtige Festung der Ezomyten, die von einem Burgherrn bewacht wird.",
+    "hybrid": "Eine mächtige Stronghold der Ezomyten, die von einem Castle Lord bewacht wird.",
+    "en": "A powerful Ezomyte Stronghold guarded by a Castle Lord."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentcrownblue"
+  },
+  {
+   "id": "content.ezomyte-castle-guards",
+   "slug": "content-ezomyte-castle-guards",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsEzomyteCastleAttack",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Burgwächter der Ezomyten",
+    "hybrid": "Ezomyte Castle Guards",
+    "en": "Ezomyte Castle Guards"
+   },
+   "summary": {
+    "de": "Besiegt alle Wächter, um einen Angriff auf die Burg zu ermöglichen.",
+    "hybrid": "Besiegt alle Guards, um einen Angriff auf das Castle zu ermöglichen.",
+    "en": "Defeat all Guards to enable an attack on the Castle."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentattackblue"
+  },
+  {
+   "id": "content.forest-influence",
+   "slug": "content-forest-influence",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ForestBiome",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Waldeinfluss",
+    "hybrid": "Forest Influence",
+    "en": "Forest Influence"
+   },
+   "summary": {
+    "de": "Zählt auch als Waldgebiet.",
+    "hybrid": "Zählt auch als Forest Area.",
+    "en": "Also counts as a Forest Area."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/forestbiome"
+  },
+  {
+   "id": "content.fortified-field",
+   "slug": "content-fortified-field",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsGenericAdditionalMapModifiers",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Befestigtes Feld",
+    "hybrid": "Fortified Field",
+    "en": "Fortified Field"
+   },
+   "summary": {
+    "de": "Gebiet hat 2 zusätzliche zufällige Wegstein-Modifikatoren.",
+    "hybrid": "Gebiet hat 2 zusätzliche zufällige Waystone Modifiers.",
+    "en": "Area has 2 additional random Waystone Modifiers."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/modifiertier"
+  },
+  {
+   "id": "content.found-strongboxes",
+   "slug": "content-found-strongboxes",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsAdditionalStrongbox",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Gefundene Tresore",
+    "hybrid": "Found Strongboxes",
+    "en": "Found Strongboxes"
+   },
+   "summary": {
+    "de": "Enthält 3 zusätzliche Tresore.",
+    "hybrid": "Enthält 3 zusätzliche Strongboxes.",
+    "en": "Contains 3 additional Strongboxes."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/strongboxnode1"
+  },
+  {
+   "id": "content.fragment-of-immortality",
+   "slug": "content-fragment-of-immortality",
+   "section": "map-content",
+   "kind": "content",
+   "client": "LivesAndEffectiveness",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Fragment der Unsterblichkeit",
+    "hybrid": "Fragment of Immortality",
+    "en": "Fragment of Immortality"
+   },
+   "summary": {
+    "de": "Spieler haben in diesem Gebiet unbegrenzte Wiederbelebungen. Monster haben 100% erhöhte Schlagkraft.",
+    "hybrid": "Spieler haben in diesem Gebiet unbegrenzte Revivals. Monster haben 100% erhöhte Effectiveness.",
+    "en": "Players have unlimited Revivals in area. Monsters have 100% increased Effectiveness."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/increaseminionlifenode"
+  },
+  {
+   "id": "content.gigantic-uprising",
+   "slug": "content-gigantic-uprising",
+   "section": "map-content",
+   "kind": "content",
+   "client": "GiantMonsters",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Gigantischer Aufstand",
+    "hybrid": "Gigantic Uprising",
+    "en": "Gigantic Uprising"
+   },
+   "summary": {
+    "de": "Monster sind gigantisch, haben 50% verringerte Gruppengröße und lassen 50% erhöhte Gegenstände fallen.",
+    "hybrid": "Monster sind Gigantic, haben 50% verringerte Gruppengröße und lassen 50% erhöhte Items fallen.",
+    "en": "Monsters are Gigantic, have 50% reduced pack size and drop 50% increased items."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/minionsandmananotable"
+  },
+  {
+   "id": "content.glimmering-mutation",
+   "slug": "content-glimmering-mutation",
+   "section": "map-content",
+   "kind": "content",
+   "client": "RareCurrencyOnly",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Schimmernde Mutation",
+    "hybrid": "Glimmering Mutation",
+    "en": "Glimmering Mutation"
+   },
+   "summary": {
+    "de": "Gefundene Währung wird durch seltenere Varianten ersetzt.",
+    "hybrid": "Gefundene Currency wird durch seltenere Varianten ersetzt.",
+    "en": "Currency found is replaced with rarer varieties."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/currencynode"
+  },
+  {
+   "id": "content.grand-expedition",
+   "slug": "content-grand-expedition",
+   "section": "map-content",
+   "kind": "content",
+   "client": "GrandExpedition",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Große Expedition",
+    "hybrid": "Grand Expedition",
+    "en": "Grand Expedition"
+   },
+   "summary": {
+    "de": "Gebiet enthält eine Große Expedition.",
+    "hybrid": "Gebiet enthält eine Grand Expedition.",
+    "en": "Area contains a Grand Expedition."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/expeditionnode1"
+  },
+  {
+   "id": "content.grass-influence",
+   "slug": "content-grass-influence",
+   "section": "map-content",
+   "kind": "content",
+   "client": "GrassBiome",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Graseinfluss",
+    "hybrid": "Grass Influence",
+    "en": "Grass Influence"
+   },
+   "summary": {
+    "de": "Zählt auch als Grasgebiet.",
+    "hybrid": "Zählt auch als Grass Area.",
+    "en": "Also counts as a Grass Area."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/grassbiome"
+  },
+  {
+   "id": "content.headhunters",
+   "slug": "content-headhunters",
+   "section": "map-content",
+   "kind": "content",
+   "client": "Headhunter",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Kopfjäger",
+    "hybrid": "Headhunters",
+    "en": "Headhunters"
+   },
+   "summary": {
+    "de": "Wenn Spieler ein seltenes Monster töten, erhalten sie für 20 Sekunden einen seiner Modifikatoren.",
+    "hybrid": "Wenn Spieler ein Rare Monster töten, erhalten sie für 20 Sekunden einen seiner Modifiers.",
+    "en": "When Players Kill a Rare Monster they will gain 1 of its Modifiers for 20 seconds."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/skullcracking"
+  },
+  {
+   "id": "content.hideout",
+   "slug": "content-hideout",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ClaimableHideout",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Versteck",
+    "hybrid": "Hideout",
+    "en": "Hideout"
+   },
+   "summary": {
+    "de": "Gebiet kann als Versteck beansprucht werden, nachdem es gesäubert wurde.",
+    "hybrid": "Gebiet kann als Hideout beansprucht werden, nachdem es gesäubert wurde.",
+    "en": "Area can be claimed as a Hideout when cleared."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontenthideout"
+  },
+  {
+   "id": "content.hunting-grounds",
+   "slug": "content-hunting-grounds",
+   "section": "map-content",
+   "kind": "content",
+   "client": "RogueExileHuntingGrounds",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Jagdgründe",
+    "hybrid": "Hunting Grounds",
+    "en": "Hunting Grounds"
+   },
+   "summary": {
+    "de": "Enthält 2 zusätzliche Abtrünnige Verbannte und 5 zusätzliche seltene Bestien.",
+    "hybrid": "Enthält 2 zusätzliche Rogue Exiles und 5 zusätzliche Rare Beasts.",
+    "en": "Contains 2 additional Rogue Exiles and 5 additional Rare Beasts."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/hunter"
+  },
+  {
+   "id": "content.indomitable-essence",
+   "slug": "content-indomitable-essence",
+   "section": "map-content",
+   "kind": "content",
+   "client": "EssenceTransfer",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Unbezwingbare Essenz",
+    "hybrid": "Indomitable Essence",
+    "en": "Indomitable Essence"
+   },
+   "summary": {
+    "de": "Enthält 3 zusätzliche Essenzen. Essenzen werden bei Tod auf ein zufälliges einzigartiges Monster übertragen.",
+    "hybrid": "Enthält 3 zusätzliche Essence Packs. Essences werden bei Tod auf ein zufälliges Unique Monster übertragen.",
+    "en": "Contains 3 additional Essence Packs. Essences transfer to a random Unique Monster on death."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/essencenotable2"
+  },
+  {
+   "id": "content.karui-castle",
+   "slug": "content-karui-castle",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsKaruiCastle",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Burg der Karui",
+    "hybrid": "Karui Castle",
+    "en": "Karui Castle"
+   },
+   "summary": {
+    "de": "Eine mächtige Festung der Karui, die von einem Burgherrn bewacht wird.",
+    "hybrid": "Eine mächtige Stronghold der Karui, die von einem Castle Lord bewacht wird.",
+    "en": "A powerful Karui Stronghold guarded by a Castle Lord."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentcrowngreen"
+  },
+  {
+   "id": "content.karui-castle-guards",
+   "slug": "content-karui-castle-guards",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsKaruiCastleAttack",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Burgwächter der Karui",
+    "hybrid": "Karui Castle Guards",
+    "en": "Karui Castle Guards"
+   },
+   "summary": {
+    "de": "Besiegt alle Wächter, um einen Angriff auf die Burg zu ermöglichen.",
+    "hybrid": "Besiegt alle Guards, um einen Angriff auf das Castle zu ermöglichen.",
+    "en": "Defeat all Guards to enable an attack on the Castle."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentattackgreen"
+  },
+  {
+   "id": "content.large-congregation",
+   "slug": "content-large-congregation",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ShrinePackSize",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Große Versammlung",
+    "hybrid": "Large Congregation",
+    "en": "Large Congregation"
+   },
+   "summary": {
+    "de": "Enthält 3 zusätzliche Schreine. Schreine haben 2 zusätzliche Gruppen von Verehrern.",
+    "hybrid": "Enthält 3 zusätzliche Shrines. Shrines haben 2 zusätzliche Gruppen von Worshippers.",
+    "en": "Contains 3 additional Shrines. Shrines have 2 additional packs of Worshippers."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/shrinesnode"
+  },
+  {
+   "id": "content.lattices-of-blood",
+   "slug": "content-lattices-of-blood",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsSpecialVampireEssence",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Gitter aus Blut",
+    "hybrid": "Lattices of Blood",
+    "en": "Lattices of Blood"
+   },
+   "summary": {
+    "de": "Enthält 2 zusätzliche Essenz-Gruppen. Essenz-Monster sind blutgebunden.",
+    "hybrid": "Enthält 2 zusätzliche Essence Packs. Essence Monster sind Bloodbound.",
+    "en": "Contains 2 additional Essence Packs. Essence Monsters are Bloodbound."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/acolyteofchayulaextrachaosdamagered"
+  },
+  {
+   "id": "content.map-area-modified",
+   "slug": "content-map-area-modified",
+   "section": "map-content",
+   "kind": "content",
+   "client": "MapChanged",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Modifiziertes Kartengebiet",
+    "hybrid": "Map Area Modified",
+    "en": "Map Area Modified"
+   },
+   "summary": {
+    "de": "Weltgebiet wurde bereits manipuliert und kann nicht erneut manipuliert werden.",
+    "hybrid": "Weltgebiet wurde bereits manipuliert und kann nicht erneut manipuliert werden.",
+    "en": "World Area has been manipulated and cannot be manipulated again."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/mapnode"
+  },
+  {
+   "id": "content.maraketh-castle",
+   "slug": "content-maraketh-castle",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsMarakethCastle",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Burg der Maraketh",
+    "hybrid": "Maraketh Castle",
+    "en": "Maraketh Castle"
+   },
+   "summary": {
+    "de": "Eine mächtige Festung der Maraketh, die von einem Burgherrn bewacht wird.",
+    "hybrid": "Eine mächtige Stronghold der Maraketh, die von einem Castle Lord bewacht wird.",
+    "en": "A powerful Maraketh Stronghold guarded by a Castle Lord."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentcrownyellow"
+  },
+  {
+   "id": "content.maraketh-castle-guards",
+   "slug": "content-maraketh-castle-guards",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsMarakethCastleAttack",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Burgwächter der Maraketh",
+    "hybrid": "Maraketh Castle Guards",
+    "en": "Maraketh Castle Guards"
+   },
+   "summary": {
+    "de": "Besiegt alle Wächter, um einen Angriff auf die Burg zu ermöglichen.",
+    "hybrid": "Besiegt alle Guards, um einen Angriff auf das Castle zu ermöglichen.",
+    "en": "Defeat all Guards to enable an attack on the Castle."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentattackyellow"
+  },
+  {
+   "id": "content.merchant",
+   "slug": "content-merchant",
+   "section": "map-content",
+   "kind": "content",
+   "client": "Merchant",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Händler",
+    "hybrid": "Merchant",
+    "en": "Merchant"
+   },
+   "summary": {
+    "de": "Gebiet enthält einen wandernden Händler.",
+    "hybrid": "Gebiet enthält einen Wandering Trader.",
+    "en": "Area contains a Wandering Trader."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontenttrader"
+  },
+  {
+   "id": "content.mirage-of-riches",
+   "slug": "content-mirage-of-riches",
+   "section": "map-content",
+   "kind": "content",
+   "client": "AllDropsNotEquipment",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Illusion des Reichtums",
+    "hybrid": "Mirage of Riches",
+    "en": "Mirage of Riches"
+   },
+   "summary": {
+    "de": "Ausrüstung, die von Monstern fallen gelassen wird, wird durch andere Gegenstände ersetzt.",
+    "hybrid": "Equipment, die von Monstern fallen gelassen wird, wird durch andere Items ersetzt.",
+    "en": "Equipment dropped by monsters is replaced with other items."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/currency2"
+  },
+  {
+   "id": "content.monstrous-treasure",
+   "slug": "content-monstrous-treasure",
+   "section": "map-content",
+   "kind": "content",
+   "client": "StrongboxMonsterousTreasure",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Monströser Schatz",
+    "hybrid": "Monstrous Treasure",
+    "en": "Monstrous Treasure"
+   },
+   "summary": {
+    "de": "Enthält viele zusätzliche Tresore, in denen Monster im Hinterhalt lauern.",
+    "hybrid": "Enthält viele zusätzliche Strongboxes, in denen Monster im Hinterhalt lauern.",
+    "en": "Contains many extra Strongboxes with monsters waiting in ambush."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentstrongbox"
+  },
+  {
+   "id": "content.mountain-influence",
+   "slug": "content-mountain-influence",
+   "section": "map-content",
+   "kind": "content",
+   "client": "MountainBiome",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Bergeinfluss",
+    "hybrid": "Mountain Influence",
+    "en": "Mountain Influence"
+   },
+   "summary": {
+    "de": "Zählt auch als Berggebiet.",
+    "hybrid": "Zählt auch als Mountain Area.",
+    "en": "Also counts as a Mountain Area."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/mountainbiome"
+  },
+  {
+   "id": "content.nature-shrines",
+   "slug": "content-nature-shrines",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ShrinesReleaseSpirits",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Schreine der Natur",
+    "hybrid": "Nature Shrines",
+    "en": "Nature Shrines"
+   },
+   "summary": {
+    "de": "Enthält 2 zusätzliche Schreine. Schreine lassen bei Aktivierung einen Azmeri-Geist frei.",
+    "hybrid": "Enthält 2 zusätzliche Shrines. Shrines lassen bei Aktivierung einen Azmeri Spirit frei.",
+    "en": "Contains 2 additional Shrines. Shrines release an Azmeri Spirit when activated."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/hybridshrineazmerispirit"
+  },
+  {
+   "id": "content.natures-shrines",
+   "slug": "content-natures-shrines",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsAdditionalShrines",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Schreine der Natur",
+    "hybrid": "Nature's Shrines",
+    "en": "Nature's Shrines"
+   },
+   "summary": {
+    "de": "Enthält 2 zusätzliche Schreine.",
+    "hybrid": "Enthält 2 zusätzliche Shrines.",
+    "en": "Contains 2 additional Shrines."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/shrinesnode"
+  },
+  {
+   "id": "content.notable-location",
+   "slug": "content-notable-location",
+   "section": "map-content",
+   "kind": "content",
+   "client": "QuestArea",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Bedeutender Ort",
+    "hybrid": "Notable Location",
+    "en": "Notable Location"
+   },
+   "summary": {
+    "de": "Gebiet enthält ein wichtiges Ziel.",
+    "hybrid": "Gebiet enthält ein wichtiges Ziel.",
+    "en": "Area contains an important objective."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasmasterybiome"
+  },
+  {
+   "id": "content.overrun-by-the-abyssal",
+   "slug": "content-overrun-by-the-abyssal",
+   "section": "map-content",
+   "kind": "content",
+   "client": "AbyssOverrun",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Von den Abgründigen überrannt",
+    "hybrid": "Overrun by the Abyssal",
+    "en": "Overrun by the Abyssal"
+   },
+   "summary": {
+    "de": "Gebiet enthält viele zusätzliche Abgründe.",
+    "hybrid": "Gebiet enthält viele zusätzliche Abysses.",
+    "en": "Area contains many extra Abysses."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentabyssoverrun"
+  },
+  {
+   "id": "content.persistent-devotion",
+   "slug": "content-persistent-devotion",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ShrineExiry",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Beharrliche Hingabe",
+    "hybrid": "Persistent Devotion",
+    "en": "Persistent Devotion"
+   },
+   "summary": {
+    "de": "Schreinstärkungen werden beim Betreten einer Kartenboss-Arena erneut angewendet.",
+    "hybrid": "Shrine Buffs werden beim Betreten einer Map Boss Arena erneut angewendet.",
+    "en": "Shrine Buffs are reapplied when entering the Map Boss Arena."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/greedshrinenoteble"
+  },
+  {
+   "id": "content.player-hideout-modifier",
+   "slug": "content-player-hideout-modifier",
+   "section": "map-content",
+   "kind": "content",
+   "client": "PlayerSubmittedHideoutMod",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Spielerversteck-Modifikator",
+    "hybrid": "Player Hideout Modifier",
+    "en": "Player Hideout Modifier"
+   },
+   "summary": {
+    "de": "Schließe alle modifizierten Spielerversteck-Karten ab, um eine Belohnung zu erhalten.",
+    "hybrid": "Schließe alle Player Hideout Modified Maps ab, um eine Belohnung zu erhalten.",
+    "en": "Complete all Player Hideout Modified Maps to receive a Reward."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentarchon"
+  },
+  {
+   "id": "content.poaching-rogues",
+   "slug": "content-poaching-rogues",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsAdditionalExiles",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Umtriebige Verbannte",
+    "hybrid": "Poaching Rogues",
+    "en": "Poaching Rogues"
+   },
+   "summary": {
+    "de": "Enthält 2 zusätzliche Abtrünnige Verbannte.",
+    "hybrid": "Enthält 2 zusätzliche Rogue Exiles.",
+    "en": "Contains 2 additional Rogue Exiles."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/anarchynode1"
+  },
+  {
+   "id": "content.power-of-faith",
+   "slug": "content-power-of-faith",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ShrineEffect",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Kraft des Glaubens",
+    "hybrid": "Power of Faith",
+    "en": "Power of Faith"
+   },
+   "summary": {
+    "de": "Enthält 3 zusätzliche Schreine.",
+    "hybrid": "Enthält 3 zusätzliche Shrines.",
+    "en": "Contains 3 additional Shrines."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/shrines"
+  },
+  {
+   "id": "content.power-struggle",
+   "slug": "content-power-struggle",
+   "section": "map-content",
+   "kind": "content",
+   "client": "MapBossesInArea",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Machtkampf",
+    "hybrid": "Power Struggle",
+    "en": "Power Struggle"
+   },
+   "summary": {
+    "de": "Enthält 3 zusätzliche Kartenbosse im gesamten Gebiet.",
+    "hybrid": "Enthält 3 zusätzliche Map Bosses im gesamten Gebiet.",
+    "en": "Contains 3 additional Map Bosses throughout the area."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/bossnotablespawnbeyondmonsters"
+  },
+  {
+   "id": "content.powerful-map-boss",
+   "slug": "content-powerful-map-boss",
+   "section": "map-content",
+   "kind": "content",
+   "client": "PowerfulMapBoss",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Mächtiger Kartenboss",
+    "hybrid": "Powerful Map Boss",
+    "en": "Powerful Map Boss"
+   },
+   "summary": {
+    "de": "Gebiet enthält einen mächtigen Kartenboss.",
+    "hybrid": "Gebiet enthält einen Powerful Map Boss.",
+    "en": "Area contains a Powerful Map Boss."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentmapboss"
+  },
+  {
+   "id": "content.precursor-fragment-abyss",
+   "slug": "content-precursor-fragment-abyss",
+   "section": "map-content",
+   "kind": "content",
+   "client": "DisplayOnlyPrecursorFragmentAbyss",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Wegbereiter-Fragment: Abgrund",
+    "hybrid": "Precursor Fragment: Abyss",
+    "en": "Precursor Fragment: Abyss"
+   },
+   "summary": {
+    "de": "Gebiet hat einen zusätzlichen Abgrund-Modifikator.",
+    "hybrid": "Gebiet hat einen zusätzlichen Abyss Modifier.",
+    "en": "Area has an additional Abyss modifier."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentabyss"
+  },
+  {
+   "id": "content.precursor-fragment-azmeri-spirit",
+   "slug": "content-precursor-fragment-azmeri-spirit",
+   "section": "map-content",
+   "kind": "content",
+   "client": "DisplayOnlyPrecursorFragmentAzmeriWisp",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Wegbereiter-Fragment: Azmeri-Geist",
+    "hybrid": "Precursor Fragment: Azmeri Spirit",
+    "en": "Precursor Fragment: Azmeri Spirit"
+   },
+   "summary": {
+    "de": "Gebiet hat einen zusätzlichen Modifikator für Azmeri-Geister.",
+    "hybrid": "Gebiet hat einen zusätzlichen Azmeri Spirit Modifier.",
+    "en": "Area has an additional Azmeri Spirit modifier."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/azmerispiritsnode"
+  },
+  {
+   "id": "content.precursor-fragment-breach",
+   "slug": "content-precursor-fragment-breach",
+   "section": "map-content",
+   "kind": "content",
+   "client": "DisplayOnlyPrecursorFragmentBreach",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Wegbereiter-Fragment: Riss",
+    "hybrid": "Precursor Fragment: Breach",
+    "en": "Precursor Fragment: Breach"
+   },
+   "summary": {
+    "de": "Gebiet hat einen zusätzlichen Riss-Modifikator.",
+    "hybrid": "Gebiet hat einen zusätzlichen Breach Modifier.",
+    "en": "Area has an additional Breach modifier."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentbreach"
+  },
+  {
+   "id": "content.precursor-fragment-delirium",
+   "slug": "content-precursor-fragment-delirium",
+   "section": "map-content",
+   "kind": "content",
+   "client": "DisplayOnlyPrecursorFragmentDelirium",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Wegbereiter-Fragment: Delirium",
+    "hybrid": "Precursor Fragment: Delirium",
+    "en": "Precursor Fragment: Delirium"
+   },
+   "summary": {
+    "de": "Gebiet hat einen zusätzlichen Delirium-Modifikator.",
+    "hybrid": "Gebiet hat einen zusätzlichen Delirium Modifier.",
+    "en": "Area has an additional Delirium modifier."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentdelirium"
+  },
+  {
+   "id": "content.precursor-fragment-essence",
+   "slug": "content-precursor-fragment-essence",
+   "section": "map-content",
+   "kind": "content",
+   "client": "DisplayOnlyPrecursorFragmentEssence",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Wegbereiter-Fragment: Essenz",
+    "hybrid": "Precursor Fragment: Essence",
+    "en": "Precursor Fragment: Essence"
+   },
+   "summary": {
+    "de": "Gebiet hat einen zusätzlichen Essenz-Modifikator.",
+    "hybrid": "Gebiet hat einen zusätzlichen Essence Modifier.",
+    "en": "Area has an additional Essence modifier."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/essencenode1"
+  },
+  {
+   "id": "content.precursor-fragment-expedition",
+   "slug": "content-precursor-fragment-expedition",
+   "section": "map-content",
+   "kind": "content",
+   "client": "DisplayOnlyPrecursorFragmentExpedition",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Wegbereiter-Fragment: Expedition",
+    "hybrid": "Precursor Fragment: Expedition",
+    "en": "Precursor Fragment: Expedition"
+   },
+   "summary": {
+    "de": "Gebiet hat einen zusätzlichen Expedition-Modifikator.",
+    "hybrid": "Gebiet hat einen zusätzlichen Expedition Modifier.",
+    "en": "Area has an additional Expedition modifier."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentexpedition"
+  },
+  {
+   "id": "content.precursor-fragment-generic-bonus",
+   "slug": "content-precursor-fragment-generic-bonus",
+   "section": "map-content",
+   "kind": "content",
+   "client": "DisplayOnlyPrecursorFragmentGeneric",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Wegbereiter-Fragment: Allgemeiner Bonus",
+    "hybrid": "Precursor Fragment: Generic Bonus",
+    "en": "Precursor Fragment: Generic Bonus"
+   },
+   "summary": {
+    "de": "Gebiet hat einen zusätzlichen Modifikator für einen allgemeinen Bonus.",
+    "hybrid": "Gebiet hat einen zusätzlichen Generic Bonus Modifier.",
+    "en": "Area has an additional Generic Bonus modifier."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/itemquantityandrarity"
+  },
+  {
+   "id": "content.precursor-fragment-powerful-map-boss",
+   "slug": "content-precursor-fragment-powerful-map-boss",
+   "section": "map-content",
+   "kind": "content",
+   "client": "DisplayOnlyPrecursorFragmentPowerfulBosses",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Wegbereiter-Fragment: Mächtiger Kartenboss",
+    "hybrid": "Precursor Fragment: Powerful Map Boss",
+    "en": "Precursor Fragment: Powerful Map Boss"
+   },
+   "summary": {
+    "de": "Gebiet hat einen zusätzlichen Modifikator für einen mächtigen Boss.",
+    "hybrid": "Gebiet hat einen zusätzlichen Powerful Boss Modifier.",
+    "en": "Area has an additional Powerful Boss modifier."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentmapboss"
+  },
+  {
+   "id": "content.precursor-fragment-ritual",
+   "slug": "content-precursor-fragment-ritual",
+   "section": "map-content",
+   "kind": "content",
+   "client": "DisplayOnlyPrecursorFragmentRitual",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Wegbereiter-Fragment: Ritual",
+    "hybrid": "Precursor Fragment: Ritual",
+    "en": "Precursor Fragment: Ritual"
+   },
+   "summary": {
+    "de": "Gebiet hat einen zusätzlichen Ritual-Modifikator.",
+    "hybrid": "Gebiet hat einen zusätzlichen Ritual Modifier.",
+    "en": "Area has an additional Ritual modifier."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentritual"
+  },
+  {
+   "id": "content.precursor-fragment-rogue-exiles",
+   "slug": "content-precursor-fragment-rogue-exiles",
+   "section": "map-content",
+   "kind": "content",
+   "client": "DisplayOnlyPrecursorFragmentExiles",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Wegbereiter-Fragment: Abtrünnige Verbannte",
+    "hybrid": "Precursor Fragment: Rogue Exiles",
+    "en": "Precursor Fragment: Rogue Exiles"
+   },
+   "summary": {
+    "de": "Gebiet hat einen zusätzlichen Modifikator für Abtrünnige Verbannte.",
+    "hybrid": "Gebiet hat einen zusätzlichen Rogue Exiles Modifier.",
+    "en": "Area has an additional Rogue Exiles modifier."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/anarchynode1"
+  },
+  {
+   "id": "content.precursor-fragment-shrines",
+   "slug": "content-precursor-fragment-shrines",
+   "section": "map-content",
+   "kind": "content",
+   "client": "DisplayOnlyPrecursorFragmentShrines",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Wegbereiter-Fragment: Schreine",
+    "hybrid": "Precursor Fragment: Shrines",
+    "en": "Precursor Fragment: Shrines"
+   },
+   "summary": {
+    "de": "Gebiet hat einen zusätzlichen Schrein-Modifikator.",
+    "hybrid": "Gebiet hat einen zusätzlichen Shrines Modifier.",
+    "en": "Area has an additional Shrines modifier."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/shrinesnode"
+  },
+  {
+   "id": "content.precursor-fragment-strongbox",
+   "slug": "content-precursor-fragment-strongbox",
+   "section": "map-content",
+   "kind": "content",
+   "client": "DisplayOnlyPrecursorFragmentStrongbox",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Wegbereiter-Fragment: Tresor",
+    "hybrid": "Precursor Fragment: Strongbox",
+    "en": "Precursor Fragment: Strongbox"
+   },
+   "summary": {
+    "de": "Gebiet hat einen zusätzlichen Tresor-Modifikator.",
+    "hybrid": "Gebiet hat einen zusätzlichen Strongbox Modifier.",
+    "en": "Area has an additional Strongbox modifier."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/strongboxnode1"
+  },
+  {
+   "id": "content.precursor-fragment-summoning-circles",
+   "slug": "content-precursor-fragment-summoning-circles",
+   "section": "map-content",
+   "kind": "content",
+   "client": "DisplayOnlyPrecursorFragmentSummoningCircles",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Wegbereiter-Fragment: Beschwörungskreis",
+    "hybrid": "Precursor Fragment: Summoning Circles",
+    "en": "Precursor Fragment: Summoning Circles"
+   },
+   "summary": {
+    "de": "Gebiet hat einen zusätzlichen Beschwörungskreis-Modifikator.",
+    "hybrid": "Gebiet hat einen zusätzlichen Summoning Circles Modifier.",
+    "en": "Area has an additional Summoning Circles modifier."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/stonecirclesnode"
+  },
+  {
+   "id": "content.precursor-fragment-temple",
+   "slug": "content-precursor-fragment-temple",
+   "section": "map-content",
+   "kind": "content",
+   "client": "DisplayOnlyPrecursorFragmentFateOfTheVaal",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Wegbereiter-Fragment: Tempel",
+    "hybrid": "Precursor Fragment: Temple",
+    "en": "Precursor Fragment: Temple"
+   },
+   "summary": {
+    "de": "Gebiet hat einen zusätzlichen Tempel-Modifikator.",
+    "hybrid": "Gebiet hat einen zusätzlichen Temple Modifier.",
+    "en": "Area has an additional Temple modifier."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentincursion"
+  },
+  {
+   "id": "content.precursor-tower",
+   "slug": "content-precursor-tower",
+   "section": "map-content",
+   "kind": "content",
+   "client": "FortressTower",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Wegbereiter-Turm",
+    "hybrid": "Precursor Tower",
+    "en": "Precursor Tower"
+   },
+   "summary": {
+    "de": "Gewährt bei Abschluss zusätzliche Atlaspunkte.",
+    "hybrid": "Gewährt bei Abschluss zusätzliche Atlas Passive Points.",
+    "en": "Grants additional Atlas Passive Points on Completion."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcitadeltower"
+  },
+  {
+   "id": "content.prosperous-populous",
+   "slug": "content-prosperous-populous",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ItemRarityGreater",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Blühendes Volk",
+    "hybrid": "Prosperous Populous",
+    "en": "Prosperous Populous"
+   },
+   "summary": {
+    "de": "100% erhöhte Seltenheit gefundener Gegenstände im Gebiet.",
+    "hybrid": "100% erhöhte Rarity gefundener Items im Gebiet.",
+    "en": "100% increased Rarity of items found in area."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/itemquantity"
+  },
+  {
+   "id": "content.risen-sanguar",
+   "slug": "content-risen-sanguar",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsSpecialVampireBeyond",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Auferstandene Sanguar",
+    "hybrid": "Risen Sanguar",
+    "en": "Risen Sanguar"
+   },
+   "summary": {
+    "de": "Das Blut der getöteten Gegner vereint sich, um den Sanguar zu beschwören.",
+    "hybrid": "Das Blut der getöteten Gegner vereint sich, um den Sanguar zu beschwören.",
+    "en": "Blood from slain Enemies merges to summon the Sanguar."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/bloodmagehigherspellbasecritstrike"
+  },
+  {
+   "id": "content.rites-of-the-rogues",
+   "slug": "content-rites-of-the-rogues",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ShrineRogueExile",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Riten der Schurken",
+    "hybrid": "Rites of the Rogues",
+    "en": "Rites of the Rogues"
+   },
+   "summary": {
+    "de": "Enthält 2 zusätzliche Schreine. Schreine werden von einem Abtrünnigen Verbannten verehrt.",
+    "hybrid": "Enthält 2 zusätzliche Shrines. Shrines werden von einem Rogue Exile Worshipped.",
+    "en": "Contains 2 additional Shrines. Shrines are Worshipped by a Rogue Exile."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/anarchy5"
+  },
+  {
+   "id": "content.romiras-devoted",
+   "slug": "content-romiras-devoted",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsSpecialVampireShrines",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Ergebene Romiras",
+    "hybrid": "Romira's Devoted",
+    "en": "Romira's Devoted"
+   },
+   "summary": {
+    "de": "Enthält 2 zusätzliche Schreine für Romira.",
+    "hybrid": "Enthält 2 zusätzliche Shrines für Romira.",
+    "en": "Contains 2 additional Shrines to Romira."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/bloodsiphon"
+  },
+  {
+   "id": "content.sacred-spirit",
+   "slug": "content-sacred-spirit",
+   "section": "map-content",
+   "kind": "content",
+   "client": "AzmeriMovingMapsUpgraded",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Heiliger Geist",
+    "hybrid": "Sacred Spirit",
+    "en": "Sacred Spirit"
+   },
+   "summary": {
+    "de": "Der Azmeri-Geist ist zu einem Heiligen Geist geworden.",
+    "hybrid": "Der Azmeri Spirit ist zu einem Sacred Spirit geworden.",
+    "en": "The Azmeri Spirit has ascended to a Sacred Spirit."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/moresacredwisps"
+  },
+  {
+   "id": "content.sanguine-stashes",
+   "slug": "content-sanguine-stashes",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsSpecialVampireStrongbox",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Blutige Truhen",
+    "hybrid": "Sanguine Stashes",
+    "en": "Sanguine Stashes"
+   },
+   "summary": {
+    "de": "Enthält einen zusätzlichen Tresor. Tresore beschwören blutgebundene seltene Monster.",
+    "hybrid": "Enthält eine zusätzliche Strongbox. Strongboxes beschwören Bloodbound Rare Monster.",
+    "en": "Contains an additional Strongbox. Strongboxes summon Bloodbound Rare monsters."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/heistnotable1"
+  },
+  {
+   "id": "content.scattered-essences",
+   "slug": "content-scattered-essences",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsAdditionalEssence",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Verteilte Essenzen",
+    "hybrid": "Scattered Essences",
+    "en": "Scattered Essences"
+   },
+   "summary": {
+    "de": "Enthält 2 zusätzliche Essenz-Gruppen.",
+    "hybrid": "Enthält 2 zusätzliche Essence Packs.",
+    "en": "Contains 2 additional Essence Packs."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/essencenode1"
+  },
+  {
+   "id": "content.scattered-stones",
+   "slug": "content-scattered-stones",
+   "section": "map-content",
+   "kind": "content",
+   "client": "StoneCircleExtras",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Verstreute Steine",
+    "hybrid": "Scattered Stones",
+    "en": "Scattered Stones"
+   },
+   "summary": {
+    "de": "Enthält 3 zusätzliche Beschwörungskreise.",
+    "hybrid": "Enthält 3 zusätzliche Summoning Circles.",
+    "en": "Contains 3 additional Summoning Circles."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/stonecirclesnode"
+  },
+  {
+   "id": "content.scattering-stones",
+   "slug": "content-scattering-stones",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsAdditionalSummoningCircles",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Verstreute Steine",
+    "hybrid": "Scattering Stones",
+    "en": "Scattering Stones"
+   },
+   "summary": {
+    "de": "Enthält 2 zusätzliche Beschwörungskreise.",
+    "hybrid": "Enthält 2 zusätzliche Summoning Circles.",
+    "en": "Contains 2 additional Summoning Circles."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/stonecirclesnode"
+  },
+  {
+   "id": "content.simulacrum",
+   "slug": "content-simulacrum",
+   "section": "map-content",
+   "kind": "content",
+   "client": "Simulacrum",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Simulakrum",
+    "hybrid": "Simulacrum",
+    "en": "Simulacrum"
+   },
+   "summary": {
+    "de": "Enthält eine Manifestation von Delirium.",
+    "hybrid": "Enthält eine Manifestation von Delirium.",
+    "en": "Contains a manifestation of Delirium."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/deliriumnotable7"
+  },
+  {
+   "id": "content.sovereignty-of-the-bloodbound",
+   "slug": "content-sovereignty-of-the-bloodbound",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsSpecialVampireAllChance",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Überlegenheit der Blutgebundenen",
+    "hybrid": "Sovereignty of the Bloodbound",
+    "en": "Sovereignty of the Bloodbound"
+   },
+   "summary": {
+    "de": "Alle zusätzlichen Inhalte haben eine Chance, durch die Sanguar beeinflusst zu sein.",
+    "hybrid": "Jeder Extra Content hat eine Chance, durch die Sanguar beeinflusst zu sein.",
+    "en": "All Extra Content has a chance to be infuenced by the Sanguar."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/bloodmagehigherspellbasecritstrike"
+  },
+  {
+   "id": "content.spirit-guide",
+   "slug": "content-spirit-guide",
+   "section": "map-content",
+   "kind": "content",
+   "client": "AzmeriSpiritGuide",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Geistführer",
+    "hybrid": "Spirit Guide",
+    "en": "Spirit Guide"
+   },
+   "summary": {
+    "de": "Enthält einen Azmeri-Geist, der bei Tötung von besessenen Monstern freigelassen wird.",
+    "hybrid": "Enthält einen Azmeri Spirit, der bei Tötung von Possessed Monstern freigelassen wird.",
+    "en": "Contains an Azmeri Spirit that will be released when Possessed Monsters are slain."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentazmerispirit"
+  },
+  {
+   "id": "content.spirit-migration",
+   "slug": "content-spirit-migration",
+   "section": "map-content",
+   "kind": "content",
+   "client": "AzmeriMovingMaps",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Geistwanderung",
+    "hybrid": "Spirit Migration",
+    "en": "Spirit Migration"
+   },
+   "summary": {
+    "de": "Ein Azmeri-Geist wandert nach Abschluss in eine umliegende Karte und wird schließlich zum Heiligen Geist.",
+    "hybrid": "Ein Azmeri Spirit wandert nach Abschluss in eine umliegende Map und wird schließlich zum Sacred Spirit.",
+    "en": "An Azmeri Spirit moves to a nearby map on completion, eventually ascending to a Sacred Spirit."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/vividprimalwildwisps"
+  },
+  {
+   "id": "content.stolen-power",
+   "slug": "content-stolen-power",
+   "section": "map-content",
+   "kind": "content",
+   "client": "StoneCircleBossEmpoweredPerEnemySlain",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Gestohlene Macht",
+    "hybrid": "Stolen Power",
+    "en": "Stolen Power"
+   },
+   "summary": {
+    "de": "Enthält einen zusätzlichen Beschwörungskreis. Bosse aus Beschwörungskreisen haben erhöhten Schwierigkeitsgrad und Belohnung pro Stärkegrad getöteter Monster.",
+    "hybrid": "Enthält einen zusätzlichen Summoning Circle. Bosse aus Summoning Circles haben erhöhten Schwierigkeitsgrad und Belohnung pro Power getöteter Monster.",
+    "en": "Contains an additional Summoning Circle. Summoning Circle Bosses have increased difficulty and reward per power of enemy slain."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/scorchtheearth"
+  },
+  {
+   "id": "content.surprising-alliances",
+   "slug": "content-surprising-alliances",
+   "section": "map-content",
+   "kind": "content",
+   "client": "RogueExileTwin",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Überraschende Allianzen",
+    "hybrid": "Surprising Alliances",
+    "en": "Surprising Alliances"
+   },
+   "summary": {
+    "de": "Enthält 2 zusätzliche Abtrünnige Verbannte. Abtrünnige Verbannte erscheinen paarweise.",
+    "hybrid": "Enthält 2 zusätzliche Rogue Exiles. Rogue Exiles erscheinen paarweise.",
+    "en": "Contains 2 additional Rogue Exiles. Rogue Exiles appear in Pairs."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/anarchynode1"
+  },
+  {
+   "id": "content.swamp-influence",
+   "slug": "content-swamp-influence",
+   "section": "map-content",
+   "kind": "content",
+   "client": "SwampBiome",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Sumpfeinfluss",
+    "hybrid": "Swamp Influence",
+    "en": "Swamp Influence"
+   },
+   "summary": {
+    "de": "Zählt auch als Sumpfgebiet.",
+    "hybrid": "Zählt auch als Swamp Area.",
+    "en": "Also counts as a Swamp Area."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/swampbiome"
+  },
+  {
+   "id": "content.swarming-spirits",
+   "slug": "content-swarming-spirits",
+   "section": "map-content",
+   "kind": "content",
+   "client": "AzmeriSpiritSwarm",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Schwirrende Geister",
+    "hybrid": "Swarming Spirits",
+    "en": "Swarming Spirits"
+   },
+   "summary": {
+    "de": "Enthält 5 zusätzliche Azmeri-Geister.",
+    "hybrid": "Enthält 5 zusätzliche Azmeri Spirits.",
+    "en": "Contains 5 additional Azmeri Spirits."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/endurancefrenzypowerchargenode"
+  },
+  {
+   "id": "content.tight-pockets",
+   "slug": "content-tight-pockets",
+   "section": "map-content",
+   "kind": "content",
+   "client": "AllDropsNotGold",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Leere Taschen",
+    "hybrid": "Tight Pockets",
+    "en": "Tight Pockets"
+   },
+   "summary": {
+    "de": "Das von Monstern fallengelassene Gold wird durch andere Gegenstände ersetzt.",
+    "hybrid": "Das von Monstern fallengelassene Gold wird durch andere Items ersetzt.",
+    "en": "Gold dropped by monsters is replaced with other items."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/bossnotabledropmoreitems"
+  },
+  {
+   "id": "content.twice-locked-boxes",
+   "slug": "content-twice-locked-boxes",
+   "section": "map-content",
+   "kind": "content",
+   "client": "StrongboxOpenTwiceChance",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Doppelt gesicherte Tresore",
+    "hybrid": "Twice-Locked Boxes",
+    "en": "Twice-Locked Boxes"
+   },
+   "summary": {
+    "de": "Enthält 3 zusätzliche Tresore. Tresore können zweimal geöffnet werden.",
+    "hybrid": "Enthält 3 zusätzliche Strongboxes. Strongboxes können zweimal geöffnet werden.",
+    "en": "Contains 3 additional Strongboxes. Strongboxes are openable twice."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/strongboxnotable1"
+  },
+  {
+   "id": "content.twinned-terrors",
+   "slug": "content-twinned-terrors",
+   "section": "map-content",
+   "kind": "content",
+   "client": "StoneCircleDoubleBoss",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Zwillingsschrecken",
+    "hybrid": "Twinned Terrors",
+    "en": "Twinned Terrors"
+   },
+   "summary": {
+    "de": "Enthält 1 zusätzlichen Beschwörungskreis. Beschwörungskreise beschwören immer einen zusätzlichen Boss.",
+    "hybrid": "Enthält 1 zusätzlichen Summoning Circle. Summoning Circles beschwören immer einen zusätzlichen Boss.",
+    "en": "Contains an additional Summoning Circles. Summoning Circles always summon an additional Boss."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/stonecircles"
+  },
+  {
+   "id": "content.unique-map",
+   "slug": "content-unique-map",
+   "section": "map-content",
+   "kind": "content",
+   "client": "UniqueMap",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Einzigartige Karte",
+    "hybrid": "Unique Map",
+    "en": "Unique Map"
+   },
+   "summary": {
+    "de": "Gebiet ist eine einzigartige Karte.",
+    "hybrid": "Gebiet ist eine Unique Map.",
+    "en": "Area is a Unique Map."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentuniquemap"
+  },
+  {
+   "id": "content.vaal-beacons",
+   "slug": "content-vaal-beacons",
+   "section": "map-content",
+   "kind": "content",
+   "client": "Incursion",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Vaal-Leuchtfeuer",
+    "hybrid": "Vaal Beacons",
+    "en": "Vaal Beacons"
+   },
+   "summary": {
+    "de": "Gebiet enthält Vaal-Leuchtfeuer.",
+    "hybrid": "Gebiet enthält Vaal Beacons.",
+    "en": "Area contains Vaal Beacons."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentincursion"
+  },
+  {
+   "id": "content.viridian-wildwood",
+   "slug": "content-viridian-wildwood",
+   "section": "map-content",
+   "kind": "content",
+   "client": "Wildwood",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Viridischer Finsterwald",
+    "hybrid": "Viridian Wildwood",
+    "en": "Viridian Wildwood"
+   },
+   "summary": {
+    "de": "Gebiet enthält den Viridischen Finsterwald.",
+    "hybrid": "Gebiet enthält den Viridian Wildwood.",
+    "en": "Area contains a Viridian Wildwood."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/atlasiconcontentazmerispirit"
+  },
+  {
+   "id": "content.war-supplies",
+   "slug": "content-war-supplies",
+   "section": "map-content",
+   "kind": "content",
+   "client": "IncreasedSupplies",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Nachschub",
+    "hybrid": "War Supplies",
+    "en": "War Supplies"
+   },
+   "summary": {
+    "de": "Voll von Nachschub.",
+    "hybrid": "Voll von War Supplies.",
+    "en": "Abundant with War Supplies."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/strongboxnode1"
+  },
+  {
+   "id": "content.water-influence",
+   "slug": "content-water-influence",
+   "section": "map-content",
+   "kind": "content",
+   "client": "WaterBiome",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Wassereinfluss",
+    "hybrid": "Water Influence",
+    "en": "Water Influence"
+   },
+   "summary": {
+    "de": "Zählt auch als Wassergebiet.",
+    "hybrid": "Zählt auch als Water Area.",
+    "en": "Also counts as a Water Area."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/waterbiome"
+  },
+  {
+   "id": "content.well-provisioned-army",
+   "slug": "content-well-provisioned-army",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsGenericItemRarity",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Gut versorgte Armee",
+    "hybrid": "Well Provisioned Army",
+    "en": "Well Provisioned Army"
+   },
+   "summary": {
+    "de": "100% erhöhte Seltenheit gefundener Gegenstände im Gebiet.",
+    "hybrid": "100% erhöhte Rarity gefundener Items im Gebiet.",
+    "en": "100% increased Rarity of items found in area."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/bossmapdrops"
+  },
+  {
+   "id": "content.wild-azmeri-spirits",
+   "slug": "content-wild-azmeri-spirits",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ConquerorsAdditionalAzmeriWisp",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Wilde Azmeri-Geister",
+    "hybrid": "Wild Azmeri Spirits",
+    "en": "Wild Azmeri Spirits"
+   },
+   "summary": {
+    "de": "Enthält 2 zusätzliche Azmeri-Geister.",
+    "hybrid": "Enthält 2 zusätzliche Azmeri Spirits.",
+    "en": "Contains 2 additional Azmeri Spirits."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/azmerispiritsnode"
+  },
+  {
+   "id": "content.wisdoms-teachings",
+   "slug": "content-wisdoms-teachings",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ExperienceGain",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Lehren der Weisheit",
+    "hybrid": "Wisdom's Teachings",
+    "en": "Wisdom's Teachings"
+   },
+   "summary": {
+    "de": "Monster gewähren 100% erhöhte Erfahrungspunkte.",
+    "hybrid": "Monster gewähren 100% erhöhte Experience.",
+    "en": "Monsters grant 100% increased Experience."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/bossnotablegrantmoreexperience"
+  },
+  {
+   "id": "content.zealous-reverence",
+   "slug": "content-zealous-reverence",
+   "section": "map-content",
+   "kind": "content",
+   "client": "ShrineElementalBonus",
+   "role": "normal",
+   "topic": "normal",
+   "topicLabel": [
+    "Map-Inhalt",
+    "Map-Inhalt",
+    "Map content"
+   ],
+   "mechanic": false,
+   "patch": "1.0.1",
+   "patchStatus": "verified",
+   "title": {
+    "de": "Eifrige Ehrfurcht",
+    "hybrid": "Zealous Reverence",
+    "en": "Zealous Reverence"
+   },
+   "summary": {
+    "de": "Enthält 2 zusätzliche Schreine. Elementar-Schreine erscheinen nicht in diesem Gebiet. Schreindauer ist um 1000% verlängert.",
+    "hybrid": "Enthält 2 zusätzliche Shrines. Elemental Shrines erscheinen nicht in diesem Gebiet. Shrine Duration ist um 1000% verlängert.",
+    "en": "Contains 2 additional Shrines. Elemental Shrines do not appear in area. Shrine Duration increased by 1000%."
+   },
+   "aliases": [],
+   "article": [],
+   "links": [],
+   "imageLocal": "mapcontent/bossnotablespawnadditionalshrine"
+  }
+ ]
+}

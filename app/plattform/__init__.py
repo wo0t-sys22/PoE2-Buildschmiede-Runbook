@@ -47,6 +47,10 @@ CLIPBOARD_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg"}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
+class NoTextRecognition(OSError):
+    """The system has no text recognition (Linux without Tesseract)."""
+
+
 class NativeOverlay(Protocol):
     """Methods and attributes the HUD uses on the native backend."""
 
@@ -74,6 +78,9 @@ class NativeOverlay(Protocol):
     def set_opacity(self, window, alpha) -> None: ...
     def clipboard_images(self, window) -> tuple[bytes, ...]: ...  # PNG payloads, () for ordinary text
     def stack_below(self, window, target, rect) -> None: ...
+    # The browser's window, of another process, directly below the HUD (poe2_browser_page; only on a colour key).
+    def place_below(self, handle, window, rect) -> None: ...
+    def note_game(self) -> None: ...  # the game in front is the one return_to_game means
     def set_wheel_target(self, owner, rect, exclude=None, *, hover_window=None) -> None: ...
     def start_hotkeys(self, queue) -> None: ...
     def configure_hotkeys(self, bindings, *, strict=False) -> None: ...
@@ -83,16 +90,24 @@ class NativeOverlay(Protocol):
     # Windows lays the windows in that thread (WindowsOverlay._keep_overlays).
     def set_focus_rules(self, window, *, overlays: bool, keys: bool) -> None: ...
     focus_rules: tuple[bool, bool]  # (overlays, keys) as the backend applies them, (False, False) before the call
-    controller_hotkeys: bool  # controller combinations (poe2_hotkeys.PAD_KEY) work as hotkeys; Windows: XInput
+    controller_hotkeys: bool  # controller combinations (poe2_hotkeys.PAD_KEY) work as hotkeys; Windows only
     def controller_buttons(self) -> int | None: ...  # held controller buttons for the options, None: no controller
     game_chat_hotkey: bool  # keys can be sent to the focused game (/hideout, item copy)
     def allow_item_copy(self) -> None: ...  # the guide noted the clipboard: send the game's Ctrl+C now
     def clipboard_sequence(self) -> int | None: ...  # changes with every copy, None: compare the text
+    # A second Ctrl+C, where the game missed the first (Windows), is sent by itself. The Runbook key also reads the
+    # game's picture and has a say, once per press after allow_item_copy: "hold", not before the reading found
+    # nothing; "send", it found nothing; "drop", what was open is found.
+    def item_copy_retry(self, word) -> None: ...
     def item_copy_busy(self) -> bool: ...  # still waiting for the player's keys or trying the copy again
+    def item_copy_unsent(self) -> bool: ...  # the game's first Ctrl+C is still to come: the keys are held
+    # Why the last press copied nothing: "held", the keys held for too long, "no_game", no game to copy from, "went_on",
+    # the player did something else before the second Ctrl+C.
+    def item_copy_failure(self) -> str | None: ...
     # A price window is open: Escape with the game in front (Windows: any other program, and B on a controller)
     # sends poe2_hotkeys.PRICE_CLOSE_ACTION.
     def set_price_close(self, active) -> None: ...
-    def return_to_game(self) -> None: ...  # a price window that held the keyboard closed: the game gets it back
+    def return_to_game(self, companion=False) -> None: ...  # a price window that held the keyboard closed: the game gets it back
     def style_dialog(self, window, *, palette=None) -> None: ...
     def style_popup(self, window, *, border=None) -> None: ...  # rounded corners of a borderless popup menu
     def repaint_changed_only(self, window) -> None: ...  # no full repaint of a window on each size change
@@ -105,27 +120,31 @@ class NativeOverlay(Protocol):
     def window_alpha(self, window) -> int: ...  # 0-255, the window's alpha on screen (OBS browser source)
     def place(self, hwnd, x, y, width, height) -> None: ...
     def move_child(self, widget, x, y) -> None: ...  # at once, ahead of Tk's next layout pass
-    game_panel_detection: bool
     def game_panel_view(self): ...
-    def capture_game_panel_headers(self, view) -> bytes | tuple[bytes, int] | None: ...
-    def read_game_panel_headers(self, image: bytes | tuple[bytes, int]) -> str: ...
-    boss_fight_detection: bool
-    def capture_game_boss_header(self, view) -> tuple[int, int, bytes] | None: ...
-    def read_game_boss_header(self, bitmap: bytes) -> str: ...
-    def stop_game_panel_reader(self) -> None: ...
-    # The Runeshape book's hotkey reads the game picture (Windows); False: it shows the overview.
+    # The game's picture is taken only at a press of the player's: GGG allows a program to look at the screen once per
+    # key press, not on its own (Fabi, 24.12.2026; before that the HUD watched for open panels and boss fights).
+    # The Runeshape book's hotkey reads the game picture; False: it shows the overview.
     runeshape_reading: bool
+    # Linux: one press of a key gets one picture of the game, whatever reads it. Windows takes a few more for a book
+    # still opening (poe2_runeshape_ui.RETRY_PICTURES), none over a stash or a Ritual window. Within one_picture() every
+    # capture hands out the same picture, on both.
+    one_picture_per_press: bool
+    def one_picture(self): ...  # context manager
+    well_reading: bool  # the hotkey reads the Well of Souls' offers (Windows)
+    def recognition_hint(self) -> str: ...  # how to install the text recognition or what it lacks, "" when complete
     # The game for that key: in front, or under the mouse while a Runbook window has the keyboard.
     def game_book_view(self): ...
     def foreground_program(self) -> str | None: ...  # the program in front, for the log of a key that found no game
     busy_hotkeys: frozenset  # actions whose key another program registered first: read as a fallback, both act on it
-    def capture_game_book(self, view): ...  # opaque picture of the game for read_game_lines, None: not in front
-    def read_game_lines(self, capture) -> tuple[tuple[str, int, int, int, int], ...]: ...  # text, x, y, w, h on screen
-    # A small grey picture of a screen area of the game (x, y, width, height), to see it change; None: unknown.
-    def capture_game_area(self, view, area, size=48) -> bytes | None: ...
+    # An opaque picture of the game, or of its part area (x, y, width, height), for read_game_lines; None: not in front.
+    def capture_game_book(self, view, area=None): ...
+    # (text, x, y, w, h on screen) per line; NoTextRecognition where the system has none.
+    def read_game_lines(self, capture) -> tuple[tuple[str, int, int, int, int], ...]: ...
     # The Atlas tree page takes the own tree over from the game's picture (poe2_atlas_import; Windows).
     atlas_reading: bool
     def capture_game_screen(self, view, height=1080) -> tuple[int, int, bytes] | None: ...  # BGRA, top-down
+    own_windows_in_picture: bool  # the Runbook's windows over the game are on its picture (Windows)
+    def screen_drawn(self) -> None: ...  # a window just closed is gone from the next picture
 
 
 def clipboard_image_png(data):
@@ -172,17 +191,6 @@ def clipboard_image_files(paths):
             raise ValueError("Clipboard images are too large")
         images.append(png)
     return tuple(images)
-
-
-def game_panel_header_height(height, *, include_secondary_line=False):
-    # Keep the title and the first line below it. The world and minimap can also show "Stash".
-    return min(600, round(height * (.17 if include_secondary_line else .13)))
-
-
-def game_boss_header_region(width, height):
-    # Keep the crop centered and constrain its width by client height on wide displays.
-    crop = min(round(width * .56), round(height * .96))
-    return (width - crop) // 2, 0, crop, min(320, round(height * .145))
 
 
 def is_poe2_window(title):

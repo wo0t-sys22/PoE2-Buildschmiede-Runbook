@@ -18,7 +18,7 @@ from plattform import desktop_dir, place_window
 import poe2_problem_report as reports
 from poe2_build_import_interface_controls import PlanLooks, RoundCard
 from poe2_overlay_base import DANGER
-from poe2_overlay_controls import BrandTitle, brand_sand, brand_title, title_close
+from poe2_overlay_controls import BrandTitle, brand_sand, brand_title, round_off, title_close
 from poe2_overlay_layout import TEXT_BOOST
 from poe2_overlay_theme_art import mix_color
 from poe2_round_art import check_box
@@ -192,7 +192,7 @@ class ProblemReportDialog:
         # Pixel sizes a step larger, as in the options (TEXT_BOOST).
         return (family or self.family, -self.px(size * TEXT_BOOST), weight)
 
-    def button(self, parent, key, command, *, tone="signal", bold=False, ground=None):
+    def button(self, parent, key, command, *, tone="plain", bold=False, ground=None):
         ground = ground or self.colors.shell
         base = self.looks.button(tone, ground, size=10, bold=bold)
         name = "Report." + base
@@ -282,13 +282,12 @@ class ProblemReportDialog:
                  font=self.font(13, "bold")).pack(side="left")
         self.counter = tk.Label(question, text="", bg=colors.card, fg=colors.muted, font=self.font(12))
         self.counter.pack(side="right")
-        edge = self.looks.edge_soft(colors.field)
         self.field = tk.Text(body, height=5, width=52, wrap="word", undo=True, bg=colors.field, fg=colors.text,
                              insertbackground=colors.text, selectbackground=mix_color(colors.field, colors.accent, .35),
-                             relief="flat", bd=0, highlightthickness=1, highlightbackground=edge,
-                             highlightcolor=mix_color(edge, colors.accent, .75), padx=px(8), pady=px(6),
+                             relief="flat", bd=0, highlightthickness=0, padx=px(10), pady=px(8),
                              font=self.font(13))
         self.field.pack(fill="x", pady=(px(6), px(12)))
+        round_off(self.field, px(10))
         for sequence in ("<KeyRelease>", "<<Paste>>", "<<Cut>>", "<<Undo>>", "<<Redo>>"):
             self.field.bind(sequence, lambda _event: self.after(1, self.refresh_counter), add="+")
         if self.draft:
@@ -311,9 +310,9 @@ class ProblemReportDialog:
         footer.pack(fill="x", pady=(px(8), 0))
         self.preview_button = self.button(footer, "preview", self.show_preview)
         self.preview_button.pack(side="left")
-        self.send_button = self.button(footer, "send", self.send, bold=True)
+        self.send_button = self.button(footer, "send", self.send, tone="primary", bold=True)
         self.send_button.pack(side="right")
-        self.button(footer, "cancel", self.close, tone="plain").pack(side="right", padx=(0, px(8)))
+        self.button(footer, "cancel", self.close).pack(side="right", padx=(0, px(8)))
         self.refresh_counter()
         self.refresh_total()
         self.content.update_idletasks()
@@ -474,7 +473,7 @@ class ProblemReportDialog:
         view.configure(state="disabled")
         footer = tk.Frame(window, bg=colors.shell)
         footer.pack(fill="x", pady=(px(8), 0))
-        self.button(footer, "close", window.destroy, tone="plain").pack(side="right")
+        self.button(footer, "close", window.destroy).pack(side="right")
         window.update_idletasks()
         x = self.window.winfo_rootx() + (self.window.winfo_width() - window.winfo_reqwidth()) // 2
         y = max(0, self.window.winfo_rooty() - px(40))
@@ -513,7 +512,7 @@ class ProblemReportDialog:
         code = tk.Label(row, text=outcome.code, bg=colors.card, fg=colors.text, anchor="w",
                         font=self.font(34, "bold", self.heading_family))
         code.pack(side="left")
-        copy = self.button(row, "copy", None, ground=colors.card)
+        copy = self.button(row, "copy", None, tone="primary", ground=colors.card)
         copy.configure(command=lambda: self._copy(outcome.code, copy))
         copy.pack(side="right")
         tk.Label(self.content, text=self.t("tell"), bg=colors.shell, fg=colors.text, anchor="w", justify="left",
@@ -526,7 +525,7 @@ class ProblemReportDialog:
         self.status = tk.Label(self.content, text="", bg=colors.shell, fg=colors.muted, anchor="w", justify="left",
                                font=self.font(12), wraplength=px(460))
         footer.pack(fill="x", pady=(px(12), 0))
-        self.button(footer, "close", self.close, tone="plain").pack(side="right")
+        self.button(footer, "close", self.close).pack(side="right")
         self._relayout()
 
     def _show_failure(self, outcome):
@@ -541,9 +540,9 @@ class ProblemReportDialog:
                                font=self.font(12), wraplength=px(460))
         footer = self.footer = tk.Frame(self.content, bg=colors.shell)
         footer.pack(fill="x", pady=(px(12), 0))
-        self.button(footer, "save", self.save_file, bold=True).pack(side="left")
-        self.button(footer, "close", self.close, tone="plain").pack(side="right")
-        self.button(footer, "retry", self._back_to_form, tone="plain").pack(side="right", padx=(0, px(8)))
+        self.button(footer, "save", self.save_file).pack(side="left")
+        self.button(footer, "close", self.close).pack(side="right")
+        self.button(footer, "retry", self._back_to_form, tone="primary", bold=True).pack(side="right", padx=(0, px(8)))
         self._relayout()
 
     def _back_to_form(self):

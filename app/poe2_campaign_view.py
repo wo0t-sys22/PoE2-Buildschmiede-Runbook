@@ -8,7 +8,7 @@ import webbrowser
 
 import server
 
-from poe2_campaign_bonuses import CAMPAIGN_BONUSES, bonus_statuses, permanent_bonuses
+from poe2_build_choice_ui import PageParts
 from poe2_focus_route import (
     FIRST_RUNE, FIRST_TWO_RUNES, SMITHING_TOOLS, act_one_beginner_tip, act_one_focus_area, focus_zone_key,
     red_vale_first_two_runes_done,
@@ -16,25 +16,28 @@ from poe2_focus_route import (
 from poe2_language import CATALOG, area_label, boss_text, display_label, guide_edit, ui_text
 from poe2_lexicon import web_url
 from poe2_lexicon_ui import render_lexicon
-from poe2_map_tips_ui import TIP_HUBS, area_banner, render_hub_tip
+from poe2_lookup_view import tk_lines
+from poe2_map_tips_ui import TIP_HUBS, area_banner, map_screenshot, mostly_pictured, render_hub_tip
 from poe2_overlay_lookup import atlas_map_entry, search_text
+from poe2_places import place_here
 from poe2_overlay_base import (
-    BOSS_KINDS, BOSS_MARKER, CAMPAIGN_ACTS, DANGER, GOLD, GUIDE_BLUE, HUD_ICON_ART, INFO, LAYOUT_KINDS,
+    BOSS_KINDS, BOSS_MARKER, CAMPAIGN_ACTS, GOLD, GUIDE_BLUE, HUD_ICON_ART, INFO, LAYOUT_KINDS,
     LIVE_TRACKER_FEEDBACK_MS, MUTED,
-    OBJECTIVE_INSET, QUEST, ROLE_COLORS, ROUTE_STAGE_POLL_MS, SUCCESS, TRACKER_TOPICS, VERTICAL_SHELL_PADDING, area_clues,
+    OBJECTIVE_INSET, ROLE_COLORS, ROUTE_STAGE_POLL_MS, SUCCESS, TRACKER_TOPICS, VERTICAL_SHELL_PADDING, area_clues,
     campaign_focus_xp_tip, campaign_layout_id, next_objective, quest_clues, reward_key, zone_key,
 )
-from poe2_overlay_controls import GuideSearchEntry, detail_action, detail_variant, round_corners, watch
+from poe2_overlay_controls import FlowRow, GuideSearchEntry, detail_action, detail_variant, round_corners, watch
 from poe2_overlay_layout import VERTICAL_HUD_MIN_HEIGHT
 from poe2_overlay_theme_art import mix_color
 from poe2_r18_features import AREA_TERM_ALIASES, TERM_CATALOG, hub_kind, hud_check_id, item_spans
 from poe2_regex import ACT_ONE_BOOTS_PRESET, preset_profile, search_query
 from poe2_regex_ui import copy_regex
-from poe2_round_art import PILL_RADIUS, disc_icon, pill_button, pill_lead
+from poe2_round_art import PILL_RADIUS, RoundPill, art_pill, as_font, disc_icon, photo_disc
 from poe2_second_character import for_second_character
 from poe2_shared_content import campaign_section_rows, sections_for_mode
 
 
+LINK_LINES = 2  # a link of the footer with more lines beside the book's pill stands above it
 # The endgame's counterpart of the campaign book: every Atlas map of the lexicon, in groups, with a filter field
 # (Fabi, 18.12.2026). The book's button at the foot of the area page opens it while the character is in a map.
 MAP_INDEX = "maps"
@@ -43,7 +46,13 @@ MAP_INDEX_GROUPS = (
     ("unique", ("Einzigartige Maps", "Unique Maps", "Unique maps"), "#efb287"),
     ("citadel", ("Zitadellen", "Citadels", "Citadels"), GOLD),
     ("pinnacle", ("Pinnacle-Arenen", "Pinnacle-Arenen", "Pinnacle arenas"), BOSS_MARKER),
+    ("mission", ("Missionen & Burgen", "Missionen & Castles", "Missions & castles"), INFO),
+    ("island", ("Expeditions-Inseln", "Expedition-Inseln", "Expedition islands"), INFO),
+    ("place", ("Weitere Orte", "Weitere Orte", "Other places"), INFO),
+    ("content", ("Map-Inhalte", "Map-Inhalte", "Map content"), INFO),
 )
+# The families of the map lexicon (tools/build_map_lexicon.py) and the group each stands in.
+MAP_INDEX_FAMILIES = {"mission": "mission", "castle": "mission", "island": "island"}
 # The index builds the rows that fill the HUD at once and the rest in batches of this many once the page shows: all
 # 124 maps at once took half a second and more before the page appeared (Fabi, 19.12.2026: "lädt sehr langsam").
 MAP_INDEX_BATCH = 12
@@ -137,16 +146,25 @@ class CampaignViewMixin:
         hint = "Paste into Renly's shop search." if english else "Bei Renly ins Suchfeld einfügen."
         row.paste_hint.configure(text=hint, bg=surface, fg=self.section_color(MUTED), font=self.ui_font(10))
 
+    def place_here(self, zone):
+        """The lexicon id of the endgame place the character is in, such as Atziri's Temple, while the page shows
+        that area; None elsewhere and for a Lexicon without it."""
+        location = server.get_location_status()
+        place = place_here(location)
+        if not place or zone_key(location.get("zone")) != zone_key(zone) or place not in self.app.website_lexicon():
+            return None
+        return place
+
     def _atlas_map_here(self, zone):
-        """The location, when the campaign page shows the Atlas map the character is in."""
-        if self.guide_section != "quest" or not getattr(self.app, "in_endgame_map", False):
+        """The location, when the campaign page shows the Atlas map or the endgame place the character is in."""
+        if self.guide_section != "quest" or not (getattr(self.app, "in_endgame_map", False) or self.place_here(zone)):
             return None
         location = server.get_location_status()
         return location if zone and zone_key(location.get("zone")) == zone_key(zone) else None
 
     def _render_atlas_map(self, parent, zone, area_id):
         language = self.app.language
-        ident = atlas_map_entry(self.app.website_lexicon(), zone, area_id)
+        ident = self.place_here(zone) or atlas_map_entry(self.app.website_lexicon(), zone, area_id)
         entry = self.app.term_tips.build_lexicon_entry(("term", ident)) if ident else None
         if entry is None:
             missing = ("Zu dieser Map gibt es noch keinen Lexikon-Eintrag.",
@@ -236,7 +254,7 @@ class CampaignViewMixin:
         groups = []
         hidden = self.app.prefs.get("hidden_sections", [])
         removed_tips = "Tipps" in diagram.get("removedHeadings", {}).get(mode, ())
-        focus_details = tracker_sections is not None and self.view_mode == "focus"
+        focus_details = tracker_sections is not None and self.focus_mode
         book = self.campaign_book_open
         checklist_enabled = book or self.app.checklist_enabled and (
             not focus_details or self.app.prefs.get("focus_detail_checklist") is True)
@@ -253,7 +271,7 @@ class CampaignViewMixin:
             self.review_completed = False
         hide_completed = checklist_enabled and not book and self.app.prefs.get("checklist_hide_completed", False)
         fold_completed = checklist_enabled and not book and self.app.prefs.get("checklist_fold_completed", True)
-        show_completion = checklist_enabled and tracker_sections is None and (book or self.view_mode != "focus")
+        show_completion = checklist_enabled and tracker_sections is None and (book or not self.focus_mode)
 
         folds = {}  # section -> (button, body, closed) of the cards finish_sections made foldable
 
@@ -437,9 +455,10 @@ class CampaignViewMixin:
                 groups[-1][4].extend(hud_check_id("town-tip", tip_id) for tip_id in extras)
             index = self.town_tip_index
             if index >= 0:
+                # A chip with room above it instead of a line and a coloured heading (Fabi, 22.12.2026).
                 parent = groups[-1][3]
-                tk.Frame(parent, bg=self.theme.edge, height=1).pack(fill="x", padx=4, pady=(6, 2))
-                route_message(ui_text("Zusatz-Tipp", language), tone="info", points=10)
+                PageParts(self, parent, language).chip(parent, ui_text("Zusatz-Tipp", language)).pack(
+                    anchor="w", padx=self.layout.px(4), pady=(self.layout.px(10), self.layout.px(2)))
                 town_tip(extras[index])
             label = "Weitere Tipps" if index < 0 else "Nächster Tipp" if index < len(extras) - 1 else "Zusatz-Tipp schließen"
             def next_tip():
@@ -681,6 +700,8 @@ class CampaignViewMixin:
             self._boss_link(boss)
 
     def _boss_guide_title(self):
+        if self.guide_section == "lookup":
+            return  # an area's page from the book: the row below names itself
         font = self.ui_font(11)
         title = ui_text("↓ Detaillierter Boss-Guide", self.app.language)
         # The footer already separates the links from the route; the title lines up with the campaign book.
@@ -689,6 +710,15 @@ class CampaignViewMixin:
 
     def _boss_link(self, boss):
         label = boss_text(boss, self.app.language)["name"]
+        if self.guide_section == "lookup":
+            # Below the picture of an area from the book: the boss with its picture as one row that leads on.
+            from poe2_campaign_art import station_art
+
+            art = station_art({"ref": f"boss:{boss['id']}", "icon": "boss"})
+            PageParts(self, self.route_links, self.display_language).link_row(
+                label, display_label(("Boss-Guide", "Boss-Guide", "Boss guide"), self.display_language),
+                lambda: self._show_boss(boss), art=art, glyph="boss")
+            return
         px, control = self.layout.px, self.theme.control
         tone = self.section_color(BOSS_MARKER)
         # Design C: a boss guide is a round tile like the topic tiles above it, its sign in a dark disc
@@ -708,6 +738,8 @@ class CampaignViewMixin:
         button.hud_icon, button.hud_icon_key = image, None
         button.pack(fill="both", expand=True)
         button.guide_surface = shell
+        # The route's fit wraps a long name beside the book's pill (_refit_route); the sign and the padding stay free.
+        shell.link_button, shell.link_inset = button, self._icon_pixels(22) + 3 * px(8)
         shell.activate(button, focus_color=tone)
         shell.pack(anchor="w", pady=(px(4), 0))
 
@@ -728,6 +760,10 @@ class CampaignViewMixin:
         else:
             self.select_guide_section("boss")
 
+    def _boss_back(self):
+        if not self.companion.boss_view.back():
+            self._close_boss()
+
     def _close_boss(self):
         section = self.boss_return_section
         if not self.section_available(section):
@@ -745,6 +781,9 @@ class CampaignViewMixin:
         if self.guide_section != "lookup":
             self.guide_section = "lookup"
             self.reset_lookup()
+        if self.lookup_category == "campaign" and not self.lookup_campaign_result:
+            # The way back leads to the same spot of the book or the bonuses.
+            self.campaign_page_scroll = self._lookup_state(), self.route_canvas.yview()[0]
         self._remember_lookup()
         self.lookup_category = "campaign"
         self.lookup_choice = choice
@@ -758,9 +797,9 @@ class CampaignViewMixin:
     def map_index_mode(self):
         """In an endgame map or the hideout the book at the foot of the area page lists the Atlas maps, not the
         campaign areas (Fabi, 18.12.2026: the hideout switches to the map index by itself, too)."""
-        if getattr(self.app, "in_endgame_map", False):
-            return True
         status = server.get_location_status()
+        if getattr(self.app, "in_endgame_map", False) or place_here(status):
+            return True
         return (status.get("status") in ("detected", "last_log_entry")
                 and hub_kind(status.get("zone", "")) == "hideout")
 
@@ -791,7 +830,9 @@ class CampaignViewMixin:
         footer = self.route_footer
         footer.configure(bg=self.hud_bg)
         visible = not (self.content_hidden or self.notes_open or self.showing_atlas)
-        show_book = visible and self.campaign_book_enabled and self.guide_section == "quest"
+        # The modern page has the book among its pills.
+        show_book = (visible and self.campaign_book_enabled and self.guide_section == "quest"
+                     and self.modern_page is None)
         show_links = visible and self.route.winfo_manager() and bool(self.route_links.winfo_children())
         px = self.layout.px
         button = self.campaign_book_button
@@ -801,58 +842,14 @@ class CampaignViewMixin:
             english = self.display_language == "en"
             label = ("Map index" if english else "Map-Verzeichnis") if maps else (
                 "Campaign book" if english else "Kampagnenbuch")
-            # Design C (Fabi, 18.12.2026): a round grey pill, a size larger, its sign in a dark disc: the Waystone's
-            # picture for the map index, the book for the campaign.
+            # A round grey pill with its sign, the Waystone's picture for the map index, the book for the campaign,
+            # as high as the hideout's buttons beside it (hideout_pill).
             ref, glyph = HUD_ICON_ART["atlas_waystone"] if maps else HUD_ICON_ART.get("book", ("", "book"))
-            # Colour B (Fabi, 18.12.2026): the dark blue of buttons, the sign light, no gold.
-            fill, hover = theme.active, mix_color(theme.active, theme.text, .12)
-            size, font = self._icon_pixels(22), self.ui_font(10, "bold")
-            # The corner pictures paint over what is under them: the padding keeps icon and text out of the ends.
-            radius = (max(size, font.metrics("linespace")) + 2 * px(3)) // 2
-            image = disc_icon(button, size, art=ref or None, glyph=glyph, color=theme.text,
-                              ground=mix_color(fill, "#000000", .3))
-            # Tk puts padx at both ends and again between the sign and the text: the radius there left three wide
-            # gaps, and the pill pushed the hideout's "Build-Guide öffnen" onto a row of its own (Fabi,
-            # 18.12.2026: smaller at the sides, the sign as large). The right end keeps the radius free after the
-            # text, where its corner pictures stand; the width is in pixels with a picture. The left end with its
-            # sign lies over the button as one picture: corner pictures there covered the sign, and a button draws
-            # its own picture a pixel inside its edge, which left a square seam around the round end.
-            gap = px(5)
-            lead = radius + (size + 1) // 2 + gap
-            spacer = getattr(button, "pill_spacer", None)
-            if spacer is None or (spacer.width(), spacer.height()) != (lead, 2 * radius):
-                spacer = button.pill_spacer = tk.PhotoImage(master=button, width=lead, height=2 * radius)
-            button.configure(text=label, image=spacer, font=font, compound="left", padx=0, pady=0, bg=fill,
-                             fg=theme.text, activebackground=hover, activeforeground=theme.text, bd=0,
-                             highlightthickness=0, relief="flat", anchor="w",
-                             width=lead + font.measure(label) + radius)
-            height = button.winfo_reqheight()
-            caps = tuple(pill_lead(button, height, color, self.hud_bg, image, gap) for color in (fill, hover))
-            cap = getattr(button, "pill_cap", None)
-            if cap is None:
-                cap = button.pill_cap = tk.Label(button, bd=0, padx=0, pady=0, highlightthickness=0,
-                                                 takefocus=False, cursor=button.cget("cursor"))
-                # The cap is part of the button: its pointer and its click belong to the button below.
-                cap.bind("<Enter>", lambda _e: button.event_generate("<Enter>"), add="+")
-                cap.bind("<Leave>", lambda _e: button.event_generate("<Leave>"), add="+")
-                cap.bind("<ButtonRelease-1>", lambda _e: str(button.cget("state")) != "disabled" and button.invoke())
-                # The game's HUD forwards clicks only to widgets that can be invoked (ClickTargets).
-                cap.invoke = button.invoke
-            lit = bool(getattr(button, "round_hover", False))
-            cap.configure(image=caps[lit], bg=self.hud_bg)
-            cap.place(x=0, y=0, anchor="nw", bordermode="outside")
-            button.hud_icon, button.hud_icon_key = caps[0], ("disc", ref or glyph, size, theme.text)
-            round_corners(button, height // 2, fill, self.hud_bg, lit=hover, corners=("ne", "se"))
-            # A Tk button shows its activebackground only while pressed (Windows), the corners light up on the
-            # pointer: the body and the left end follow them, else a square box stands in the pill (Fabi,
-            # 18.12.2026).
-            button.pill_colors, button.pill_caps = (fill, hover), caps
-            if not getattr(button, "pill_hover_bound", False):
-                button.bind("<Enter>", lambda _e: (button.configure(bg=button.pill_colors[1]),
-                                                   button.pill_cap.configure(image=button.pill_caps[1])), add="+")
-                button.bind("<Leave>", lambda _e: (button.configure(bg=button.pill_colors[0]),
-                                                   button.pill_cap.configure(image=button.pill_caps[0])), add="+")
-                button.pill_hover_bound = True
+            fill = theme.button_color
+            art_pill(button, label, self.ui_font(10, "bold"), ref or (glyph, theme.text), fill,
+                     mix_color(fill, theme.text, .12), padx=px(10), pady=px(6))
+            button.configure(fg=theme.text, activeforeground=theme.text)
+            button.hud_icon_key = None
             placement = {"before": self.route_links} if self.route_links.winfo_manager() else {}
             button.pack(side="right", anchor="n", pady=(px(4), 0), **placement)
         else:
@@ -886,17 +883,29 @@ class CampaignViewMixin:
                 self._refit_route()
 
     def _route_links_crowded(self):
-        """The hideout's buttons do not fit beside the book's pill (Fabi, 18.12.2026: a squeezed "Build-Guide öffnen"
-        lost its round ends)."""
+        """The links do not fit beside the book's pill: the hideout's buttons (Fabi, 18.12.2026: a squeezed
+        "Build-Guide öffnen" lost its round ends), a map's web links, or the boss guide's button and heading, where a
+        word stood there letter by letter or the text as a narrow column of five lines (26.12.2026)."""
         book = self.campaign_book_button
-        rows = [child for child in self.route_links.winfo_children() if getattr(child, "hideout_actions", False)]
-        if not rows or not book.winfo_manager():
+        children = self.route_links.winfo_children()
+        if not children or not book.winfo_manager():
             return False
         px = self.layout.px
-        needed = sum(button.winfo_reqwidth() + px(6) for row in rows for button in row.winfo_children())
         width = self.route_footer.winfo_width()
         if width <= 1:
             width = self.route_canvas.winfo_width()
+        needed = sum(button.winfo_reqwidth() + px(6) for row in children if getattr(row, "hideout_actions", False)
+                     for button in row.winfo_children())
+        for child in children:
+            if getattr(child, "map_web_links", False):
+                needed = max(needed, child.winfo_reqwidth() - px(2))  # beside the index as long as nothing is cut
+            elif (button := getattr(child, "link_button", child)).winfo_class() in {"Label", "Button"}:
+                words = str(button.cget("text")).split()
+                font, inset = as_font(button, button.cget("font")), getattr(child, "link_inset", 0) + px(16)
+                needed = max(needed, inset + max(map(font.measure, words), default=0))
+                room = width - book.winfo_reqwidth() - inset
+                if len(tk_lines(font, " ".join(words), room)) > LINK_LINES:
+                    return True
         return needed + book.winfo_reqwidth() + px(2) > width
 
     def _place_route_links(self):
@@ -920,45 +929,46 @@ class CampaignViewMixin:
             return 0
         return self.campaign_book_button.winfo_reqheight() + self.layout.px(4)
 
-    def _render_campaign_book(self, parent, index, language):
-        self.pack_message(parent, "Campaign book" if language == "en" else "Kampagnenbuch", tone="gold")
+    def _render_campaign_book(self, parent, state, index, language):
         if not index:
+            self.pack_message(parent, "Campaign book" if language == "en" else "Kampagnenbuch", tone="gold")
             self.pack_message(parent, "No campaign areas available." if language == "en" else "Keine Kampagnengebiete verfügbar.")
             return
-        acts = tuple(index)
-        live_zone = zone_key(self.app.state.get("progress", {}).get("currentAct"))
-        active = self.lookup_choice[0] if self.lookup_choice else next(
-            (act for act, areas in index.items() if live_zone in areas), acts[0])
-        if active not in index:
-            active = acts[0]
+        from poe2_campaign_book import render_book
 
-        def choose_act(position):
-            self.lookup_choice = acts[position], ""
-            self.route_canvas.yview_moveto(0)
-            self.refresh_guide()
+        render_book(self, parent, state, index)
 
-        labels = acts if language == "en" else tuple(act.replace("Act ", "Akt ") for act in acts)
-        self.companion._controls(parent, labels, acts.index(active), choose_act)
-        for area, name in index[active].items():
-            title = CATALOG.get("areas", {}).get(area, {}).get(language, name)
-            self.lookup_row(parent, title, lambda area=area: self._show_lookup_area((active, area)),
-                            "quest", self.section_color(QUEST))
+    def _render_area_head(self, parent, state, zone, name):
+        """The area's picture with its name above the page the book or the search opened (Fabi, 23.12.2026)."""
+        from poe2_campaign_book import render_area_head
+
+        return render_area_head(self, parent, state, zone, name, (self.lookup_choice or ("",))[0])
 
     def _map_index_rows(self, language):
-        """(kind, id, title, regions, search words) of every Atlas map of the lexicon, by title."""
+        """(group, id, title, regions, search words) of every Atlas map and map content of the lexicon, by title. An
+        island shows its rumour instead of a region, the only thing the Atlas tells of it; a content what it does."""
         kinds = {kind for kind, *_ in MAP_INDEX_GROUPS}
         rows = []
         for entry in self.app.website_lexicon().values():
-            kind = entry.get("kind")
-            if entry.get("section") != "maps" or kind not in kinds:
+            kind = MAP_INDEX_FAMILIES.get(entry.get("family")) or entry.get("kind")
+            if entry.get("section") not in ("maps", "map-content") or kind not in kinds:
                 continue
             titles = entry.get("title") or {}
             title = titles.get(language) or titles.get("en") or entry["id"]
-            regions = next((fact.get("value") or {} for fact in entry.get("facts") or ()
-                            if "region" in str((fact.get("label") or {}).get("en", "")).casefold()), {})
-            names = " ".join(str(name) for name in (*titles.values(), *(entry.get("aliases") or ()), *regions.values())
+            facts = {str((fact.get("label") or {}).get("en", "")).casefold(): fact.get("value") or {}
+                     for fact in entry.get("facts") or ()}
+            rumour = facts.get("rumour") or {}
+            regions = (rumour or next((value for label, value in facts.items() if "region" in label), {})
+                       or (entry.get("summary") if kind == "content" else {}) or {})
+            if kind == "place":  # no region: what kind of place it is
+                regions = dict(zip(("de", "hybrid", "en"), entry["topicLabel"]))
+            names = " ".join(str(name) for name in (*titles.values(), *(entry.get("aliases") or ()), *regions.values(),
+                                                 *rumour.values())
                              if name)
-            rows.append((kind, entry["id"], title, regions.get(language) or regions.get("en") or "", search_text(names)))
+            place = regions.get(language) or regions.get("en") or ""
+            if place and rumour:
+                place = f"“{place}”" if language == "en" else f"„{place}“"
+            rows.append((kind, entry["id"], title, place, search_text(names)))
         return sorted(rows, key=lambda row: search_text(row[2]))
 
     def _open_map_index_entry(self, ident):
@@ -971,7 +981,7 @@ class CampaignViewMixin:
         groups by name or region, and a row per map that opens its map card. The map the character is in says so."""
         english = language == "en"
         px, theme = self.layout.px, self.theme
-        self.pack_message(parent, "Map index" if english else "Map-Verzeichnis", tone="gold")
+        self.section_heading_band(parent, "Map index" if english else "Map-Verzeichnis", "atlas_waystone")
         rows = self._map_index_rows(language)
         if not rows:
             self.pack_message(parent, "No Atlas maps available." if english else "Keine Atlas-Maps verfügbar.")
@@ -979,21 +989,24 @@ class CampaignViewMixin:
         here = None
         if self.map_index_mode:
             location = server.get_location_status()
-            here = atlas_map_entry(self.app.website_lexicon(), location.get("zone"), location.get("area_id") or "")
+            here = atlas_map_entry(self.app.website_lexicon(), location.get("zone"), location.get("area_id") or "",
+                                   location.get("area_level"))
         groups = [group for group in MAP_INDEX_GROUPS if any(row[0] == group[0] for row in rows)]
         kinds = [kind for kind, *_ in groups]
         if getattr(self, "map_index_group", None) not in kinds:
             self.map_index_group = next((row[0] for row in rows if row[1] == here), kinds[0])
 
         query = tk.StringVar(parent, getattr(self, "map_index_query", ""))
-        field_surface = self.card_shell(parent, fill=theme.field_color, radius=px(PILL_RADIUS), inset=px(2))
+        field_surface = self.search_surface(parent)
         field_surface.pack(fill="x", pady=(0, px(6)))
         field = GuideSearchEntry(field_surface.body, width=1, textvariable=query)
         self._style_search_entry(field)
-        field.configure(bg=field_surface.fill, font=self.ui_font(10), highlightthickness=0, bd=0)
-        field.pack(fill="x", padx=px(9), ipady=px(4))
-        field.bind("<FocusIn>", lambda _: field_surface.set_colors(border=theme.accent), add="+")
-        field.bind("<FocusOut>", lambda _: self.set_card_shell(field_surface, border=theme.edge), add="+")
+        field.configure(bg=field_surface.fill, font=self.ui_font(self.search_points), highlightthickness=0, bd=0)
+        sign = tk.Label(field_surface.body, bg=field_surface.fill, bd=0, padx=0, pady=0, cursor="xterm")
+        self._set_hud_icon(sign, "lookup", self._icon_pixels(15), theme.text)
+        sign.bind("<Button-1>", lambda _: field.focus_force())
+        sign.pack(side="left", padx=(field_surface.lead, px(8)))
+        field.pack(side="left", fill="x", expand=True, padx=(0, px(10)), ipady=field_surface.line)
         hint = tk.Label(field, text="Find a map or region" if english else "Map oder Region suchen", anchor="w",
                         cursor="xterm", bd=0, padx=0, bg=field.cget("bg"),
                         fg=mix_color(theme.field_color, theme.text, .72), font=field.cget("font"))
@@ -1012,20 +1025,30 @@ class CampaignViewMixin:
                        for kind, label, _ in groups)
         results = tk.Frame(parent, bg=parent.cget("bg"))
 
-        def choose(position):
-            self.map_index_group = kinds[position]
+        # The groups as round chips, the chosen one blue, instead of a list to open (Fabi, 22.12.2026).
+        picker = FlowRow(parent, bg=parent.cget("bg"), gap=px(5))
+        picker.pack(fill="x", pady=(0, px(6)))
+
+        def choose(kind):
+            self.map_index_group = kind
+            mark()
             show()
 
-        self.companion._controls(parent, labels, kinds.index(self.map_index_group), choose)
+        def mark():
+            for kind, pill in parent.map_index_groups.items():
+                pill.set(selected=kind == self.map_index_group)
+
+        parent.map_index_groups = {kind: RoundPill(self, picker, text, lambda kind=kind: choose(kind), toggle=True, points=10)
+                                   for kind, text in zip(kinds, labels)}
+        mark()
         results.pack(fill="x")
         names = {kind: display_label(label, language) for kind, label, _ in groups}
-        colors = {kind: self.section_color(color) for kind, _, color in groups}
         # The rows stand one below the other: the click areas and card shades look only at those in view.
         results.stacked_rows = True
         # Enough rows to fill the tallest HUD come at once (a card is at least its icon and a little room high).
         tallest = max(self.window.winfo_height(), self.layout.height, self.height_limit())
         first = -(-tallest // (self._icon_pixels(26) + px(20))) + 2
-        pending = {"cards": [], "job": None}
+        pending = {"cards": [], "job": None, "photos": False}
 
         def stop():
             if pending["job"] is not None:
@@ -1034,9 +1057,19 @@ class CampaignViewMixin:
 
         def add(count):
             cards, pending["cards"] = pending["cards"][:count], pending["cards"][count:]
-            for ident, title, color, badge, subtitle in cards:
-                self.lookup_row(results, title, lambda ident=ident: self._open_map_index_entry(ident),
-                                "atlas_waystone", color, badge=badge, subtitle=subtitle)
+            size = self._icon_pixels(26)
+            for ident, title, badge, subtitle in cards:
+                # A map shows its own screenshot; the same Waystone on every line said nothing (Fabi, 22.12.2026).
+                shot = map_screenshot(ident) if pending["photos"] else None
+                if pending["photos"] and ident.startswith("place."):
+                    from poe2_place_page import place_pictures  # its cards reach the overlay's base
+                    shot = next(iter(place_pictures(self.app.website_lexicon()[ident])), None)
+                image = photo_disc(results, shot, size) if shot else None
+                if image is None and ident.startswith("content."):  # what the Atlas puts on a map has the game's own icon
+                    image = disc_icon(results, size, art=self.app.website_lexicon()[ident].get("imageLocal"),
+                                      ground=mix_color(theme.control, "#000000", .3), fill_share=.84)
+                self.lookup_row(results, title, lambda ident=ident: self._open_map_index_entry(ident), "", theme.text,
+                                badge=badge, subtitle=subtitle, image=image)
 
         def more():
             pending["job"] = None
@@ -1064,10 +1097,12 @@ class CampaignViewMixin:
             if not found:
                 self.pack_message(results, "No map matches." if english else "Keine Map passt dazu.", tone="muted")
             # A search lists every group: the row then names its group where no region does.
-            pending["cards"] = [(ident, title, colors[kind],
+            pending["cards"] = [(ident, title,
                                  ("You are here" if english else "Du bist hier") if ident == here else "",
                                  region or (names[kind] if wanted else ""))
                                 for kind, ident, title, region, _ in found]
+            # A place that is no map always has a picture: its own or the game's loading screen of its kind.
+            pending["photos"] = mostly_pictured(row[1].startswith("place.") or map_screenshot(row[1]) for row in found)
             # A page shown further down (a kept or stored position) needs its rows down there at once.
             add(len(found) if self.restore_route_scroll or self.route_canvas.yview()[0] > 0 else first)
             if pending["cards"]:
@@ -1083,44 +1118,11 @@ class CampaignViewMixin:
         parent.map_index_field, parent.map_index_results = field, results
         show()
 
-    def _render_campaign_bonuses(self, parent, state, index, language):
-        """Every permanent bonus of the campaign on one page, by act: what to do in a few words and where, and
-        whether this run has it, still has it ahead or left it behind in an earlier act. A row opens its area."""
-        english = language == "en"
-        self.pack_message(parent, display_label(CAMPAIGN_BONUSES, language), tone="gold")
-        bonuses = permanent_bonuses(state, index, language)
-        if not bonuses:
-            self.pack_message(parent, "No permanent bonuses available." if english else
-                              "Keine dauerhaften Boni verfügbar.")
-            return
-        acts = tuple(index)
-        live_zone = zone_key(state.get("progress", {}).get("currentAct"))
-        current = next((act for act, areas in index.items() if live_zone in areas), None)
-        checked = self.app.checklist["checked"]
-        statuses = bonus_statuses(bonuses, checked, acts, current)
-        done, missed = statuses.count("done"), statuses.count("missed")
-        summary = f"{done} of {len(bonuses)} done" if english else f"{done} von {len(bonuses)} erledigt"
-        if missed:
-            summary += f" · {missed} missed in earlier acts" if english else f" · {missed} in früheren Akten verpasst"
-        self.pack_message(parent, summary, tone="danger" if missed else "success" if done == len(bonuses) else "text")
-        if not done:
-            self.pack_message(parent, "Tick a bonus on its area page and it counts here. A row opens its area." if english
-                              else "Hake einen Bonus auf seiner Gebietsseite ab, dann zählt er hier. "
-                              "Eine Zeile öffnet ihr Gebiet.", tone="muted", points=10)
-        badges = {"done": ("✓ Done" if english else "✓ Erledigt", SUCCESS),
-                  "missed": ("Missed" if english else "Verpasst", DANGER)}
-        areas = CATALOG.get("areas", {})
-        for act in acts:
-            rows = [(bonus, status) for bonus, status in zip(bonuses, statuses) if bonus["act"] == act]
-            if not rows:
-                continue
-            self.pack_message(parent, act if english else act.replace("Act ", "Akt "), tone="quest")
-            for bonus, status in rows:
-                badge, color = badges.get(status, ("", QUEST))
-                place = areas.get(bonus["area"], {}).get(language, bonus["name"])
-                self.lookup_row(parent, bonus["text"],
-                                lambda bonus=bonus: self._show_lookup_area((bonus["act"], bonus["area"])),
-                                "quest", self.section_color(color), badge=badge, subtitle=place)
+    def _render_campaign_bonuses(self, parent, state, index):
+        """Every permanent bonus of the campaign on one page, by act, with what the run has collected so far."""
+        from poe2_campaign_book import render_bonuses
+
+        render_bonuses(self, parent, state, index)
 
     def _sync_objective_bar(self):
         show = self.showing_objective_bar
@@ -1193,7 +1195,7 @@ class CampaignViewMixin:
     def _confirm_objective(self):
         if not self.objective_check:
             return
-        if self.view_mode == "focus" or self.objective_town_view:
+        if self.focus_mode or self.objective_town_view:
             self._confirm_live_tracker_step(self.objective_check)
         elif self.app.check_item(self.objective_check, True, live_tracker=True):
             self.refresh_guide()
@@ -1203,7 +1205,7 @@ class CampaignViewMixin:
             self._restore_live_tracker_step(self.objective_previous_check)
 
     def _act_one_focus_topic(self):
-        return (self.view_mode == "focus" and self.live_tracker_context
+        return (self.focus_mode and self.live_tracker_context
                 and act_one_focus_area(self.live_tracker_context[0]))
 
     def _choose_focus_alternate(self, token):
@@ -1242,7 +1244,7 @@ class CampaignViewMixin:
     def _render_objective_bar(self, state, zone, view, *, town_view=False):
         text, self.objective_check = self._objective_step(state, zone, view)
         self.objective_town_view = town_view
-        self.objective_previous_check = self._focus_undo_id(view) if self.view_mode == "focus" or town_view else None
+        self.objective_previous_check = self._focus_undo_id(view) if self.focus_mode or town_view else None
         english = self.display_language == "en"
         px = self.layout.px
         surface = self.card_surface
@@ -1258,10 +1260,12 @@ class CampaignViewMixin:
         else:
             self.objective_xp_tip.grid_remove()
         detail = self.objective_focus_detail
-        self.objective_alternate_token = view.alternate if view and self.view_mode == "focus" else None
+        self.objective_alternate_token = view.alternate if view and self.focus_mode else None
+        self.objective_catch_up = self._catch_up(view, zone) if self.focus_mode else None
         if view and act_one_focus_area(zone) and (view.following or view.note):
             key = (view.following, view.note, view.note_kind, self.display_language, surface, self.app.font_style, self.theme,
-                   self.layout.dpi, self.layout.scale, self.color_intensity, self.app.tooltips_enabled)
+                   self.layout.dpi, self.layout.scale, self.layout.text_size, self.color_intensity,
+                   self.app.tooltips_enabled)
             if key != self.objective_focus_detail_key:
                 for child in detail.winfo_children():
                     child.destroy()
@@ -1297,6 +1301,9 @@ class CampaignViewMixin:
             actions.append((self.objective_done, "Done" if english else "Erledigt", "checkbox", theme.text))
         if self.objective_previous_check:
             actions.append((self.objective_undo, "Undo step" if english else "Schritt zurück", "refresh", theme.text))
+        if self.objective_catch_up is not None:
+            actions.append((self.objective_ahead, "Already done?" if english else "Quest schon erledigt?", "checkbox",
+                            theme.text))
         if self.objective_alternate_token:
             actions.append((self.objective_alternate, "Other task" if english else "Andere Aufgabe", "refresh", theme.text))
         topics = {"Layout": "info", **self.objective_topics}
@@ -1306,11 +1313,15 @@ class CampaignViewMixin:
                 actions.append((self.objective_topic_buttons[heading], en if english else de, icon,
                                 self.guide_section_accent(tone)))
         width = self.objective_actions.winfo_width()
-        points = 10 if width >= px(420) else min(10, round(1100 / self.layout.scale))
+        points = 10 if width >= px(420) else min(10, round(1100 / self.layout.text_scale))
         font = self.ui_font(points, "bold")
         icon_size = min(self._icon_pixels(15), px(18))
-        padding = px(3)
-        tile_widths = [font.measure(label) + icon_size + 2 * padding + px(5) for _, label, _, _ in actions]
+        # Round grey pills (Fabi, 22.12.2026): room beside the words for the whole round end, no frame, the section's
+        # colour only in its sign, the open one in the theme's blue.
+        padding, pady = px(9), px(2)
+        height = max(font.metrics("linespace"), icon_size) + 2 * pady
+        gap = px(4)
+        tile_widths = [font.measure(label) + icon_size + 3 * padding + gap for _, label, _, _ in actions]
         for columns in range(len(actions), 0, -1):
             column_widths = [max(tile_widths[column::columns]) for column in range(columns)]
             if sum(column_widths) <= width:
@@ -1325,16 +1336,17 @@ class CampaignViewMixin:
         for index, (button, label, icon, ink) in enumerate(actions):
             selected = (button is self.objective_route and self.objective_details is True
                         or button is self.objective_topic_buttons.get(self.objective_details))
-            tint = mix_color(theme.control, ink, .24 if selected else .12)
+            tint = theme.active if selected else theme.button_color
+            lit = mix_color(tint, theme.text, .12)
             button.guide_backdrop_color = tint
-            button.configure(text=label, font=font, compound="left", anchor="w",
-                             padx=padding, pady=px(1), fg=ink, activeforeground=ink,
-                             bg=self._card_surface(tint), activebackground=self._card_surface(mix_color(tint, ink, .15)),
-                             bd=0, highlightthickness=1, highlightbackground=ink if selected else mix_color(theme.control, ink, .32),
-                             highlightcolor=ink, relief="flat", overrelief="flat")
+            button.configure(text=label, font=font, compound="left", anchor="center", padx=padding, pady=pady,
+                             fg=theme.text, activeforeground=theme.text, bg=tint, activebackground=lit, bd=0,
+                             highlightthickness=0, relief="flat", overrelief="flat")
             self._set_hud_icon(button, icon, icon_size, ink)
+            round_corners(button, height // 2, tint, button.master.cget("bg"), lit=lit)
             row, column = divmod(index, columns)
-            button.grid(row=row, column=column, sticky="nsew")
+            button.grid(row=row, column=column, sticky="ew", padx=(0, gap if column + 1 < columns else 0),
+                        pady=(gap if row else 0, 0))
 
     def _fit_objective_bar(self, event=None):
         if self.objective_fit_job is None and self.layout.top_bar and not self.app.closed:
@@ -1353,7 +1365,7 @@ class CampaignViewMixin:
             return
         self._style_objective_actions(self.display_language == "en")
         self._update_objective_level(self.app.state, self.card_surface)
-        points = 12 if self.objective_bar.winfo_width() >= px(420) else min(11, round(1180 / self.layout.scale))
+        points = 12 if self.objective_bar.winfo_width() >= px(420) else min(11, round(1180 / self.layout.text_scale))
         font = self.ui_font(points, "bold")
         if self.objective_text.cget("font") != str(font):
             self.objective_text.configure(font=font)
@@ -1460,10 +1472,11 @@ class CampaignViewMixin:
                                      ("basis", detailed_sections, detailed_text)):
             self._route_rows(matches, bosses, goal, zone, tracker_sections=sections, mode=mode, tracker_copy=copy)
             self.render_town_tips()
+        self.tracker_texts = detailed_text | compact_text
         sections = compact_sections | {key: tone for key, tone in detailed_sections.items()
                                        if key not in compact_sections}
         if heading in sections:
-            default_compact = self.default_focus_compact if self.view_mode == "focus" else self.guide_mode == "veteran"
+            default_compact = self.default_focus_compact if self.focus_mode else self.guide_mode == "veteran"
             if self.live_tracker_compact_override is not None:
                 default_compact = self.live_tracker_compact_override
             compact, can_switch = detail_variant(compact_text.get(heading), detailed_text.get(heading),
@@ -1490,6 +1503,8 @@ class CampaignViewMixin:
         def expire():
             self.live_tracker_feedback_job = None
             self._clear_live_tracker_feedback()
+            if self.modern_page is not None:
+                self.modern_page.show_pills()
 
         self._clear_live_tracker_feedback()
         self.focus_confirmations.append(check_id)
@@ -1502,7 +1517,34 @@ class CampaignViewMixin:
         if self.live_tracker_feedback_check is not None:
             self.live_tracker_feedback_job = self.window.after(LIVE_TRACKER_FEEDBACK_MS, expire)
 
+    def _catch_up(self, view, zone=None):
+        """The forgotten ticks between the shown step and the next one of this area (poe2_campaign_catchup)."""
+        zone = zone or self.live_tracker_context and self.live_tracker_context[0]
+        if not view or not zone or self.welcome_sample:
+            return None
+        from poe2_campaign_catchup import catch_up
+
+        location = server.get_location_status()
+        visited = location.get("recent_zones", ()) if focus_zone_key(location.get("zone")) == focus_zone_key(zone) else ()
+        return catch_up(zone, self.app.checklist["checked"], self.display_language, visited)
+
+    def _apply_catch_up(self, found):
+        """Ticks them all; the way back to the last task opens them together again."""
+        checks = [check for check in found.checks if self.app.check_item(check, True, live_tracker=True)]
+        if not checks:
+            return
+        self._clear_live_tracker_feedback()
+        self.focus_confirmations.append(checks[-1])
+        self.focus_jumps[checks[-1]] = tuple(checks[:-1])
+        self.live_tracker_alternate = None
+        self.refresh_guide()
+        count = len(checks)
+        self.flash(f"{count} earlier {'task' if count == 1 else 'tasks'} ticked" if self.display_language == "en" else
+                   f"{count} frühere {'Aufgabe' if count == 1 else 'Aufgaben'} abgehakt")
+
     def _restore_live_tracker_step(self, check_id):
+        for earlier in self.focus_jumps.pop(check_id, ()):
+            self.app.check_item(earlier, False, live_tracker=True)
         context = self.focus_confirmation_context
         previous_area = self.focus_run_history.get(context[1:], {}).get(check_id) if context else None
         different_area = previous_area and focus_zone_key(previous_area) != context[0]

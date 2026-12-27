@@ -2,7 +2,7 @@
 
 from uuid import uuid4
 
-from poe2_build_art import build_icon
+from poe2_build_art import PORTRAIT, build_icon
 from poe2_build_import_interface_controls import PlanPrompt
 from poe2_build_editorial import phase_label
 from poe2_build_import_interface import phase_setup
@@ -15,6 +15,13 @@ def tree_nodes(setup):
     tree = setup.get("tree", {})
     return {str(ident) for path in (tree.values() if isinstance(tree, dict) else ()) if isinstance(path, list)
             for ident in path}
+
+
+def node_count(count, language):
+    """"18 Knoten", "18 Nodes", "18 nodes"."""
+    if language == "de":
+        return f"{count} Knoten"
+    return f"{count} {'Node' if language == 'hybrid' else 'node'}{'' if count == 1 else 's'}"
 
 
 def phase_title(phase, language):
@@ -51,9 +58,9 @@ class BuildImportPhaseRailMixin:
         nodes = tree_nodes(phase.get("setup", {}))
         if index:
             added = len(nodes - tree_nodes(phases[index - 1].get("setup", {})))
-            change = self.text(f"+{added} Knoten", f"+{added} nodes") if added else ""
+            change = "+" + node_count(added, self.language) if added else ""
         else:
-            change = self.text(f"{len(nodes)} Knoten", f"{len(nodes)} nodes") if nodes else ""
+            change = node_count(len(nodes), self.language) if nodes else ""
         return " · ".join(filter(None, (level, change)))
 
     def phase_titles(self):
@@ -68,7 +75,9 @@ class BuildImportPhaseRailMixin:
         ref = tree.get("ascArt", {}).get(asc) if asc else None
         ref = ref or self.classes.get(self.setup.get("className"), {}).get("image")
         size = self.portrait_size
-        image = build_icon(self.window, ref, size, circle=True) if ref else None
+        # The tree's faint background art, opaque and lit as in the ascendancies' own entries: as it is, the figure was
+        # nearly black at this size.
+        image = build_icon(self.window, PORTRAIT + ref, size, circle=True) if ref else None
         if image is None:
             image = self.icon("build", self.theme.accent, round(size * .64))
         self.portrait_image = image
@@ -120,7 +129,8 @@ class BuildImportPhaseRailMixin:
         name = default.get("names", {}).get(self.language) or default.get("name", "")
         return PhaseDialog(self.window, self.text("Guide-Phase", "Guide phase"),
                            (self.text("Name der Phase", "Phase name"),
-                            self.text("Stufenbereich (optional, z. B. 31–39)", "Level range (optional, e.g. 31–39)")),
+                            self.text("Stufenbereich (optional, z. B. 31–39)", "Level range (optional, e.g. 31–39)",
+                                      "Levelbereich (optional, z. B. 31–39)")),
                            (name, default.get("range", "")), looks=self.looks,
                            accept=self.text("Übernehmen", "Apply"), cancel=self.text("Abbrechen", "Cancel")).result
 

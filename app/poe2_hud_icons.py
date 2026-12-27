@@ -168,6 +168,11 @@ SHAPES = {
     "power": (arc(12, 13, 8, -55, 235), ((12, 3), (12, 12))),
     "external": (((11, 5), (5, 5), (5, 20), (20, 20), (20, 14)),
                  ((12, 12), (20, 4)), ((13, 4), (20, 4), (20, 11))),
+    # A page as a large window of its own: two arrows apart. The ↗ of "external" is for web pages.
+    "expand": (((14, 4), (20, 4), (20, 10)), ((20, 4), (13.5, 10.5)),
+               ((10, 20), (4, 20), (4, 14)), ((4, 20), (10.5, 13.5))),
+    "contract": (((14, 4), (14, 10), (20, 10)), ((14, 10), (20.5, 3.5)),
+                 ((10, 20), (10, 14), (4, 14)), ((10, 14), (3.5, 20.5))),
     "quest": (
         ((5.4, 17.6), (5.4, 6.7), (7.2, 4.4), (18.8, 4.4), (20.7, 6.2), (18.8, 8), (16.7, 8)),
         ((16.7, 4.4), (16.7, 17.6), (14.8, 20.3), (5.5, 20.3), (3.5, 18.7), (5.4, 17.1), (13.1, 17.1)),
@@ -304,6 +309,12 @@ SHAPES.update({
     # 18.12.2026: "das Schloss hat nicht richtig angezeigt").
     "unlocked": round_rect(4, 11, 16, 10, 2) + svg_path("M8 11V6a4 4 0 0 1 8 0"),
     "back": svg_path("M15 18l-6-6 6-6"),
+    # The item filter window (22.12.2026): a step back, and what a drop has beside its label.
+    "undo": svg_path("M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"),
+    "sound": svg_path("M11 5 6 9H2v6h4l5 4V5Z") + svg_path("M15.5 8.5a5 5 0 0 1 0 7M18.8 5.2a9.6 9.6 0 0 1 0 13.6"),
+    "beam": svg_path("M10.6 3h2.8l1.4 14.4H9.2L10.6 3Z") + svg_path(
+        "M6.6 16.8C4.6 17.3 3.5 18 3.5 18.8 3.5 20.3 7.3 21.5 12 21.5c4.7 0 8.5-1.2 "
+        "8.5-2.7 0-.8-1.1-1.5-3.1-2"),
     "forward": svg_path("M9 18l6-6-6-6"),
     "home": svg_path("M3 11 12 3l9 8v10h-6v-6H9v6H3Z"),
 })
@@ -311,6 +322,16 @@ SHAPES.update({
 # an hourglass for "Mit Geduld".
 SHAPES.update({
     "bolt": svg_path("M13 2 3 14h9l-1 8 10-12h-9l1-8Z"),
+    # Where the checked item drops (poe2_item_source_ui, 22.12.2026).
+    "pin": svg_path("M12 21.5c4-4.6 7-8 7-11.8a7 7 0 0 0-14 0c0 3.8 3 7.2 7 11.8Z") + circle(12, 9.6, 2.4),
+    # Two sheets: copy a search for the game (poe2_build_gear_ui, 22.12.2026).
+    "copy": round_rect(9, 9, 12, 12, 2.5) + svg_path("M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"),
+    # The menu above the notes (23.12.2026): a point to tick off, a list, a title, bold words.
+    "todo": round_rect(3.5, 3.5, 17, 17, 4.5) + svg_path("M8 12.4l2.8 2.8L16 9.4"),
+    "bullets": svg_path("M9.5 6H20M9.5 12H20M9.5 18H20") + circle(4.6, 6, .7) + circle(4.6, 12, .7)
+               + circle(4.6, 18, .7),
+    "heading": svg_path("M5.5 5.5h13M12 5.5V19.5"),
+    "letter_bold": svg_path("M7.5 4.5h5.7a3.7 3.7 0 0 1 0 7.4H7.5ZM7.5 11.9h6.6a3.8 3.8 0 0 1 0 7.6H7.5Z"),
     "hourglass": svg_path("M5 22h14M5 2h14M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"
                           "M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2"),
 })

@@ -13,8 +13,9 @@ from poe2_market_history import (
     HISTORY_RANGES, HOUR, ROW_HOURS, format_change, history_series, series_stats,
     trend_direction,
 )
+from poe2_money import money_art
 from poe2_overlay_base import DANGER, MUTED, SUCCESS
-from poe2_overlay_controls import BrandTitle, RoundBar, brand_sand, brand_title, title_close
+from poe2_overlay_controls import BrandTitle, RoundBar, brand_sand, brand_title, round_corners, round_off, title_close
 from poe2_overlay_theme_art import mix_color
 from poe2_round_art import pill_image
 
@@ -59,11 +60,13 @@ def draw_line(canvas, series, start, end, box, color, ground, *, width=1, dot=2,
                           fill=mix_color(color, ground, .8), outline="", tags="price_area")
     canvas.create_line(*coords, fill=color, width=width, capstyle="round", joinstyle="round", tags="price_trend")
     x, y = points[-1]
-    canvas.create_oval(x - dot, y - dot, x + dot, y + dot, fill=color, outline="", tags="price_last")
+    if dot:
+        canvas.create_oval(x - dot, y - dot, x + dot, y + dot, fill=color, outline="", tags="price_last")
     return points
 
 
-def render_row_trend(guide, row, item, series, ground, language, open_detail, *, unit, size=(58, 22), side="right"):
+def render_row_trend(guide, row, item, series, ground, language, open_detail, *, unit, size=(58, 22), side="right",
+                     dot=True):
     """The 48-hour graph left of a row's price, or of `size` at `side` elsewhere (the price check's market price).
     `unit` is the currency of `series`. Returns (canvas, hover hint)."""
     px = guide.layout.px
@@ -79,7 +82,7 @@ def render_row_trend(guide, row, item, series, ground, language, open_detail, *,
     # From the first stand on, as on the website: a history shorter than 48 hours fills the graph instead of
     # sitting at its right edge.
     draw_line(chart, series, series[0][0], series[-1][0], (px(3), px(2), width - px(3), height - px(2)), color, ground,
-              width=max(1.0, px(15) / 10), dot=max(1.5, px(2)))
+              width=max(1.0, px(15) / 10), dot=max(1.5, px(2)) if dot else 0)
     # The HUD's click layer calls invoke() when the HUD lets clicks through to the game.
     chart.invoke = open_detail
     chart.bind("<ButtonRelease-1>", lambda _event: open_detail())
@@ -161,15 +164,16 @@ class MarketHistoryWindow:
                         add="+")
             button.bind("<Leave>", lambda _e, b=button: b.pill_images and b.configure(image=b.pill_images[0]),
                         add="+")
-            button.grid(row=0, column=column, pady=px(3), padx=(px(3) if column == 0 else 0,
-                                                                px(3) if column == len(HISTORY_RANGES) - 1 else 0))
+            # The outer ranges keep clear of the bar's round ends.
+            button.grid(row=0, column=column, pady=px(3), padx=(px(12) if column == 0 else 0,
+                                                                px(12) if column == len(HISTORY_RANGES) - 1 else 0))
             ranges.columnconfigure(column, weight=1, uniform="history-ranges")
             self.range_buttons[hours] = button
 
         width, height = (px(value) for value in self.CHART)
         self.chart = tk.Canvas(window, width=width, height=height, bg=self.ground, bd=0,
-                               highlightthickness=1, highlightbackground=mix_color(theme.edge, theme.panel, .3),
-                               cursor="crosshair")
+                               highlightthickness=0, cursor="crosshair")
+        round_corners(self.chart, px(8), self.ground, theme.panel)  # short of the first date at the bottom left
         self.chart.pack(fill="x")
         self.chart.bind("<Motion>", self._hover)
         self.chart.bind("<Leave>", lambda _event: self.chart.delete("hover"))
@@ -179,17 +183,20 @@ class MarketHistoryWindow:
         self.facts = {}
         for row, keys in enumerate((("start", "last", "change"), ("low", "high"))):
             for column, key in enumerate(keys):
-                cell = tk.Frame(facts, bg=theme.panel)
-                cell.grid(row=row, column=column, sticky="w", padx=(0, px(16)), pady=(0, px(2)))
-                name = tk.Label(cell, bg=theme.panel, fg=mix_color(theme.text, theme.panel, .3),
-                                font=guide.ui_font(9), anchor="w")
+                # Each value as a round chip of its own (Fabi, 22.12.2026: no loose lines of text).
+                cell = tk.Frame(facts, bg=self.ground, padx=px(12), pady=px(3))
+                round_off(cell, px(12))
+                cell.grid(row=row, column=column, sticky="w", padx=(0, px(6)), pady=(0, px(6)))
+                name = tk.Label(cell, bg=self.ground, fg=mix_color(theme.text, theme.panel, .3),
+                                font=guide.ui_font(9), anchor="w", bd=0, pady=0)
                 name.pack(side="left")
-                value = tk.Label(cell, bg=theme.panel, fg=theme.text, font=guide.ui_font(10, "bold"), anchor="w")
+                value = tk.Label(cell, bg=self.ground, fg=theme.text, font=guide.ui_font(10, "bold"), anchor="w", bd=0,
+                                 pady=0)
                 value.pack(side="left", padx=(px(4), 0))
                 self.facts[key] = (name, value)
         self.note = tk.Label(window, bg=theme.panel, fg=mix_color(theme.text, theme.panel, .35),
                              font=guide.ui_font(8), anchor="w", justify="left")
-        self.note.pack(fill="x", pady=(px(6), 0))
+        self.note.pack(fill="x", pady=(px(2), 0))
 
     @property
     def english(self):
@@ -367,9 +374,21 @@ class MarketHistoryWindow:
                                     tags=("hover", "hover_value"))
         x0, y0, x1, y1 = chart.bbox(caption)
         width, height = x1 - x0, y1 - y0
+        # The price with its currency's picture behind it, as everywhere (poe2_money; Fabi, 22.12.2026).
+        pictures = self.__dict__.setdefault("hover_images", {})
+        key = self.unit, self.guide._icon_pixels(14)  # the size follows the HUD's zoom
+        if key not in pictures:
+            pictures[key] = build_icon(chart, money_art(self.unit), key[1])
+        picture = pictures[key]
+        text_width = width
+        if picture:
+            width += px(3) + picture.width()
         place_x = min(max(left, x + px(8)), right - width) if x + px(8) + width <= right else max(left, x - px(8) - width)
         place_y = top + px(2) if y > top + height + px(12) else bottom - height - px(4)
         chart.coords(caption, place_x, place_y)
+        if picture:
+            chart.create_image(place_x + text_width + px(3), place_y + height / 2, image=picture, anchor="w",
+                               tags=("hover", "hover_unit"))
         pad = px(4)
         box = chart.create_rectangle(place_x - pad, place_y - pad // 2, place_x + width + pad, place_y + height + pad // 2,
                                      fill=theme.panel, outline=mix_color(theme.edge, theme.text, .2), tags="hover")

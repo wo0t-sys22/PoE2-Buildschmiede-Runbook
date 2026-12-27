@@ -50,7 +50,12 @@ LIMITS = {"entries": 5000, "aliases": 30, "title": 120, "summary": 400, "builds"
 
 
 class ContentError(ValueError):
-    """A package does not follow the contract."""
+    """A package does not follow the contract. `reason` names what a player can do about it, where the import knows
+    ("gone", "busy", "newer", "poe1", "save", "cut": poe2_build_import_interface.import_problem)."""
+
+    def __init__(self, *args, reason=""):
+        super().__init__(*args)
+        self.reason = reason
 
 
 def _text(value, field, limit, *, required=True):
@@ -82,10 +87,15 @@ def _unique(ids, field):
         raise ContentError(f"{field}: IDs sind nicht eindeutig.")
 
 
+# Only a host in plain letters up to the first "/", "?" or "#", no user name and no port. A browser ends the host at a
+# backslash as well, urlsplit does not: evil.com\@buildschmiede.de passed for the website.
+WEBSITE_LINK = re.compile(r"(?i:https)://([A-Za-z0-9.-]+)(?:[/?#][^\x00-\x1f\x7f]*)?")
+
+
 def website_url(value, field):
-    url = urlsplit(value) if isinstance(value, str) else None
-    host = (url.hostname or "") if url else ""
-    if not url or url.scheme != "https" or not any(host == name or host.endswith("." + name) for name in WEBSITE_HOSTS):
+    link = WEBSITE_LINK.fullmatch(value) if isinstance(value, str) else None
+    host = link[1].lower() if link else ""
+    if not any(host == name or host.endswith("." + name) for name in WEBSITE_HOSTS):
         raise ContentError(f"{field}: Nur https-Links auf buildschmiede.de sind erlaubt.")
 
 

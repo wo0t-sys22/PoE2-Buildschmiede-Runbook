@@ -4,7 +4,7 @@ Das **Buildschmiede Runbook** ist ein Overlay für Path of Exile 2. Es erkennt d
 
 Du entscheidest, was du sehen willst. Reiter, Schnellzugriffe und viele Guide-Elemente lassen sich einzeln ein- und ausblenden. Dazu kommen Themes, einstellbare Größe und Transparenz sowie kompakte und ausführliche Ansichten. Die Guides gibt es auf Deutsch, auf Englisch und im Hybridmodus mit deutschen Erklärungen und englischen Spielbegriffen.
 
-Die aktuelle Version **v.2.2.1 (Beta)** nutzt die Spieldaten aus dem Spielclient von **PoE 2 1.0**, mit Akt 5 und 6, dem Passivbaum 1.0 und allen Aufstiegsklassen. Mit **Alt+E** prüfst du im Spiel den Preis eines Items: Das Verdikt nennt den Preis, wie sicher er ist und was ihn treibt, mit Summen für Widerstände, Leben und Attribute und dem Waffen-DPS wie in Exiled Exchange 2. Am Brunnen der Seelen bewertet der **Brunnen-Helfer** die Angebote, in der Expedition zeigt **Alt+R** die Preise im Runenbuch, und mit **Alt+F** passt du deinen FilterBlade-Filter direkt im Spiel an. Im Endgame plant der **Atlas-Planer** deinen Atlas-Baum für dein Ziel und schlägt passende Maps und Tafeln vor, der Reiter **Farm** zeigt die passenden Strategien. Unter Windows lassen sich die Hotkeys auch auf Controller-Knöpfe legen. Der **PoB2-Konverter** macht aus Builds von Mobalytics, poe.ninja und der Buildschmiede einen Path-of-Building-2-Code. Die Build-Guides der Buildschmiede aktualisieren sich von der Website. HUD, Preis-Check und die anderen Runbook-Fenster lassen sich in OBS als **Browserquelle** `http://127.0.0.1:8765/hud-overlay.html` mit echter Transparenz einbinden.
+Die aktuelle Version **v.2.3 (Beta)** nutzt die Spieldaten aus dem Spielclient von **PoE 2 1.0.1**. **Alt+R** ist die Taste für alles: Liegt ein Item unter der Maus, kommt der Preis-Check mit Preis, Sicherheit und dem, was ihn treibt. Sonst liest das Runbook, was gerade offen ist, und zeigt die Preise in Runenbuch, Ritual und Lagertruhe oder bewertet die Angebote am **Brunnen der Seelen**. Die **Crafting-Werkbank** führt dich Schritt für Schritt zum Wunsch-Item, **Mein Charakter** nennt das Item, das du als Nächstes verbessern solltest, und das **Regex-Tool** baut Suchen als Satz. Mit **Alt+F** öffnest du **FilterBlade** unter Windows direkt im HUD. Im Endgame plant der **Atlas-Planer** deinen Atlas-Baum und zeigt passende Maps, Tafeln und Strategien. Unter Windows lassen sich die Tasten auch auf Controller-Knöpfe legen. Die Build-Guides der Buildschmiede aktualisieren sich von der Website. HUD, Preis-Check und die anderen Runbook-Fenster lassen sich in OBS als **Browserquelle** `http://127.0.0.1:8765/hud-overlay.html` mit echter Transparenz einbinden.
 
 [Online-Guides auf buildschmiede.de](https://buildschmiede.de/)
 
@@ -14,7 +14,7 @@ Die fertigen Pakete und ihre SHA-256-Prüfsummen findest du unter [**Releases**]
 
 | Paket | So startest du |
 | --- | --- |
-| **Windows 10/11 · Setup** | Die EXE installiert das Runbook für dein Benutzerkonto und bringt Python und Tcl/Tk mit. Das Setup ist unsigniert. Falls Windows beim Start warnt oder das Setup blockiert, kannst du das portable ZIP verwenden. |
+| **Windows 10/11 · Setup** | Die EXE installiert das Runbook für dein Benutzerkonto und bringt Python und Tcl/Tk mit. Das Setup ist unsigniert. Falls Windows beim Start warnt oder das Setup blockiert, kannst du das portable ZIP verwenden. Ab 2.3 aktualisiert sich ein installiertes Runbook mit einem Klick. |
 | **Windows 10/11 · Portabel** | ZIP vollständig entpacken, einmal `Voraussetzungen installieren.cmd` ausführen und danach `Buildschmiede Runbook starten.cmd` öffnen. Das erste Skript prüft Python und Tcl/Tk und richtet sie bei Bedarf ein. |
 | **Linux · AppImage** | Die Datei ausführbar machen (`chmod +x`) und starten. Python und Tcl/Tk sind enthalten. Beim ersten Start fragt sie, ob sie ins Anwendungsmenü soll. Updates installiert sie nach Rückfrage selbst. |
 | **Linux · X11 oder XWayland** | Archiv entpacken, Python 3.10+ mit Tkinter bereitstellen und `sh Buildschmiede-Runbook-starten.sh` ausführen. `sh Desktop-Eintrag-anlegen.sh` legt optional einen Menüeintrag an. |
@@ -28,6 +28,8 @@ Der Windows-Client lief auf unserem Testsystem bisher stabil. Eine frühere R18-
 | Taste | Funktion |
 | --- | --- |
 | `F8` | Overlay ein- oder ausblenden |
+| `Alt+R` | Preis-Check, Runenbuch, Ritual, Lagertruhe und Brunnen der Seelen |
+| `Alt+F` | Itemfilter mit FilterBlade |
 | `F9` | Zwischen Spielmodus und Bearbeiten wechseln |
 | `F10` | Runbook beenden |
 | `F6` | Übungstimer starten, pausieren oder fortsetzen |
@@ -50,5 +52,5 @@ Einstellungen und Fortschritt liegen lokal in `app/userdata/`. Dieser Ordner wir
 
 Spieldaten, Grafiken und weitere Inhalte stammen von Dritten. Quellen und Lizenzen stehen in [DRITTANBIETER.md](DRITTANBIETER.md).
 
-Dies ist ein unabhängiges Fanprojekt. Path of Exile ist eine Marke von Grinding Gear Games.
+Dies ist ein unabhängiges Fanprojekt. Path of Exile ist eine Marke von Grinding Gear Games. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 ```

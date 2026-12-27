@@ -18,7 +18,7 @@ from typing import NamedTuple
 from urllib.parse import quote, unquote, urlencode, urlsplit
 
 from poe2_ascendancies import ascendancy_terms
-from poe2_game_de import apply_game_de
+from poe2_game_de import apply_game_de, translate_rolls
 import poe2_shared_content
 import poe2_shared_game_data as shared
 from poe2_passive_de import apply_passive_de, keep_client_names, passive_records
@@ -37,16 +37,16 @@ CATALOGUE_CACHE = None
 GROUPS = {
     "terms": ("Begriffe", "Begriffe", "Terms"),
     "league": ("Liga-Mechaniken", "Liga-Mechaniken", "League mechanics"),
-    "currency": ("Währungen & Materialien", "Währungen & Materialien", "Currencies & Materials"),
-    "skills": ("Fertigkeiten", "Fertigkeiten", "Skills"),
-    "supports": ("Unterstützungen", "Unterstützungen", "Support Gems"),
-    "passives": ("Passive", "Passive", "Passives"),
-    "items": ("Gegenstände", "Gegenstände", "Items"),
+    "currency": ("Währungen & Materialien", "Currency & Materialien", "Currencies & Materials"),
+    "skills": ("Fertigkeiten", "Skills", "Skills"),
+    "supports": ("Unterstützungen", "Support Gems", "Support Gems"),
+    "passives": ("Passive", "Passives", "Passives"),
+    "items": ("Gegenstände", "Items", "Items"),
     "mods": ("Affixe", "Affixe", "Affixes"),
 }
 MECHANICS_LABELS = ("Spielmechaniken", "Spielmechaniken", "Game mechanics")
 TOPICS = {
-    "currency": ("Währung & Gemmen", "Währung & Gemmen", "Currency & Gems"),
+    "currency": ("Währung & Gemmen", "Currency & Gems", "Currency & Gems"),
     "normal": ("Ausrüstung", "Ausrüstung", "Equipment"),
     "gem": ("Fertigkeiten & Mechaniken", "Skills & Mechaniken", "Skills & Mechanics"),
     "support": ("Unterstützungsgemmen", "Supports", "Supports"),
@@ -56,18 +56,18 @@ TOPICS = {
 }
 NODE_KINDS = {
     "skill": ("Aktive Fertigkeiten", "Aktive Skills", "Active skills"),
-    "support": ("Unterstützungsgemmen", "Support-Gemmen", "Support gems"),
-    "small": ("Kleine passive Fertigkeiten", "Kleine Passives", "Small passives"),
+    "support": ("Unterstützungsgemmen", "Support Gems", "Support gems"),
+    "small": ("Kleine Passive", "Small Passives", "Small passives"),
     "notable": ("Bedeutende passive Fertigkeiten", "Notables", "Notables"),
     "keystone": ("Schlüsselfertigkeiten", "Keystones", "Keystones"),
-    "socket": ("Juwelensockel", "Juwelensockel", "Jewel sockets"),
+    "socket": ("Juwelensockel", "Jewel Sockets", "Jewel sockets"),
 }
 LINEAGE_GEM_LABELS = ("Abstammungsgemme", "Lineage Gem", "Lineage Gem")
 ITEM_KINDS = {
-    "base": ("Basisgegenstände", "Basen", "Base items"),
-    "unique": ("Einzigartige Gegenstände", "Einzigartige Items", "Uniques"),
-    "currency": ("Währung", "Währung", "Currency"),
-    "waystone": ("Wegsteine", "Wegsteine", "Waystones"),
+    "base": ("Basisgegenstände", "Bases", "Base items"),
+    "unique": ("Einzigartige Gegenstände", "Uniques", "Uniques"),
+    "currency": ("Währung", "Currency", "Currency"),
+    "waystone": ("Wegsteine", "Waystones", "Waystones"),
     "tablet": ("Tafeln", "Tablets", "Tablets"),
 }
 CURRENCY_FAMILIES = {
@@ -123,16 +123,32 @@ GERMAN_ITEM_TYPES = {
     "Any Melee Martial Weapon or Unarmed": "Beliebige Nahkampfwaffe oder unbewaffnet",
 }
 AFFIX_SIDES = {
-    "Prefix": ("Präfix", "Präfix", "Prefix"),
+    "Prefix": ("Präfix", "Prefix", "Prefix"),
     "Suffix": ("Suffix", "Suffix", "Suffix"),
     "Other": ("Weitere Modifikatoren", "Weitere Mods", "Other modifiers"),
 }
 VARIANT_MARKER = re.compile(r"\{variant:[^}]+\}\s*")
-ENGINE_STAT = re.compile(r"^[a-z][a-z0-9_ ]+ \[\d+\]$")
+ENGINE_STAT = re.compile(r"^[a-z][a-z0-9_ ]+(?: \+%?[a-z0-9_ ]*)? \[-?\d+(?:,-?\d+)?\]$")
 PLANNER_VARIANT_FIELD = re.compile(
     r"(?:(?:Has|Selected) Alt Variant(?: Two| Three)?|Allow Duplicate Variants): (?:true|false|\d+)$",
     re.IGNORECASE,
 )
+# Working marks of the planner's item lists: "Has 6 Jewel Sockets (Hidden)", "Random 1 Keystone Passive Skill [1,38]".
+PLANNER_MARK = re.compile(r" \(Hidden\)$| \[\d+,\d+\]$|\[DNT\] ")
+PLANNER_PLACEHOLDERS = {
+    "[Custom Desecrated prefix]": "Desecrated Prefix", "[Custom Desecrated suffix]": "Desecrated Suffix",
+    "[2 Random Jewel Modifiers]": "2 Random Jewel Modifiers", "Random 1 Keystone Passive Skill": "Random Keystone Passive Skill",
+    "(20-10)% less [random stat]": "(20-10)% less of a random stat",
+}
+# German names the Runbook showed until the client's took their place (23.12.2026), by catalogue key or game ID. Only the
+# search knows them. As aliases they would mark "Wirbelwind" in a text as Twister, and there it means Whirlwind.
+FORMER_GERMAN = {
+    "TwisterPlayer": "Wirbelwind", "DemonFormPlayer": "Dämonenform", "ToxicDomainPlayer": "Giftiges Reich",
+    "ToxicGrowthPlayer": "Giftiges Wachstum", "SpiritVesselPlayer": "Geistergefäß", "HyenaCacklePlayer": "Hyänenclan",
+    "TheStarsAnswerPlayer": "Antwort des Sterns", "CoilingBoltsPlayer": "Unwindende Bolzen",
+    "SupportMomentumPlayer": "Unterstützung: Momentum",
+    "Metadata/Items/Armours/BodyArmours/FourBodyInt11": "Kaiserliches Gewand",
+}
 ENGINE_NAME = re.compile(r"^\w+[._:]\w+[.\w:]*$")
 CAMEL_ID = re.compile(r"[a-z][A-Z]")
 
@@ -147,8 +163,16 @@ def public_name(value, identifier=None):
 
 
 def public_stats(values):
-    return tuple(clean for value in values if (clean := VARIANT_MARKER.sub("", value).strip())
-                 and not ENGINE_STAT.fullmatch(clean) and not PLANNER_VARIANT_FIELD.fullmatch(clean))
+    """The lines as a player reads them: without variant fields, engine stats and the planner's working marks."""
+    lines = []
+    for value in values:
+        # The search catalogue asks for over 200,000 lines: a mark is only looked for where the line can hold it.
+        clean = (VARIANT_MARKER.sub("", value) if "{variant:" in value else value).strip()
+        if not clean or ENGINE_STAT.fullmatch(clean) or PLANNER_VARIANT_FIELD.fullmatch(clean):
+            continue
+        line = PLANNER_MARK.sub("", clean) if "[" in clean or clean.endswith(" (Hidden)") else clean
+        lines.append(PLANNER_PLACEHOLDERS.get(line, line))
+    return tuple(lines)
 
 
 def lexicon_prose(value, language):
@@ -368,12 +392,18 @@ def _join_ascendancy_term(twin, ident, entry):
 def bundled_lexicon():
     doc = shared.current(shared.LEXICON)
     entries = lexicon_index(validate_lexicon(deepcopy(doc)))
-    # Atlas terms, then the Atlas maps and their bosses (tools/build_map_lexicon.py).
-    for name in ("lexicon-atlas.v1.json", "lexicon-maps.v1.json"):
+    # Atlas terms, then the Atlas maps and their bosses (tools/build_map_lexicon.py) and what the Atlas puts on a map
+    # (tools/build_map_content_lexicon.py), last the areas of the endgame that are no map (tools/build_places.py).
+    for name in ("lexicon-atlas.v1.json", "lexicon-maps.v1.json", "lexicon-map-content.v1.json",
+                 "lexicon-places.v1.json"):
         with (DATA_DIR / "shared-data" / name).open(encoding="utf-8") as file:
             extra = validate_lexicon(json.load(file))
         for entry in extra["entries"]:
             entries.setdefault(entry["id"], entry)
+        # What the places add to an arena of the maps: its steps, and more to go on with (tools/build_places.py).
+        for ident, guide in extra.get("guides", {}).items():
+            entries[ident] = {**entries[ident], "place": guide,
+                              "related": [*entries[ident].get("related", ()), *guide["related"]]}
     catalogue_terms = ascendancy_terms()
     editorial = {entry["title"].get("en", "").casefold(): entry for entry in entries.values()}
     for ident, entry in catalogue_terms.items():
@@ -381,10 +411,13 @@ def bundled_lexicon():
             _join_ascendancy_term(twin, ident, entry)
         else:
             entries.setdefault(ident, entry)
-    # Once the game export knows a previewed class or Ascendancy, its catalogue term replaces the preview term.
-    known = {entry["title"]["en"].casefold() for entry in catalogue_terms.values()}
+    # Once the game export knows a previewed class or Ascendancy, its catalogue term replaces the preview term. GGG
+    # writes Master-at-Arms in its posts, the tree export Master at Arms.
+    def class_name(entry):
+        return entry["title"]["en"].casefold().replace("-", " ")
+    known = {class_name(entry) for entry in catalogue_terms.values()}
     for ident, entry in preview_terms().items():
-        if entry["title"]["en"].casefold() not in known:
+        if class_name(entry) not in known:
             entries.setdefault(ident, entry)
     for entry in entries.values():
         entry.setdefault("slug",entry["id"].removeprefix("website.").replace(".","-").replace("_","-"))
@@ -486,9 +519,16 @@ def _keep_catalogue(key, data):
         logging.warning("Lexikon-Katalog nicht zwischengespeichert: %s", error)
 
 
+def unused_support(row):
+    """True for a support the client marks as unused (Atziri's Call, Dreamer's Knell)."""
+    return (row.get("description") or {}).get("en", "").startswith("DNT")
+
+
 def _build_catalogue():
     with gzip.open(DATA_DIR / "poe2_lexicon_catalog.json.gz", "rt", encoding="utf-8") as source:
         data = json.load(source)
+    # Six unique modifiers the client itself marks as unused; no item carries them.
+    data["mods"] = [row for row in data["mods"] if not any(line.startswith("DNT") for line in row["stats"])]
     with gzip.open(CURRENCY_CATALOG, "rt", encoding="utf-8") as source:
         currencies = json.load(source)["items"]
     data["items"] = [row for row in data["items"] if row.get("kind") != "currency"] + shared.currency_rows(currencies)
@@ -499,6 +539,9 @@ def _build_catalogue():
     keep_client_names(data)
     apply_spectre(data)
     apply_preview(data)
+    # An unused gem comes back by itself once an import brings a real text; until then its ID stays in the file, for
+    # the website.
+    data["supports"] = {ident: row for ident, row in data["supports"].items() if not unused_support(row)}
     return data
 
 
@@ -588,8 +631,10 @@ def display_stats(values, language, *, german=(), hybrid=()):
     if language == "de":
         if german:
             return public_stats(german)
-        translations = german_stat_translations()
-        return tuple(translations.get(line, line) for line in public_stats(values))
+        translations, rolls = german_stat_translations(), catalogue()["germanRollPatterns"]
+        # A roll of its own („Has (1-3) Charm Slots“) has no exact pair; the client's pattern translates it like on
+        # an item card. A line without either keeps its English text.
+        return tuple(translations.get(line) or translate_rolls(line, rolls) or line for line in public_stats(values))
     return public_stats((hybrid if language == "hybrid" else ()) or values)
 
 
@@ -673,7 +718,8 @@ def affix_rows(data):
     groups = defaultdict(list)
     # The 1.0 affixes carry family keys of their own, so they never join a 0.5 family.
     for row in (*data["mods"], *data.get("previewMods", ())):
-        groups[row["category"], row["side"], row["group"] or row["id"]].append(row)
+        if not row.get("gone"):  # no longer in the game (tools/import_client_mods.py)
+            groups[row["category"], row["side"], row["group"] or row["id"]].append(row)
     for rows in groups.values():
         yield sorted(rows, key=lambda row: -row["level"])
 

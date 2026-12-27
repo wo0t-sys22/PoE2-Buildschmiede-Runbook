@@ -2,22 +2,28 @@
 
 from collections import defaultdict
 from copy import deepcopy
+from itertools import islice
 import time
 import tkinter as tk
 from tkinter import ttk
 
 from poe2_build_art import backdrop_icon, build_icon, disc_icon
+from poe2_build_import_interface_controls import Pill, RoundCard
+from poe2_build_import_interface_inventory import Suggestions
 from poe2_build_tree_routes import ATTRIBUTES_DE, SCOPES, TreeRoutes, node_effective_record
 from poe2_build_tree_ui import (ASCENDANCY_MARGIN, ASCENDANCY_POINTS, BACKDROP_COVER, _arc, _edge_key, _edge_walks,
                                 _geometry, _orbits, ascendancy_points, weapon_set_colours)
 from poe2_language import display_label
 from poe2_lexicon import display_stats
+from poe2_overlay_controls import RoundButton, round_off
 from poe2_overlay_lookup import search_text
-from poe2_overlay_theme_art import theme_family
+from poe2_overlay_theme_art import mix_color, theme_family
+from poe2_round_art import pill_image
+from poe2_sheet import SearchField
 from poe2_tree_versions import planner_tree, tree_catalogue
 
 
-SURFACE = "#151918"
+SURFACE = "#15171a"
 GOLD = "#e7bd75"
 PREVIEW = "#87d6bf"
 # Passives this phase adds to the phase before it.
@@ -47,7 +53,7 @@ ARC_STEP = 5
 CELL = 32
 # Render at least this margin so small mouse and keyboard pans can move the existing scene.
 PAN_MARGIN = 100
-DETAIL_WIDTH = 250
+DETAIL_WIDTH = 270
 IMAGE_CACHE = 2500
 WHEEL_STEP = 1.24
 # A wheel turn scales the drawn scene at once; the map is rebuilt in its new size once the wheel has rested for
@@ -71,7 +77,6 @@ class BuildImportTree:
         self.warm_queue = (None, [])
         self.motion = False
         self.history = []
-        self.results = {}
         self.records = {}
         self.hit_cells = {}
         self.scene_key = self.overlay_key = self.walk_key = self.arc_step = None
@@ -95,14 +100,15 @@ class BuildImportTree:
         self.scope_names = dict(zip(SCOPES, (self.t("Gemeinsam", "Shared"), self.t("Waffenset I", "Weapon set I"),
                                               self.t("Waffenset II", "Weapon set II"), self.t("Aszendenz", "Ascendancy"))))
         family = theme_family(self.interface.app)
-        panel_bg = self.theme.panel
-        detail = round(DETAIL_WIDTH * getattr(self.interface, "ui_scale", 1.0))
+        looks, colors = interface.looks, interface.looks.palette
+        px, high, detail = looks.px, looks.px(42), looks.px(DETAIL_WIDTH)
 
-        body = tk.Frame(parent, bg=panel_bg)
+        body = tk.Frame(parent, bg=colors.shell)
         body.pack(fill="both", expand=True)
-        self.canvas = tk.Canvas(body, bg=SURFACE, highlightthickness=1, highlightbackground=self.theme.edge,
-                                cursor="hand2", takefocus=True, width=1, height=1)
+        self.canvas = tk.Canvas(body, bg=SURFACE, highlightthickness=0, cursor="hand2", takefocus=True, width=1,
+                                height=1)
         self.canvas.pack(side="left", fill="both", expand=True)
+        round_off(self.canvas, 14)
         self.canvas.bind("<Configure>", self.resized)
         self.canvas.bind("<ButtonPress-1>", self.start)
         self.canvas.bind("<B1-Motion>", self.pan)
@@ -126,57 +132,65 @@ class BuildImportTree:
 
         # The tools float over the map, as in the web planner.
         self.chips = chips = tk.Frame(self.canvas, bg=SURFACE)
-        chips.place(x=8, y=8)
+        chips.place(x=12, y=12 + high // 2, anchor="w")
         self.buttons = {}
         for key, name in self.scope_names.items():
-            button = tk.Button(chips, text=name, relief="flat", bd=0, padx=9, pady=3, cursor="hand2",
-                               font=(family, 9), command=lambda scope=key: self.change_scope(scope))
-            button.pack(side="left", padx=(0, 4))
+            # Its colour on the map as a dot in front; the chosen one in the theme's blue.
+            dot = pill_image(chips, 9, 9, self.scope_color(key))
+            button = RoundButton(chips, radius=14, text=f" {name}", image=dot, compound="left", relief="flat", bd=0,
+                                 highlightthickness=0, padx=12, pady=5, cursor="hand2", font=(family, 10, "bold"),
+                                 command=lambda scope=key: self.change_scope(scope))
+            button.dot = dot
+            button.pack(side="left", padx=(0, 5))
             self.buttons[key] = button
         self.finder = finder = tk.Frame(self.canvas, bg=SURFACE)
-        self.search = ttk.Combobox(finder, width=20)
-        self.placeholder = self.t("Passive oder ID suchen", "Search passive or ID")
-        self.search.pack(side="left", padx=(0, 3))
-        self.search.bind("<FocusIn>", lambda _: self.search.set("") if self.search.get() == self.placeholder else None)
-        self.search.bind("<FocusOut>", lambda _: self.search.set(self.placeholder) if not self.search.get().strip() else None)
-        self.search.bind("<KeyRelease>", self.find)
-        self.search.bind("<<ComboboxSelected>>", self.find_selected)
-        self.search.bind("<Return>", self.find_selected)
-        ttk.Button(finder, text=self.t("Suchen", "Find"), width=7, command=self.find_selected).pack(side="left")
+        self.search = SearchField(finder, looks, self.t("Passive oder ID suchen", "Search passive or ID"),
+                                  ground=SURFACE, on_clear=lambda: self.search.delete(0, "end"))
+        self.search.configure(width=24)
+        self.search.pack(side="left", padx=(0, px(8)))
+        self.suggestions = Suggestions(self.search, self.theme, self.find, self.show_found,
+                                       self.t("Keine passende Passive gefunden.", "No matching passive found."))
+        Pill(finder, self.t("Suchen", "Find"), self.find_selected, looks=looks, size=12, padx=14,
+             ground=SURFACE).pack(side="left", fill="y")
         view = tk.Frame(self.canvas, bg=SURFACE)
-        view.place(relx=1.0, rely=1.0, x=-8, y=-8, anchor="se")
+        view.place(relx=1.0, rely=1.0, x=-12, y=-12, anchor="se")
         for label, width, action in (("−", 2, lambda: self.scale(1 / 1.4)), ("+", 2, lambda: self.scale(1.4)),
-                                     (self.t("Übersicht", "Overview"), 9, self.reset_view),
-                                     (self.t("Startpunkt", "Class start"), 10, self.focus_root),
-                                     (self.t("Mein Pfad", "My path"), 9, self.fit_allocations)):
+                                     (self.t("Übersicht", "Overview"), 0, self.reset_view),
+                                     (self.t("Startpunkt", "Class start"), 0, self.focus_root),
+                                     (self.t("Mein Pfad", "My path"), 0, self.fit_allocations)):
             ttk.Button(view, text=label, width=width, command=action).pack(side="left", padx=(3, 0))
         self.legend = tk.Label(self.canvas, bg=SURFACE, fg=NEW, font=(family, 9))
-        self.points = tk.Label(self.canvas, bg=SURFACE, fg=GOLD, font=(family, 9, "bold"))
+        self.points = tk.Label(self.canvas, bg=SURFACE, fg=self.theme.text, font=(family, 10, "bold"))
 
-        panel = tk.Frame(body, bg=panel_bg, width=detail)
-        panel.pack(side="left", fill="y", padx=(12, 0))
-        panel.pack_propagate(False)
-        self.counts = tk.Label(panel, anchor="w", justify="left", bg=panel_bg, fg="#a9a49a", font=(family, 9),
-                               wraplength=detail - 4)
-        self.counts.pack(side="bottom", fill="x", pady=(8, 2))
+        # The chosen node in a card of its own, as the columns of the other pages.
+        panel_bg, muted = colors.card, colors.muted
+        card = RoundCard(body, looks, fill=panel_bg, edge=panel_bg, ground=colors.shell, padx=18, pady=16, radius=px(16))
+        card.configure(width=detail + 2 * px(18))
+        card.pack(side="left", fill="y", padx=(px(12), 0))
+        card.pack_propagate(False)
+        panel = card.body
+        self.counts = tk.Label(panel, anchor="w", justify="left", bg=panel_bg, fg=muted, font=(family, 11), bd=0, padx=0,
+                               wraplength=detail)
+        self.counts.pack(side="bottom", fill="x", pady=(px(10), 0))
         actions = tk.Frame(panel, bg=panel_bg)
-        actions.pack(side="bottom", fill="x", pady=(8, 0))
-        self.undo = ttk.Button(actions, text=self.t("Rückgängig", "Undo"), width=10, command=self.undo_edit)
-        self.undo.pack(side="right", padx=(4, 0))
-        self.allocate = tk.Button(actions, bd=0, padx=10, pady=5, cursor="hand2", command=self.toggle, relief="flat",
-                                  font=(family, 10, "bold"))
-        self.allocate.pack(side="left", fill="x", expand=True)
-        self.caption = tk.Label(panel, anchor="w", bg=panel_bg, fg="#a9a49a", font=(family, 9))
+        actions.pack(side="bottom", fill="x", pady=(px(10), 0))
+        self.allocate, self.undo = (
+            Pill(actions, text, command, looks=looks, size=12, padx=8, pady=6, ground=panel_bg)
+            for text, command in (("", self.toggle), (self.t("Rückgängig", "Undo"), self.undo_edit)))
+        for pill in (self.allocate, self.undo):
+            pill.pack(fill="x", pady=(0 if pill is self.allocate else px(10), 0))
+        self.allocate, self.undo = self.allocate.button, self.undo.button
+        self.caption = tk.Label(panel, anchor="w", bg=panel_bg, fg=muted, font=(family, 11), bd=0, padx=0)
         self.caption.pack(fill="x")
-        self.title = tk.Label(panel, anchor="w", justify="left", bg=panel_bg, fg=GOLD, font=(family, 11, "bold"),
-                              wraplength=detail - 4)
+        self.title = tk.Label(panel, anchor="w", justify="left", bg=panel_bg, fg=self.theme.text, font=(family, 15, "bold"),
+                              bd=0, padx=0, wraplength=detail)
         self.title.pack(fill="x", pady=(1, 0))
-        self.kind = tk.Label(panel, anchor="w", bg=panel_bg, fg="#a9a49a", font=(family, 9))
+        self.kind = tk.Label(panel, anchor="w", bg=panel_bg, fg=muted, font=(family, 11), bd=0, padx=0)
         self.kind.pack(fill="x")
         self.attribute = ttk.Combobox(panel, state="readonly", width=14)
         self.attribute.bind("<<ComboboxSelected>>", self.choose_attribute)
         self.details = tk.Text(panel, height=4, width=4, bd=0, wrap="word", relief="flat",
-                               bg=panel_bg, fg=self.theme.text, font=(family, 10),
+                               bg=panel_bg, fg=self.theme.text, font=(family, 12),
                                highlightthickness=0, cursor="arrow", takefocus=False, spacing1=1, spacing3=3)
         self.details.pack(fill="both", expand=True, pady=(8, 0))
         self.details.build_import_colors = True
@@ -185,11 +199,12 @@ class BuildImportTree:
     def resized(self, event=None):
         """Search beside the scope chips, or below them when the map is too narrow for both."""
         width = self.canvas.winfo_width()
-        beside = self.chips.winfo_reqwidth() + self.finder.winfo_reqwidth() + 24 <= width
+        beside = self.chips.winfo_reqwidth() + self.finder.winfo_reqwidth() + 36 <= width
         if beside:
-            self.finder.place(relx=1.0, x=-8, y=8, anchor="ne")
+            self.finder.place(relx=1.0, x=-12, y=12, anchor="ne")
         else:
-            self.finder.place(relx=0, x=8, y=self.chips.winfo_reqheight() + 14, anchor="nw")
+            self.finder.place(relx=0, x=12, y=18 + (self.finder.winfo_reqheight() + self.chips.winfo_reqheight()) // 2,
+                              anchor="nw")
         self.schedule_draw(event)
 
     def dispose(self, _event=None):
@@ -248,14 +263,11 @@ class BuildImportTree:
         self.base_radius = {ident: RADII.get(node.get("kind", "small"), 31) for ident, node in self.visible.items()}
         self.records.clear()
         self.search_words = None
-        self.results.clear()
-        self.search.set(self.placeholder)
-        self.search.configure(values=())
+        self.search.delete(0, "end")
         for scope, button in self.buttons.items():
-            color = self.scope_color(scope)
-            button.configure(bg=color if scope == key else self.theme.control,
-                             fg=SURFACE if scope == key else self.theme.text,
-                             activebackground=color, activeforeground=SURFACE)
+            fill = self.theme.active if scope == key else self.theme.field_color
+            button.configure(bg=fill, fg=self.theme.text, activeforeground=self.theme.text,
+                             activebackground=mix_color(fill, self.theme.text, .1))
         if home:
             if self.scope == "asc":
                 # The ascendancy view centres the whole ascendancy, as large as the map allows.
@@ -298,34 +310,31 @@ class BuildImportTree:
         extra = (note,) if isinstance(note, str) and note.strip() else ()
         return (*stats, *extra)
 
-    def find(self, event=None):
-        if event and event.keysym in {"Return", "Up", "Down", "Escape"}:
-            return
-        query = search_text(self.search.get())
-        self.results.clear()
-        if query and self.search.get() != self.placeholder:
-            if self.search_words is None:
-                self.search_words = {}
-                for ident in self.visible:
-                    row = self.record(ident)
-                    names = (ident, self.label(ident), row.get("name"), row.get("de"), *row.get("aliases", ()))
-                    self.search_words[ident] = search_text(" ".join(name for name in names if name))
-            for ident, words in self.search_words.items():
-                if query in words:
-                    self.results[f"{self.label(ident)} · {ident}"] = ident
-                    if len(self.results) >= 80:
-                        break
-        self.search.configure(values=list(self.results))
+    def find(self, query):
+        """[(node, its line in the list)] of the open tree for what stands in the search field, at most 80."""
+        query = search_text(query)
+        if not query:
+            return []
+        if self.search_words is None:
+            self.search_words = {}
+            for ident in self.visible:
+                row = self.record(ident)
+                names = (ident, self.label(ident), row.get("name"), row.get("de"), *row.get("aliases", ()))
+                self.search_words[ident] = search_text(" ".join(name for name in names if name))
+        hits = (ident for ident, words in self.search_words.items() if query in words)
+        return [(ident, f"{self.label(ident)} · {ident}") for ident in islice(hits, 80)]
+
+    def show_found(self, ident):
+        self.search.query.set(self.label(ident))
+        self.select(ident, focus=True)
 
     def find_selected(self, _event=None):
+        self.suggestions.close()
         entry = self.search.get().strip()
-        ident = self.results.get(entry)
-        if not ident:
-            self.find()
-            ident = entry if entry in self.visible else next(iter(self.results.values()), None)
+        ident = entry if entry in self.visible else next((ident for ident, _line in self.find(entry)), None)
         if ident:
             self.select(ident, focus=True)
-        elif entry and entry != self.placeholder:
+        elif entry:
             self.caption.configure(text="")
             self.title.configure(text=self.t("Keine passende Passive gefunden.", "No matching passive found."))
 
@@ -527,7 +536,6 @@ class BuildImportTree:
         else:
             self.attribute.pack_forget()
         action = self.t("Weg zuweisen", "Allocate path")
-        color = PREVIEW
         enabled = False
         scope = f"{self.scope_names[self.scope]} · {len(active)} " + self.t("zugewiesen", "allocated")
         if ident:
@@ -549,10 +557,11 @@ class BuildImportTree:
             refunds = self.routes.refunds(ident)
             n = sum(map(len, refunds.values()))
             action = self.t(f"{n} zurücknehmen", f"Refund {n}")
-            color, enabled = "#e8ab96", True
+            enabled = True
             if n > 1:
                 lines.insert(0, self.t(f"Dieser Zweig verliert seine Verbindung ({n} Knoten).",
-                                       f"This branch loses its connection ({n} nodes)."))
+                                       f"This branch loses its connection ({n} nodes).",
+                                       f"Dieser Zweig verliert seine Verbindung ({n} Nodes)."))
         elif ident and ident not in self.routes.owned:
             steps = self.routes.steps(ident)
             if steps:
@@ -560,7 +569,8 @@ class BuildImportTree:
                 action = self.t(f"Weg zuweisen (+{n})", f"Allocate path (+{n})")
                 enabled = len(self.routes.active) + n <= 300
                 if not enabled:
-                    lines.insert(0, self.t("Das Dateiformat erlaubt 300 Knoten pro Set.", "File limit: 300 nodes per set."))
+                    lines.insert(0, self.t("Das Dateiformat erlaubt 300 Knoten pro Set.", "File limit: 300 nodes per set.",
+                                           "Das Dateiformat erlaubt 300 Nodes pro Set."))
             else:
                 lines.insert(0, self.t("Für diese Klasse und Punkteauswahl ist kein Weg verfügbar.",
                                        "No path is available with this class and allocation."))
@@ -569,15 +579,14 @@ class BuildImportTree:
         if not lines:
             lines.append(self.t("Wähle einen Zielknoten für die Wegvorschau. Ziehen verschiebt die Karte, "
                                 "das Mausrad zoomt.",
-                                "Select a target to preview its path. Drag to move the map, scroll to zoom."))
+                                "Select a target to preview its path. Drag to move the map, scroll to zoom.",
+                                "Wähle eine Ziel-Node für die Wegvorschau. Ziehen verschiebt die Karte, "
+                                "das Mausrad zoomt."))
         self.details.configure(state="normal")
         self.details.delete("1.0", "end")
         self.details.insert("end", "\n".join(lines))
         self.details.configure(state="disabled")
-        self.allocate.configure(text=action, state="normal" if enabled else "disabled",
-                                bg=color if enabled else self.theme.control,
-                                fg=SURFACE, activebackground="#fff1c5", activeforeground=SURFACE,
-                                disabledforeground="#a9a49a")
+        self.allocate.configure(text=action, state="normal" if enabled else "disabled")
         self.undo.configure(state="normal" if self.history else "disabled")
         paths = self.interface.setup.get("tree", {})
         short = dict(zip(SCOPES, (self.scope_names["main"], "Set I", "Set II", self.scope_names["asc"])))
@@ -589,7 +598,7 @@ class BuildImportTree:
             points = ascendancy_points(active, self.nodes)
             self.points.configure(text=f"{self.interface.asc_labels.get(asc, asc)} · {points} "
                                        + display_label(ASCENDANCY_POINTS, self.interface.language))
-            self.points.place(x=10, rely=1.0, y=-12, anchor="sw")
+            self.points.place(x=16, rely=1.0, y=-12, anchor="sw")
             lift = self.points.winfo_reqheight() + 4
         else:
             self.points.place_forget()
@@ -597,7 +606,7 @@ class BuildImportTree:
         if marked:
             self.legend.configure(text="━  " + self.t(f"{len(marked)} neu in dieser Phase",
                                                       f"{len(marked)} new in this phase"))
-            self.legend.place(x=10, rely=1.0, y=-12 - lift, anchor="sw")
+            self.legend.place(x=16, rely=1.0, y=-12 - lift, anchor="sw")
         else:
             self.legend.place_forget()
 
@@ -796,17 +805,23 @@ class BuildImportTree:
         """Ring, icon and frame of a node in one picture: one canvas item instead of three."""
         diameter = min(SIZES, key=lambda size: abs(size - 2 * radius))
         icon = self.record(ident).get("atlasIcon", -1)
+        art = f"tree/{icon}" if isinstance(icon, int) and icon >= 0 else None
+        if ident in self.start_names:
+            # The client's icon of a class start is a placeholder that says "TEMP": the chosen class shows its
+            # portrait instead, as in the build guide's tree, the other starts stay plain.
+            art = (self.tree_data["classes"].get(self.interface.setup.get("className"), {}).get("image")
+                   if ident == self.routes.root else None)
         frames = row.get("frames") or self.tree_data.get("frames", {}).get(FRAME_KIND.get(kind))
         frame = frames[state] if frames and radius >= 7 and len(frames) > state else None
-        key = diameter, icon, ring, state, frame
+        key = diameter, art, ring, state, frame
         image = self.node_images.get(key)
         if image is None:
             outer = min(SIZES[1:], key=lambda size: abs(size - 1.25 * diameter)) if frame is not None else diameter
             outer = max(outer, diameter + 2)
             image = tk.PhotoImage(master=self.canvas, width=outer, height=outer)
             layers = [self._disc(ring, diameter), self._disc(NODE_FILL, diameter - 2)]
-            if isinstance(icon, int) and icon >= 0:
-                layers.append(build_icon(self.canvas, f"tree/{icon}", diameter, shade=ICON_SHADES[state], circle=True))
+            if art:
+                layers.append(build_icon(self.canvas, art, diameter, shade=ICON_SHADES[state], circle=True))
             if frame is not None:
                 layers.append(build_icon(self.canvas, f"tree/{frame}", outer))
             for layer in layers:

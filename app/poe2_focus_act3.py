@@ -86,19 +86,19 @@ VAAL_PORTAL_HINTS = (
 
 POISON_TURN_IN = step(
     "Gib das Orok-Gift bei Servi ab und benutze das gewählte Giftgemisch für deinen dauerhaften Bonus.",
-    "Gib das Orok Poison bei Servi ab und benutze das gewählte Giftgemisch für deinen permanenten Bonus.",
+    "Gib das Orok Poison bei Servi ab und benutze den gewählten Venom Draught für deinen permanenten Bonus.",
     "Give Servi the Orok Poison and use the draught you choose for its permanent bonus.",
     check=POISON_TURNED_IN, blocks_exit=True,
 )
 SPEAR_TURN_IN = step(
-    "Gib Ignaduks Geisterspeer bei Servi ab und wähle eine magische Phiole.",
+    "Gib Ignagduks Geisterspeer bei Servi ab und wähle eine magische Phiole.",
     "Gib Ignagduk’s Ghastly Spear bei Servi ab und wähle einen magischen Charm.",
     "Give Ignagduk’s Ghastly Spear to Servi and choose a magic Charm.", check="run:a3-town-spear",
 )
 HAMMER_TURN_IN = step(
-    "Gib den Hammer von Kamasa bei Oswald ab, um die Umschmiedewerkbank freizuschalten.",
-    "Gib den Hammer of Kamasa bei Oswald ab, um die Forgemaster's Bench freizuschalten.",
-    "Give the Hammer of Kamasa to Oswald to unlock the Forgemaster's Bench.", check=VAULT_REWARD,
+    "Gib den Hammer von Kamasa bei Oswald ab, um die Schmiedemeister-Werkbank freizuschalten. Du bekommst auch eine ungeschnittene Fertigkeitengemme (Stufe 11), eine Handwerkersphäre und 1000 Gold.",
+    "Gib den Hammer of Kamasa bei Oswald ab, um die Forgemaster's Bench freizuschalten. Du bekommst auch eine Uncut Skill Gem (Stufe 11), eine Artificer's Orb und 1000 Gold.",
+    "Give the Hammer of Kamasa to Oswald to unlock the Forgemaster's Bench. You also get an Uncut Skill Gem (level 11), an Artificer's Orb and 1000 gold.", check=VAULT_REWARD,
 )
 TOWN_FINALE = step(
     "Folge den Gesprächsmarkern bei Doryani, Alva und dem Verhüllten, bis Alva die Weiterreise anbietet.",
@@ -196,7 +196,7 @@ AREA_STEPS = {
     ),
     "aggorat": (
         step("Optional · Setze Opferherz und Opferdolch am Opferaltar ein für dauerhaft +2 Waffenset-Fertigkeitspunkte. Das Herz kann auch hier fallen.",
-             "Optional · Setze Sacrificial Heart und Sacrificial Dagger am Sacrificial Altar ein für dauerhaft +2 Waffenset-Fertigkeitspunkte. Das Herz kann auch hier fallen.",
+             "Optional · Setze Sacrificial Heart und Sacrificial Dagger am Sacrificial Altar ein für dauerhaft +2 Weapon Set Passive Skill Points. Das Herz kann auch hier fallen.",
              "Optional · Use the Sacrificial Heart and Dagger at the Sacrificial Altar for a permanent +2 weapon set passive skill points. The heart can also drop here.",
              check=HEART_USED),
         step("Folge der Außenkante der Pyramide zu den Schwarzen Kammern.",
@@ -215,7 +215,7 @@ AREA_STEPS = {
     ),
     "mystic refuge": (
         step("Räum die Zuflucht, sprich mit Farrow und studiere das Runenwissen für einzigartige Gegenstände.",
-             "Räum Mystic Refuge, sprich mit Farrow und studiere das Runenwissen für einzigartige Gegenstände.",
+             "Räum Mystic Refuge, sprich mit Farrow und studiere das Runenwissen für Uniques.",
              "Clear Mystic Refuge, talk to Farrow and study the Runic Knowledge for unique items.",
              check=REFUGE_REWARD, blocks_exit=True),
         RESUME_WAYPOINT,
@@ -226,6 +226,15 @@ AREA_STEPS = {
              "Place a connected path at the Temple Console for your temple visit.", check="route:a3-vaal-ruins"),
         RESUME_WAYPOINT,
     ),
+    **{zone: (
+        step("Folge dem Weg aus deinen Raumkarten. Säubere die Räume und öffne die Truhen.",
+             "Folge dem Weg aus deinen Raumkarten. Säubere die Räume und öffne die Truhen.",
+             "Follow the path of your room cards. Clear the rooms and open the chests.", check=f"run:{ident}-start"),
+        step("Benutze jede Werkbank, bevor du gehst: Beim Verlassen verschwinden Räume.",
+             "Benutze jede Crafting Bench, bevor du gehst: Beim Verlassen verschwinden Räume.",
+             "Use every crafting bench before you leave: rooms disappear when you go.", check=f"route:{ident}"),
+        RESUME_WAYPOINT,
+    ) for zone, ident in (("atziri's temple", "a3-atziris-temple"), ("lost temple", "a3-lost-temple"))},
 }
 
 # A saved later milestone can resume a route with older checklist rows left open.
@@ -307,13 +316,13 @@ def _town_steps(checked, recent):
         hand_ins.append(POISON_TURN_IN)
     elif last == "venom crypts" and not checked.get("route:a3-venom-servi"):
         hand_ins.append(step("Wenn du Orok-Gift dabeihast, gib es Servi und benutze das gewählte Giftgemisch.",
-                             "Wenn du Orok Poison dabeihast, gib es Servi und benutze das gewählte Giftgemisch.",
+                             "Wenn du Orok Poison dabeihast, gib es Servi und benutze den gewählten Venom Draught.",
                              "If you have the Orok Poison, give it to Servi and use the draught you choose.",
                              check=POISON_TURNED_IN))
     if checked.get(BOG_REWARD):
         hand_ins.append(SPEAR_TURN_IN)
     elif last == "azak bog":
-        hand_ins.append(step("Wenn du Ignaduks Geisterspeer dabeihast, gib ihn bei Servi ab.",
+        hand_ins.append(step("Wenn du Ignagduks Geisterspeer dabeihast, gib ihn bei Servi ab.",
                              "Wenn du Ignagduk’s Ghastly Spear dabeihast, gib ihn bei Servi ab.",
                              "If you have Ignagduk’s Ghastly Spear, turn it in with Servi.", check=SPEAR_TURN_IN.check))
     if checked.get("boss:mektul") and not checked.get("run:a3-town-reforge"):
@@ -328,8 +337,8 @@ def _town_steps(checked, recent):
 def _jungle_steps(checked, recent):
     last = recent[-1] if recent else ""
     silverfist = step(
-        "Optional · Besiege Mächtige Silberfaust und benutze das Buch der Spezialisierung für dauerhaft +2 Waffenset-Fertigkeitspunkte.",
-        "Optional · Besiege Mighty Silverfist und benutze das Book of Specialisation für dauerhaft +2 Waffenset-Fertigkeitspunkte.",
+        "Optional · Besiege die Mächtige Silberfaust und benutze das Buch der Spezialisierung für dauerhaft +2 Waffenset-Fertigkeitspunkte.",
+        "Optional · Besiege Mighty Silverfist und benutze das Book of Specialisation für dauerhaft +2 Weapon Set Passive Skill Points.",
         "Optional · Defeat Mighty Silverfist and use the Book of Specialisation for a permanent +2 weapon set passive skill points.",
         check="route:a3-jungle-silverfist",
     )
@@ -362,7 +371,7 @@ def _jungle_steps(checked, recent):
         step("Weiter geht’s ins Verseuchte Brachland. Für Servis dauerhaften Bonus kannst du zuerst in die Giftgrüfte nahe dem Wegpunkt.",
              "Weiter geht’s nach Infested Barrens. Für Servis permanenten Bonus kannst du zuerst in die Venom Crypts nahe dem Waypoint.",
              "Continue to Infested Barrens, or visit the Venom Crypts near the Waypoint first for Servi's permanent bonus.",
-             leaves_area=True),
+             to="Infested Barrens"),
     )
 
 
@@ -377,7 +386,7 @@ def _barrens_steps(checked, _recent):
         route = (route[0], step("Optional · Öffne mit den drei registrierten Runensteinen die versiegelte Tür zur Mystischen Zuflucht. Für die Kampagne geht’s in die Feuchtlande der Chimären.",
                                 "Optional · Öffne mit den drei registrierten Runensteinen die versiegelte Tür zur Mystic Refuge. Für die Kampagne geht’s in die Chimeral Wetlands.",
                                 "Optional · Open the sealed door to Mystic Refuge with the three registered Runestones. Continue to Chimeral Wetlands for the campaign.",
-                                leaves_area=True))
+                                to=WETLANDS.destination))
     return route
 
 
@@ -394,7 +403,7 @@ def _wetlands_steps(checked, recent):
         "Hinter der Arena geht’s zu Jiquanis Machinarium. Im Tempel des Chaos kannst du vorher den Wegpunkt sichern oder mit dem Ultimatum die Prüfung versuchen.",
         "Für die Kampagne nimm den Ausgang hinter der Arena zum Machinarium. Beim Temple of Chaos kannst du vorher den Waypoint sichern oder mit dem Ultimatum die Prüfung versuchen.",
         "For the campaign, take the exit behind the arena to the Machinarium. You can visit the Temple of Chaos first for its Waypoint or use the Ultimatum to attempt the trial.",
-        leaves_area=True,
+        to=MACHINARIUM.destination,
     )
 
 
@@ -423,19 +432,19 @@ def _matlan_steps(checked, _recent):
     if bog_reward:
         return lever, TOWN
     if not checked.get(MATLAN_LEVER):
-        return lever, step("Optional · Bieg unterwegs ins Azak-Moor ab. Ignaduks Belohnung gibt dauerhaft +30 Wille.",
+        return lever, step("Optional · Bieg unterwegs ins Azak-Moor ab. Ignagduks Belohnung gibt dauerhaft +30 Wille.",
                            "Optional · Bieg unterwegs zum Azak Bog ab. Ignagduks Belohnung gibt dauerhaft +30 Spirit.",
                            "Optional · Take the side path into the Azak Bog for Ignagduk's permanent +30 Spirit reward.",
                            leaves_area=True)
     return lever, step("Für die Kampagne geht es zurück ins Zikkurat-Lager. Das Azak-Moor bleibt als Abstecher für den dauerhaften Wille-Bonus offen.",
                        "Für die Kampagne geht es zurück ins Ziggurat Encampment. Der Azak Bog bleibt als Abstecher für den permanenten Spirit-Bonus offen.",
                        "Return to Ziggurat Encampment to continue the campaign. Azak Bog remains available as a detour for the permanent Spirit bonus.",
-                       leaves_area=True)
+                       to=TOWN.destination)
 
 
 def _bog_steps(checked, _recent):
     reward = step(
-        "Besiege Ignagduk und benutze den Verrottenden Gemmenschädel für dauerhaft +30 Wille. Nimm Gemme und Geisterspeer mit.",
+        "Besiege Ignagduk und benutze den Gemmenbefallenen Schädel für dauerhaft +30 Wille. Nimm Gemme und Geisterspeer mit.",
         "Besiege Ignagduk und benutze den Gemrot Skull für dauerhaft +30 Spirit. Nimm die Uncut Spirit Gem und den Ghastly Spear mit.",
         "Defeat Ignagduk and use the Gemrot Skull for a permanent +30 Spirit. Take the Uncut Spirit Gem and Ghastly Spear.",
         check=BOG_REWARD, blocks_exit=True,
@@ -446,7 +455,7 @@ def _bog_steps(checked, _recent):
         "Für Servis Belohnung kehr ins Zikkurat-Lager zurück. Die Kampagne kannst du über den Wegpunkt fortsetzen.",
         "Für Servis Belohnung kehr ins Ziggurat Encampment zurück. Die Kampagne kannst du über den Waypoint fortsetzen.",
         "Return to Ziggurat Encampment for Servi's reward, or use the Waypoint to resume the campaign.",
-        leaves_area=True,
+        to=TOWN.destination,
     )
 
 
@@ -458,11 +467,11 @@ def _drowned_steps(checked, recent):
         return (step("Kehre ins Zikkurat-Lager zurück. Optional kannst du vorher ins Geschmolzene Gewölbe abbiegen.",
                      "Kehre ins Ziggurat Encampment zurück. Optional kannst du vorher ins Molten Vault abbiegen.",
                      "Return to Ziggurat Encampment. You can detour into the Molten Vault first.",
-                     leaves_area=True),)
+                     to=TOWN.destination),)
     if checked.get(IDOL_TURNED_IN):
         if vault_done:
             return (RESUME_WAYPOINT,)
-        return (step("Optional · Such den Abzweig zum Geschmolzenen Gewölbe für die Umschmiedewerkbank oder setze die Kampagne über den Wegpunkt fort.",
+        return (step("Optional · Such den Abzweig zum Geschmolzenen Gewölbe für die Schmiedemeister-Werkbank oder setze die Kampagne über den Wegpunkt fort.",
                      "Optional · Such den Abzweig zum Molten Vault für die Forgemaster's Bench oder setze die Kampagne über den Waypoint fort.",
                      "Optional · Find the Molten Vault branch to unlock the Forgemaster's Bench, or resume the campaign via the Waypoint.",
                      leaves_area=True),)
@@ -471,11 +480,11 @@ def _drowned_steps(checked, recent):
             return (step("Geh auf der Hauptstraße weiter zum Gipfel des Unflats. Wenn du Mektul noch bekämpfen willst, kannst du zum Gewölbe zurückkehren.",
                          "Geh auf der Hauptstraße weiter nach Apex of Filth. Wenn du Mektul noch bekämpfen willst, kannst du ins Molten Vault zurückkehren.",
                          "Continue along the main road to Apex of Filth. You can return to the Molten Vault if you still want to fight Mektul.",
-                         leaves_area=True),)
-        return (step("Folge der Hauptstraße und such nach dem Gipfel des Unflats für den Tempeltür-Götzen. Für die Umschmiedewerkbank kannst du ins Geschmolzene Gewölbe abbiegen.",
+                         to="Apex of Filth"),)
+        return (step("Folge der Hauptstraße und such nach dem Gipfel des Unflats für den Tempeltür-Götzen. Für die Schmiedemeister-Werkbank kannst du ins Geschmolzene Gewölbe abbiegen.",
                      "Folge der Hauptstraße und such nach Apex of Filth für das Temple Door Idol. Für die Forgemaster's Bench kannst du ins Molten Vault abbiegen.",
                      "Follow the main road to look for Apex of Filth and the Temple Door Idol. You can detour into the Molten Vault for the Forgemaster's Bench.",
-                     leaves_area=True),)
+                     to="Apex of Filth"),)
     return (step("Folge der gepflasterten Straße über die Brücke. Such am Engpass in den Seitenstraßen nach dem Gipfel des Unflats.",
                  "Folge der gepflasterten Straße über die Brücke. Such am Engpass in den Seitenstraßen nach Apex of Filth.",
                  "Follow the paved road across the bridge, then check the side streets near the bottleneck for Apex of Filth.",
@@ -526,5 +535,5 @@ def act_three_steps(zone, checked, recent):
             and "vaal ruins" not in recent and not checked.get("route:a3-vaal-ruins")
             and all(checked.get(key) for key in A3_BEACONS)):
         choices = (f"{route} {portal}" for route, portal in zip(steps[-1].text, VAAL_PORTAL_HINTS))
-        return (*steps[:-1], step(*choices, leaves_area=True))
+        return (*steps[:-1], step(*choices, to=steps[-1].destination, leaves_area=True))
     return steps

@@ -40,8 +40,39 @@ ANY_TABLET = "any"
 UNIQUE_PREFIX = "unique:"
 # A normal tablet's budgets (Fabi, 21.12.2026): low is the cheapest with a required modifier, mid adds at least one
 # bonus modifier, high at least two. Their market values stand in poe2_tablets.json ("market", "budgets"), read by
-# tools/tafel_marktwerte.py --budgets with the same queries the Farm tab's Trade button opens (budget_trade).
+# tools/tafel_marktwerte.py --budgets with the same queries the Farm tab's Trade button opens (budget_trade), and
+# every day by the Runbook itself (poe2_tablet_market). BUDGET_BONUS holds while the market says nothing more.
 BUDGET_BONUS = (("low", 0), ("mid", 1), ("high", 2))
+BUDGET_LEVELS = tuple(level for level, _bonus in BUDGET_BONUS)
+# Tiers that differ (Fabi, 22.12.2026: "wegen 3c Unterschied brauch ich kein eigenes Tier … für Mittel sollte dann bei
+# so geringen Unterschieden direkt auf 2 Boni hochgestuft werden und bei Hoch dann auf 3+ … aber Low immer so günstig
+# wie möglich"): the market reading prices a tablet with at least 0 to 3 bonus modifiers (a tablet carries at most
+# four modifiers, both rare-crafting passives allocated: the required one and three bonus ones). Low is always the
+# required modifier alone, the broadest and so the cheapest search. A tier's price is what the slot's tablets cost
+# bought from the cheapest instant buyouts (tier_value: three tablets, the three cheapest; on 22.12.2026 they were
+# 1 Chaos, 3 Chaos and 60 Ex while the median of the ten cheapest stood at 100 Ex): an instant buyout is no bait, its
+# price is real. Mid takes the fewest bonus modifiers whose price lies clearly above Low, High the fewest above Mid;
+# "clearly" is TIER_STEP and TIER_MIN_CHAOS together. A quarter: the ten cheapest listings of one search spread about
+# that much within a day (22.12.2026: one bonus modifier 88 Ex at the floor, 110 at the median; Low and one bonus 66
+# and 78 on 21.12., 100 and 110 on 22.12.), so a smaller step buys practically the same tablets. One Chaos Orb per
+# tablet at least, so cheap tablets make no tiers of crumbs. Nobody sold an Abyss tablet with three bonus modifiers
+# on 22.12.2026 (they are all prefixes): a tier the market does not sell is left out.
+BONUS_STEPS = (0, 1, 2, 3)
+TIER_STEP = 1.25
+TIER_MIN_CHAOS = 1.0
+# The uses left, as GGG's trade lists them per kind of tablet. A tablet lasts ten maps and what the Runbook says it
+# costs per map counts on them, so its searches ask for tablets still (nearly) fresh: without that the cheapest of a
+# kind are used up ones (22.12.2026: a plain Delirium tablet 10 Ex, a fresh one from 140). Never on a unique one: it
+# has at most five.
+TABLET_USES = 9
+USES_STATS = {"breach": "implicit.stat_2219129443", "delirium": "implicit.stat_3879011313",
+              "ritual": "implicit.stat_3166002380", "expedition": "implicit.stat_1714888636",
+              "abyss": "implicit.stat_2369421690", "temple": "implicit.stat_3035440454",
+              "irradiated": "implicit.stat_4041853756", "overseer": "implicit.stat_3376302538"}
+# Crafting instead of buying (Fabi, 22.12.2026: "oder z.b. einen Link für Tablets craften anbietet"): offered on Low
+# once one tablet with the required modifier costs half a plain one of its kind more or dearer: then a Transmutation
+# and an Augmentation on a plain tablet can bring the modifier for less (the Farm tab's "Tafeln craften" has the steps).
+CRAFT_FACTOR = 1.5
 # The mechanics a chip can be coloured by (poe2_atlas_looks.MECHANIC_COLORS): a pillar's "mechanic", a fact chip's.
 MECHANICS = ("atlas", "breach", "delirium", "ritual", "expedition", "abyss", "temple", "irradiated", "exile", "city",
              "doryani", "hilda", "jado")
@@ -329,44 +360,56 @@ def location_maps(entry, content=None, limit=None):
     return (rows[:limit] if limit else rows), dict(found.get("source", {}))
 
 
-def waystone_trade(part):
-    """GGG's trade query for the Waystone pillar: waystones from the lowest tier it takes on, cheapest first."""
-    lowest = part.get("tier_min") or part["tier"]
+def waystone_trade(part, rules=None):
+    """GGG's trade query for the Waystone pillar, cheapest first: waystones of its tier with each wanted value on top
+    of the Waystone (the stat kinds' "trade", GGG's map filters), at least one prefix or suffix of each.
+
+    In 1.0 these values are no modifiers of their own: every prefix and suffix of a Waystone grants Waystone drop
+    chance and one of Monster Effectiveness, Item Rarity, Monster Rarity or Pack Size (client 1.0.0.5.2, the mods'
+    "..._from_map" stats); the Waystone sums them up on top (Fabi, 22.12.2026). The stash search (waystone_search)
+    still takes the lower tier_min, the Waystones one has already."""
+    kinds = (rules or load_rules()).get("stat_kinds", {})
+    values = {"map_tier": {"min": part["tier"]}}
+    for kind in part.get("mods", {}).get("want", ()):
+        if kinds.get(kind, {}).get("trade"):
+            values[kinds[kind]["trade"]] = {"min": 1}
     filters = {"type_filters": {"filters": {"category": {"option": "map.waystone"}}},
-               "map_filters": {"filters": {"map_tier": {"min": lowest}}}}
+               "map_filters": {"filters": values}}
     return {"query": {"status": {"option": "securable"}, "filters": filters}, "sort": {"price": "asc"}}
 
 
 def waystone_search(part, language, rules=None):
     """The stash search for the Waystone pillar in the client's language, the same for the planner's "Suche kopieren"
-    and the HUD's Farm card: its tiers from tier_min on, every wanted stat that the stash search knows (the stat
-    kinds' "stash" bound of poe2_regex) and none of those it avoids. The game's search: terms apart by a space must
-    all match, "!" excludes; wanted stats each a term of their own, as the search generator's "all" mode. Within
-    poe2_regex.LIMIT: the last wanted stats give way first, the stats to avoid stay."""
+    and the HUD's Farm card: its tiers from tier_min on and every wanted stat that the stash search knows (the stat
+    kinds' "stash" bound of poe2_regex). The game's search: terms apart by a space must all match; wanted stats each a
+    term of their own, as the search generator's "all" mode. Within poe2_regex.LIMIT: the last wanted stats give way
+    first.
+
+    What the farm avoids stays advice, as in waystone_trade: a third of a Waystone's modifiers give Pack Size, so
+    "!pack size:" left one in twenty of the Waystones with six modifiers (25.12.2026)."""
     from poe2_regex import BOUNDS, LIMIT, fresh, query_length, search_query
     rules = rules or load_rules()
     client = game_language(language)
     profile = fresh("Waystones")
-    profile["bounds"] = {"tier": (str(part.get("tier_min") or part["tier"]), "")}
+    least = part.get("tier_min", part["tier"])  # None: any tier (poe2_goal_tips)
+    if least:
+        profile["bounds"] = {"tier": (str(least), "")}
     query = search_query(profile, client)
     bounds = {bound.key: bound for bound in BOUNDS["Waystones"]}
     kinds = rules.get("stat_kinds", {})
 
-    def terms(side, mark=""):
-        found = []
-        for kind in part.get("mods", {}).get(side, ()):
-            bound = bounds.get(kinds.get(kind, {}).get("stash"))
-            if bound is not None:
-                pattern = bound.pattern_de if client == "de" else bound.pattern_en
-                # Up to the colon of the Waystone's line: German "Wegsteine" alone is every Waystone's item class,
-                # "Wegsteine:" its drop chance (Fabi's night run, 21.12.2026).
-                found.append(f'"{mark}{pattern.rsplit(" ", 1)[0]}"')
-        return list(dict.fromkeys(found))
-
-    wanted, avoided = terms("want"), terms("avoid", "!")
-    while wanted and query_length(" ".join((query, *wanted, *avoided))) > LIMIT:
+    wanted = []
+    for kind in part.get("mods", {}).get("want", ()):
+        bound = bounds.get(kinds.get(kind, {}).get("stash"))
+        if bound is not None:
+            pattern = bound.pattern_de if client == "de" else bound.pattern_en
+            # Up to the colon of the Waystone's line: German "Wegsteine" alone is every Waystone's item class,
+            # "Wegsteine:" its drop chance (Fabi's night run, 21.12.2026).
+            wanted.append(f'"{pattern.rsplit(" ", 1)[0]}"')
+    wanted = list(dict.fromkeys(wanted))
+    while wanted and query_length(" ".join((query, *wanted))) > LIMIT:
         wanted.pop()
-    return " ".join((query, *wanted, *avoided))
+    return " ".join((query, *wanted))
 
 
 def tablet_trade(part, index, tablets=None):
@@ -392,10 +435,19 @@ def _stat_ids(mods, tablets):
                               for ident in (tablets["mods"][mod]["trade"], *tablets["mods"][mod].get("alt", ()))))
 
 
+def uses_group(base):
+    """The stat group of a trade query that asks for a tablet still fresh (TABLET_USES): the base's own count of uses,
+    for any tablet that of one of the bases."""
+    filters = [{"id": ident, "value": {"min": TABLET_USES}} for kind, ident in USES_STATS.items()
+               if base in (kind, ANY_TABLET)]
+    return {"type": "count", "value": {"min": 1}, "filters": filters} if len(filters) > 1 else \
+        {"type": "and", "filters": filters}
+
+
 def budget_trade(part, index, bonus=0, tablets=None):
     """GGG's trade query for a slot of a Tablets pillar in a budget: the slot's query (tablet_trade; any tablet by one
-    of its required modifiers) with at least `bonus` of its bonus modifiers besides, cheapest first. None for any
-    tablet without modifiers; a unique has no budgets, its query is its name."""
+    of its required modifiers) with at least `bonus` of its bonus modifiers besides, still fresh (uses_group),
+    cheapest first. None for any tablet without modifiers; a unique has no budgets, its query is its name."""
     import copy
     from poe2_tablets import load_tablets
     tablets = tablets or load_tablets()
@@ -408,43 +460,238 @@ def budget_trade(part, index, bonus=0, tablets=None):
         payload = {"query": {"status": {"option": "securable"}, "stats": [
             {"type": "count", "value": {"min": 1}, "filters": [{"id": ident} for ident in ids]}]},
             "sort": {"price": "asc"}}
-    if bonus and not base.startswith(UNIQUE_PREFIX):
+    if base.startswith(UNIQUE_PREFIX):
+        return payload
+    payload = copy.deepcopy(payload)
+    groups = payload["query"].setdefault("stats", [])
+    if bonus:
         ids = _stat_ids([mod for mod in extra if mod not in mods], tablets)
         if len(ids) < bonus:
             return None
-        payload = copy.deepcopy(payload)
-        payload["query"].setdefault("stats", []).append(
-            {"type": "count", "value": {"min": bonus}, "filters": [{"id": ident} for ident in ids]})
+        groups.append({"type": "count", "value": {"min": bonus}, "filters": [{"id": ident} for ident in ids]})
+    groups.append(uses_group(base))
     return payload
 
 
-def budget_key(part, index, bonus):
-    """The key of a slot's budget value in poe2_tablets.json: base, required and bonus modifiers, bonus count."""
+def bonus_fits(part, index, bonus, tablets=None):
+    """Whether a Tablet can have one of the slot's required modifiers and `bonus` of the others: it has two prefixes and
+    two suffixes. A search for more found nothing, day after day (25.12.2026)."""
+    from poe2_tablets import load_tablets
+    known = (tablets or load_tablets())["mods"]
+    _base, _count, mods, extra = tablet_mods(part)[index]
+    others = [known[mod]["side"] for mod in extra if mod in known and mod not in mods]
+    return any(sum(min(others.count(side), 2 - (side == own)) for side in ("prefix", "suffix")) >= bonus
+               for own in {known[mod]["side"] for mod in mods if mod in known} or {""})
+
+
+def _worn_key(part, index, bonus):
+    """The key of a slot's budget value read before the searches asked for fresh tablets."""
     base, _count, mods, extra = tablet_mods(part)[index]
     return "|".join((base, "+".join(sorted(mods)), "+".join(sorted(extra)), str(bonus)))
 
 
-def tablet_budgets(part, tablets=None):
-    """[{level: value in Exalted Orbs or None}] per slot of a Tablets pillar (BUDGET_BONUS): the median of the
-    cheapest instantly buyable tablets of each budget; low falls back on the market value (tablet_costs). A unique
-    slot has none, a slot without bonus modifiers only low."""
+def budget_key(part, index, bonus):
+    """The key of a slot's budget value in poe2_tablets.json: base, required and bonus modifiers, bonus count and the
+    uses the search asks for."""
+    return f"{_worn_key(part, index, bonus)}|u{TABLET_USES}"
+
+
+def budget_values(part, index, tablets):
+    """{bonus: summary} of a slot's searches (BONUS_STEPS): those for fresh tablets once every step the shipped file
+    holds from before was read, until then those (a little too cheap: used tablets among them). Never both, as a step
+    of used tablets would lie below one of fresh ones, and never half a slot: the day's reading takes minutes."""
+    stored = tablets.get("market", {}).get("budgets", {}).get("values", {})
+    fresh, worn = ({bonus: stored[ident] for bonus in BONUS_STEPS if (ident := key(part, index, bonus)) in stored}
+                   for key in (budget_key, _worn_key))
+    return fresh if set(worn) <= set(fresh) else worn
+
+
+def base_key(base):
+    """The key of a plain fresh tablet's value among the budgets' values (the day's reading prices it beside them)."""
+    return f"base|{base}|normal|u{TABLET_USES}"
+
+
+def base_trade(base, tablets=None):
+    """GGG's trade query for a plain tablet to craft on, cheapest first: normal, as a Transmutation needs it, and
+    still fresh (uses_group)."""
     from poe2_tablets import load_tablets
     tablets = tablets or load_tablets()
-    stored = tablets.get("market", {}).get("budgets", {}).get("values", {})
+    if base not in tablets["bases"]:
+        return None
+    return {"query": {"status": {"option": "securable"}, "type": tablets["bases"][base]["en"],
+                      "stats": [uses_group(base)],
+                      "filters": {"type_filters": {"filters": {"category": {"option": "map.tablet"},
+                                                               "rarity": {"option": "normal"}}}}},
+            "sort": {"price": "asc"}}
+
+
+def tier_value(found, count=1):
+    """One tablet's value in Exalted Orbs from a search's summary: the mean of the `count` cheapest listings where the
+    summary keeps them (buying that many costs that), else its median; None without either."""
+    if not isinstance(found, dict):
+        return None
+    cheapest = found.get("cheapest")
+    cheapest = [value for value in cheapest if isinstance(value, (int, float))] if isinstance(cheapest, list) else ()
+    if cheapest and len(cheapest) >= count:
+        return round(sum(cheapest[:count]) / count, 2)
+    value = found.get("median")
+    return value if isinstance(value, (int, float)) else None
+
+
+def base_price(base, tablets=None, count=1):
+    """What a plain fresh tablet of the base costs in Exalted Orbs (tier_value of `count` of them), None while no
+    search for one was read: the market value of the base (poe2_tablets.base_value) is that of any tablet of it, used
+    up and rare ones too."""
+    from poe2_tablets import load_tablets
+    tablets = tablets or load_tablets()
+    return tier_value(tablets.get("market", {}).get("budgets", {}).get("values", {}).get(base_key(base)), count)
+
+
+def _distinct(lower, upper, rate):
+    """Whether a price lies clearly above another (TIER_STEP, TIER_MIN_CHAOS; rate: Exalted Orbs per Chaos Orb), the
+    rounding of Exalted Orbs aside (poe2_tablets.ROUNDING)."""
+    from poe2_tablets import ROUNDING
+    if lower is None:
+        return True
+    return (upper >= lower * TIER_STEP * ROUNDING and
+            upper - lower >= TIER_MIN_CHAOS * (rate or 0) * ROUNDING)
+
+
+def tablet_tiers(part, tablets=None):
+    """[{level: (bonus modifiers searched, value in Exalted Orbs or None)}] per slot of a Tablets pillar: what one of
+    the slot's tablets costs in each tier, bought from the cheapest instant buyouts (tier_value). Low is the required
+    modifier alone and falls back on the
+    market value (tablet_costs); Mid and High take the fewest bonus modifiers whose price lies clearly above the tier
+    below (_distinct), else the most the market priced; a tier with no more bonus modifiers to add is left out. While
+    the market priced no bonus modifier at all, BUDGET_BONUS without values. A unique slot has none, and without
+    trade (poe2_tablets.without_prices) nothing has."""
+    from poe2_tablets import chaos_rate, load_tablets
+    tablets = tablets or load_tablets()
+    if tablets.get("unpriced"):
+        return [{} for _slot in tablet_mods(part)]
+    rate = chaos_rate(tablets)
     out = []
-    for index, ((base, _count, _mods, extra), (_base, _number, value)) in enumerate(
+    for index, ((base, count, _mods, extra), (_base, _number, value)) in enumerate(
             zip(tablet_mods(part), tablet_costs(part, tablets))):
         if base.startswith(UNIQUE_PREFIX):
             out.append({})
             continue
-        levels = {}
-        for level, bonus in BUDGET_BONUS:
-            if bonus and len([mod for mod in extra if mod in tablets["mods"]]) < bonus:
-                continue
-            found = stored.get(budget_key(part, index, bonus), {}).get("median")
-            levels[level] = found if isinstance(found, (int, float)) else (value if not bonus else None)
-        out.append(levels)
+        steps = [bonus for bonus in BONUS_STEPS if bonus <= len([mod for mod in extra if mod in tablets["mods"]])]
+        read = {bonus: price for bonus, found in budget_values(part, index, tablets).items()
+                if bonus in steps and (price := tier_value(found, max(1, int(count)))) is not None}
+        tiers = {"low": (0, read.get(0, value))}
+        if not any(read.get(bonus) is not None for bonus in steps if bonus):
+            tiers.update({level: (bonus, None) for level, bonus in BUDGET_BONUS
+                          if bonus and bonus_fits(part, index, bonus, tablets)})
+            out.append(tiers)
+            continue
+        below = tiers["low"]
+        for level in ("mid", "high"):
+            options = [bonus for bonus in steps if bonus > below[0] and bonus in read]
+            if not options:
+                break
+            pick = next((bonus for bonus in options if _distinct(below[1], read[bonus], rate)), options[-1])
+            tiers[level] = below = (pick, read[pick])
+        out.append(tiers)
     return out
+
+
+def tablet_budgets(part, tablets=None):
+    """[{level: value in Exalted Orbs or None}] per slot of a Tablets pillar: the values of its tiers
+    (tablet_tiers)."""
+    return [{level: value for level, (_bonus, value) in tiers.items()} for tiers in tablet_tiers(part, tablets)]
+
+
+def level_bonus(part, index, level, tablets=None):
+    """How many bonus modifiers the slot's search asks for at the level (tablet_tiers, slot_level); 0 for a slot
+    without tiers."""
+    tiers = tablet_tiers(part, tablets)
+    own = tiers[index] if index < len(tiers) else {}
+    return own[slot_level(own, level)][0] if own else 0
+
+
+def craft_offer(part, index, tablets=None):
+    """What a plain tablet of the slot's base costs where crafting the required modifier may come cheaper than buying
+    it (CRAFT_FACTOR on Low), else None; nothing while the two searches for fresh tablets were not both read."""
+    tablets = tablets_or_load(tablets)
+    base, count, _mods, _extra = tablet_mods(part)[index]
+    if base.startswith(UNIQUE_PREFIX) or base not in tablets["bases"]:
+        return None
+    low = tier_value(tablets.get("market", {}).get("budgets", {}).get("values", {}).get(budget_key(part, index, 0)),
+                     max(1, int(count)))
+    plain = base_price(base, tablets, max(1, int(count)))
+    if low is None or plain is None or low < plain * CRAFT_FACTOR:
+        return None
+    return plain
+
+
+def tablets_or_load(tablets):
+    from poe2_tablets import load_tablets
+    return tablets or load_tablets()
+
+
+# Prices of a strategy's tablets: one source and one way to count for the planner's Tablets, the HUD's Farm card and
+# the Map Device (Fabi, 22.12.2026: "die Preise müssen bitte unbedingt gesynct sein zwischen beiden Ansichten"). The
+# data is the day's (poe2_tablet_market.tablets_today), the price level the player's (AtlasTreeState.price_levels).
+def price_levels(entry, tablets=None):
+    """The price levels the strategy's tablets have (BUDGET_LEVELS order) and the one it starts on: its budget where
+    the tablets have it, else the lowest."""
+    budgets = tablet_budgets(entry["pillars"].get("tablets", {}), tablets)
+    levels = [level for level in BUDGET_LEVELS if any(level in own for own in budgets)]
+    start = entry.get("budget") if entry.get("budget") in levels else (levels[0] if levels else "low")
+    return levels, start
+
+
+def chosen_level(entry, chosen, tablets=None):
+    """The level shown: the player's where the tablets have it, else the strategy's start (price_levels)."""
+    levels, start = price_levels(entry, tablets)
+    return chosen if chosen in levels else start
+
+
+def slot_level(own, level):
+    """The level a slot's tablet takes: the chosen one where it has it, else the nearest below."""
+    chosen = BUDGET_LEVELS[:BUDGET_LEVELS.index(level) + 1] if level in BUDGET_LEVELS else BUDGET_LEVELS[:1]
+    return next((step for step in reversed(chosen) if step in own), "low")
+
+
+def level_value(own, level, market=None):
+    """One tablet's value in Exalted Orbs at the level: its budget (slot_level), a budget nobody sells takes the
+    nearest one below with a value; without budgets (a unique, an unknown base) the market value."""
+    if not own:
+        return market
+    step = slot_level(own, level)
+    for lower in reversed(BUDGET_LEVELS[:BUDGET_LEVELS.index(step) + 1]):
+        if own.get(lower) is not None:
+            return own[lower]
+    return market
+
+
+def tablet_prices(part, level, tablets=None):
+    """Every price of a Tablets pillar at a level: {"slots": [{"count", "budgets", "tiers", "market", "each"}] per
+    slot (each: one tablet at the level, level_value; tiers: tablet_tiers), "total": {level: what all the tablets with
+    budgets cost together, None while unknown} for every level they have, "count": how many tablets those are, "uses":
+    how many maps a tablet lasts (Fabi, 22.12.2026: "über 1 Div oder sind damit alle 3 Tablets gemeint?": all of them,
+    and they last ten maps), "uniques": how many unique tablets the farm takes besides, in no price here. The one a
+    strategy has (Unforeseen Consequences) lasts a single map: a new one for every map, "priced": False in SSF
+    mode}."""
+    tablets = tablets_or_load(tablets)
+    tiers = tablet_tiers(part, tablets)
+    slots = []
+    for index, (_base, count, value) in enumerate(tablet_costs(part, tablets)):
+        own_tiers = tiers[index] if index < len(tiers) else {}
+        own = {step: price for step, (_bonus, price) in own_tiers.items()}
+        slots.append({"count": max(1, int(count)), "budgets": own, "tiers": own_tiers, "market": value,
+                      "each": level_value(own, level, value)})
+    total = {}
+    for step in BUDGET_LEVELS:
+        if any(step in slot["budgets"] for slot in slots):
+            known = [each * slot["count"] for slot in slots
+                     if slot["budgets"] and (each := level_value(slot["budgets"], step, slot["market"])) is not None]
+            total[step] = sum(known) if known else None
+    uniques = sum(max(1, int(count)) for base, count, _mods, _extra in tablet_mods(part)
+                  if base.startswith(UNIQUE_PREFIX))
+    return {"slots": slots, "total": total, "count": sum(slot["count"] for slot in slots) - uniques,
+            "uses": int(tablets.get("uses", 10)) or 10, "uniques": uniques, "priced": not tablets.get("unpriced")}
 
 
 def tablet_search(part, index, language, tablets=None):
@@ -480,8 +727,11 @@ def validate(data, rules=None, masters=None, tree=None, tablets=None, goals=None
     def bad(where, message):
         problems.append(f"{where}: {message}")
 
+    from poe2_item_actions import MAP_FILTERS
     from poe2_regex import BOUNDS
+    from poe2_temple_play import validate_play
     stash_bounds = {bound.key for bound in BOUNDS["Waystones"]}
+    waystone_values = {key for key, _english, _german in MAP_FILTERS}
     for kind, entry in rules.get("stat_kinds", {}).items():
         if entry.get("rule") is not None and entry["rule"] not in rule_ids:
             bad(f"stat_kinds.{kind}", f"Regel {entry['rule']} fehlt")
@@ -489,6 +739,8 @@ def validate(data, rules=None, masters=None, tree=None, tablets=None, goals=None
             bad(f"stat_kinds.{kind}", "Bild (art) fehlt")
         if entry.get("stash") is not None and entry["stash"] not in stash_bounds:
             bad(f"stat_kinds.{kind}", f"Lagersuche {entry['stash']} unbekannt")
+        if entry.get("trade") is not None and entry["trade"] not in waystone_values:
+            bad(f"stat_kinds.{kind}", f"Wegstein-Wert {entry['trade']} kennt die Trade-Suche nicht")
         for mod in entry.get("tablet_mods", []):
             if mod not in tablets["mods"]:
                 bad(f"stat_kinds.{kind}", f"Tafel-Mod {mod} fehlt")
@@ -517,6 +769,8 @@ def validate(data, rules=None, masters=None, tree=None, tablets=None, goals=None
         for rule in entry.get("rules", []):
             if rule not in rule_ids:
                 bad(sid, f"Regel {rule} fehlt")
+        for problem in validate_play(entry):
+            bad(sid, problem)
         pillars = entry.get("pillars", {})
         for pillar in PILLARS:
             if pillar not in pillars:
@@ -531,6 +785,9 @@ def validate(data, rules=None, masters=None, tree=None, tablets=None, goals=None
                 continue
             if part.get("mechanic") is not None and part["mechanic"] not in MECHANICS:
                 bad(where, f"Mechanik {part['mechanic']} unbekannt")
+            node = part.get("facts", {}).get("node")
+            if node is not None and node not in tree.nodes:
+                bad(where, f"Fakten-Knoten {node} fehlt im Atlasbaum")
             for chip in part.get("facts", {}).get("chips", ()):
                 if chip.get("mechanic") is not None and chip["mechanic"] not in MECHANICS:
                     bad(where, f"Mechanik {chip['mechanic']} unbekannt")
@@ -585,6 +842,13 @@ def validate(data, rules=None, masters=None, tree=None, tablets=None, goals=None
                     for kind in part.get("mods", {}).get(side, []):
                         if kind not in kinds:
                             bad(where, f"Wert {kind} unbekannt")
+                        elif not rules["stat_kinds"][kind].get("trade"):
+                            # Rare Monsters and the like are Tablet modifiers, no value on top of a Waystone.
+                            bad(where, f"Wert {kind} steht nicht auf dem Wegstein")
+                # The value that counts most (Fabi, 22.12.2026: Monster Effectiveness first) is one of the wanted.
+                first = part.get("mods", {}).get("first")
+                if first is not None and first not in part.get("mods", {}).get("want", []):
+                    bad(where, f"wichtigster Wert {first} steht nicht unter want")
                 # The master's choice that irradiates the map instead (Doryani's Disengaged Safeties).
                 if part.get("irradiated_by") is not None and \
                         options.get(part["irradiated_by"], ("",))[0] != pillars.get("master", {}).get("master"):
@@ -618,6 +882,9 @@ def validate(data, rules=None, masters=None, tree=None, tablets=None, goals=None
             elif pillar == "location":
                 if part.get("kind") not in LOCATION_KINDS:
                     bad(where, f"Ort {part.get('kind')} unbekannt")
+                if part.get("kind") == "biome" and isinstance(part.get("value"), str) and \
+                        not location_maps(entry)[0]:
+                    bad(where, f"Region {part['value']} hat keine Karten")
     return problems
 
 

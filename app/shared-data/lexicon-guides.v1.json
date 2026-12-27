@@ -164,7 +164,7 @@
     {
       "items": ["currency.vaal-catalysing-infuser"],
       "note": {
-        "de": "Im Tempel von Atziri kannst du den Infusor in der Goldenen Schmiede anstelle der Werkbank wählen. Er kann auch nach Atziris Niederlage in der Königlichen Schatzkammer liegen.",
+        "de": "Im Tempel von Atziri kannst du den Verstärker in der Goldenen Schmiede anstelle der Werkbank wählen. Er kann auch nach Atziris Niederlage in der Königlichen Schatzkammer liegen.",
         "hybrid": "Im Atziri Temple kannst du den Vaal Catalysing Infuser in der Golden Forge anstelle der Crafting Bench wählen. Er kann auch nach Atziris Niederlage im Royal Trove liegen.",
         "en": "In Atziri's Temple, you can take the infuser at a Golden Forge instead of using the crafting bench. It can also drop from the Royal Trove after defeating Atziri."
       },
@@ -601,8 +601,7 @@
       "loot"
     ],
     "spear": [
-      "twister-gear",
-      "melee-levels"
+      "twister-gear"
     ],
     "orb-of-alchemy": [
       "craft",
@@ -763,14 +762,7 @@
       "atlas",
       "tablets"
     ],
-    "two-handed-axe": [
-      "melee-flat",
-      "melee-speed",
-      "melee-levels"
-    ],
     "two-handed-mace": [
-      "mace-flat",
-      "mace-levels",
       "bases"
     ],
     "abyss": [
@@ -1018,7 +1010,7 @@
       "label": {
         "de": "Flussufer · erster Skill",
         "en": "Riverbank · first skill",
-        "hybrid": "Flussufer · erster Skill"
+        "hybrid": "The Riverbank · erster Skill"
       },
       "url": "/kampagne/?bs_gebiet=a1-riverbank",
       "local": {
@@ -1030,7 +1022,7 @@
       "label": {
         "de": "Ogham-Felder · Unas Laute",
         "en": "Ogham Farmlands · Una’s Lute",
-        "hybrid": "Ogham-Felder · Unas Laute"
+        "hybrid": "Ogham Farmlands · Una's Lute"
       },
       "url": "/kampagne/?bs_gebiet=a1-farmlands-exit",
       "local": {
@@ -1042,7 +1034,7 @@
       "label": {
         "de": "Erste Prüfung und Aszendenz",
         "en": "First trial and Ascendancy",
-        "hybrid": "Erste Prüfung und Aszendenz"
+        "hybrid": "Erste Prüfung und Ascendancy"
       },
       "url": "/kampagne/?bs_gebiet=a2-sekhemas",
       "local": {
@@ -1062,7 +1054,7 @@
       "label": {
         "de": "Supporting Fire · Setup mit Gasgranate",
         "en": "Supporting Fire · Gas Grenade setup",
-        "hybrid": "Supporting Fire · Setup mit Gasgranate"
+        "hybrid": "Supporting Fire · Setup mit Gas Grenade"
       },
       "url": "/builds/supporting-fire-%c2%b7-taktiker/#guide-skills-grenades"
     },
@@ -1070,7 +1062,7 @@
       "label": {
         "de": "Varashta · Zepter und Wille",
         "en": "Varashta · sceptre and Spirit",
-        "hybrid": "Varashta · Zepter und Wille"
+        "hybrid": "Varashta · Sceptre und Spirit"
       },
       "url": "/builds/archon-djinn-%c2%b7-varashta/#guide-craft-djinn"
     },
@@ -1182,7 +1174,7 @@
       "label": {
         "de": "Wille als Präfix · Zepter",
         "en": "Spirit prefix · sceptre",
-        "hybrid": "Wille als Präfix · Zepter"
+        "hybrid": "Spirit als Präfix · Sceptre"
       },
       "url": "/endgame-atlas/#affix-sceptre-spirit"
     },
@@ -1278,7 +1270,7 @@
       "label": {
         "de": "Wille als Präfix · geeignete Körperrüstung",
         "en": "Spirit prefix · eligible body armour",
-        "hybrid": "Wille als Präfix · geeignete Körperrüstung"
+        "hybrid": "Spirit als Präfix · geeignete Body Armour"
       },
       "url": "/endgame-atlas/#affix-body-spirit"
     },
@@ -1398,7 +1390,7 @@
       "label": {
         "de": "Wille als Präfix · Amulett",
         "en": "Spirit prefix · amulet",
-        "hybrid": "Wille als Präfix · Amulett"
+        "hybrid": "Spirit als Präfix · Amulet"
       },
       "url": "/endgame-atlas/#affix-amulet-spirit"
     },
@@ -1470,7 +1462,7 @@
       "label": {
         "de": "Flacher Ausweichwert · Körperrüstung",
         "en": "Flat Evasion Rating · body armour",
-        "hybrid": "Flacher Ausweichwert · Körperrüstung"
+        "hybrid": "Flaches Evasion Rating · Body Armour"
       },
       "url": "/endgame-atlas/#affix-body-evasion-flat"
     },
@@ -1478,7 +1470,7 @@
       "label": {
         "de": "Erhöhter Ausweichwert · Körperrüstung",
         "en": "Increased Evasion Rating · body armour",
-        "hybrid": "Erhöhter Ausweichwert · Körperrüstung"
+        "hybrid": "Erhöhtes Evasion Rating · Body Armour"
       },
       "url": "/endgame-atlas/#affix-body-evasion-increased"
     },
@@ -1497,7 +1489,7 @@
     "abyss-depths-guide": {
       "label": {
         "de": "Abgründige Tiefen erkennen und erkunden",
-        "hybrid": "Abgründige Tiefen erkennen und erkunden",
+        "hybrid": "Abyssal Depths erkennen und erkunden",
         "en": "Find and explore the Abyssal Depths"
       },
       "url": "/kampagne/?bs_gebiet=a2-abyssal-depths",
@@ -1537,7 +1529,7 @@
     "tree-pathing": {
       "label": {
         "de": "Pfade im Passivbaum planen",
-        "hybrid": "Pfade im Passivbaum planen",
+        "hybrid": "Pfade im Passive Tree planen",
         "en": "Plan paths on the passive tree"
       },
       "url": "/grundlagen/skill-tree-passive-attribute/#passivbaum"
@@ -1545,23 +1537,23 @@
     "tree-node-types": {
       "label": {
         "de": "Kleine Knoten, Notables und Keystones",
-        "hybrid": "Kleine Knoten, Notables und Keystones",
+        "hybrid": "Kleine Nodes, Notables und Keystones",
         "en": "Small nodes, notables and keystones"
       },
       "url": "/grundlagen/skill-tree-passive-attribute/#knoten"
     },
     "first-ascendancy": {
       "label": {
-        "de": "Erste Aufstiegspunkte in Akt 2",
-        "hybrid": "Erste Aufstiegspunkte in Akt 2",
+        "de": "Erste Aszendenzpunkte in Akt 2",
+        "hybrid": "Erste Ascendancy Points in Akt 2",
         "en": "First Ascendancy points in Act 2"
       },
       "url": "/grundlagen/aufstiegspunkte/#einstieg"
     },
     "chaos-ascendancy": {
       "label": {
-        "de": "Aufstiegspunkte über die Chaosprüfung",
-        "hybrid": "Aufstiegspunkte über die Chaosprüfung",
+        "de": "Aszendenzpunkte über die Chaosprüfung",
+        "hybrid": "Ascendancy Points über die Trial of Chaos",
         "en": "Ascendancy points from the Trial of Chaos"
       },
       "url": "/grundlagen/aufstiegspunkte/#zweites-paar"
@@ -1569,7 +1561,7 @@
     "chaos-trial-route": {
       "label": {
         "de": "Chaosprüfung in der Kampagne",
-        "hybrid": "Chaosprüfung in der Kampagne",
+        "hybrid": "Trial of Chaos in der Kampagne",
         "en": "Trial of Chaos in the campaign"
       },
       "url": "/kampagne/?bs_gebiet=a3-chaos-trial",
@@ -1581,7 +1573,7 @@
     "honour-route": {
       "label": {
         "de": "Ehre in der Prüfung der Sekhemas schützen",
-        "hybrid": "Ehre in der Prüfung der Sekhemas schützen",
+        "hybrid": "Honour in der Trial of the Sekhemas schützen",
         "en": "Protect Honour in the Trial of the Sekhemas"
       },
       "url": "/kampagne/?bs_gebiet=a2-sekhemas",
@@ -1593,7 +1585,7 @@
     "haunted-treasure-route": {
       "label": {
         "de": "Geistertruhe im Grabmal der Gemahlin",
-        "hybrid": "Geistertruhe im Grabmal der Gemahlin",
+        "hybrid": "Haunted Treasure im Tomb of the Consort",
         "en": "Haunted Treasure in the Tomb of the Consort"
       },
       "url": "/kampagne/?bs_gebiet=a1-tomb-asinia",
@@ -1617,7 +1609,7 @@
     "evasion-hit-example": {
       "label": {
         "de": "Ausweichen · Treffer und Schaden über Zeit",
-        "hybrid": "Ausweichen · Treffer und Schaden über Zeit",
+        "hybrid": "Evasion · Treffer und Schaden über Zeit",
         "en": "Evasion · Hits and damage over time"
       },
       "url": "/lexikon/#begriff-evasion",
@@ -1629,7 +1621,7 @@
     "tactician-explosive": {
       "label": {
         "de": "Explosivgranate im frühen Taktiker-Setup",
-        "hybrid": "Explosivgranate im frühen Taktiker-Setup",
+        "hybrid": "Explosive Grenade im frühen Tactician-Setup",
         "en": "Explosive Grenade in the early Tactician setup"
       },
       "url": "/builds/supporting-fire-%c2%b7-taktiker/#guide-skills-start"
@@ -1637,15 +1629,15 @@
     "tactician-supporting": {
       "label": {
         "de": "Wechsel auf Unterstützendes Feuer",
-        "hybrid": "Wechsel auf Unterstützendes Feuer",
+        "hybrid": "Wechsel auf Supporting Fire",
         "en": "Switch to Supporting Fire"
       },
       "url": "/builds/supporting-fire-%c2%b7-taktiker/#guide-skills-swap"
     },
     "twister-rotation": {
       "label": {
-        "de": "Wirbelwind und Waffensets ab Akt 2",
-        "hybrid": "Wirbelwind und Waffensets ab Akt 2",
+        "de": "Windhose und Waffensets ab Akt 2",
+        "hybrid": "Twister und Waffensets ab Akt 2",
         "en": "Twister and weapon sets from Act 2"
       },
       "url": "/builds/twister-%c2%b7-spirit-walker/#guide-skills-act2"
@@ -1653,7 +1645,7 @@
     "vaal-temple-route": {
       "label": {
         "de": "Vaal-Leuchtfeuer und Tempelkonsole in Akt 3",
-        "hybrid": "Vaal-Leuchtfeuer und Tempelkonsole in Akt 3",
+        "hybrid": "Vaal Beacons und Temple Console in Akt 3",
         "en": "Vaal Beacons and Temple Console in Act 3"
       },
       "url": "/kampagne/?bs_gebiet=a3-vaal-ruins",
@@ -1665,7 +1657,7 @@
     "ritual-act1": {
       "label": {
         "de": "Ritualaltäre in Freydorn",
-        "hybrid": "Ritualaltäre in Freydorn",
+        "hybrid": "Ritual-Altäre in Freythorn",
         "en": "Ritual altars in Freythorn"
       },
       "url": "/kampagne/?bs_gebiet=a1-freythorn-rituals",
@@ -1677,7 +1669,7 @@
     "essence-act2": {
       "label": {
         "de": "Essenzbegegnung in der Mawdun-Mine",
-        "hybrid": "Essenzbegegnung in der Mawdun-Mine",
+        "hybrid": "Essence Encounter in der Mawdun Mine",
         "en": "Essence encounter in Mawdun Mine"
       },
       "url": "/kampagne/?bs_gebiet=a2-mawdun-rescue",
@@ -1689,7 +1681,7 @@
     "runes-act4": {
       "label": {
         "de": "Verisium-Amboss in Akt 4 freischalten",
-        "hybrid": "Verisium-Amboss in Akt 4 freischalten",
+        "hybrid": "Verisium Anvil in Akt 4 freischalten",
         "en": "Unlock the Verisium Anvil in Act 4"
       },
       "url": "/kampagne/?bs_gebiet=a4-deserted-post",
@@ -1701,7 +1693,7 @@
     "runes-act1": {
       "label": {
         "de": "Katakomben der ursprünglichen Aldur-Liga",
-        "hybrid": "Katakomben der ursprünglichen Aldur-Liga",
+        "hybrid": "Catacombs der ursprünglichen Aldur-Liga",
         "en": "Catacombs in the original Runes of Aldur league"
       },
       "url": "/kampagne/?bs_gebiet=a1-lost-catacombs",
@@ -1713,7 +1705,7 @@
     "azmeri-tablets": {
       "label": {
         "de": "Azmeri-Geister mit Aufsehertafeln finden",
-        "hybrid": "Azmeri-Geister mit Aufsehertafeln finden",
+        "hybrid": "Azmeri Spirits mit Overseer Tablets finden",
         "en": "Find Azmeri Spirits with Overseer Tablets"
       },
       "url": "/endgame-atlas/#atlas-tablet-overseer"
@@ -1721,7 +1713,7 @@
     "delirium-constructs": {
       "label": {
         "de": "Konstrukt-Fundliste für Flüssigen Groll",
-        "hybrid": "Konstrukt-Fundliste für Flüssigen Groll",
+        "hybrid": "Construct-Fundliste für Potent Liquid Contempt",
         "en": "Construct locations for Potent Liquid Contempt"
       },
       "url": "/lexikon/?fundliste=konstrukte#konstrukt-fundorte",
@@ -1733,7 +1725,7 @@
     "atlas-irradiation": {
       "label": {
         "de": "Bestrahlung und Irradiated Tablets",
-        "hybrid": "Bestrahlung und Irradiated Tablets",
+        "hybrid": "Irradiation und Irradiated Tablets",
         "en": "Irradiation and irradiated tablets"
       },
       "url": "/endgame-atlas/#atlas-tablet-irradiated"
@@ -1741,7 +1733,7 @@
     "atlas-abyss-quest": {
       "label": {
         "de": "Abgrund-Quest im Atlas",
-        "hybrid": "Abgrund-Quest im Atlas",
+        "hybrid": "Abyss-Quest im Atlas",
         "en": "Abyss quest in the Atlas"
       },
       "url": "/endgame-atlas/#atlas-abyss",
@@ -1753,7 +1745,7 @@
     "atlas-breach-quest": {
       "label": {
         "de": "Riss-Quest im Atlas",
-        "hybrid": "Riss-Quest im Atlas",
+        "hybrid": "Breach-Quest im Atlas",
         "en": "Breach quest in the Atlas"
       },
       "url": "/endgame-atlas/#atlas-breach",
@@ -1789,7 +1781,7 @@
     "atlas-expedition-quest": {
       "label": {
         "de": "Expeditions-Quest im Atlas",
-        "hybrid": "Expeditions-Quest im Atlas",
+        "hybrid": "Expedition-Quest im Atlas",
         "en": "Expedition quest in the Atlas"
       },
       "url": "/endgame-atlas/#atlas-expedition",
@@ -1801,7 +1793,7 @@
     "atlas-temple-quest": {
       "label": {
         "de": "Tempel-Quest im Atlas",
-        "hybrid": "Tempel-Quest im Atlas",
+        "hybrid": "Temple-Quest im Atlas",
         "en": "Temple quest in the Atlas"
       },
       "url": "/endgame-atlas/#atlas-temple",
@@ -1813,7 +1805,7 @@
     "rarity-az-bog": {
       "label": {
         "de": "Seltenheitsbonus im Azak-Moor",
-        "hybrid": "Seltenheitsbonus im Azak-Moor",
+        "hybrid": "Item-Rarity-Bonus im Azak Bog",
         "en": "Item rarity buff in the Azak Bog"
       },
       "url": "/kampagne/?bs_gebiet=a3-ignagduk",

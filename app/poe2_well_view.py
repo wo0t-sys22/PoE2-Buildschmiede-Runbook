@@ -21,14 +21,16 @@ from types import SimpleNamespace
 
 import poe2_crafting_engine as engine
 from poe2_build_import_interface_controls import Pill, RoundCard
+from poe2_crafting_tabs import bare, shorten
 from poe2_item_actions import trade_item
+from poe2_overlay_controls import FlowRow
 from poe2_overlay_theme_art import mix_color
 from poe2_price_verdict import TOTAL_NAMES, well_picks
 from poe2_price_views import STATUS_TONES, VerdictView, _Fold
 from poe2_prose import prose_label
 from poe2_round_art import as_font, disc, fit_pill, pill_image
 from poe2_well_advice import advise, unique_notes, well_tip
-from poe2_well_reader import check_key, fresh_reading, read_well, remember_well_item
+from poe2_well_reader import check_key, fresh_reading, read_key, read_well, remember_well_item
 from poe2_well_of_souls import (NOTE, POOL_SECTIONS, RANGE, SHOWN, WellChoices, breach_possible, offer_lines,
                                 pool_section, taken_raw, tier_color, tier_summary, tier_table, veiled_sides, well_pool,
                                 well_steps)
@@ -76,7 +78,10 @@ class _SectionFold(_Fold):
 class WellView(VerdictView):
     """Verdict at the Well of Souls: the three offers in focus, the rest folded away."""
     VIEW = "well"
+    LEADS = False
     WIDTH = 600
+    # Beside the game's Well of Souls it stays as small as its step.
+    BASE_HEIGHT = 0
     # The hidden modifier is a Breach desecration (pink): its own modifiers join the pool. Set by hand until an
     # item copy shows which one it is (Fabi, 18.12.2026).
     breach = False
@@ -85,6 +90,11 @@ class WellView(VerdictView):
     GAME_PANEL = .6
     # A made-up item of the class the offers name (Alt+R without an item check): no prices, no search.
     guessed = False
+    # The item is in hand and its hidden modifier the question: no chip saying where it drops, no crafting card.
+    SHOWS_SOURCE = SHOWS_MODES = False
+    # The item changes at the well: its searches are of what it may become.
+    REMEMBERS = False
+    KEEPS_PLACE = False
 
     def __init__(self, *args, **options):
         # The offers of the item's hidden side (WellChoices), the item as copied, and the Verdict's view of each offer.
@@ -208,7 +218,7 @@ class WellView(VerdictView):
             return False
         from poe2_item_actions_ui import open_trade_dialog
 
-        parent, theme, language, px, app = self.parent, self.theme, self.language, self.px, self.app
+        parent, theme, language, px, app = self.parent, self.theme, self.language, self.plain_px, self.app
         self.window.destroy()
         open_trade_dialog(parent, theme, language, px, app, item_text=raw)
         return True
@@ -217,12 +227,15 @@ class WellView(VerdictView):
         super()._item_changed()
         self.estimate = None
 
+    def _restyle_waits(self):
+        # An estimate swaps the item for each offer and brings it back at its end.
+        return super()._restyle_waits() or self.estimate is not None
+
     def _compact_footer(self):
         """The actions only. How many of the item's modifiers the search takes says "Suche verfeinern" ("1 von 3
         Mods"): beside four buttons "1 / 3 Mods gewählt" did not fit the well's narrower window in German and slid
         under "Ausführlich" (VM, 19.12.2026)."""
-        footer = self._footer(search=self.text("Neu suchen", "Search again"), trade="Trade ↗", crafter="Crafter ↗",
-                              count=False)
+        footer = self._footer(trade="Trade ↗", crafter="Crafter ↗", count=False)
         self._detailed_button(footer).pack(side="right", padx=(0, self.px(8)))
         return footer
 
@@ -251,11 +264,11 @@ class WellView(VerdictView):
         self.advice_box.pack(fill="x")
         self.pick_box = tk.Frame(self.form, bg=self.colors.shell)
         self.pick_box.pack(fill="x")
-        self.more_row = tk.Frame(self.form, bg=self.colors.shell)
+        self.more_row = FlowRow(self.form, bg=self.colors.shell, gap=px(6))
         self.more_row.pack(fill="x", pady=(0, px(10)))
-        self.more_box = tk.Frame(self.form, bg=self.colors.shell)
-        self.more_box.pack(fill="x")
-        self.pool_card = self._card(self.more_box)
+        self.part_box = tk.Frame(self.form, bg=self.colors.shell)
+        self.part_box.pack(fill="x")
+        self.pool_card = self._card(self.part_box)
         self.well_box = self.pool_card.body
         self.pool_bar = tk.Frame(self.well_box, bg=self.panel)
         self.pool_bar.pack(fill="x")
@@ -269,7 +282,7 @@ class WellView(VerdictView):
                 (self._offers_fold_caption, self._offers_fold_summary,
                  lambda body: self._offer_panel(body, title="", prices=False), True),
                 (("Suche verfeinern", "Refine search"), self._refine_summary, self._build_refine, False)):
-            card = self._card(self.more_box)
+            card = self._card(self.part_box)
             fold = _SectionFold(self, card.body, caption, summary, build, eager=eager, pady=(0, 0))
             fold.card = card
             fold.note.configure(anchor="e", justify="right")
@@ -292,12 +305,12 @@ class WellView(VerdictView):
         hero.pack(fill="x", pady=(0, px(6)))
         heading = self.title_label = self._label(hero, self.terms("Item im Brunnen", "Item im Well of Souls",
                                                                   "Item in the well"))
-        heading.configure(font=(self.heading_family, self.ITEM_POINTS, "bold"))
+        heading.configure(font=(self.heading_family, self.pt(self.ITEM_POINTS), "bold"))
         heading.pack(fill="x")
         key = check_key(self.app)
         note = self._label(hero, self.text(
-            f"Aus den Angeboten erkannt. Für Preise: Maus über das Item, {key or '„Item prüfen“'}.",
-            f"Named by the offers. For prices: mouse over the item, {key or 'check item'}."),
+            f"Aus den Angeboten erkannt. Für Preise: Maus über das Item, {key or 'Runbook-Taste'}.",
+            f"Named by the offers. For prices: mouse over the item, {key or 'Runbook key'}."),
             color=colors.muted, points=self.SMALL + 1)
         note.pack(fill="x", pady=(px(2), 0))
         self._wrap(note)
@@ -306,12 +319,11 @@ class WellView(VerdictView):
     def _guess_chips(self, parent):
         """The classes the offers fit, the shown one in the chosen blue: a click shows another one's pool."""
         px, colors = self.px, self.colors
-        chosen, _ = self._chosen_colors()
         reading = getattr(self.app, "well_reading", None)
         for kind, raw, _ in getattr(reading, "guesses", ())[:MOST_GUESSES]:
             label = engine.TYPE_LABELS.get(kind, (kind, kind))[self.language == "en"]
             picked = raw == self.raw
-            chip = self._well_chip(parent, label, chosen if picked else mix_color(self.panel, colors.text, .1),
+            chip = self._well_chip(parent, label, self.active if picked else mix_color(self.panel, colors.text, .1),
                                    colors.text, bold=picked)
             chip.pack(side="left", padx=(0, px(6)), pady=(0, px(2)))
             if not picked:
@@ -348,7 +360,7 @@ class WellView(VerdictView):
             switch = self.breach_switch = tk.Label(
                 head, text=f"{mark} {self.text('rosa (Breach)', 'pink (Breach)')}", bg=self.panel,
                 fg=BREACH_COLOR if self.breach else colors.muted, bd=0, cursor="hand2",
-                font=(self.family, self.SMALL, "bold"))
+                font=(self.family, self.pt(self.SMALL), "bold"))
             switch.pack(side="left", padx=(px(12), 0))
             switch.bind("<Button-1>", lambda _: self._toggle_breach())
         self.estimate_box = tk.Frame(head, bg=self.panel)
@@ -425,7 +437,7 @@ class WellView(VerdictView):
 
     def _well_chip(self, parent, text, fill, ink, *, bold=True, points=None, padx=8, pady=2):
         """A round chip of Design C: a capsule picture behind a plain label's text."""
-        font = (self.family, points or self.SMALL - 1, "bold" if bold else "normal")
+        font = (self.family, self.pt(points or self.SMALL - 1), "bold" if bold else "normal")
         chip = tk.Label(parent, text=text, compound="center", padx=0, pady=0, font=font, bd=0, bg=parent.cget("bg"),
                         fg=ink, highlightthickness=0)
 
@@ -465,21 +477,19 @@ class WellView(VerdictView):
         px, colors = self.px, self.colors
         self._clear(row)
         if sections:
-            self._label(row, self.text("Mehr:", "More:"), color=colors.muted, points=self.SMALL).pack(
-                side="left", padx=(px(2), px(8)))
-        chosen, _ = self._chosen_colors()
+            self._label(row, self.text("Mehr:", "More:"), color=colors.muted, points=self.SMALL)
         for caption, shown, toggle, _ in sections:
-            pill = self._well_chip(row, caption, chosen if shown else colors.card, colors.text, bold=shown,
+            pill = self._well_chip(row, caption, self.active if shown else colors.card, colors.text, bold=shown,
                                    points=self.SMALL, padx=12, pady=5)
             pill.configure(cursor="hand2")
-            pill.pack(side="left", padx=(0, px(6)))
             pill.bind("<Button-1>", lambda _, toggle=toggle: toggle())
+        row.reflow()
         for card in self.section_cards:
             card.pack_forget()
         for _, shown, _, card in sections:
             if shown:
                 card.pack(fill="x", pady=(0, px(10)))
-        self.more_box.configure(height=1)
+        self.part_box.configure(height=1)
 
     def _toggle_more(self, fold):
         fold.toggle()
@@ -501,25 +511,25 @@ class WellView(VerdictView):
         """The lead, the offers, the tip and whether the pool shows: everything the offers change."""
         if self.well is None or not getattr(self, "pick_box", None) or not self.pick_box.winfo_exists():
             return
-        count = len(self.well.offers)
+        count, key = len(self.well.offers), read_key(self.app)
         if not self.well.outlook:
             lead = self.terms("Für dieses Item kennt das Runbook die Mods des Brunnens nicht.",
                               "Für dieses Item kennt das Runbook die Mods des Well of Souls nicht.",
                               "The Runbook does not know the well's modifiers for this item.")
         elif count == 0 and self._unique_pool():
             # A unique's modifiers have one tier each: a click enters them.
-            lead = self.terms("Der Brunnen bietet dir 3 Mods an. Nach „Enthüllen“ liest Alt+R sie ein. Sonst klicke "
+            lead = self.terms(f"Der Brunnen bietet dir 3 Mods an. Nach „Enthüllen“ liest {key} sie ein. Sonst klicke "
                               "sie unten an.",
-                              "Der Well of Souls bietet dir 3 Mods an. Nach „Reveal“ liest Alt+R sie ein. Sonst "
+                              f"Der Well of Souls bietet dir 3 Mods an. Nach „Reveal“ liest {key} sie ein. Sonst "
                               "klicke sie unten an.",
-                              "The well offers you 3 modifiers. After \"Reveal\" Alt+R reads them. Else click them "
+                              f"The well offers you 3 modifiers. After \"Reveal\" {key} reads them. Else click them "
                               "below.")
         elif count == 0:
-            lead = self.terms("Der Brunnen bietet dir 3 Mods an. Nach „Enthüllen“ liest Alt+R sie ein. Sonst klicke "
+            lead = self.terms(f"Der Brunnen bietet dir 3 Mods an. Nach „Enthüllen“ liest {key} sie ein. Sonst klicke "
                               "sie unten an: Mod, dann die Stufe, die der Brunnen zeigt.",
-                              "Der Well of Souls bietet dir 3 Mods an. Nach „Reveal“ liest Alt+R sie ein. Sonst "
+                              f"Der Well of Souls bietet dir 3 Mods an. Nach „Reveal“ liest {key} sie ein. Sonst "
                               "klicke sie unten an: Mod, dann die Stufe, die der Well of Souls zeigt.",
-                              "The well offers you 3 modifiers. After \"Reveal\" Alt+R reads them. Else click them "
+                              f"The well offers you 3 modifiers. After \"Reveal\" {key} reads them. Else click them "
                               "below: the modifier, then the tier the well shows.")
         elif count < SHOWN:
             missing = SHOWN - count
@@ -563,8 +573,8 @@ class WellView(VerdictView):
                                      estimate=self.estimates.get(pick.offer)) for pick in self.picks)
 
     def _draw_picks(self):
-        """The offers together in one block "Der Brunnen bietet", one below the other as the game lists them and
-        parted by rules; the recommended one in the chosen blue with "Beste Wahl". Once one is in, the open places
+        """The offers together in one block "Der Brunnen bietet", one below the other as the game lists them; the
+        recommended one in the chosen blue with "Beste Wahl". Once one is in, the open places
         show as quiet rows (Fabi's choice C, 18.12.2026)."""
         box = self.pick_box
         self._clear(box)
@@ -573,7 +583,7 @@ class WellView(VerdictView):
         px, colors = self.px, self.colors
         best = self._best() if len(self.picks) > 1 else None
         running = self.estimate.current.offer if self.estimate is not None and self.estimate.current else None
-        chosen, _ = self._chosen_colors()
+        chosen = self.active
         unique = bool(self._unique_pool())
         more_hidden = (self.steps is not None and len(self.steps.hidden) > 1 and not self.guessed
                        and self.estimate is None)
@@ -588,8 +598,7 @@ class WellView(VerdictView):
                     color=colors.muted, points=self.SMALL).pack(side="right")
         for index in range(SHOWN):
             if index:
-                tk.Frame(block.body, bg=mix_color(colors.card, colors.text, .08), height=max(1, px(1))).pack(
-                    fill="x", padx=px(10))
+                self._gap(block.body, 4)
             pick = self.picks[index] if index < len(self.picks) else None
             if pick is None:
                 self._empty_row(block.body, index)
@@ -611,7 +620,7 @@ class WellView(VerdictView):
             # The modifier in the term look of the HUD: its words in the colour of its desecration, its numbers bold
             # (Fabi's choice B, L144, 19.12.2026).
             line = prose_label(body, self.app, self.language, text=self._offer_text(offer), bg=fill, fg=colors.text,
-                               font=(self.family, self.BODY), inks={"mod": self._offer_ink(offer)})
+                               font=(self.family, self.pt(self.BODY)), inks={"mod": self._offer_ink(offer)})
             line.grid(row=0, column=1, sticky="ew")
             self._wrap(line)
             chips = tk.Frame(body, bg=fill)
@@ -643,10 +652,11 @@ class WellView(VerdictView):
                 known = pick.offer in self.estimates and self.estimates[pick.offer] is not None
                 prose_label(body, self.app, self.language, text=worth, bg=fill,
                             fg=colors.text if known else colors.muted,
-                            font=(self.family, self.BODY + 2 if known else self.SMALL, "bold" if known else "normal")
+                            font=(self.family, self.pt(self.BODY + 2 if known else self.SMALL),
+                                  "bold" if known else "normal")
                             ).grid(row=0, column=2, rowspan=2, sticky="e", padx=(px(10), 0))
             remove = tk.Label(body, text="✕", bg=fill, fg=colors.muted, bd=0, cursor="hand2",
-                              font=(self.family, self.SMALL))
+                              font=(self.family, self.pt(self.SMALL)))
             remove.grid(row=0, column=3, sticky="ne", padx=(px(10), 0))
             remove.bind("<Button-1>", lambda _, offer=offer: self._remove_offer(offer))
 
@@ -670,7 +680,8 @@ class WellView(VerdictView):
         size = self.px(LETTER_DISC)
         image = disc(parent, size, fill)
         letter = tk.Label(parent, text=LETTERS[index], image=image, compound="center", bd=0, padx=0, pady=0,
-                          bg=parent.cget("bg"), fg=ink or self.colors.text, font=(self.family, self.BODY + 2, "bold"))
+                          bg=parent.cget("bg"), fg=ink or self.colors.text,
+                          font=(self.family, self.pt(self.BODY + 2), "bold"))
         letter.image = image
         return letter
 
@@ -764,7 +775,7 @@ class WellView(VerdictView):
             return
         px, colors = self.px, self.colors
         body = box
-        self._rule(body, pady=(px(10), px(10)))
+        self._gap(body, 18)
         line = tk.Frame(body, bg=self.panel)
         line.pack(fill="x")
         if best:
@@ -786,11 +797,12 @@ class WellView(VerdictView):
         known = worth.startswith("≈")
         self.advice_worth = prose_label(line, self.app, self.language, text=worth, bg=self.panel,
                                         fg=colors.text if known else colors.muted,
-                                        font=(self.family, self.BODY + 2 if known else self.SMALL,
+                                        font=(self.family, self.pt(self.BODY + 2 if known else self.SMALL),
                                               "bold" if known else "normal"))
         self.advice_worth.pack(side="right")
         self.advice_text = prose_label(body, self.app, self.language, text=text, bg=self.panel,
-                                       fg=mix_color(self.panel, colors.text, .8), font=(self.family, self.BODY))
+                                       fg=mix_color(self.panel, colors.text, .8),
+                                       font=(self.family, self.pt(self.BODY)))
         if text:
             self.advice_text.pack(fill="x", pady=(px(3), 0))
             self._wrap(self.advice_text)
@@ -823,7 +835,7 @@ class WellView(VerdictView):
         count = len(missing)
         label = self.text(f"Preise schätzen ({count} Suche{'n' if count > 1 else ''})",
                           f"Estimate prices ({count} search{'es' if count > 1 else ''})")
-        # The Buildschmiede blue of the main buttons, as "Suche starten".
+        # The Buildschmiede blue of the main buttons, as "Angebote suchen".
         tone = "trade-search" if "trade-search" in self.looks.palette.tones else "primary"
         self.estimate_button = Pill(box, label, self._estimate, looks=self.looks, tone=tone, size=self.SMALL,
                                     padx=12, pady=3, ground=self.panel)
@@ -871,33 +883,6 @@ class WellView(VerdictView):
         return (tip.head, tip.chip, line, self.text("vermutlich", "likely") if advice.clear else "", advice.clear,
                 behind)
 
-    def _info_dot(self, parent, tip):
-        """A small i as the item filter draws it: over it, or pressed, the tip's tooltip (VerdictView._show_tip)."""
-        px, colors = self.px, self.colors
-        size = px(18)
-        dot = tk.Canvas(parent, width=size, height=size, bg=parent.cget("bg"), highlightthickness=0, bd=0,
-                        cursor="question_arrow")
-        ring = dot.create_oval(1, 1, size - 2, size - 2, outline=colors.muted, width=max(1, px(1.2)))
-        mark = dot.create_text(size / 2, size / 2, text="i", fill=colors.muted, font=(self.family, 9, "bold"))
-
-        def light(on):
-            color = colors.text if on else colors.muted
-            dot.itemconfigure(ring, outline=color)
-            dot.itemconfigure(mark, fill=color)
-
-        def enter(_event):
-            light(True)
-            self._tip_later(dot, tip)
-
-        def leave(_event):
-            light(False)
-            self._hide_tip()
-
-        dot.bind("<Enter>", enter)
-        dot.bind("<Leave>", leave)
-        dot.bind("<Button-1>", lambda _event: self._show_tip(dot, tip))
-        return dot
-
     def _other_worth(self, letter, found):
         """"mit A etwa 20–25 Erhabene", "für C keine Angebote": what another offer brings, for the tip's sentence."""
         if found is None:
@@ -935,7 +920,8 @@ class WellView(VerdictView):
         count = len(self.well.outlook)
         caption = self.text(f"Mögliche Mods ({count})", f"Possible modifiers ({count})")
         button = tk.Label(bar, text=f"{caption}  {'▾' if self.pool_open else '▸'}", bg=self.panel,
-                          fg=self.colors.text, bd=0, cursor="hand2", font=(self.family, self.FOLD_POINTS, "bold"))
+                          fg=self.colors.text, bd=0, cursor="hand2",
+                          font=(self.family, self.pt(self.FOLD_POINTS), "bold"))
         button.pack(side="left")
         button.bind("<Button-1>", lambda _: self._toggle_pool())
         if not self.pool_open:
@@ -946,7 +932,11 @@ class WellView(VerdictView):
                                                                               "comes")
         else:
             note = self.text("% = Chance, unter den 3 Angeboten zu sein", "% = chance to be among the 3 offers")
-        self._label(bar, note, color=self.colors.muted, points=self.FOLD_NOTE_POINTS).pack(side="right")
+        # Beside the title as far as it fits, else in two lines (German at 130 % cut it off).
+        label = self._label(bar, note, color=self.colors.muted, points=self.FOLD_NOTE_POINTS)
+        label.configure(anchor="e", justify="right")
+        label.pack(side="left", fill="x", expand=True, padx=(self.px(10), 0))
+        self._wrap(label)
         if self.pool_open:
             self.pool_box.pack(fill="x", after=self.pool_bar)
         else:
@@ -1001,8 +991,8 @@ class WellView(VerdictView):
         self.pool_field.pack(side="left", fill="x", expand=True)
         self.pool_list = tk.Frame(parent, bg=self.panel)
         self.pool_list.pack(fill="x")
-        self.pool_more = tk.Label(parent, text="", bg=self.panel, fg=WELL_COLOR, bd=0, anchor="w", cursor="hand2",
-                                  font=(self.family, 9, "bold"))
+        self.pool_more = tk.Label(parent, text="", bg=self.panel, fg=self.colors.text, bd=0, anchor="w", cursor="hand2",
+                                  font=(self.family, self.pt(9), "bold"))
         self.pool_more.bind("<Button-1>", lambda _: self._show_all_pool(not self.pool_all))
         self._watch(self.pool_query, lambda *_: self._show_pool_rows())
         self._show_pool_rows()
@@ -1028,7 +1018,7 @@ class WellView(VerdictView):
             sections = {}
             for entry in found:
                 sections.setdefault(pool_section(entry), []).append(entry)
-            order = [key for key, _, _ in POOL_SECTIONS]
+            order = [key for key, *_ in POOL_SECTIONS]
             # The section with the likeliest modifier first.
             for key in sorted(sections, key=lambda key: (sections[key][0]["chance"] is None,
                                                          -(sections[key][0]["chance"] or 0), order.index(key))):
@@ -1053,18 +1043,18 @@ class WellView(VerdictView):
         header = self.pool_headers.get(key)
         if header is None:
             px, colors = self.px, self.colors
-            de, en = next((de, en) for known, de, en in POOL_SECTIONS if known == key)
+            names = next(names for known, *names in POOL_SECTIONS if known == key)
             frame = tk.Frame(self.pool_list, bg=self.panel, cursor="hand2")
             caption = tk.Label(frame, text="", bg=self.panel, fg=colors.text, bd=0, cursor="hand2",
-                               font=(self.family, 10, "bold"))
+                               font=(self.family, self.pt(10), "bold"))
             caption.pack(side="left")
             detail = tk.Label(frame, text="", bg=self.panel, fg=colors.muted, bd=0, cursor="hand2",
-                              font=(self.family, 9))
+                              font=(self.family, self.pt(9)))
             detail.pack(side="left", padx=(px(6), 0))
             for widget in (frame, caption, detail):
                 widget.bind("<Button-1>", lambda _, key=key: self._toggle_section(key))
             header = self.pool_headers[key] = SimpleNamespace(frame=frame, caption=caption, detail=detail,
-                                                              name=self.text(de, en))
+                                                              name=self.terms(*names))
         opened = key in self.pool_sections_open
         header.caption.configure(text=f"{'▾' if opened else '▸'}  {header.name}")
         count = len(entries)
@@ -1103,10 +1093,11 @@ class WellView(VerdictView):
         share = "?" if chance is None else "<1" if chance < .005 else f"{chance * 100:.0f}"
         unit = "" if chance is None else " %" if self.language != "en" else "%"
         percent = tk.Label(line, text=share + unit, anchor="w", bg=self.panel, fg=colors.muted, bd=0, width=5,
-                           font=(self.family, 9, "bold"), cursor="hand2")
+                           font=(self.family, self.pt(9), "bold"), cursor="hand2")
         percent.grid(row=0, column=0, sticky="nw")
-        title = tk.Label(line, text=entry["label"], anchor="w", justify="left", bg=self.panel, fg=colors.text, bd=0,
-                         font=(self.family, 10), cursor="hand2")
+        title = tk.Label(line, text=bare(shorten(entry["label"])), anchor="w", justify="left", bg=self.panel,
+                         fg=colors.text, bd=0,
+                         font=(self.family, self.pt(10)), cursor="hand2")
         title.grid(row=0, column=1, sticky="ew", padx=(px(4), 0))
         self._wrap(title)
         folded = tk.Frame(line, bg=self.panel, cursor="hand2")
@@ -1125,10 +1116,10 @@ class WellView(VerdictView):
         labels = []
         for text, color, bold in parts:
             label = tk.Label(folded, text=text, bg=self.panel, fg=color, bd=0, cursor="hand2",
-                             font=(self.family, 9, "bold" if bold else "normal"))
+                             font=(self.family, self.pt(9), "bold" if bold else "normal"))
             label.pack(side="left", padx=(0, px(4)))
             labels.append(label)
-        tag = tk.Label(folded, text="", bg=self.panel, fg=WELL_COLOR, bd=0, font=(self.family, 9, "bold"))
+        tag = tk.Label(folded, text="", bg=self.panel, fg=WELL_COLOR, bd=0, font=(self.family, self.pt(9), "bold"))
         state = SimpleNamespace(entry=entry, line=line, caret=labels[0], tag=tag, folded=folded, tier=None,
                                 tier_id=None, every=False, rows=[], hint=None, drawn=None)
         add = Pill(line, "+", lambda: self._take_tier(state), looks=self.looks, tone="plain", size=9, padx=8,
@@ -1137,7 +1128,7 @@ class WellView(VerdictView):
         state.add = add
         state.table = tk.Frame(line, bg=self.panel)
         state.hint = tk.Label(line, text="", bg=self.panel, fg=WELL_COLOR, bd=0, anchor="w",
-                              font=(self.family, 9))
+                              font=(self.family, self.pt(9)))
         for widget in (line, percent, title, folded, *labels):
             widget.bind("<Button-1>", lambda _: self._toggle_tiers(state))
         return state
@@ -1167,20 +1158,20 @@ class WellView(VerdictView):
         px, colors = self.px, self.colors
         text = self.theme.text
         dim = mix_color(self.panel, text, .34)
-        widths = (7, 13, 14)
+        widths = (7, 13, 14 if self.language != "de" else 19)  # "ab Gegenstandsstufe"
         tk.Label(table, text=self.terms("Klick auf die Stufe, die der Brunnen zeigt: Sie wird eingetragen.",
                                         "Klick auf die Stufe, die der Well of Souls zeigt: Sie wird eingetragen.",
                                         "Click the tier the well shows: it is entered."),
-                 bg=self.panel, fg=WELL_COLOR, bd=0, anchor="w", font=(self.family, 9)).pack(fill="x",
+                 bg=self.panel, fg=WELL_COLOR, bd=0, anchor="w", font=(self.family, self.pt(9))).pack(fill="x",
                                                                                            pady=(0, px(3)))
         head = tk.Frame(table, bg=self.panel)
         head.pack(fill="x")
         tk.Frame(head, bg=self.panel, width=px(3)).pack(side="left", fill="y")
         for label, width in zip((self.text("Stufe", "Tier"), self.text("Wert", "Value"),
-                                 self.text("ab Item-Stufe", "From item level"), self.text("Anteil", "Share")),
+                                 self.text("ab Gegenstandsstufe", "From item level"), self.text("Anteil", "Share")),
                                 (*widths, 0)):
             tk.Label(head, text=label, bg=self.panel, fg=colors.muted, bd=0, anchor="w", width=width or None,
-                     font=(self.family, 9)).pack(side="left", padx=(px(6), 0))
+                     font=(self.family, self.pt(9))).pack(side="left", padx=(px(6), 0))
         tk.Frame(table, bg=mix_color(self.panel, text, .16), height=1).pack(fill="x", pady=(px(2), 0))
         state.rows, state.drawn = [], state.every
         for row in tier_table(state.entry, every=state.every):
@@ -1203,11 +1194,12 @@ class WellView(VerdictView):
                                        (level, widths[2], False), (share, 0, False)):
                 style = "overstrike" if locked else "bold" if bold else "normal"
                 cell = tk.Label(frame, text=value, bg=ground, fg=dim if locked else (color if bold else text), bd=0,
-                                anchor="w", width=width or None, font=(self.family, 9, style),
+                                anchor="w", width=width or None, font=(self.family, self.pt(9), style),
                                 cursor="" if locked else "hand2")
                 cell.pack(side="left", padx=(px(6), 0), pady=px(3))
                 cells.append(cell)
-            check = tk.Label(frame, text="✓", bg=ground, fg=STATUS_TONES["ok"], bd=0, font=(self.family, 9, "bold"))
+            check = tk.Label(frame, text="✓", bg=ground, fg=STATUS_TONES["ok"], bd=0,
+                             font=(self.family, self.pt(9), "bold"))
             if picked:
                 check.pack(side="right", padx=(0, px(6)))
             state.rows.append(SimpleNamespace(row=row, frame=frame, cells=cells, check=check, ident=ident,
@@ -1310,7 +1302,7 @@ class WellView(VerdictView):
             return
         original = SimpleNamespace(raw=self.raw, gear=self.gear, listing=self.listing, card=self.card,
                                    offers=list(self.offers), rates=self.offer_rates, searched=self.searched,
-                                   selection=self.selected_modifiers(), tolerance=self.tolerance.get())
+                                   selection=self.selected_modifiers(), tolerance=self._tolerance_now())
         self.estimate = SimpleNamespace(queue=queue, current=None, original=original, total=len(queue), error="")
         self.estimate_error = ""
         self._estimate_next()
@@ -1378,3 +1370,41 @@ class WellView(VerdictView):
 
 
 CHIP_TEAL = "#8bc7c4"
+
+
+# An English item with a hidden desecrated prefix, as the game copies it at the Well of Souls; the German one is
+# poe2_item_actions_ui.WARM_GERMAN_ITEM (a hidden suffix).
+WARM_VEILED_ITEM = """Item Class: Rings
+Rarity: Rare
+Doom Spiral
+Gold Ring
+--------
+Requires: Level 60
+--------
+Item Level: 80
+--------
++12% to Rarity of Items found (implicit)
+--------
+Desecrated Prefix
++32% to Lightning Resistance
++28% to Cold Resistance"""
+
+
+def warm_well(language):
+    """Read what the Well of Souls helper reads the first time it opens, ahead of the first visit, as
+    warm_item_check does for the price check (L262, night run 22.12.2026: after that warm-up the first helper still
+    took 184 ms to open, each one after it 94 ms). Importing this module brings in the price views the helper builds
+    on; an item's steps and the pool of each hidden side are its own tables. Touches no widget: it may run off the
+    Tk thread."""
+    import poe2_price_recipes  # noqa: F401 - the Verdict's suggestions, read when it first draws
+    from poe2_item_actions_ui import WARM_GERMAN_ITEM, TradeDialog
+
+    for raw in (WARM_GERMAN_ITEM, WARM_VEILED_ITEM):
+        gear = TradeDialog._copied_gear(raw)
+        listing = trade_item(gear) if gear else None
+        if listing is None:
+            continue
+        steps = well_steps(listing)
+        breach_possible(listing)
+        for side in steps.hidden:
+            WellChoices(side, well_pool(listing, side, language))

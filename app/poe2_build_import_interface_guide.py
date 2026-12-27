@@ -7,11 +7,13 @@ from tkinter import font as tkfont
 from tkinter import ttk
 from urllib.parse import quote
 
+from poe2_build_import_interface_controls import Pill, RoundCard
 from poe2_build_editorial import BUILD_TOPICS, PHASE_TOPICS, editorial_lines, phase_label, reference_parts
 from poe2_build_loadout import SLOTS, slot_label
 from poe2_build_terms import gem_color, gem_entry, gem_spans
 from poe2_overlay_theme_art import status_color, theme_family
 from poe2_r18_features import ITEM_COLORS, term_key, term_matches
+from poe2_sheet import ModeTrack
 from poe2_spectre import spectre_title, unbound_name
 from poe2_website_content import LIMITS
 
@@ -217,27 +219,32 @@ class BuildImportGuideMixin:
         page.rowconfigure(0, weight=1)
         self.guide_page = right = ttk.Frame(page)
         right.grid(row=0, column=1, sticky="nsew")
-        self.guide_title = tk.Label(right, anchor="w", bg=self.theme.panel, fg=self.theme.accent,
-                                    font=(theme_family(self.app, heading=True), 14, "bold"))
-        self.guide_title.pack(fill="x", pady=(0, 8))
-        self.guide_topics = ttk.Frame(right)
-        self.guide_topics.pack(fill="x", pady=(0, 6))
-        self.guide_buttons = {}
-        for index, (topic, labels) in enumerate(TOPICS.items()):
-            button = tk.Button(self.guide_topics, text=self.text(*labels), relief="flat", bd=0, padx=6, pady=4,
-                               command=lambda key=topic: self.select_guide_topic(key))
-            button.grid(row=index // 4, column=index % 4, sticky="ew", padx=(0, 3), pady=(0, 2))
-            self.guide_buttons[topic] = button
-        self.guide_box = box = ttk.Frame(right)
+        # The topics as the tabs of the large windows, the note in a quiet card, as on the pages beside it.
+        host = self.host or self
+        looks, colors = getattr(host, "round_looks", host.looks), host.palette
+        px, card_ground = looks.px, colors.card
+        self.guide_topics = ModeTrack(right, host, [(topic, self.text(*labels)) for topic, labels in TOPICS.items()],
+                                      self.select_guide_topic)
+        self.guide_topics.frame.pack(anchor="w", pady=(0, px(12)))
+        self.guide_topic_rows = 1
+        card = RoundCard(right, looks, fill=card_ground, edge=card_ground, ground=colors.shell, padx=18, pady=16,
+                         radius=px(16))
+        card.pack(fill="x")
+        self.guide_title = tk.Label(card.body, anchor="w", bg=card_ground, fg=colors.text, bd=0, padx=0, pady=0,
+                                    font=(looks.family, 15, "bold"))
+        self.guide_title.pack(fill="x", pady=(0, px(8)))
+        self.guide_box = box = tk.Frame(card.body, bg=card_ground)
         box.pack(fill="x")
-        self.guide_reader = reader = tk.Text(box, wrap="word", borderwidth=0, padx=10, pady=8, height=5, width=1,
-                                              font=(theme_family(self.app), 11), cursor="arrow", highlightthickness=0,
-                                              takefocus=True)
+        self.guide_reader = reader = tk.Text(box, wrap="word", borderwidth=0, padx=0, pady=0, height=5, width=1,
+                                              font=(theme_family(self.app), 12), cursor="arrow", highlightthickness=0,
+                                              takefocus=True, bg=card_ground, fg=colors.text, relief="flat",
+                                              selectbackground=colors.tones["selected"][0], selectforeground=colors.text)
+        reader.build_import_colors = True
         self.guide_scroll = ttk.Scrollbar(box, command=reader.yview)
         reader.configure(yscrollcommand=self.guide_scroll.set)
         reader.pack(fill="both", expand=True)
         reader.tag_configure("heading", foreground=self.theme.accent, spacing1=3, spacing3=3,
-                             font=(theme_family(self.app, heading=True), 11, "bold"))
+                             font=(theme_family(self.app, heading=True), 12, "bold"))
         reader.tag_configure("strengths", foreground=status_color(self.theme, "#a0ee7d"))
         reader.tag_configure("weaknesses", foreground=status_color(self.theme, "#ffbdb0"))
         reader.tag_configure("link", underline=True, foreground=self.theme.accent)
@@ -251,18 +258,18 @@ class BuildImportGuideMixin:
             reader.bind("<ISO_Left_Tab>", lambda _: self.step_guide_reference(-1))
         reader.bind("<Return>", lambda _: self.follow_guide_reference())
         reader.bind("<FocusOut>", lambda _: reader.tag_remove("focused", "1.0", "end"))
-        self.guide_actions = bar = ttk.Frame(right)
-        bar.pack(fill="x", pady=(8, 0))
-        self.guide_edit = ttk.Button(bar, command=self.edit_guide_field)
+        self.guide_actions = bar = tk.Frame(card.body, bg=card_ground)
+        bar.pack(fill="x", pady=(px(12), 0))
+
+        def pill(parent, command):
+            return Pill(parent, "", command, looks=looks, size=12, padx=16, pady=6)
+
+        self.guide_edit, self.guide_open = pill(bar, self.edit_guide_field), pill(bar, self.open_guide_topic)
         self.guide_edit.pack(side="left")
-        self.guide_open = ttk.Button(bar, command=self.open_guide_topic)
         self.guide_open.pack(side="right")
-        self.guide_setup = ttk.Frame(right)
-        self.guide_setup_links = []
-        for tab in range(3):
-            button = ttk.Button(self.guide_setup, command=lambda tab=tab: self.tabs.select(tab))
-            self.guide_setup_links.append(button)
-        right.bind("<Configure>", self.schedule_guide_height)
+        self.guide_setup = tk.Frame(right, bg=colors.shell)
+        self.guide_setup_links = [pill(self.guide_setup, lambda tab=tab: self.tabs.select(tab)) for tab in range(3)]
+        right.bind("<Configure>", self.fit_guide_page)
         reader.bind("<Configure>", self.guide_reader_resized)
         reader.bind("<Destroy>", self.cancel_guide_resize)
 
@@ -270,6 +277,19 @@ class BuildImportGuideMixin:
         if self.guide_resize_job is not None:
             self.guide_reader.after_cancel(self.guide_resize_job)
             self.guide_resize_job = None
+
+    def fit_guide_page(self, event):
+        """The topics in one row, in a narrow window in two."""
+        pills = tuple(self.guide_topics.pills.values())
+        gap = self.looks.px(3)
+        rows = 1 if sum(pill.winfo_reqwidth() + gap for pill in pills) + self.looks.px(12) <= event.width else 2
+        if rows != self.guide_topic_rows:
+            self.guide_topic_rows, columns = rows, -(-len(pills) // rows)
+            for pill in pills:
+                pill.pack_forget()
+            for index, pill in enumerate(pills):
+                pill.grid(row=index // columns, column=index % columns, sticky="ew", padx=(gap if index % columns else 0, 0))
+        self.schedule_guide_height()
 
     def guide_reader_resized(self, event):
         if event.width != self.guide_reader_width:
@@ -286,9 +306,10 @@ class BuildImportGuideMixin:
         if reader.winfo_width() < 3 or self.guide_page.winfo_height() < 10:
             return
         line_height = tkfont.Font(root=reader, font=reader.cget("font")).metrics("linespace")
-        usable = self.guide_page.winfo_height() - self.guide_box.winfo_y() - self.guide_actions.winfo_reqheight() - 36
+        usable = (self.guide_page.winfo_height() - self.guide_box.winfo_rooty() + self.guide_page.winfo_rooty()
+                  - self.guide_actions.winfo_reqheight() - self.looks.px(12 + 16) - 8)
         if self.guide_setup.winfo_manager():
-            usable -= self.guide_setup.winfo_reqheight() + 12
+            usable -= self.guide_setup.winfo_reqheight() + self.looks.px(12)
         # Include heading spacing. Use display lines so wrapping tracks the actual window width.
         lines = (reader.count("1.0", "end", "displaylines") or (1,))[0]
         headings = len(reader.tag_ranges("heading")) // 2
@@ -316,10 +337,10 @@ class BuildImportGuideMixin:
                   (nodes, self.text("Passivpunkte", "Passive nodes")))
         for button, (count, label) in zip(self.guide_setup_links, labels):
             if count:
-                button.configure(text=f"{label} · {count} →")
-                button.pack(side="left", padx=(0, 3))
+                button.button.configure(text=f"{label} · {count} →")
+                button.pack(side="left", padx=(0, self.looks.px(8)))
         if gear or gems or nodes:
-            self.guide_setup.pack(fill="x", pady=(8, 0))
+            self.guide_setup.pack(fill="x", pady=(self.looks.px(12), 0))
 
     def refresh_phases(self):
         self.select_guide_topic(self.guide_topic)
@@ -351,24 +372,6 @@ class BuildImportGuideMixin:
                 self.open_guide_target(ref.kind, ref.target)
         return "break"
 
-    def guide_tooltip_at(self, x, y):
-        """Resolve only visible glyphs, including when the pointer is beside a wrapped line."""
-        reader = self.guide_reader
-        if not reader.winfo_viewable():
-            return None
-        rx, ry = x - reader.winfo_rootx(), y - reader.winfo_rooty()
-        if not (0 <= rx < reader.winfo_width() and 0 <= ry < reader.winfo_height()):
-            return None
-        if reader.winfo_containing(x, y) is not reader:
-            return None
-        index = reader.index(f"@{rx},{ry}")
-        box = reader.bbox(index)
-        if box and box[0] <= rx < box[0] + box[2] and box[1] <= ry < box[1] + box[3]:
-            for tag in reader.tag_names(index):
-                if tag in self.guide_tooltips:
-                    return reader, tag, self.guide_tooltips[tag], None
-        return None
-
     def step_guide_reference(self, step):
         reader = self.guide_reader
         current = reader.tag_nextrange("focused", "1.0")
@@ -392,11 +395,7 @@ class BuildImportGuideMixin:
         for tag in reader.tag_names():
             if tag.startswith(("ref-", "tip-")):
                 reader.tag_delete(tag)
-        for key, button in self.guide_buttons.items():
-            selected = key == topic
-            button.configure(bg=self.theme.selection_color if selected else self.theme.control,
-                             fg=self.theme.selection_text if selected else self.theme.text,
-                             activebackground=self.theme.selection_color, activeforeground=self.theme.selection_text)
+        self.guide_topics.show(topic)
         is_phase = self.phase >= 0
         phase = self.build["phases"][self.phase] if is_phase else {}
         title = self.build.get("name") if topic == "overview" else phase_label(phase, self.language)
@@ -480,11 +479,11 @@ class BuildImportGuideMixin:
                         insert(label, linked)
         reader.tag_raise("focused")
         reader.configure(state="disabled")
-        self.guide_edit.configure(state="normal" if is_phase or topic == "overview" else "disabled",
-                                  text=self.text("Hinweis bearbeiten", "Edit note") if visible else
-                                       self.text("+ Hinweis", "+ Add note"))
+        self.guide_edit.button.configure(state="normal" if is_phase or topic == "overview" else "disabled",
+                                         text=self.text("Hinweis bearbeiten", "Edit note") if visible else
+                                              self.text("+ Hinweis", "+ Add note"))
         if topic in TAB_TOPICS:
-            self.guide_open.configure(text=self.text(*{"gear": ("Inventar öffnen →", "Open inventory →"),
+            self.guide_open.button.configure(text=self.text(*{"gear": ("Inventar öffnen →", "Open inventory →"),
                 "gems": ("Fertigkeiten öffnen →", "Open skills →"), "tree": ("Baum öffnen →", "Open tree →")}[topic]))
             self.guide_open.pack(side="right")
         else:

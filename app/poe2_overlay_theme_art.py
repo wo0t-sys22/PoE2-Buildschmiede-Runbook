@@ -36,6 +36,11 @@ RED_GREEN_STATUS = {
 }
 
 
+def card_color(theme):
+    """The one grey of the HUD's cards without an edge: the build pages, the search's hits, the market's prices."""
+    return mix_color(theme.control, theme.text, .05)
+
+
 def mix_color(base, accent, amount):
     return "#" + "".join(f"{round(int(base[i:i+2], 16) * (1 - amount) + int(accent[i:i+2], 16) * amount):02x}"
                          for i in (1, 3, 5))
@@ -55,10 +60,12 @@ def theme_family(app, *, heading=False):
 
 
 def _paint_star(canvas, x, y, radius, color, tag):
+    # Tk 9 draws a black edge around a polygon without an outline of its own, Tk 8.6 drew none. A tiny star would be
+    # a mere dot without one.
     notch = radius * .26
     canvas.create_polygon(x, y-radius, x+notch, y-notch, x+radius, y, x+notch, y+notch,
                           x, y+radius, x-notch, y+notch, x-radius, y, x-notch, y-notch,
-                          fill=color, tags=tag)
+                          fill=color, outline=color if radius < 3 else "", tags=tag)
 
 
 def paint_christmas_ornaments(canvas, theme, bounds, px, *, limit=4):
@@ -187,7 +194,8 @@ def paint_rule(canvas, theme, width, height, px):
         canvas.create_line(x0, y+px(2), x0+step, y+px(2), x0+step, y,
                            x1-step, y, x1-step, y+px(2), x1, y+px(2), fill=edge)
         center = width // 2
-        canvas.create_polygon(center-step, y, center, y-px(3), center+step, y, center, y+px(3), fill=accent)
+        canvas.create_polygon(center-step, y, center, y-px(3), center+step, y, center, y+px(3), fill=accent,
+                              outline="")
     elif motif == "precision":
         canvas.create_line(x0, y, x1, y, fill=edge)
         canvas.create_line(x0, y, x0+px(20), y, fill=accent, width=px(2))

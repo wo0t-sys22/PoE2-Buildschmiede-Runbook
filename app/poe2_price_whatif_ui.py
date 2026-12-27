@@ -19,7 +19,6 @@ from poe2_build_items import _display_line, item_card
 from poe2_hud_icons import hud_icon
 from poe2_item_actions import _market_roll_text, trade_item, trade_league_name
 from poe2_overlay_controls import BRAND_SAND
-from poe2_overlay_theme_art import mix_color
 
 COMPUTED = ("map", "weapon", "defence", "pseudo")
 # The filter groups of modifiers an item can lose: not implicits, runes or enchantments.
@@ -57,10 +56,12 @@ class WhatIfMixin:
             origin = SimpleNamespace(raw=self.raw, gear=self.gear, listing=self.listing, card=self.card,
                                      offers=list(self.offers), rates=self.offer_rates,
                                      assessment=getattr(self, "assessment", None),
-                                     selection=self.selected_modifiers(), tolerance=self.tolerance.get(),
-                                     spans=self._whatif_spans(), upgrades=getattr(self, "upgrades", ()))
+                                     selection=self.selected_modifiers(), tolerance=self._tolerance_now(),
+                                     spans=self._whatif_spans(), upgrades=getattr(self, "upgrades", ()),
+                                     found_with=self.found_with, state=self._search_state())
         origin.affixes = self._whatif_affixes(origin.raw, origin.listing)
-        origin.found_with = self.found_with if trial is None else None
+        # Base, rarity and every other filter come back with it; the added modifiers are the first change.
+        origin.state.rows = tuple(row for row in origin.state.rows if not row.added)
         origin.bounds = self._whatif_bounds() if trial is None else {}
         return origin
 
@@ -119,7 +120,7 @@ class WhatIfMixin:
         if listing is None:
             self.window.bell()
             return False
-        selection, tolerance, spans = self.selected_modifiers(), self.tolerance.get(), self._whatif_spans()
+        selection, tolerance, spans = self.selected_modifiers(), self._tolerance_now(), self._whatif_spans()
         bounds = {**origin.bounds, **self._whatif_bounds()}
         state.removed, state.inserted, state.recipe = removed, inserted, recipe
         if getattr(self, "trial", None) is not None:
@@ -141,6 +142,7 @@ class WhatIfMixin:
             state.removed, state.inserted, state.recipe = frozenset(), (), None
         else:
             self.whatif = None
+            self.handed = origin.state
         self._whatif_show(origin.raw, origin.gear, origin.listing, origin.card, origin.selection, origin.tolerance,
                           origin.spans, origin.bounds, added)
         if added or not origin.offers:
@@ -172,8 +174,7 @@ class WhatIfMixin:
         self.listing, self.gear, self.raw, self.card = listing, gear, raw, card
         self.selection = dict(selection)
         self._render_item()
-        if tolerance != self.tolerance.get():
-            self.tolerance.set(tolerance)
+        self._set_tolerance(tolerance)
         for controls in self.filter_rows:
             kept = bounds.get((controls.modifier.id, controls.modifier.text))
             span = spans.get(controls.modifier.id)
@@ -233,7 +234,7 @@ class WhatIfMixin:
         self.whatif = None
         self._whatif_paint_header()
         if (origin.offers and not self.offers and self.request_job is None
-                and self.selected_modifiers() == origin.selection and self.tolerance.get() == origin.tolerance):
+                and self.selected_modifiers() == origin.selection and self._tolerance_now() == origin.tolerance):
             self._whatif_offers(origin)
         else:
             self._offers_changed()
@@ -334,18 +335,17 @@ class WhatIfMixin:
         for affix in state.origin.affixes:
             if affix.key not in state.removed:
                 continue
-            section = sections.get(affix.side) or sections.get("other")
-            if section is None:
-                continue
-            holder = tk.Frame(section.rows, bg=self.panel)
+            section = sections.get(affix.side) or sections["loose"]
+            ground = section.rows.cget("bg")
+            holder = tk.Frame(section.rows, bg=ground)
             holder.pack(fill="x")
             holder.whatif_ghost = affix.key
-            tile = tk.Frame(holder, bg=self.panel)
+            tile = tk.Frame(holder, bg=ground)
             tile.pack(fill="x", pady=px(1))
-            self._row_start(tile, None, affix.tier if affix.tier else "")
+            self._row_start(tile, None, affix.tier if affix.tier else "", section.rows)
             text = " / ".join(_display_line(line, self.language) for line in affix.lines)
             caption = self._label(tile, text, color=muted)
-            caption.configure(font=(self.family, 10, "overstrike"))
+            caption.configure(font=(self.family, self.pt(section.rows.points), "overstrike"))
             caption.grid(row=0, column=2, sticky="ew")
             self._wrap(caption)
             self._whatif_tag(tile, self.text("entfernt", "removed"), muted)
@@ -356,8 +356,7 @@ class WhatIfMixin:
     def _whatif_tag(self, tile, text, color):
         """A small tag under a row's text, as "in Σ enthalten"."""
         px = self.px
-        tag = tk.Label(tile, text=text, bg=mix_color(color, self.panel, .78), fg=color, bd=0, padx=px(5), pady=0,
-                       font=(self.family, 7, "bold"))
+        tag = self._tag(tile, text, color)
         tag.grid(row=3, column=2, sticky="w", pady=(px(1), px(1)))
         return tag
 
@@ -393,7 +392,7 @@ class WhatIfMixin:
 
         px, ground = self.px, cell.cget("bg")
         points = getattr(self, "SMALL", 9)
-        chip = _SaleChip(cell, ground=ground, px=px, font=lambda size, *style: (self.family, size, *style),
+        chip = _SaleChip(cell, ground=ground, px=px, font=lambda size, *style: (self.family, self.pt(size), *style),
                          points=points)
         chip.pack(anchor="e")
         chip.show(self.text("Was wäre wenn", "What if"), BRAND_SAND, "modifier")
@@ -474,22 +473,22 @@ class WhatIfMixin:
 
         px = self.px
         small, body_points = getattr(self, "SMALL", 9), getattr(self, "BODY", 10)
-        card = RoundCard(holder, self.looks, fill=mix_color(self.panel, DESECRATED, .07),
-                         edge=mix_color(self.panel, DESECRATED, .32), ground=self.panel, padx=14, pady=11)
+        card = RoundCard(holder, self.looks, fill=self.tile, ground=self.panel, padx=14, pady=11)
         card.pack(fill="x", pady=(px(12), 0))
         body = card.body
         ground = body.cget("bg")
         self._label(body, caption, color=DESECRATED, points=small, bold=True).pack(fill="x")
         for index, paragraph in enumerate(text):
             label = prose_label(body, self.app, self.language, text=paragraph, bg=ground,
-                                fg=self.colors.muted if index else self.colors.text, font=(self.family, body_points))
+                                fg=self.colors.muted if index else self.colors.text,
+                                font=(self.family, self.pt(body_points)))
             label.pack(fill="x", pady=(px(3) if index == 0 else px(6), 0))
             self._wrap(label)
         row = FlowRow(body, bg=ground, gap=px(6))
         row.pack(fill="x", pady=(px(8), 0))
         for label, command in buttons:
             # Later: the card is drawn anew with the changed item.
-            Pill(row, label, lambda command=command: self.window.after_idle(command), looks=self.looks, tone="plain",
+            Pill(row, label, lambda command=command: self.window.after_idle(command), looks=self.looks, tone="card",
                  size=small, padx=10, pady=3, ground=ground)
         row.reflow()
 

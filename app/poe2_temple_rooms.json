@@ -1,0 +1,150 @@
+{
+ "schema": 1,
+ "patch": "1.0.1.1",
+ "note": "Räume in Atziris Tempel: Namen je Level aus dem Client (Incursion2Rooms, Incursion2RoomPerLevel), Bilder aus der Tempelkonsole (Art/…/Incursion2/RoomIcons). Die Buchstaben stehen in den Rastern der Tempel-Strategien (poe2_farming_strategies.json, play.grid). E, W, R, H und U sind keine Räume des Spiels, sondern Felder des Rasters.",
+ "rooms": {
+  "B": {
+   "name": {"de": "Garnison", "en": "Garrison"},
+   "art": "topics/temple/garrison.png",
+   "levels": {
+    "1": {"de": "Wachhaus", "en": "Guardhouse"},
+    "2": {"de": "Kaserne", "en": "Barracks"},
+    "3": {"de": "Kriegssaal", "en": "Hall of War"},
+    "4": {"de": "Waffenkammer", "en": "Warrior Assembly"}
+   }
+  },
+  "C": {
+   "name": {"de": "Kommandant", "en": "Commander"},
+   "art": "topics/temple/commander.png",
+   "levels": {
+    "1": {"de": "Kammer des Kommandanten", "en": "Commander's Chamber"},
+    "2": {"de": "Halle des Kommandanten", "en": "Commander's Hall"},
+    "3": {"de": "Hauptquartier des Kommandanten", "en": "Commander's Headquarters"},
+    "4": {"de": "Kommandostand", "en": "Commander's Station"}
+   }
+  },
+  "A": {
+   "name": {"de": "Waffenkammer", "en": "Armoury"},
+   "art": "topics/temple/armoury.png",
+   "levels": {
+    "1": {"de": "Lagerhalle", "en": "Depot"},
+    "2": {"de": "Arsenal", "en": "Arsenal"},
+    "3": {"de": "Galerie", "en": "Gallery"},
+    "4": {"de": "Königliche Reserven", "en": "Royal Reserves"}
+   }
+  },
+  "S": {
+   "name": {"de": "Schmiede", "en": "Smithy"},
+   "art": "topics/temple/smithy.png",
+   "levels": {
+    "1": {"de": "Bronzewerk", "en": "Bronzeworks"},
+    "2": {"de": "Eisenkammer", "en": "Chamber of Iron"},
+    "3": {"de": "Goldene Schmiede", "en": "Golden Forge"},
+    "4": {"de": "Makellose Schmiede", "en": "Immaculate Forge"}
+   }
+  },
+  "N": {
+   "name": {"de": "Generator", "en": "Generator"},
+   "art": "topics/temple/generator.png",
+   "levels": {
+    "1": {"de": "Dynamo", "en": "Dynamo"},
+    "2": {"de": "Schrein der Ermächtigung", "en": "Shrine of Empowerment"},
+    "3": {"de": "Solarnexus", "en": "Solar Nexus"},
+    "4": {"de": "Unendlicher Horizont", "en": "Infinite Horizon"}
+   }
+  },
+  "P": {
+   "name": {"de": "Spionagemeister", "en": "Spymaster"},
+   "art": "topics/temple/spymaster.png",
+   "levels": {
+    "1": {"de": "Spionagemeister-Arbeitszimmer", "en": "Spymaster's Study"},
+    "2": {"de": "Halle der Schatten", "en": "Hall of Shadows"},
+    "3": {"de": "Omnipräsentes Panoptikum", "en": "Omnipresent Panopticon"},
+    "4": {"de": "Kernbereich Spionage", "en": "Espionage Core"}
+   }
+  },
+  "X": {
+   "name": {"de": "Legionskaserne", "en": "Legion Barracks"},
+   "art": "topics/temple/legionbarracks.png",
+   "levels": {
+    "2": {"de": "Viperngetreue", "en": "Viper's Loyals"},
+    "3": {"de": "Elite-Legion", "en": "Elite Legion"},
+    "4": {"de": "Unübertroffene Legionäre", "en": "Unmatched Legionnaires"}
+   }
+  },
+  "L": {
+   "name": {"de": "Alchemielabor", "en": "Alchemy Lab"},
+   "art": "topics/temple/alchemylab.png",
+   "levels": {
+    "1": {"de": "Kammer der Seelen", "en": "Chamber of Souls"},
+    "2": {"de": "Hauptmaschinarium", "en": "Core Machinarium"},
+    "3": {"de": "Große Phylaktorie", "en": "Grand Phylactory"},
+    "4": {"de": "Prachtvolle Phylaktorie", "en": "Decorous Phylactory"}
+   }
+  },
+  "T": {
+   "name": {"de": "Thaumaturge", "en": "Thaumaturge"},
+   "art": "topics/temple/thaumaturge.png",
+   "levels": {
+    "1": {"de": "Labor des Thaumaturgen", "en": "Thaumaturge's Laboratory"},
+    "2": {"de": "Schneidewerkstatt des Thaumaturgen", "en": "Thaumaturge's Cuttery"},
+    "3": {"de": "Kathedrale des Thaumaturgen", "en": "Thaumaturge's Cathedral"},
+    "4": {"de": "Gipfel des Thaumaturgen", "en": "Thaumaturge's Culmination"}
+   }
+  },
+  "G": {
+   "name": {"de": "Golemwerkstatt", "en": "Golem Works"},
+   "art": "topics/temple/golemworks.png",
+   "levels": {
+    "1": {"de": "Werkstatt", "en": "Workshop"},
+    "2": {"de": "Automatenlabor", "en": "Automaton Lab"},
+    "3": {"de": "Steinlegion", "en": "Stone Legion"},
+    "4": {"de": "Präzision der Wissenschaft", "en": "Precision of Science"}
+   }
+  },
+  "K": {
+   "name": {"de": "Verderbungskammer", "en": "Corruption Chamber"},
+   "art": "topics/temple/corruption.png",
+   "levels": {
+    "1": {"de": "Blutrote Halle", "en": "Crimson Hall"},
+    "2": {"de": "Katalysator der Verderbtheit", "en": "Catalyst of Corruption"},
+    "3": {"de": "Quell der Verderbtheit", "en": "Locus of Corruption"},
+    "4": {"de": "Entrückung der Verderbtheit", "en": "Rapture of Corruption"}
+   }
+  },
+  "O": {
+   "name": {"de": "Opferkammer", "en": "Sacrificial Chamber"},
+   "art": "topics/temple/sacrificialchamber.png",
+   "levels": {
+    "1": {"de": "Altar der Opfergabe", "en": "Altar of Sacrifice"},
+    "2": {"de": "Saal der Opfergaben", "en": "Hall of Offerings"},
+    "3": {"de": "Apex der Opfergabe", "en": "Apex of Oblation"},
+    "4": {"de": "Lichthimmel des Blutes", "en": "Empyrean of Blood"}
+   }
+  },
+  "Z": {"name": {"de": "Kammer des Architekten", "en": "Architect's Chamber"}, "art": "topics/temple/architect.png"},
+  "V": {"name": {"de": "Königliches Vorzimmer", "en": "Royal Access Chamber"}, "art": "topics/temple/accesschamber.png"},
+  "Q": {"name": {"de": "Atziris Kammer", "en": "Atziri's Chamber"}, "art": "topics/temple/atziri.png"},
+  "E": {"name": {"de": "Eingang", "en": "Entrance"}, "art": "", "kind": "entrance"},
+  "W": {"name": {"de": "Weg", "hybrid": "Path", "en": "Path"}, "art": "", "kind": "path"},
+  "R": {
+   "name": {"de": "Schutzraum: irgendein Raum", "hybrid": "Schutzraum: irgendein Room", "en": "Guard room: any room"},
+   "art": "",
+   "kind": "any"
+  },
+  "H": {
+   "name": {"de": "Köder: irgendein Raum", "hybrid": "Köder: irgendein Room", "en": "Bait: any room"},
+   "art": "",
+   "kind": "any"
+  },
+  "U": {
+   "name": {
+    "de": "Unnötige Eingeschränkte Räume",
+    "hybrid": "Unnötige Restricted Rooms",
+    "en": "Spare Restricted Rooms"
+   },
+   "art": "topics/temple/vault.png",
+   "kind": "junk"
+  }
+ }
+}

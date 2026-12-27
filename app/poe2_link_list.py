@@ -1,6 +1,7 @@
 """Link list (Design C): the targets of an article as round pills in a row that wraps.
 
-Runbook pills read in gold, carry their sign in a disc and end in ›, web pills in the body ink end in ↗. Each row keeps a
+The pills are grey like every button that is not chosen. Those within the Runbook carry their sign in a disc and end in
+›, web pills end in ↗. Each row keeps a
 real button with the plain title, so keyboard focus, invoke() and caption lookups stay unchanged.
 """
 
@@ -45,16 +46,17 @@ class LinkList:
 
     def add(self, title, action, *, icon="", art="", subtitle=""):
         window, theme, px = self.window, self.window.theme, self.window.layout.px
-        # Colour B (Fabi, 18.12.2026): every link a button in the Buildschmiede's dark blue, without a frame.
-        active = theme.active
-        muted = mix_color(theme.text, active, .38)
+        # A button like every other: the quiet grey of a field, without a frame (Fabi, 22.12.2026).
+        rest = theme.button_color
+        muted = mix_color(theme.text, rest, .38)
         ink = theme.text
-        pill = window.card_shell(self.surface, bg=self.fill, fill=active, border=active,
+        pill = window.card_shell(self.surface, bg=self.fill, fill=rest, border="",
                                  radius=px(PILL_RADIUS + 2), inset=px(1), border_inset=0)
         fill = pill.fill
         row = tk.Frame(pill.body, bg=fill, cursor="hand2")
         row.pack(fill="x")
-        glyph = tk.Label(row, text="↗" if self.external else "›", bg=fill, fg=muted if self.external else theme.text,
+        # As in the words of every other web button: white and right behind them.
+        glyph = tk.Label(row, text="↗" if self.external else "›", bg=fill, fg=theme.text,
                          font=window.ui_font(9 if self.external else 12, "bold"), bd=0, padx=0, pady=0, cursor="hand2")
         glyph.pack(side="right", padx=(0, px(9)))
         picture = None
@@ -63,18 +65,17 @@ class LinkList:
             from poe2_overlay_base import HUD_ICON_ART  # the base imports the lexicon, which imports this
             ref, fallback = HUD_ICON_ART.get(icon or "lookup", ("", icon or "lookup"))
             image = disc_icon(picture, window._icon_pixels(ICON_SIZE), art=art or ref or None, glyph=fallback,
-                              color=theme.accent, ground=mix_color(theme.control, "#000000", .3),
-                              edge=mix_color(theme.control, theme.accent, .45))
+                              color=theme.accent, ground=mix_color(theme.control, "#000000", .3))
             picture.configure(image=image)
             picture.icon = image
             picture.pack(side="left", padx=(px(4), 0), pady=px(2))
         texts = tk.Frame(row, bg=fill, cursor="hand2")
-        texts.pack(side="left", fill="x", expand=True)
+        texts.pack(side="left", fill="x", expand=True, padx=(px(8), px(3)) if self.external else 0)
         button = window.small_button(texts, title, action)
         button.configure(anchor="w", justify="left", bd=0, relief="flat", overrelief="flat",
-                         padx=px(6 if picture else 9), pady=px(3), highlightthickness=0,
+                         padx=px(1) if self.external else px(6 if picture else 9), pady=px(3), highlightthickness=0,
                          font=window.ui_font(9, "bold"), wraplength=max(1, window.layout.width - px(90)),
-                         bg=fill, fg=ink, activebackground=window._card_surface(mix_color(active, theme.text, .12)),
+                         bg=fill, fg=ink, activebackground=window._card_surface(mix_color(rest, theme.text, .08)),
                          activeforeground=ink)
         button.pack(fill="x")
         parts = [row, glyph, texts] + ([picture] if picture else [])

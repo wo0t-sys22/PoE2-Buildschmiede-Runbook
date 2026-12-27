@@ -20,7 +20,7 @@
           "menu_de": ["Modus"],
           "menu_en": ["Mode"],
           "keywords": ["Fenster", "Vollbild", "randlos", "windowed", "fullscreen", "borderless"],
-          "recommendation": {"de": "Randloses Vollbild", "hybrid": "Windowed Fullscreen", "en": "Windowed Fullscreen"},
+          "recommendation": {"de": "Vollbild-Fenster", "hybrid": "Windowed Fullscreen", "en": "Windowed Fullscreen"},
           "recommendation_note": {
             "de": "Minimiert sich das Spiel beim Klick auf das Runbook? Prüfe, ob exklusives Vollbild aktiv ist.",
             "hybrid": "Minimiert sich das Spiel beim Klick auf das Runbook? Prüfe, ob Fullscreen aktiv ist.",
@@ -28,9 +28,9 @@
           }
         },
         {
-          "label": {"de": "Vertikale Synchronisation", "en": "VSync"},
-          "keywords": ["Bildwiederholrate", "Tearing", "refresh rate"],
-          "recommendation": {"de": "Standard beibehalten", "hybrid": "Locked beibehalten", "en": "Keep Locked"},
+          "label": {"de": "VSync", "en": "VSync"},
+          "keywords": ["Vertikale Synchronisation", "Bildwiederholrate", "Tearing", "refresh rate"],
+          "recommendation": {"de": "Begrenzt (Standard) beibehalten", "hybrid": "Locked (Default) beibehalten", "en": "Keep Locked (Default)"},
           "recommendation_note": {
             "de": "Bei FreeSync oder G‑SYNC auch Aus testen und auf Bildrisse achten.",
             "hybrid": "Bei FreeSync oder G‑SYNC auch Off testen und auf Tearing achten.",
@@ -47,8 +47,8 @@
           }
         },
         {
-          "label": {"de": "Hochskalierung", "en": "Upscale Mode"},
-          "keywords": ["DLSS", "FSR", "XeSS", "FSR 4.1", "DLSS 4.5", "XeSS 3.0", "Upscaling", "GPU", "Quality", "Bildqualität"],
+          "label": {"de": "Hochskalierender Modus", "en": "Upscale Mode"},
+          "keywords": ["Hochskalierung", "DLSS", "FSR", "XeSS", "FSR 4.1", "DLSS 4.5", "XeSS 3.0", "Upscaling", "GPU", "Quality", "Bildqualität"],
           "recommendation": {"de": "RTX: DLSS Quality · AMD: FSR Quality · Intel: XeSS Quality", "en": "RTX: DLSS Quality · AMD: FSR Quality · Intel: XeSS Quality"},
           "recommendation_note": {
             "de": "Seit 1.0 nutzt PoE 2 auf AMD-Karten FSR 4.1 und auf anderen Karten FSR 3.1.6. DLSS ist auf 4.5 und XeSS auf 3.0 aktualisiert. Vergleiche FSR und XeSS bei Bedarf in derselben Szene.",
@@ -86,9 +86,9 @@
       "label": {"de": "Benutzeroberfläche", "en": "UI"},
       "settings": [
         {
-          "label": {"de": "Questverfolgung", "en": "Enable Quest Tracking"},
+          "label": {"de": "Questverfolgung", "en": "Quest Tracker"},
           "keywords": ["Aufgaben", "quests", "quest tracker"],
-          "recommendation": {"de": "Minimal mit Runbook", "hybrid": "Show Minimal mit Runbook", "en": "Show Minimal with Runbook"},
+          "recommendation": {"de": "Minimale Anzeige mit Runbook", "hybrid": "Show Minimal mit Runbook", "en": "Show Minimal with Runbook"},
           "recommendation_note": {
             "de": "Ohne Kampagnenmodus des Runbooks hilft die ausführliche Anzeige bei der Orientierung.",
             "en": "Full tracking can help you find your way when you play without Runbook’s campaign mode."
@@ -110,10 +110,10 @@
           "label": {"de": "Minikarte anzeigen", "en": "Show Corner Map"},
           "menu_de": ["Karte", "Minikarte anzeigen"],
           "menu_en": ["Map", "Show Corner Map"],
-          "keywords": ["Eckkarte", "Minimap", "Karte", "Kartentransparenz", "Geländetransparenz", "Map Transparency", "Landscape Transparency"],
+          "keywords": ["Eckkarte", "Minimap", "Karte", "Kartentransparenz", "Landschaftstransparenz", "Geländetransparenz", "Map Transparency", "Landscape Transparency"],
           "recommendation": {"de": "Ein", "en": "On"},
           "recommendation_note": {
-            "de": "Passe Gelände- und Kartentransparenz so an, dass die Wege lesbar bleiben und du den Kampf gut siehst.",
+            "de": "Passe Landschaftstransparenz und Kartentransparenz so an, dass die Wege lesbar bleiben und du den Kampf gut siehst.",
             "hybrid": "Passe Landscape Transparency und Map Transparency so an, dass die Wege lesbar bleiben und du den Kampf gut siehst.",
             "en": "Adjust Landscape Transparency and Map Transparency until paths are readable and you can still see the fight clearly."
           }
@@ -169,7 +169,7 @@
         "label": {"de": "Das Bild wirkt überschärft", "en": "The image looks oversharpened"},
         "keywords": "überschärft überschärfung zu scharf körnig konturen halos nachschärfen bild grafik image oversharpened oversharp sharpening grainy edges sharp nis image scaling",
         "steps": {
-          "de": ["Prüfe unter Grafik → Hochskalierung, ob NIS (NVIDIA Image Scaling) aktiv ist. Reduziere die Schärfe, falls ein Regler verfügbar ist, oder vergleiche mit einem anderen verfügbaren Upscaler.", "Prüfe auf NVIDIA-Karten auch, ob Image Scaling im Treiberprofil für PoE 2 zusätzlich nachschärft."],
+          "de": ["Prüfe unter Grafik → Hochskalierender Modus, ob NIS (NVIDIA Image Scaling) aktiv ist. Reduziere die Schärfe, falls ein Regler verfügbar ist, oder vergleiche mit einem anderen verfügbaren Upscaler.", "Prüfe auf NVIDIA-Karten auch, ob Image Scaling im Treiberprofil für PoE 2 zusätzlich nachschärft."],
           "en": ["Check Graphics → Upscale Mode for NIS (NVIDIA Image Scaling). Reduce sharpening if a slider is available, or compare with another available upscaler.", "On NVIDIA cards, check whether Image Scaling in the PoE 2 driver profile is applying additional sharpening."]
         }
       },
@@ -205,7 +205,7 @@
         "label": {"de": "PoE 2 minimiert sich beim Klick aufs Runbook", "en": "PoE 2 minimizes when I click Runbook"},
         "keywords": "minimiert minimieren minimizes minimise minimize alt tab klick klicken click runbook overlay companion fullscreen vollbild desktop fokus",
         "steps": {
-          "de": ["Prüfe den Anzeigemodus in PoE 2. Wenn Vollbild ausgewählt ist, wechsle auf randloses Vollbild und teste den Klick auf das Runbook erneut."],
+          "de": ["Prüfe den Anzeigemodus in PoE 2. Wenn Vollbild ausgewählt ist, wechsle auf Vollbild-Fenster und teste den Klick auf das Runbook erneut."],
           "en": ["Check Display Mode in PoE 2. If Fullscreen is selected, switch to Windowed Fullscreen and try clicking Runbook again."]
         }
       }

@@ -251,7 +251,7 @@ class AtlasGuide {
         ${this.references([...new Set([...preset.source_ids, ...data.crafting.source_ids])])}`;
     } else if (this.tabletView === 'rolls') {
       const type = data.types.find(item => item.id === this.tabletType);
-      const rows = type.shared_type ? data.types.find(item => item.id === type.shared_type).affixes : type.affixes;
+      const rows = type.affixes;
       const pageSize = 4;
       body = `${this.select('Tablet type', 'tabletType', data.types.map(item => [item.id, item.label]))}
         <p class="atlas-muted">${this.esc(type.tip)}</p>

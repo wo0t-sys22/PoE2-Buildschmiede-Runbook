@@ -18,9 +18,10 @@ The rules (Fabi, 17.12.2026; draft in Doku/ENTWURF_VERDICT_2026-12-17.html):
 6. A free affix: a modifier the item class is bought for (weight 3) that the item does not have yet, from the
    ordinary pool its item level reaches (poe2_crafting_engine.family_list), at the median tier of the item's own
    modifiers, rolled to the middle of its range. The modifiers that raise a searched total come first.
-7. A unique compares by every line that rolls within a range, in every view (Fabi, 18.12.2026): from the own roll
-   less the tolerance of the range, as Exiled Exchange 2 searches a roll; a top roll searches exactly its value, since
-   30 of 30 sells for more than 29. Exiled Exchange 2 checks them by itself only on uniques of up to three lines; the
+7. A unique compares by every line that rolls within a range, in every view (Fabi, 18.12.2026): fixed from the own
+   roll on (Fabi, 21.12.2026: 16 of 14-17 sells for clearly more than 15); with the tolerance only second, by the
+   padlock or when too few listings come, from the own roll less the tolerance of the range, as Exiled Exchange 2
+   searches a roll; a top roll searches exactly its value, since 30 of 30 sells for more than 29. Exiled Exchange 2 checks them by itself only on uniques of up to three lines; the
    Runbook always does. Fixed lines stay out, every copy has them: unique_selection, roll_bounds. A line that names
    the variant ("… as though it was Boots" on Darkness Enthroned) is checked as well: each variant has its own price.
 8. The Well of Souls (Fabi, 18.12.2026): the up to three offers for a hidden desecrated modifier are tried as a free
@@ -30,8 +31,10 @@ The rules (Fabi, 17.12.2026; draft in Doku/ENTWURF_VERDICT_2026-12-17.html):
 9. What the night runs learned (Fabi, 19.12.2026; poe2_price_rules): a weapon of nearly one kind of damage compares by
    that kind's DPS (market_dps_choice), searched in a narrower span where its price rises steeply with it; two or more
    flat attack modifiers are searched together where a third one was found to raise the price; a free affix whose
-   modifier a night run found raising the price comes first. Every reason the Verdict gives names what it saw, with
-   the night run's searches; it never claims that buyers look for something nobody checked.
+   modifier a night run found raising the price comes first. The Verdict says what it compares with and what the
+   search lacks, never how the runs worked it out (Fabi, 22.12.2026); it never claims that buyers look for something
+   nobody checked. A weapon of 70 to 80 % one kind of damage searches that kind's DPS beside the total
+   (market_dps_beside, Fabi 22.12.2026).
 10. Increased Rarity of Items found is always in the search, implicit and explicit, on every class it rolls on (Fabi,
     19.12.2026): a Gold Ring with 19% and 15% and a 13% implicit came to "1 Exalted, sure" without them, to 10-15
     Chaos with them. Prefix and suffix together (double rarity) are searched as the sum GGG indexes, the implicit
@@ -45,12 +48,17 @@ The rules (Fabi, 17.12.2026; draft in Doku/ENTWURF_VERDICT_2026-12-17.html):
     unchecked; from 66 % the Verdict suggests it, above 72 % it urges it (market_high_resistances): a single very high
     resistance is rare, the total undervalues it. Both rules may hold at once: every resistance on its own, the high
     one by its total.
+12. Against price fixers (L93, 23.12.2026): the listings of one seller at one price count once (_one_per_seller), and
+    a unique whose listings start below half of poe.ninja's price is at best fair and says so (under_market).
+13. A magic item is searched by its own modifiers, never by a pseudo total (Fabi, 24.12.2026); its DPS or defences only
+    set a lower end beside them (market_by_modifiers).
 """
 
 from dataclasses import dataclass, field, replace
 from decimal import Decimal, ROUND_HALF_UP
 from functools import lru_cache
 import gzip
+from itertools import repeat
 import json
 import math
 import re
@@ -61,16 +69,20 @@ import poe2_crafting_engine as engine
 import poe2_price_rules as price_rules
 from poe2_build_interchange import _pob_item
 from poe2_build_items import RANGE, RARITY_HEADER
+from poe2_crafting_import import ImportProblem, read_item
 from poe2_affinities import affinity_rank, is_affinity_stat
+from poe2_language import pair_text
 from poe2_item_actions import (ADVANCED_HEADER, AFFIX_LIMITS, CORRUPTION_STATES, DEFENCE_FILTERS, DEFENCE_LINES,
-                               ELEMENTAL_TOTAL, PRESELECTED_TOTALS, TRADE_STATS, _gear_data, _header_traits, _market_modifier,
+                               DPS_BESIDE_SHARE, ELEMENTAL_TOTAL, PRESELECTED_TOTALS, TRADE_STATS, _gear_data,
+                               _header_traits, _market_modifier,
                                _market_roll_text, _market_stat_patterns, _stat_template, market_affix_details,
-                               market_affix_slots, market_defence_covers, market_defence_filters, market_dps_choice,
-                               market_dps_covers, market_dps_shares, market_key_rows, market_pseudo_totals,
-                               market_alone_resistances, market_high_resistances, market_separate_resistances,
+                               market_affix_slots, market_by_modifiers, market_default_filters, market_defence_covers,
+                               market_defence_filters, market_dps_beside, market_offered_totals,
+                               market_dps_choice, market_dps_covers, market_dps_shares, market_key_rows, market_pseudo_totals,
+                               market_alone_resistances, market_high_resistances, market_row_name, market_separate_resistances,
                                market_summed_parts, market_summed_slots, market_without_elemental_total,
                                market_trade_bounds, market_trade_filters, market_weapon_filters, trade_item,
-                               trade_stat_name)
+                               trade_stat_name, BOTH_WAYS, NO_BETTER, NO_WORSE, WEAPON_DPS_KEYS)
 from poe2_price_summary import listed_text, price_text, sale_prices, summarize_prices, unit_label
 from poe2_trade_interest import CHECK_SCORE, EXPLICIT_GROUPS, interest, rarity_row, tier_quality
 from poe2_well_of_souls import _german_lines, _occupied, veiled_side, veiled_sides
@@ -91,8 +103,10 @@ OUTLIERS = 2
 LURE_COMPARE = 3
 # From this many listings at the cheapest price the verdict calls it a price wall.
 WALL = 4
-# The tolerances a search too narrow for enough listings widens to, one step a click: a check starts at ±5 %
-# (poe2_item_actions_ui.DEFAULT_TOLERANCE), then 10, then 20 (Fabi, 20.12.2026).
+# A unique's listings below this share of poe.ninja's price are at best fair (rule 12, under_market).
+UNDER_MARKET = .5
+# The tolerances a search too narrow for enough listings widens to, one step a click: a check starts at ±10 %
+# (poe2_item_actions_ui.DEFAULT_TOLERANCE, Fabi 21.12.2026), then 20; a learned narrower span (rule 9) goes to 10 first.
 TOLERANCE_STEPS = (10, 20)
 # How much a filter is worth keeping when the search has to loosen: totals that carry the price last.
 TOTAL_SCORES = {"dps": 12, "pdps": 12, "edps": 12, "ar": 12, "ev": 12, "es": 12, "pseudo.pseudo_total_life": 9,
@@ -136,7 +150,7 @@ def modifier_score(item, row, details=None):
     _, tier = (details if details is not None else market_affix_details(item)).get(row.id, ("other", None))
     if not (group in EXPLICIT_GROUPS or group == "implicit" and tier == "corrupted"):
         return 0, 0
-    weight = interest(item.category, trade_stat_name(row.id) or row.text)
+    weight = interest(item.category, market_row_name(row))
     return round(weight * weight * tier_quality(tier), 3), weight
 
 
@@ -182,14 +196,17 @@ def smart_selection(item):
     # 75 % by its own total (rule 11).
     separate, alone = market_separate_resistances(item), market_alone_resistances(item)
     without = market_without_elemental_total(item)
-    for total in market_pseudo_totals(item):
+    for total in market_offered_totals(item):
         if (total.row.id in alone
                 or total.row.id in PRESELECTED_TOTALS and not (without and total.row.id == ELEMENTAL_TOTAL)):
             chosen.append(total.row.id)
             covered.update(total.covers)
     chosen.extend(ident for ident in (*alone, *separate) if ident not in chosen and ident not in covered)
+    if market_by_modifiers(item):
+        # A magic item by its own modifiers (rule 13).
+        chosen.extend(row.id for row in market_default_filters(item) if row.selected)
     keys = market_key_rows(item)
-    chosen.extend(row.id for row in rows if row.id in keys and row.id not in covered)
+    chosen.extend(row.id for row in rows if row.id in keys and row.id not in covered and row.id not in chosen)
     # Increased Rarity of Items found always, implicit and explicit (rule 10, Fabi 19.12.2026).
     chosen.extend(row.id for row in rows if rarity_row(row.id) and row.id not in chosen and row.id not in covered)
     combined = combined_rows(item)
@@ -207,6 +224,9 @@ def smart_selection(item):
             break
         if weight == 3 and score >= CHECK_SCORE:
             chosen.append(ident)
+    if beside := market_dps_beside(item, DPS_BESIDE_SHARE):
+        # Beside the total, not in place of a modifier: it takes none of the SEARCH_LIMIT values.
+        chosen.append(beside)
     if not chosen and scored:
         # An item without totals or class modifiers still compares by its best line.
         chosen.append(scored[0][2])
@@ -291,9 +311,8 @@ def kombi_reason(item, checked, language):
 
     missing = price_rules.kombi_unsearched(evidence.rule, values, searched)
     if not missing:
-        return Reason("kombi", ("Compared with items that have the same sought-after combination. " if english else
-                                "Verglichen mit Items, die dieselbe gesuchte Kombination haben. ")
-                      + evidence.text(language), idents)
+        return Reason("kombi", "Compared with items that have the same sought-after combination." if english else
+                      "Verglichen mit Items, die dieselbe gesuchte Kombination haben.", idents)
     # Flat attack modifiers as a group (their Trade texts have two numbers), the others in GGG's words.
     flats = [ident for ident in missing if ident in price_rules.FLAT_ATTACK]
     named = price_rules.need_text({ident: values[ident] for ident in missing if ident not in flats}, language)
@@ -301,16 +320,16 @@ def kombi_reason(item, checked, language):
         group = "the good flat attack modifiers" if english else "die guten Flat-Angriffsmods"
         named = f"{named} {'and' if english else 'und'} {group}" if named else group[0].upper() + group[1:]
     plural = len(missing) > 1
-    return Reason("missing", (f"{named} {'are' if plural else 'is'} not in the search, the price is likely too low. "
-                              if english else
-                              f"{named} {'sind' if plural else 'ist'} nicht in der Suche, der Preis liegt wohl zu "
-                              f"tief. ") + evidence.text(language), tuple(missing))
+    return Reason("missing", f"{named} {'are' if plural else 'is'} not in the search, the price is likely too low."
+                  if english else
+                  f"{named} {'sind' if plural else 'ist'} nicht in der Suche, der Preis liegt wohl zu tief.",
+                  tuple(missing))
 
 
 @dataclass(frozen=True)
 class Reason:
-    """One reason for the price, as the Verdict tells it: "basis" (by which DPS it compares), "span" (a narrower
-    tolerance), "combo" (modifiers searched together) or "craft" (a free affix)."""
+    """One reason for the price, as the Verdict tells it: "basis" (by which DPS it compares), "combo" (modifiers
+    searched together) or "craft" (a free affix)."""
     kind: str
     text: str
     # The filters the reason speaks of: it holds while they stay in the search.
@@ -318,8 +337,7 @@ class Reason:
 
 
 def price_reasons(item, selection, language):
-    """Why the Verdict searches as it does, each reason with what a night run saw (rule 9); () for an item the
-    rules do not touch."""
+    """What the Verdict compares with (rule 9), in the player's words; () for an item the rules do not touch."""
     def text(german, english):
         return english if language == "en" else german
 
@@ -338,39 +356,17 @@ def price_reasons(item, selection, language):
                          f"Compared by {name} {value}: {share}% of the damage is physical.") if compared == "pdps" else
                     text(f"Verglichen nach {name} {value}: {share} % des Schadens sind elementar.",
                          f"Compared by {name} {value}: {share}% of the damage is elemental."))
-        if (evidence := price_rules.dps_evidence(item.category, compared, values[compared])) is not None:
-            sentence += " " + evidence.text(language)
         reasons.append(Reason("basis", sentence, (compared,)))
-    for ident, percent in selection.tolerances.items():
-        if (learned := price_rules.tolerance_rule(item.category, ident)) is not None:
-            name = price_rules.DPS_NAMES.get(ident, (ident, ident))[english]
-            reasons.append(Reason("span", text(
-                f"{name} mit ±{percent} % gesucht statt der üblichen Toleranz. {price_rules.rule_text(learned, language)}",
-                f"{name} searched within ±{percent}% instead of the usual tolerance. "
-                f"{price_rules.rule_text(learned, language)}"), (ident,)))
-            continue
-        found = price_rules.slope(item.category, ident, values.get(ident))
-        if found is None:
-            continue
-        factor, rule = found
-        name = price_rules.DPS_NAMES.get(ident, (ident, ident))[english]
-        rise = _number_text(round(factor, 1), language)
-        reasons.append(Reason("span", text(
-            f"{name} mit ±{percent} % gesucht statt der üblichen Toleranz, denn 10 % mehr {name} kosten hier etwa "
-            f"{rise}-mal so viel. {price_rules.rule_text(rule, language)}",
-            f"{name} searched within ±{percent}% instead of the usual tolerance: here 10% more {name} cost about "
-            f"{rise} times as much. {price_rules.rule_text(rule, language)}"), (ident,)))
     for high in market_high_resistances(item):
         if high.level == "alone" and high.ident in selection.checked:
             reasons.append(Reason("resistance", resistance_sentence(high, language), (high.ident,)))
     if selection.combined:
         count = len(selection.combined)
-        if (evidence := price_rules.flat_evidence(item.category, count - 1)) is not None:
+        if price_rules.flat_evidence(item.category, count - 1) is not None:
             reasons.append(Reason("combo", text(
-                f"Verglichen mit Items, die dieselben {count} guten Flat-Angriffsmods haben. "
-                f"{evidence.text(language)}",
-                f"Compared with items that have the same {count} good flat attack modifiers. "
-                f"{evidence.text(language)}"), tuple(selection.combined)))
+                f"Verglichen mit Items, die dieselben {count} guten Flat-Angriffsmods haben.",
+                f"Compared with items that have the same {count} good flat attack modifiers."),
+                tuple(selection.combined)))
     return tuple(reasons)
 
 
@@ -465,12 +461,10 @@ def socket_reason(item, checked, language):
         return None
     english = language == "en"
     if checked:
-        return Reason("sockets", (f"Compared with bases with at least {count} rune sockets. " if english else
-                                  f"Verglichen mit Basen mit mindestens {count} Sockeln. ") + evidence.text(language),
-                      ("sockets",))
-    return Reason("missing", (f"“Sockets ({count})” is not in the search, the price is likely too low. " if english
-                              else f"„Sockel ({count})“ ist nicht in der Suche, der Preis liegt wohl zu tief. ")
-                  + evidence.text(language), ("sockets",))
+        return Reason("sockets", f"Compared with bases with at least {count} rune sockets." if english else
+                      f"Verglichen mit Basen mit mindestens {count} Sockeln.", ("sockets",))
+    return Reason("missing", f"“Sockets ({count})” is not in the search, the price is likely too low." if english
+                  else f"„Sockel ({count})“ ist nicht in der Suche, der Preis liegt wohl zu tief.", ("sockets",))
 
 
 def missing_drivers(item, selection, checked, language):
@@ -487,20 +481,22 @@ def missing_drivers(item, selection, checked, language):
             ident = reason.idents[0]
             name = price_rules.DPS_NAMES[ident][language == "en"]
             evidence = price_rules.dps_evidence(item.category, ident, dict(item.dps or ()).get(ident))
-            # Only a finding that the kind of damage raises the price makes its absence a warning; the night's
-            # floors say how far, not a factor (a warstaff's 2800 reads as nonsense).
-            if evidence is None or (evidence.factor or 0) < STRONG:
+            # Only a finding that the kind of damage raises the price makes its absence a warning. Where the item's own
+            # level found no difference to total DPS (two hand swords from 1071: the dearest are all physical), total
+            # DPS will do in its place; with no DPS at all in the search the levels below still speak.
+            if (evidence is None or (evidence.factor or 0) < STRONG) and (
+                    WEAPON_DPS_KEYS & set(checked)
+                    or not price_rules.dps_drives(item.category, ident, dict(item.dps or ()).get(ident), STRONG)):
                 continue
             found.append(Reason("missing", text(
-                f"{name} ist nicht in der Suche, der Preis liegt wohl zu tief. {evidence.text(language)}",
-                f"{name} is not in the search, the price is likely too low. {evidence.text(language)}"),
+                f"{name} ist nicht in der Suche, der Preis liegt wohl zu tief.",
+                f"{name} is not in the search, the price is likely too low."),
                 reason.idents))
         else:
-            evidence = price_rules.flat_evidence(item.category, len(reason.idents) - 1)
             found.append(Reason("missing", text(
                 "Die guten Flat-Angriffsmods sind nicht alle in der Suche, der Preis vergleicht mit billigeren Items.",
-                "The good flat attack modifiers are not all in the search, the price compares with cheaper items.")
-                + (" " + evidence.text(language) if evidence is not None else ""), reason.idents))
+                "The good flat attack modifiers are not all in the search, the price compares with cheaper items."),
+                reason.idents))
     return tuple(found)
 
 
@@ -523,14 +519,28 @@ class Roll:
     value: float
     low: float
     high: float
+    # Less is better (LESS_IS_BETTER): the best roll is the low end.
+    less: bool = False
+
+    @property
+    def best(self):
+        return self.low if self.less else self.high
 
     @property
     def quality(self):
-        return 1.0 if self.high <= self.low else max(0.0, min(1.0, (self.value - self.low) / (self.high - self.low)))
+        share = 1.0 if self.high <= self.low else max(0.0, min(1.0, (self.value - self.low) / (self.high - self.low)))
+        return 1.0 - share if self.less and self.high > self.low else share
 
     @property
     def perfect(self):
-        return self.value >= self.high
+        # Past the range a catalyst or a corruption raised the shown value: searched from it on, not as a top roll.
+        return self.value == self.best
+
+
+# Stats of uniques buyers want low, as GGG counts them: "You take 5% of damage from Blocked Hits" (Svalinn: up to 5 %
+# sells for 3 Divine Orbs, 16-20 % for half a one, 25.12.2026) and the duration of Poison and Bleeding on you
+# (Yriel's Fostering). Not every turned line belongs here: "reduced Attack Speed" is searched the usual way.
+LESS_IS_BETTER = frozenset({"stat_2905515354", "stat_3301100256", "stat_1692879867"})
 
 
 def _mean(values):
@@ -571,16 +581,29 @@ def _trade_texts():
         return {}
 
 
-def _roll_of(line, ident, text):
+def _roll_of(line, ident, text, constant_line=False):
     """(value, low, high) of a catalogue line with ranges against the item's line of the stat, averaged over the
-    numbers GGG's Trade compares ("#" in its text); None when they do not line up."""
+    numbers GGG's Trade compares ("#" in its text); None when they do not line up, and for a line without a range
+    unless `constant_line` asks for it."""
     numbers = _line_numbers(line)
+    if not numbers:
+        return None
     # Advanced item text attaches the tier's range to each roll ("86(50-100)% increased effect …"); only the roll
     # counts (Darkness Enthroned, Fabi 18.12.2026: no line was preselected).
     text = _market_roll_text(text)
     values = [float(number) for number in ROLL_NUMBER.findall(re.sub(r"(\d),(\d)", r"\1.\2", text))]
     places = [index for index, token in enumerate(TRADE_NUMBER.findall(_trade_texts().get(ident, "")))
               if token == "#"]
+    fixed = [match["fixed"] is not None for match in LINE_NUMBER.finditer(line)]
+    if len(values) == len(numbers) and any(
+            still and value != low for still, value, (low, _) in zip(fixed, values, numbers)):
+        # German puts a fixed number elsewhere: "generieren alle 2 Sekunden 3 Ruhm" for "generate (2-5) Glory every
+        # 2 seconds". The fixed ones are told by their value, the others keep their order.
+        rest = list(values)
+        constants = [low for still, (low, _) in zip(fixed, numbers) if still]
+        if all(constant in rest and not rest.remove(constant) for constant in constants):
+            rolled = iter(rest)
+            values = [low if still else next(rolled) for still, (low, _) in zip(fixed, numbers)]
     if len(values) != len(numbers) or not places or max(places) >= len(numbers):
         # Without GGG's text: the ranges alone, where the line has no fixed number.
         ranged = [pair for pair, match in zip(numbers, LINE_NUMBER.finditer(line)) if match["fixed"] is None]
@@ -588,13 +611,13 @@ def _roll_of(line, ident, text):
             return None
         places = range(len(numbers))
     picked = [numbers[index] for index in places]
-    if all(low == high for low, high in picked):
+    if all(low == high for low, high in picked) and not constant_line:
         return None
     return (_mean([values[index] for index in places]), _mean([low for low, _ in picked]),
             _mean([high for _, high in picked]))
 
 
-def _catalogue_roll(item, rows, patterns, kind, line):
+def _catalogue_roll(item, rows, patterns, kind, line, constant_line=False):
     """(filter id, value, low, high) of one catalogue line among the item's rows, None if no row is its stat."""
     idents = [references.get(kind) for _, references, option, _ in patterns.get(_stat_template(line), ())
               if option is None]
@@ -605,7 +628,7 @@ def _catalogue_roll(item, rows, patterns, kind, line):
         idents += [modifier.id, *modifier.alternatives]
     for ident in dict.fromkeys(ident for ident in idents if ident):
         row = rows.get(ident)
-        if row is not None and (roll := _roll_of(line, ident, row.text)) is not None:
+        if row is not None and (roll := _roll_of(line, ident, row.text, constant_line)) is not None:
             value, low, high = roll
             # "15% reduced Cold Damage" is -15 of GGG's "#% increased Cold Damage": the search compares that.
             return (ident, -value, -high, -low) if row.inverted else (ident, value, low, high)
@@ -614,6 +637,14 @@ def _catalogue_roll(item, rows, patterns, kind, line):
 
 # The roll in front of its range in an advanced copy: "212(200-300)%", "+6.71(5-7.5)%".
 COPIED_ROLL = re.compile(r"([+-]?)\d+(?:\.\d+)?(?=\([+-]?\d)")
+
+
+def rates_roll(item, row, roll):
+    """Whether a high roll of the row is a good one (Review 22.12.2026). Not where less is better: Bronzebeard's
+    "35 % reduced Chill Duration" is the end of its range and its worst. Nor on jewellery and jewels with a catalyst's
+    quality: it raises the shown value into or past the range, the roll itself is unknown."""
+    raised = item.quality and item.category.startswith(("accessory.", "jewel"))
+    return roll.high > 0 and not row.inverted and not raised and not roll.less
 
 
 def unique_rolls(item):
@@ -649,55 +680,152 @@ def unique_rolls(item):
         for index, line in enumerate(lines):
             if not RANGE.search(line):
                 continue
-            # A stat over two lines ("… Jewel Socket Passive Skills" / "containing Corrupted Magic Jewels").
-            for text in (line, *(["\n".join(lines[index:index + 2])] if index + 1 < len(lines) else [])):
+            # A stat over two lines ("… Jewel Socket Passive Skills" / "containing Corrupted Magic Jewels"), its range
+            # in the first or the second one ("When you Reload, … alternately" / "gain (2-6) Cold Surges or …").
+            for text in (line, *(["\n".join(lines[index:index + 2])] if index + 1 < len(lines) else []),
+                         *(["\n".join(lines[index - 1:index + 1])]
+                           if index and not RANGE.search(lines[index - 1]) else [])):
                 if (roll := _catalogue_roll(item, rows, patterns, kind, text)) is not None:
                     found.setdefault(roll[0], []).append(roll[1:])
                     break
+    corrupted = {ident for ident, (section, tier) in market_affix_details(item).items()
+                 if tier == "corrupted" and section != "implicit"}
+    # By its header as well: a Vaal modifier the database ranks ("+1 Charm Slot") shows its tier instead.
+    corrupted.update(row.id for group, _, _, vaal, line in item.headers
+                     if vaal and group == "explicit" and (row := _market_modifier(group, line, item.category)))
+    # What the catalogue lacks an advanced copy tells itself, each roll with its range: an implicit or line it does
+    # not list. A Vaal modifier stays out of the rolls: buyers do not look for it, the search would find nothing.
+    printed = item.market_modifiers or ()
+    for index, (group, line) in enumerate(printed):
+        if group not in ("implicit", "explicit"):
+            continue
+        for lines in ((line,), *(((line, printed[index + 1][1]),)
+                                 if index + 1 < len(printed) and printed[index + 1][0] == group else ())):
+            text = COPIED_ROLL.sub(r"\1", "\n".join(lines))
+            if (RANGE.search(text) and (roll := _catalogue_roll(item, rows, patterns, group, text)) is not None
+                    and roll[0] not in corrupted):
+                found.setdefault(roll[0], [roll[1:]])
+                break
     rolls = {}
     for ident, candidates in found.items():
         value = candidates[0][0]
+        if not any(low <= value <= high for _, low, high in candidates):
+            # A fixed line of the same stat counts into the sum: Nightwalker's "+23 to Evasion Rating" beside "+(20-30)".
+            candidates = [*candidates, *(roll[1:] for kind, lines in (("implicit", implicits), ("explicit", explicits))
+                                         for line in lines if not RANGE.search(line) and (roll := _catalogue_roll(
+                                             item, rows, patterns, kind, line, True)) is not None and roll[0] == ident)]
         # Two lines of one stat: the line whose range holds the value (a ring's implicit of another variant listed
         # among the lines), else both together.
         low, high = next(((low, high) for _, low, high in candidates if low <= value <= high),
                          (sum(low for _, low, _ in candidates), sum(high for _, _, high in candidates)))
         if not low <= value <= high:
             low, high = candidates[0][1:]
-        rolls[ident] = Roll(value, low, high)
+        rolls[ident] = Roll(value, low, high, ident.partition(".")[2] in LESS_IS_BETTER)
     return rolls
 
 
 def roll_minimum(roll, tolerance=10):
     """The least a comparable listing rolls: the own value less the tolerance of the range's width, never below the
-    range; a top roll searches its own value. As Exiled Exchange 2 does: 123 of 120-160 searches 120, 90 of 75-125
-    searches 85, 125 of 75-125 searches 125."""
+    range nor above the own value (a corruption can leave a roll below its range); a top roll searches its own value.
+    As Exiled Exchange 2 does: 123 of 120-160 searches 120, 90 of 75-125 searches 85, 125 of 75-125 searches 125.
+    Where less is better it is the most a comparable listing rolls, the tolerance above the own value."""
     try:
         percent = float(str(tolerance).replace(",", ".")) if str(tolerance).strip() else 10
     except ValueError:
         percent = 10
     if roll.perfect:
         return roll.value
-    lower = max(roll.low, roll.value - (roll.high - roll.low) * percent / 100)
+    margin = (roll.high - roll.low) * percent / 100
     whole = all(float(number).is_integer() for number in (roll.value, roll.low, roll.high))
+    if roll.less:
+        upper = max(roll.value, min(roll.high, roll.value + margin))
+        return float(math.ceil(upper)) if whole else round(upper, 1)
+    lower = min(roll.value, max(roll.low, roll.value - margin))
     return float(math.floor(lower)) if whole else round(lower, 1)
 
 
-def roll_bounds(roll, tolerance=10):
+def roll_bounds(roll, tolerance=10, way=BOTH_WAYS):
     """(least, most) a comparable listing rolls; most is None but for a top roll, which searches exactly its value:
-    30 of 30 sells for more than 29 of 30 (Fabi, 18.12.2026)."""
-    lower = roll_minimum(roll, tolerance)
-    return lower, lower if roll.perfect else None
+    30 of 30 sells for more than 29 of 30 (Fabi, 18.12.2026). NO_WORSE searches from the own roll on, as the fixed roll
+    does; NO_BETTER ends there."""
+    if way == NO_WORSE:
+        return fixed_bounds(roll)
+    bound = roll_minimum(roll, tolerance)
+    if roll.perfect:
+        return bound, bound
+    if way == NO_BETTER:
+        return (roll.value, bound) if roll.less else (bound, roll.value)
+    return (None, bound) if roll.less else (bound, None)
+
+
+def fixed_bounds(roll):
+    """(least, most) of a roll searched from the item's own value on, "at most" where less is better."""
+    if roll.perfect:
+        return roll.value, roll.value
+    return (None, roll.value) if roll.less else (roll.value, None)
 
 
 VARIANT_LINE = re.compile(r"^This item gains bonuses from Socketed (?:Items|Soul Cores) as though it was")
 
+# Uniques whose price follows a line poe.ninja does not tell apart: such a unique skips poe.ninja's price and is
+# searched at GGG by its name and that line (Fabi, 21.12.2026: Mastered Domain counts as one biome more; poe.ninja
+# names 0.006 Divine Orbs, the wanted biomes sell for far more). The rule is new: Fabi names the uniques one by one,
+# the others stay with poe.ninja. GGG's English stat text, "#" for any word or number.
+UNIQUE_TRADE_LINES = {
+    "Mastered Domain": ("Map also counts as a # Map",),
+    # poe.ninja names one price (0.46 Divine Orbs) for every roll: 13-40 % sells for 1, 100-127 % for 8 (25.12.2026).
+    "The Adorned": ("#% increased Effect of Jewel Socket Passive Skills\ncontaining Corrupted Magic Jewels",),
+}
+
+
+def _stat_rule(text):
+    return re.compile("^" + ".+?".join(re.escape(part) for part in text.split("#")) + "$")
+
+
+def unique_trade_lines(item):
+    """Filter ids of the lines UNIQUE_TRADE_LINES names for the item's unique, empty for any other item. They are
+    always searched, and the unique goes to GGG instead of poe.ninja."""
+    rules = UNIQUE_TRADE_LINES.get(item.unique) if item and item.unique else None
+    if not rules:
+        return frozenset()
+    patterns = [_stat_rule(text) for text in rules]
+    return frozenset(row.id for row in market_trade_filters(item)
+                     if any(pattern.match(trade_stat_name(row.id) or "") for pattern in patterns))
+
+
+# An anointment ("Allocates #"): anyone can put it on.
+ANOINTMENT = "stat_2954116742"
+
+
+def corruption_enchants(item):
+    """Filter ids of the enchantments a corruption gave the item: The Taming with Rarity of Items found starts at 20
+    Divine Orbs, without it at 3 (25.12.2026). Searched without a value, else hardly more than the own copy is left."""
+    return frozenset(ident for ident, (_, tier) in market_affix_details(item).items()
+                     if tier == "corrupted" and ident.startswith("enchant.") and ANOINTMENT not in ident)
+
+
+def replaced_by_vaal(item):
+    """Whether a corruption put a "Vaal Unique Modifier" in place of one of the unique's own lines (advanced copy)."""
+    return bool(item and item.unique) and any(vaal and group == "explicit" for group, _, _, vaal, _ in item.headers)
+
+
+def _tablet_uses(item):
+    """The row of a unique tablet's uses left while it has more than one: beside nearly spent ones a full one looks
+    too cheap."""
+    from poe2_tablets import USES
+
+    return {row.id for row in market_trade_filters(item) if item.category == "map.tablet"
+            and row.id.startswith("implicit.") and (uses := USES.search(row.text)) and int(uses[1]) > 1}
+
 
 def unique_search(item):
     """({filter id: Roll}, ids of fixed lines) a unique is searched by (rule 7): every line that rolls within a
-    range, the base's implicit included, a corrupted implicit and the line that names its variant."""
+    range, the base's implicit included, a corrupted implicit or enchantment, the line that names its variant and a
+    tablet's uses left."""
     rolls = {ident: roll for ident, roll in unique_rolls(item).items() if roll.high > roll.low}
     details = market_affix_details(item)
     corrupted = {ident for ident, (section, tier) in details.items() if section == "implicit" and tier == "corrupted"}
+    corrupted |= corruption_enchants(item) | _tablet_uses(item)
     # Darkness Enthroned rolls as Helmet, Body Armour, Gloves, Boots or Shield (Fabi, 18.12.2026); GGG's stat text
     # names it in either client language.
     corrupted |= {row.id for row in market_trade_filters(item) if VARIANT_LINE.search(trade_stat_name(row.id))}
@@ -710,6 +838,8 @@ def unique_search(item):
         base = {references.get("implicit") for line in _gear_data()["bases"].get(item.base, {}).get("implicit", ())
                 for _, references, _, _ in _market_stat_patterns().get(_stat_template(line), ())}
         corrupted |= {row.id for row in market_trade_filters(item) if row.id.startswith("implicit.") and row.id not in base}
+    # A line Fabi named for the unique (UNIQUE_TRADE_LINES): Mastered Domain's biome.
+    corrupted |= unique_trade_lines(item)
     return rolls, frozenset(corrupted)
 
 
@@ -736,12 +866,32 @@ class Assessment:
     count: int
     outliers: tuple
     level: str
+    # How many listings each seller has at one price beyond the first: (3, 1) for four at one price and two at another.
+    repeats: tuple = ()
 
 
-def assess(prices, rates=None):
-    """An Assessment of (amount, currency) per listing (rule 5), None without a usable price."""
-    prices = [(float(amount), currency) for amount, currency in prices
+def _one_per_seller(prices, sellers):
+    """(prices, repeats) with the listings of one seller at one price as one: ten of the same dagger at 1 Exalted Orb
+    are no price wall, and two lures of one seller are one lure (rule 12). `sellers` holds TradeOffer.seller of each
+    listing, "" if unknown."""
+    seen, kept = {}, []
+    for price, seller in zip(prices, sellers):
+        key = (seller, *price)
+        if seller and key in seen:
+            seen[key] += 1
+            continue
+        seen[key] = 0
+        kept.append(price)
+    return kept, tuple(count for count in seen.values() if count)
+
+
+def assess(prices, rates=None, sellers=()):
+    """An Assessment of (amount, currency) per listing (rule 5), None without a usable price. `sellers`: who lists
+    each of them (_one_per_seller), left out where unknown."""
+    listed = tuple(prices)
+    usable = [((float(amount), currency), seller) for (amount, currency), seller in zip(listed, sellers or repeat(""))
               if type(amount) in (int, float) and amount > 0 and currency]
+    prices, repeats = _one_per_seller(*zip(*usable)) if usable else ([], ())
     every = summarize_prices(prices, rates)
     if every is None:
         return None
@@ -760,7 +910,25 @@ def assess(prices, rates=None):
         level = "sure" if high <= TIGHT * low else "fair"
     else:
         level = "fair" if count >= FAIR and high <= WIDE * low else "unsure"
-    return Assessment(summary, low, high, summary.next_price(), count, tuple(prices[index] for index in lures), level)
+    return Assessment(summary, low, high, summary.next_price(), count, tuple(prices[index] for index in lures), level,
+                      repeats)
+
+
+def under_market(assessment, quote):
+    """(amount, currency) poe.ninja names for a unique (poe2_market.MarketQuote) whose listings start far below it, in
+    the listings' currency; None if they do not."""
+    currency = assessment.summary.currency
+    value = dict(quote.values).get(currency)
+    return (value, currency) if value is not None and assessment.low < UNDER_MARKET * value else None
+
+
+def under_market_sentence(price, language):
+    amount, currency = price
+    price = listed_text((price_text(amount, language, currency), currency), language)
+    return (f"poe.ninja lists this unique at {price}, more than twice as much: compare before you sell this low."
+            if language == "en" else
+            f"poe.ninja nennt für dieses Unique {price}, mehr als doppelt so viel: Vergleiche, bevor du so günstig "
+            f"verkaufst.")
 
 
 def verdict_sentences(assessment, language, rates=None, *, ranged=False):
@@ -784,12 +952,18 @@ def verdict_sentences(assessment, language, rates=None, *, ranged=False):
                      text(f"{len(outliers)} Angebote ab {lure} liegen weit darunter, wohl Lockpreise.",
                           f"{len(outliers)} listings from {lure} sit far below, likely lures."))
     count = assessment.count
+    if repeats := assessment.repeats:
+        same = text(f"Ein Verkäufer hat {repeats[0] + 1} Angebote zum selben Preis, sie zählen als eines.",
+                    f"One seller has {repeats[0] + 1} listings at the same price; they count as one.") \
+            if len(repeats) == 1 else \
+            text("Mehrere Angebote eines Verkäufers zum selben Preis zählen als eines.",
+                 "Several listings of one seller at one price count as one.")
     if assessment.level == "unsure":
         parts.append(text(f"Das einzige ähnliche Angebot steht für {low}.",
                           f"The only similar listing is at {low}.") if count == 1 else
                      text(f"Nur {count} ähnliche Angebote, das günstigste für {low}.",
                           f"Only {count} similar listings, the cheapest at {low}."))
-        return " ".join(parts)
+        return " ".join((*parts, same) if repeats else parts)
     alike = summary.alike
     if outliers:
         first = text(f"Die übrigen {count} beginnen bei {low}", f"The other {count} start at {low}")
@@ -818,7 +992,7 @@ def verdict_sentences(assessment, language, rates=None, *, ranged=False):
     elif ranged:
         parts.append(text(f"Für {fast} geht es schnell weg, für {slow} brauchst du Geduld.",
                           f"At {fast} it sells fast, at {slow} it takes patience."))
-    return " ".join(parts)
+    return " ".join((*parts, same) if repeats else parts)
 
 
 @dataclass(frozen=True)
@@ -830,10 +1004,11 @@ class Loosen:
     value: str = ""
 
 
-def loosen_choices(rows, tolerance):
+def loosen_choices(rows, tolerance, widen=True):
     """Up to three ways to loosen a search that found too few listings, each a different one: free the fixed values,
     widen the tolerance, leave out the weakest checked filter (never the only one). rows: (filter id, checked,
-    locked, score) in the order of the search; `tolerance` the narrowest span a checked, free row is searched with."""
+    locked, score) in the order of the search; `tolerance` the narrowest span a checked, free row is searched with;
+    `widen` False where no checked row is searched with a span (a unique's top roll is no locked row, yet exact)."""
     choices = []
     if locked := tuple(ident for ident, checked, fixed, _ in rows if checked and fixed):
         choices.append(Loosen("unlock", locked))
@@ -841,8 +1016,10 @@ def loosen_choices(rows, tolerance):
         current = float(str(tolerance).replace(",", "."))
     except ValueError:
         current = TOLERANCE_STEPS[0]
-    # The next step above the narrowest span: ±5 % offers 10, ±10 offers 20; a learned ±3 % offers 10 as well.
-    if (wider := next((step for step in TOLERANCE_STEPS if step > current), None)) is not None:
+    # The next step above the narrowest span: ±5 % offers 10, ±10 offers 20; a learned ±3 % offers 10 as well. Only
+    # fixed values checked (a unique's rolls, Fabi 21.12.2026): a wider tolerance would change nothing.
+    wider = next((step for step in TOLERANCE_STEPS if step > current), None)
+    if wider is not None and widen and any(checked and not fixed for _, checked, fixed, _ in rows):
         choices.append(Loosen("tolerance", value=str(wider)))
     checked = [(score, index, ident) for index, (ident, on, _, score) in enumerate(rows) if on]
     if len(checked) > 1:
@@ -870,19 +1047,33 @@ class Upgrade:
     evidence: object = None
 
 
-def free_affixes(item):
-    """{"Prefix": n, "Suffix": n} free on a rare that can still be crafted; empty for any other item."""
+def free_affixes(item, raw=""):
+    """{"Prefix": n, "Suffix": n} free on a rare that can still be crafted; empty for any other item. Text without
+    headers does not say on which side a modifier is: the workbench's import places them, and one it cannot place for
+    certain leaves nothing to say."""
     if (not item or item.unique or item.rarity != "rare"
             or any(state in item.states for state in (*CORRUPTION_STATES, "sanctified"))):
         return {}
+    db = engine.bench()
+    if raw and not item.affixes and item.base in db.bases:
+        try:
+            read = read_item(raw, db)
+        except ImportProblem:
+            return {}
+        info = engine.inspect(read.item, db)
+        if read.unread or read.either or info["freePrefixes"] is None:
+            return {}
+        return {"Prefix": info["freePrefixes"], "Suffix": info["freeSuffixes"]}
+    # "+1 Prefix Modifier allowed" of the base and the two a side of a jewel count.
+    limits = engine.limits({"base": item.base, "rarity": "rare", "mods": []}, db) or [AFFIX_LIMITS["rare"]] * 2
     details = market_affix_details(item)
     free = {}
-    for side in ("Prefix", "Suffix"):
+    for side, limit in zip(("Prefix", "Suffix"), limits):
         own = market_affix_slots(item, side)
         if own is None:
             own = (sum(1 for section, _ in details.values() if section == side)
                    + market_summed_slots(item).count(side) + veiled_sides(item).count(side.casefold()))
-        free[side] = max(0, AFFIX_LIMITS["rare"] - own)
+        free[side] = max(0, limit - own)
     return free
 
 
@@ -988,7 +1179,7 @@ def _parsed(raw):
 def _totals(item):
     values = {}
     for row in (*market_weapon_filters(item), *market_defence_filters(item),
-                *(total.row for total in market_pseudo_totals(item))):
+                *(total.row for total in market_offered_totals(item))):
         if row.id in TOTAL_NAMES and (number := re.search(r"\d+(?:\.\d+)?", row.text.rpartition(": ")[2]
                                                            if ": " in row.text else row.text)):
             values[row.id] = Decimal(number[0])
@@ -1005,7 +1196,7 @@ def _german_line(profile, tier, values):
 def affix_upgrades(item, raw):
     """The modifiers that could fill a free affix of the item, the best first (rule 6). Each is an Upgrade whose
     `raw` the Verdict searches as if the item had it."""
-    free = free_affixes(item)
+    free = free_affixes(item, raw)
     if not any(free.values()) or not item.item_level or not raw:
         return ()
     db = engine.bench()
@@ -1040,7 +1231,7 @@ def affix_upgrades(item, raw):
             evidence = price_rules.combo_gain(item.category, have, row.id, _row_value(row))
             if evidence is not None and evidence.factor < STRONG:
                 evidence = None
-            if evidence is None and interest(item.category, trade_stat_name(row.id) or line) < 3:
+            if evidence is None and interest(item.category, market_row_name(row)) < 3:
                 continue
             german = _german_line(profile, tier, values) or line
             upgrade = _trial(item, raw, side, count, tier["t"], (line,), (german,), tier["lines"], before)
@@ -1143,7 +1334,7 @@ def slam_text(item, upgrade, language, rates=None):
         return (text + (f" (with an omen for {upgrade.side.lower()}es only {omen}%)" if omen else "")
                 + " by the weights of the game data."
                 + _worth_text(slam_worth(item, upgrade, rates), language, _per_divine(rates)))
-    side = "Präfixe" if upgrade.side == "Prefix" else "Suffixe"
+    side = pair_text("Präfixe" if upgrade.side == "Prefix" else "Suffixe", "", language)
     # German names in German, the game's English ones in Hybrid; written so that no name needs an ending.
     orb, better, best = (currency_name(name, language) for name in
                          ("Exalted Orb", "Greater Exalted Orb", "Perfect Exalted Orb"))
@@ -1188,9 +1379,9 @@ def _worth_text(worths, language, per_divine=(None, None)):
     paying = [names[orb] for orb, _, value, cost in worths if value > cost]
     if english:
         verdict = f"Pays: {', '.join(paying)}." if paying else "None pays."
-        return f" On average per slam (cheapest listings of the night): {', '.join(parts)}. {verdict}"
+        return f" On average per slam (by the cheapest listings): {', '.join(parts)}. {verdict}"
     verdict = f"Lohnt sich: {', '.join(paying)}." if paying else "Keiner lohnt sich."
-    return f" Im Mittel je Slam (billigste Angebote der Nacht): {', '.join(parts)}. {verdict}"
+    return f" Im Mittel je Slam (nach den billigsten Angeboten): {', '.join(parts)}. {verdict}"
 
 
 # Abyss bones by grade: Gnawed ones only up to item level 64, Ancient ones reveal modifiers of level 40 or more
@@ -1303,12 +1494,12 @@ def desecrate_text(item, upgrade, language, rates=None):
                 "game data.")
         if worths:
             paying = [name for name, value, cost in worths if value > cost]
-            text += (" On average per bone (cheapest listings of the night): " + ", ".join(
+            text += (" On average per bone (by the cheapest listings): " + ", ".join(
                 f"{name} {price_rules.price_short(value, language, *per_divine)} for "
                 f"{price_rules.price_short(cost, language, *per_divine)}"
                 for name, value, cost in worths) + ". " + (f"Pays: {', '.join(paying)}." if paying else "None pays."))
         return text
-    side = "Präfixe" if upgrade.side == "Prefix" else "Suffixe"
+    side = pair_text("Präfixe" if upgrade.side == "Prefix" else "Suffixe", "", language)
     # The game's words in German or, in Hybrid, in English (Desecrate, Well of Souls; 19.12.2026), written so that
     # no name needs an ending.
     verb, well = ("Entweihen", "Brunnen der Seelen") if language == "de" else ("Desecrate", "Well of Souls")
@@ -1317,7 +1508,7 @@ def desecrate_text(item, upgrade, language, rates=None):
             "Spieldaten.")
     if worths:
         paying = [name for name, value, cost in worths if value > cost]
-        text += (" Im Mittel je Knochen (billigste Angebote der Nacht): " + ", ".join(
+        text += (" Im Mittel je Knochen (nach den billigsten Angeboten): " + ", ".join(
             f"{name} {price_rules.price_short(value, language, *per_divine)} für "
             f"{price_rules.price_short(cost, language, *per_divine)}"
             for name, value, cost in worths) + ". " + (f"Lohnt sich: {', '.join(paying)}." if paying
@@ -1394,7 +1585,7 @@ def well_picks(item, raw, offers):
                   else lines)
         upgrade = _trial(bare, plain, offer.side.capitalize(), 1, offer.tier, lines, german, offer.english,
                          _totals(bare), at) if lines else None
-        weight = max((interest(item.category, trade_stat_name(row.id) or line) for line in lines
+        weight = max((interest(item.category, market_row_name(row)) for line in lines
                       if (row := _market_modifier("explicit", line, item.category)) is not None), default=1)
         picks.append(WellPick(offer, upgrade, weight))
     return tuple(picks)

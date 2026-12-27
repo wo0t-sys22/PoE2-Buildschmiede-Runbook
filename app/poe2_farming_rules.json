@@ -12,13 +12,13 @@
   "unklar": {"de": "unklar", "en": "Unclear"}
  },
  "stat_kinds": {
-  "effectiveness": {"de": "Monster-Schlagkraft", "hybrid": "Monster Effectiveness", "en": "Monster Effectiveness", "rule": "effectiveness", "tablet_mods": ["TowerMonsterEffectiveness1"], "art": "atlas/tree/52", "stash": "eff"},
-  "item_rarity": {"de": "Gegenstandsseltenheit", "hybrid": "Item Rarity", "en": "Item Rarity", "rule": "item_rarity", "tablet_mods": ["TowerDroppedItemRarityIncrease1"], "art": "atlas/tree/16", "stash": "rarity"},
-  "monster_rarity": {"de": "Monsterseltenheit", "hybrid": "Monster Rarity", "en": "Monster Rarity", "rule": "monster_rarity", "tablet_mods": ["TowerMonsterRarityIncrease1"], "art": "atlas/tree/65", "stash": "mr"},
+  "effectiveness": {"de": "Monster-Schlagkraft", "hybrid": "Monster Effectiveness", "en": "Monster Effectiveness", "rule": "effectiveness", "tablet_mods": ["TowerMonsterEffectiveness1"], "art": "atlas/tree/52", "stash": "eff", "trade": "map_magic_monsters"},
+  "item_rarity": {"de": "Gegenstandsseltenheit", "hybrid": "Item Rarity", "en": "Item Rarity", "rule": "item_rarity", "tablet_mods": ["TowerDroppedItemRarityIncrease1"], "art": "atlas/tree/16", "stash": "rarity", "trade": "map_iir"},
+  "monster_rarity": {"de": "Monsterseltenheit", "hybrid": "Monster Rarity", "en": "Monster Rarity", "rule": "monster_rarity", "tablet_mods": ["TowerMonsterRarityIncrease1"], "art": "atlas/tree/65", "stash": "mr", "trade": "map_rare_monsters"},
   "rare_monsters": {"de": "Seltene Monster", "hybrid": "Rare Monsters", "en": "Rare Monsters", "rule": "monster_modifiers", "tablet_mods": ["TowerRarePackIncrease1"], "art": "atlas/tree/93"},
   "magic_monsters": {"de": "Magische Monster", "hybrid": "Magic Monsters", "en": "Magic Monsters", "rule": "monster_rarity", "tablet_mods": ["TowerMagicPackIncrease1"], "art": "atlas/tree/108"},
-  "pack_size": {"de": "Gruppengröße", "hybrid": "Pack Size", "en": "Pack Size", "rule": "pack_size", "tablet_mods": ["TowerPackSizeIncrease1"], "art": "atlas/tree/108", "stash": "pack"},
-  "waystone_chance": {"de": "Wegstein-Chance", "hybrid": "Waystone Chance", "en": "Waystone chance", "rule": "waystone_chance", "tablet_mods": ["TowerMapDroppedMapsIncrease"], "art": "topics/waystones.webp", "stash": "drop"},
+  "pack_size": {"de": "Gruppengröße", "hybrid": "Pack Size", "en": "Pack Size", "rule": "pack_size", "tablet_mods": ["TowerPackSizeIncrease1"], "art": "atlas/tree/108", "stash": "pack", "trade": "map_packsize"},
+  "waystone_chance": {"de": "Wegstein-Chance", "hybrid": "Waystone Chance", "en": "Waystone chance", "rule": "waystone_chance", "tablet_mods": ["TowerMapDroppedMapsIncrease"], "art": "topics/waystones.webp", "stash": "drop", "trade": "map_bonus"},
   "random_modifier": {"de": "Zufälliger Kartenmodifikator", "hybrid": "Random Map Modifier", "en": "Random map modifier", "rule": null, "tablet_mods": ["TowerMapAdditionalModifier"], "art": "atlas/tree/58"}
  },
  "rules": [
@@ -55,7 +55,7 @@
    "topic": "loot",
    "title": {"de": "Seltenheit wertet Stufe für Stufe auf", "en": "Rarity upgrades step by step"},
    "text": {
-    "de": "Gegenstandsseltenheit wertet einen Drop Stufe für Stufe auf, bis sie aufgebraucht ist: Über 100 % hinaus („Surpassing“) ist jede volle 100 % eine sichere Stufe, der Rest eine Chance auf die nächste. So wird aus einfacher Währung eher seltene.",
+    "de": "Gegenstandsseltenheit wertet einen Drop Stufe für Stufe auf, bis sie aufgebraucht ist: Über 100 % hinaus („übertreffende Chance“) ist jede volle 100 % eine sichere Stufe, der Rest eine Chance auf die nächste. So wird aus einfacher Währung eher seltene.",
     "en": "Item Rarity upgrades a drop step by step until it is used up: beyond 100% (Surpassing) each full 100% is a sure step and the rest a chance of the next one. Basic currency thus turns into rarer kinds."
    },
    "confidence": "community",
@@ -131,7 +131,7 @@
    "topic": "loot",
    "title": {"de": "Wegstein-Chance", "en": "Waystone chance"},
    "text": {
-    "de": "Waystone-Modifikatoren geben je nach Art Schlagkraft, Gruppengröße, Seltenheit, Monsterseltenheit oder Wegstein-Chance; sie multiplizieren sich mit Atlas und Tafeln. Seit 1.0 skalieren Krisenfragmente und Ursprungs-Gegenstände nicht mehr mit der Wegstein-Menge von Tafeln, wohl aber mit der des Wegsteins selbst.",
+    "de": "Wegstein-Modifikatoren geben je nach Art Schlagkraft, Gruppengröße, Seltenheit, Monsterseltenheit oder Wegstein-Chance; sie multiplizieren sich mit Atlas und Tafeln. Seit 1.0 skalieren Krisenfragmente und Ursprungs-Gegenstände nicht mehr mit der Wegstein-Menge von Tafeln, wohl aber mit der des Wegsteins selbst.",
     "en": "Waystone modifiers give Effectiveness, Pack Size, Rarity, Monster Rarity or Waystone chance; they multiply with the Atlas and Tablets. Since 1.0 Crisis Fragments and Origin items no longer scale with Tablets' increased Waystones found, but still with the Waystone's own."
    },
    "confidence": "offiziell",
@@ -186,7 +186,7 @@
    "topic": "waystone",
    "title": {"de": "Bestrahlt = +1 Monsterstufe", "en": "Irradiated = +1 monster level"},
    "text": {
-    "de": "Bestrahlte Gebiete haben +1 Monsterstufe. Bestrahlt wird eine Karte über eine Bestrahlte Tafel oder Doryanis „Deaktivierte Sicherheitsvorrichtungen“. Ein Wegstein der Stufe 16 bestrahlt ergibt Monsterstufe 81.",
+    "de": "Bestrahlte Gebiete haben +1 Monsterstufe. Bestrahlt wird eine Map über eine Bestrahlte Tafel oder Doryanis „Deaktivierte Sicherheitsvorrichtungen“. Ein Wegstein der Stufe 16 bestrahlt ergibt Monsterstufe 81.",
     "en": "Irradiated areas have +1 monster level. A map becomes Irradiated through an Irradiated Tablet or Doryani's Disengaged Safeties. A tier 16 Waystone irradiated gives monster level 81."
    },
    "confidence": "client",
@@ -233,7 +233,7 @@
    "topic": "abyss",
    "title": {"de": "Wege in die Abgründigen Tiefen", "en": "Ways into the Abyssal Depths"},
    "text": {
-    "de": "Tiefen öffnen sich manchmal nach dem letzten Abgrund einer Karte. Die Chance steigt mit dem Tafel-Mod „Abgründe in der Karte haben (10–20) % erhöhte Chance, in Abgründige Tiefen zu führen“ und mit 17 kleinen Knoten zu je 10 %. „Abgründiger Zorn“ gibt Tiefen ab Gebietsstufe 78 25 % Chance auf einen Boss.",
+    "de": "Tiefen öffnen sich manchmal nach dem letzten Abgrund einer Map. Die Chance steigt mit dem Tafel-Mod „Abgründe in der Karte haben (10–20) % erhöhte Chance, in Abgründige Tiefen zu führen“ und mit 17 kleinen Knoten zu je 10 %. „Abgründiger Zorn“ gibt Tiefen ab Gebietsstufe 78 25 % Chance auf einen Boss.",
     "en": "Depths sometimes open after the last Abyss of a map. The chance grows with the Tablet mod (10-20)% increased chance to lead to an Abyssal Depths and with 17 small nodes of 10% each. Abyssal Ire gives Depths in level 78+ areas a 25% chance of a boss."
    },
    "confidence": "client",
@@ -325,7 +325,7 @@
   {
    "id": "city_fourth_tablet",
    "topic": "location",
-   "title": {"de": "Vierte Tafel nur in Stadtkarten", "en": "Fourth Tablet only in city maps"},
+   "title": {"de": "Vierte Tafel nur in Stadt-Maps", "en": "Fourth Tablet only in city maps"},
    "text": {
     "de": "„Geschichte der Wegbereiter“ erlaubt in Stadtgebieten eine zusätzliche Tafel, dafür wirken explizite Tafel-Mods 25 % schwächer.",
     "en": "History of the Precursors allows one more Tablet in city areas, at 25% reduced effect of explicit Tablet modifiers."

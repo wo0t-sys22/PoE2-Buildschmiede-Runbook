@@ -12,7 +12,7 @@ import re
 import tkinter as tk
 from tkinter import font as tkfont
 
-from poe2_build_art import build_icon, item_art_ref
+from poe2_build_art import build_icon, endgame_art_ref, item_art_ref
 from poe2_game_de import inverted_stat, translate_rolls
 from poe2_lexicon import catalogue, german_stat_translations, public_stats, website_bases
 from poe2_lexicon_explain import currency_copy
@@ -33,6 +33,8 @@ SECTIONS = {
     "mod": ("Gewünschter Modifikator", "Target modifier"),
 }
 PROPERTIES = {
+    # "Runic Ward" as the game and Path of Building 2 write it, "Ward" as the catalogue's bases do.
+    "Ward": "Runenschutz", "Runic Ward": "Runenschutz",
     "Energy Shield": "Energieschild", "Spirit": "Wille", "Armour": "Rüstung", "Evasion": "Ausweichen",
     "Evasion Rating": "Ausweichwert", "Quality": "Qualität", "Item Level": "Gegenstandsstufe",
     "Charm Slots": "Phiolen-Plätze", "Physical Damage": "Physischer Schaden", "Elemental Damage": "Elementarschaden",
@@ -59,11 +61,13 @@ REQUIREMENTS = {
 }
 STATUS = {"Corrupted": "Verderbt", "Mirrored": "Gespiegelt", "Unidentified": "Nicht identifiziert"}
 META = {"rarity", "seltenheit", "unique id", "item id", "item class", "league", "source", "prefix", "suffix",
-        "crafted", "has alt variant", "variant", "selected variant", "quality catalyst", "catalystquality",
-        "quality (attribute modifiers)", "sockets", "socket", "gegenstandsklasse", "sockel", "katalysator"}
+        "crafted", "has alt variant", "variant", "selected variant", "quality catalyst", "catalyst",
+        "catalystquality", "quality (attribute modifiers)", "sockets", "socket", "gegenstandsklasse", "sockel", "katalysator"}
 TAGS = re.compile(r"\{([^{}]*)\}")
 RANGE = re.compile(r"\(([+-]?\d+(?:\.\d+)?)\s*[-–—]\s*([+-]?\d+(?:\.\d+)?)\)")
 NUMBERS = re.compile(r"[+-]?(?:" + RANGE.pattern + r"|\d+(?:\.\d+)?)")
+# The game's detailed copy puts the range behind the roll: "42(27-42)% increased Evasion Rating".
+DETAILED_ROLL = re.compile(rf"(\d+(?:\.\d+)?)({RANGE.pattern})")
 RARITY_HEADER = re.compile(r"^(?:Rarity|Seltenheit):[ \t]*(\w+)", re.I | re.M)
 # When the character cannot use an item, the game puts this note under the rarity and a separator before the name
 # (client 1.0, ClientStrings ItemPopupCannotUseItem; Belmund's Bane, 20.12.2026). It is no part of the item.
@@ -89,6 +93,8 @@ ENDGAME_BASES = {
     "Test of Cunning Barya": ("Barya der Prüfung der List", "barya"),
     "Test of Time Barya": ("Barya der Prüfung der Zeit", "barya"),
     "Inscribed Ultimatum": ("Inschrift des Ultimatums", "endgame"),
+    # What an Assassin with Prospero's Blade equips (client 1.0.1.1); GGG's Trade lists it among the accessories.
+    "Prospero's Coin": ("Prosperos Münze", "coin"),
     "Idol of Estazunti": ("Bildnis des Estazunti", "endgame"),
     "Primary Calamity Fragment": ("Primäres Katastrophenfragment", "endgame"),
     "Secondary Calamity Fragment": ("Sekundäres Katastrophenfragment", "endgame"),
@@ -127,8 +133,8 @@ NEW_UNIQUES = {
 }
 # Kinds of non-equipment bases a copied item names in English or German; of these, the kinds rolling magic modifiers
 # carry the base between prefix and suffix of a magic name ("Abounding Delirium Tablet of Shrines").
-ENDGAME_KINDS = frozenset({"tablet", "waystone", "relic", "barya", "endgame", "currency", "unique base"})
-MAGIC_ENDGAME_KINDS = frozenset({"tablet", "waystone", "relic"})
+ENDGAME_KINDS = frozenset({"tablet", "waystone", "relic", "barya", "coin", "endgame", "currency", "unique base"})
+MAGIC_ENDGAME_KINDS = frozenset({"tablet", "waystone", "relic", "coin"})
 
 
 @dataclass(frozen=True)
@@ -200,8 +206,12 @@ def _gear_aliases(names):
 
 @lru_cache(maxsize=1)
 def _base_aliases():
-    return {label: next(iter(bases)) for label, bases in _gear_aliases(_gear_data()["bases"]).items()
-            if len(bases) == 1}
+    aliases = {label: next(iter(bases)) for label, bases in _gear_aliases(_gear_data()["bases"]).items()
+               if len(bases) == 1}
+    # The name a card shows leads back to its base as well: "Shrine Sceptre (Purity of Ice)" (_shown_name).
+    for key in _granting_bases():
+        aliases.setdefault(_shown_name(key, key).casefold(), key)
+    return aliases
 
 
 @lru_cache(maxsize=1)
@@ -221,7 +231,56 @@ def canonical_base(name):
 
 @lru_cache(maxsize=1)
 def _game_names():
-    return {row["name10"].casefold(): key for key, row in _gear_data()["bases"].items() if row.get("name10")}
+    bases, names = _gear_data()["bases"], defaultdict(list)
+    for key, row in bases.items():
+        if row.get("name10"):
+            names[row["name10"]].append(key)
+    # Where several share the name of another base (Shrine Sceptre), it stays that one's: granted_base tells them apart.
+    return {name.casefold(): keys[-1] for name, keys in names.items() if len(keys) == 1 or name not in bases}
+
+
+GRANTED_SKILL = re.compile(r"^(?:Grants Skills?|Gewährt (?:die )?Fertigkeit(?:en)?):\s*(?:(?:Level|Stufe)\s+[\d(–-]+\)?\s+)?"
+                           r"(.+?)(?:\s+\([a-z]+\))?$", re.I)
+
+
+@lru_cache(maxsize=1)
+def _granting_bases():
+    """{base: {skill it grants, English and German: base of the same name that grants it}} of the bases the game gives
+    one name and different skills, the three Shrine Sceptres."""
+    families = defaultdict(list)
+    for key, row in _gear_data()["bases"].items():
+        for line in row.get("implicit") or ():
+            if match := GRANTED_SKILL.match(line):
+                families[re.sub(r" \(.*\)$", "", row.get("name10") or key)].append((key, match[1].casefold()))
+    german = {row["name"].casefold(): row["de"].casefold() for row in catalogue()["skills"].values() if row.get("de")}
+    found = {}
+    for rows in families.values():
+        if len({skill for _key, skill in rows}) > 1:
+            skills = {}
+            for key, skill in rows:
+                for label in filter(None, (skill, german.get(skill))):
+                    skills.setdefault(label, key)
+            found.update(dict.fromkeys((key for key, _skill in rows), skills))
+    return found
+
+
+def _shown_name(name, base):
+    """The website keys the sceptre with Purity of Ice as "Shrine Sceptre (Purity of Cold)": the skill as the game
+    calls it."""
+    line = next(iter(_gear_data()["bases"].get(base, {}).get("implicit") or ()), "")
+    if " (" in name and base in _granting_bases() and (match := GRANTED_SKILL.match(line)):
+        return re.sub(r" \(.*\)$", f" ({match[1]})", name)
+    return name
+
+
+def granted_base(base, lines):
+    """The base of the copied item among those of its name, by the skill its text says it grants (Fabi, 26.12.2026: a
+    Purity of Fire sceptre was shown as the one with Purity of Ice)."""
+    if skills := _granting_bases().get(base):
+        for line in lines:
+            if (match := GRANTED_SKILL.match(line.strip())) and match[1].casefold() in skills:
+                return skills[match[1].casefold()]
+    return base
 
 
 # Words the game puts around a base name (ClientStrings ExceptionalItem and QualityItem, 1.0): "Exceptional
@@ -269,14 +328,59 @@ def _canonical_unique(name, base):
     return matching[0] if len(matching) == 1 else name
 
 
-def copied_item_base(name, rarity):
-    """Resolve base names from the decorated titles used by the game clipboard.
+@lru_cache(maxsize=1)
+def _shared_names():
+    return {label: bases for label, bases in _gear_aliases(_gear_data()["bases"]).items() if len(bases) > 1}
+
+
+ITEM_CLASS_LINE = re.compile(r"^(?:Item Class|Gegenstandsklasse):\s*(.+)$", re.I)
+NEEDED_LEVEL = re.compile(r"^(?:(?:Requires|Benötigt):?\s+)?(?:Level|Stufe):?\s+(\d+)", re.I)
+OWN_LEVEL = re.compile(r"^(?:Item Level|Gegenstandsstufe):\s*(\d+)", re.I)
+
+
+def shared_base(name, lines):
+    """The base behind a name several bases share, "" for any other name: the German client calls both the Twin and the
+    Gemini Crossbow "Zwillingsarmbrust". Of those of the copied item's class it is the highest one the level it asks
+    for allows, without that line its item level. A modifier may ask for more than the base; the price then is that
+    of the higher base."""
+    plain = name.strip()
+    for pattern in BASE_DECORATIONS:
+        plain = pattern.sub("", plain, count=1)
+    bases = _shared_names().get(plain.casefold())
+    if not bases:
+        return ""
+    from poe2_item_filter import base_info, class_name, german_class
+
+    def found(pattern):
+        return next((match[1].strip() for line in lines if (match := pattern.match(line.strip()))), "")
+
+    kind, rows = found(ITEM_CLASS_LINE).casefold(), _gear_data()["bases"]
+    classes = {base: class_name(info[1]) for base in bases if (info := base_info(rows[base].get("name10") or base))}
+    bases = [base for base in bases if kind and base in classes
+             and kind in (classes[base].casefold(), german_class(classes[base]).casefold())] or list(bases)
+    level = int(found(NEEDED_LEVEL) or found(OWN_LEVEL) or 100)
+    needed = {base: rows[base].get("reqLevel") or 0 for base in bases}
+    fitting = [base for base in bases if needed[base] <= level] or [min(bases, key=needed.get)]
+    return max(fitting, key=lambda base: (needed[base], "(" not in base, base))
+
+
+def copied_item_base(name, rarity, lines=()):
+    """The base of an item copied in the game, by its name and, where bases share it, by the item's lines."""
+    base = _named_base(name, rarity, lines)
+    return base if rarity in ("unique", "relic") else granted_base(base, lines)
+
+
+def _named_base(name, rarity, lines):
+    """Resolve base names from the decorated titles used by the game clipboard. lines: the item's, which tell the bases
+    of one name apart (shared_base).
 
     The game and Path of Building write 1.0 names; where 1.0 gave a base the name another base had in 0.5 (Arcane
     Raiment and Enlightened Robe swapped), the 1.0 name wins."""
     base = game_base(name)
     if base in _gear_data()["bases"] or base in _items():
         return base
+    if lines and isinstance(name, str) and (key := shared_base(name, lines)):
+        return key
     if isinstance(name, str) and (key := _endgame_names()[0].get(name.strip().casefold())):
         # A tablet, waystone, relic, key or currency named in German ("Delirium-Tafel", "Riss-Stein").
         return key
@@ -289,8 +393,9 @@ def copied_item_base(name, rarity):
     aliases = _magic_aliases()
     longest = max((label.count(" ") + 1 for label in aliases), default=0)
     for size in range(min(len(words) - 1, longest), 0, -1):
-        labels = (" ".join(words[start:start + size]) for start in range(len(words) - size + 1))
-        matches = {aliases[label] for label in labels if label in aliases}
+        labels = [" ".join(words[start:start + size]) for start in range(len(words) - size + 1)]
+        matches = {aliases[label] for label in labels if label in aliases} or \
+            {key for label in labels if lines and (key := shared_base(label, lines))}
         if matches:
             return matches.pop() if len(matches) == 1 else base
     return base
@@ -320,7 +425,8 @@ def _socketed_lines(gear, imported=()):
             continue
         if isinstance(rune, Mapping) and (name := _str(rune.get("name"))) and name != "None":
             yield f"Rune: {name}"
-            yield from (effect for effect in _array(rune.get("effects")) if isinstance(effect, str))
+            # The planner indents the second line of a sentence.
+            yield from (effect.strip() for effect in _array(rune.get("effects")) if isinstance(effect, str))
 
 
 def item_rarity(gear, record=None):
@@ -453,7 +559,25 @@ def _catalogue_sections(gear, base, stats, *, unique=False):
     return groups
 
 
+def _keep_ranges(translated, line):
+    """The ranges of a detailed line behind the same rolls of its translation."""
+    rolls = [(roll[1], roll[2]) for roll in DETAILED_ROLL.finditer(line)]
+
+    def add(number):
+        value = number[0].replace(",", ".")
+        found = next((roll for roll in rolls if roll[0] == value), None)
+        if found is None:
+            return number[0]
+        rolls.remove(found)
+        return number[0] + found[1]
+    return re.sub(r"\d+(?:[.,]\d+)?", add, translated)
+
+
 def _display_line(line, language):
+    if language == "de" and DETAILED_ROLL.search(line):
+        plain = DETAILED_ROLL.sub(r"\1", line)
+        shown = _display_line(plain, language)
+        return line if shown == plain else _keep_ranges(shown, line)
     if language == "de" and (kind := LINE_KIND.search(line)):
         # "+12% to Cold Resistance (desecrated)": the line is translated, its kind stays for the card's colour.
         return _display_line(line[:kind.start()], language) + kind.group(0)
@@ -473,7 +597,8 @@ def _display_line(line, language):
     values = [match[0] for match in NUMBERS.finditer(line)]
     key = NUMBERS.sub("#", line).casefold().replace("+#", "#")
     template = data["patterns"].get(key)
-    if template and template.count("#") == len(values):
+    # The planner's own list leaves some keystones in English ("Avatar of Fire"); the client's German follows below.
+    if template and template.casefold() != key and template.count("#") == len(values):
         parts = iter(values)
 
         def substitute(match):
@@ -494,8 +619,14 @@ def item_card(gear, language, *, show_targets=False):
     original_unique = _str(gear.get("unique"))
     declared_base = _str(gear.get("base"))
     unique_name = _canonical_unique(original_unique, declared_base)
+    german_copy = False
     if name == original_unique:
         name = unique_name
+    elif declared_base and name != declared_base and name in (_items().get(declared_base, {}).get("de"),
+                                                               _gear_data()["deNames"].get(declared_base)):
+        # A German copy names the item in German ("Göttliche Sphäre"); its record goes by the English name the
+        # import resolved as its base. Without it Alt+E showed "Divine Orb" without its picture (L113, 19.12.2026).
+        name, german_copy = declared_base, True
     record = _items().get(unique_name or name) or _items().get(_str(ref.get("id"))) or {}
     source = _gear_data()
     # A unique the game renamed in 1.0 (Molten Tenet) is keyed by its older name (record name, see _items).
@@ -549,8 +680,12 @@ def item_card(gear, language, *, show_targets=False):
         base_title = _items().get(base_name, {}).get("de") or source["deNames"].get(base_name, base_name)
     else:
         base_title = _items().get(base_name, {}).get("name") or base_name
+        title, base_title = _shown_name(title, base_name), _shown_name(base_title, base_name)
     icon = record.get("imageLocal") if record.get("kind") == "currency" else None
-    icon = icon or item_art_ref(record.get("name") or name, base_name)
+    # The pictures go by the bases' older names, as a rare item's does: the record's 1.0 name of six bases is the older
+    # name of another one ("Greatbow", Review 22.12.2026).
+    icon = (icon or item_art_ref(name if german_copy else record.get("name") or name, base_name)
+            or endgame_art_ref(base_name, rarity == "unique"))
     return ItemCard(title, base_title if base_title != title else "", rarity, icon, sections,
                     RARITIES[rarity][language == "en"] if title else "")
 
@@ -577,12 +712,13 @@ MOD_BLOCKS = ("enchant", "implicit", "rune", "explicit")
 
 
 def render_item_card(parent, card, theme, *, px=lambda n: n, font=None, gear=None, language="en", app=None,
-                     notes=None, icon_size=40):
+                     notes=None, icon_size=40, marks=None):
     """A read-only item card in the look of the website's tooltip: framed header in the rarity's art, centred
     properties and requirements, mod blocks under thin gold rules, the item's actions as a footer.
 
     notes maps a shown modifier line to a small caption above it, as the game's advanced view names tier and roll.
     icon_size is the picture's edge before scaling: 40 in tooltips, larger where the card stands alone.
+    marks maps a shown modifier line to (ink, ground), as the regex tool marks what a search looks for.
     """
     from poe2_item_frame import CARD, ItemHeader, fontin_installed, game_family, separator
 
@@ -631,7 +767,7 @@ def render_item_card(parent, card, theme, *, px=lambda n: n, font=None, gear=Non
     sections = {}
     for heading, lines in card.sections:
         sections.setdefault(_section_key(heading), []).extend(lines)
-    item_level = ""
+    item_level, pairs = "", []
     for line in sections.get("properties", ()):
         if match := ITEM_LEVEL.match(line):
             item_level = match.group(1)
@@ -640,8 +776,10 @@ def render_item_card(parent, card, theme, *, px=lambda n: n, font=None, gear=Non
         if colon:
             holder = tk.Frame(body, bg=CARD["window"])
             holder.pack()
-            label(holder, name + ":", CARD["label"]).pack(side="left")
-            label(holder, value, CARD["value"]).pack(side="left", padx=(px(3), 0))
+            pair = label(holder, name + ":", CARD["label"]), label(holder, value, CARD["value"])
+            pair[0].pack(side="left")
+            pair[1].pack(side="left", padx=(px(3), 0), anchor="s")
+            pairs.append(pair)
         else:
             label(body, line, CARD["value"]).pack(fill="x")
     requirements = list(sections.get("requirements", ()))
@@ -664,7 +802,11 @@ def render_item_card(parent, card, theme, *, px=lambda n: n, font=None, gear=Non
             for kind, text in lines:
                 if note := (notes or {}).get(text):
                     label(body, note, CARD["label"], 8).pack(fill="x", pady=(px(2), 0))
-                label(body, text, colors.get(kind, CARD["mod"])).pack(fill="x")
+                line = label(body, text, colors.get(kind, CARD["mod"]))
+                line.pack(fill="x")
+                if mark := (marks or {}).get(text):
+                    line.configure(fg=mark[0], bg=mark[1])
+                    line.pack(fill="none", ipadx=px(8))
     if lines := sections.get("status"):
         separator(body, px, share=.58).pack(fill="x", pady=(px(3), px(1)))
         for line in lines:
@@ -688,9 +830,18 @@ def render_item_card(parent, card, theme, *, px=lambda n: n, font=None, gear=Non
 
     def wrap(event):
         width = max(px(40), event.width - px(26))
-        for child in labels:
-            if child.winfo_pixels(child.cget("wraplength")) != width:
-                child.configure(wraplength=width)
+        rooms = dict.fromkeys(labels, width)
+        for pair in pairs:
+            # Side by side, the longer of the two wraps beside the shorter one (23.12.2026: the "3%" behind "Abzug auf
+            # Bewegungsgeschwindigkeit" was cut in a narrow window).
+            asks = [int(child.tk.call("font", "measure", child.cget("font"), child.cget("text"))) for child in pair]
+            if sum(asks) + px(3) > width:
+                short, longer = min(*asks, width // 2) + 1, pair[asks[1] > asks[0]]
+                rooms.update(dict.fromkeys(pair, short))
+                rooms[longer] = width - px(3) - short
+        for child, room in rooms.items():
+            if child.winfo_pixels(child.cget("wraplength")) != room:
+                child.configure(wraplength=room)
 
     frame.bind("<Configure>", wrap)
     return frame

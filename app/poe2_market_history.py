@@ -195,8 +195,9 @@ class MarketHistoryStore:
         return self._merged(main, histories[1:]), loading
 
     def _merged(self, main, extras):
-        key = (main, *extras)
-        cached = getattr(self, "_merge_cache", None)
+        # One merged history for each market: a search asks for several in turn.
+        key, cache = (main, *extras), self.__dict__.setdefault("_merge_cache", {})
+        cached = cache.get((main.category, main.league_id))
         if cached is not None and cached[0] == key:
             return cached[1]
         items, sources = dict(main.items), {}
@@ -209,7 +210,7 @@ class MarketHistoryStore:
                     sources[ident] = extra.category
         merged = MarketHistory(main.league_id, main.category, main.hours, items,
                                max([main.newest, *(extra.newest for extra in extras if extra is not None)]), sources)
-        self._merge_cache = key, merged
+        cache[main.category, main.league_id] = key, merged
         return merged
 
     def _batch(self, category, league, market_time, online, refresh):

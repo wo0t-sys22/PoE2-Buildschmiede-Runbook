@@ -214,7 +214,9 @@ def backdrop(view, outline, path):
                 # The label's own picture on its piece of the backdrop, as large as the picture, so the label keeps
                 # its size (a larger one would grow it by its padding at every paint); a new size lays the original
                 # again.
-                image = getattr(widget, "backdrop_image", None) or str(widget.cget("image")).split()[0]
+                image = getattr(widget, "backdrop_image", None)
+                if not image or image not in widget.tk.splitlist(widget.tk.call("image", "names")):
+                    image = str(widget.cget("image")).split()[0]
                 iw, ih = int(widget.tk.call("image", "width", image)), int(widget.tk.call("image", "height", image))
                 part = crop(dx + (w - iw) // 2, dy + (h - ih) // 2, iw, ih)
                 part.tk.call(part.name, "copy", image, "-to", 0, 0, "-compositingrule", "overlay")

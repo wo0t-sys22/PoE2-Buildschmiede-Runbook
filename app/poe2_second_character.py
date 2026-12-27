@@ -39,7 +39,7 @@ ACCOUNT_UNLOCKS = (
     AccountUnlock("salvage-bench", ("Verwertungswerkbank", "Salvage Bench"),
                   ("route:a1-smithing-tools",)),
     # The Molten Vault itself stays: a character who enters it still sees the area and its boss.
-    AccountUnlock("forgemaster-bench", ("Umschmiedewerkbank", "Forgemaster's Bench"),
+    AccountUnlock("forgemaster-bench", ("Schmiedemeister-Werkbank", "Forgemaster's Bench"),
                   ("run:a3-drowned-vault", "run:a3-town-reforge")),
     AccountUnlock("hideout", ("Versteck", "hideout"),
                   ("run:a4-ange", "route:a4-shoreline")),

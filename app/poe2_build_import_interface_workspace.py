@@ -9,13 +9,15 @@ import tkinter as tk
 from tkinter import font as tkfont, ttk
 from typing import NamedTuple
 
+from poe2_atlas_looks import SAND, SAND_TEXT
 from poe2_blueprint_calc import STAT_NAMES, STATUS_LABELS, reason_text
 from poe2_build_import_interface_controls import DANGER, WARNING, Pill, RoundCard
 from poe2_build_art import item_art_ref
 from poe2_build_import_interface_inventory import SILHOUETTES, _slot_kind
-from poe2_build_import_interface_rail import tree_nodes
+from poe2_build_import_interface_rail import node_count, tree_nodes
+from poe2_build_items import item_card
 from poe2_build_loadout import slot_label
-from poe2_build_values_ui import STAT_COLORS, number, phase_reading
+from poe2_build_values_ui import STAT_COLORS, number, phase_reading, reckoned_setup
 from poe2_overlay_controls import AutoHideScrollbar, BrandTitle, brand_sand, title_close, watch
 from poe2_overlay_theme_art import mix_color, theme_family as chrome_family
 from poe2_round_art import disc_icon, pill_image, progress_ring
@@ -35,9 +37,15 @@ class PlanPalette(NamedTuple):
     disabled: str
     # Fill, border, text and hover of each button kind.
     tones: dict
+    # No outline around fields, selects and cards: the fill alone answers the mouse.
+    flat: bool = True
+    signal: str = ""  # the track of a switch that is on
+    pick: str = ""  # what is chosen on the Atlas planner's page
 
 
 def plan_palette(theme):
+    """The colours of every window: nothing has an edge, buttons are the quiet grey of a field, the theme's dark blue is
+    what is chosen and its sand the one main button (Fabi, 22.12.2026)."""
     shell = getattr(theme, "desktop_panel", "") or theme.panel
     rail = mix_color(shell, "#000000", .14)
     card, field, edge, active = theme.control, theme.field_color, theme.edge, theme.active
@@ -45,28 +53,37 @@ def plan_palette(theme):
     # Under the pointer a clear blue, as in the options (Fabi, 18.12.2026: "auch für die Hovers").
     hover = getattr(theme, "signal_hover", active)
     muted = mix_color(text, shell, .24)
-    # Soft one-pixel edges; the theme's edge colour at full strength reads as an old 3D frame.
-    soft, field_edge = mix_color(edge, card, .35), mix_color(edge, field, .35)
-    danger = mix_color(card, DANGER, .78)
+    danger, warning = mix_color(card, DANGER, .78), mix_color(card, WARNING, .82)
+    main = getattr(theme, "primary", "") or SAND
+    plain = field, field, text, mix_color(field, text, .1)
+    # On a card or a field a little lighter than either.
+    raised = mix_color(field, text, .05)
     return PlanPalette(
         shell=shell, bar=mix_color(shell, "#000000", .24), rail=rail, card=card, field=field, line=edge,
         text=text, muted=muted, accent=accent, disabled=mix_color(text, card, .62),
         tones={
-            "plain": (card, soft, text, hover),
+            "plain": plain,
             "page": (rail, rail, muted, mix_color(rail, text, .07)),
             # Colour direction B (Fabi, 18.12.2026): the chosen entry in the theme's dark blue without a light frame.
             "selected": (active, active, accent, mix_color(active, accent, .08)),
-            # The main action of the Runbook window in the theme's blue, white text (Fabi, 18.12.2026: blue
-            # instead of white).
+            # Chosen as well, with a clear blue under the pointer: the open phase and tab of the Blueprint planner.
             "signal": (active, active, text, hover),
-            "manage": (card, mix_color(soft, accent, .3), text, hover),
-            "primary": (accent, accent, mix_color(shell, "#000000", .2), mix_color(accent, "#ffffff", .16)),
-            "screen": (card, soft, text, hover),
-            "card": (field, field_edge, text, hover),
-            "danger": (danger, mix_color(card, DANGER, .9), "#ffffff", mix_color(card, DANGER, .9)),
-            "warning": (mix_color(card, WARNING, .82), WARNING, mix_color(shell, "#000000", .2),
-                        mix_color(WARNING, "#ffffff", .14)),
-        })
+            "manage": plain,
+            "primary": (main, main, SAND_TEXT, mix_color(main, "#ffffff", .16)),
+            "screen": plain,
+            "card": (raised, raised, *plain[2:]),
+            # On the light tile of prefixes and suffixes in the price check, which is as light as "card".
+            "light": (mix_color(field, text, .1), mix_color(field, text, .1), text, mix_color(field, text, .2)),
+            "danger": (danger, danger, "#ffffff", mix_color(card, DANGER, .9)),
+            "warning": (warning, warning, mix_color(shell, "#000000", .2), mix_color(WARNING, "#ffffff", .14)),
+        }, signal=getattr(theme, "signal_color", ""), pick=getattr(theme, "pick_color", active))
+
+
+def round_palette(colors):
+    """The palette for the pages of the Blueprint planner: their few lines vanish in the page's ground as well."""
+    return colors._replace(line=colors.shell)
+
+
 SHORT_NAMES = {"physical": ("Physisch", "Physical"), "fire": ("Feuer", "Fire"), "cold": ("Kälte", "Cold"),
                "lightning": ("Blitz", "Lightning"), "chaos": ("Chaos", "Chaos")}
 SIDEBAR_GROUPS = (
@@ -91,6 +108,27 @@ def fitted_width(values, least, most):
     return max(least, min(most, max(map(len, values), default=0) + 1))
 
 
+def packed_width(frame):
+    """The width the widgets packed side by side in frame ask for right now; its own request follows only when idle."""
+    slaves = frame.pack_slaves()
+    pads = (child.pack_info()["padx"] for child in slaves)
+    return sum(child.winfo_reqwidth() for child in slaves) + sum(
+        sum(pad) if isinstance(pad, tuple) else 2 * int(pad) for pad in pads)
+
+
+def short_name(name, width, measure):
+    """The name up to the last whole word that fits into width, "…" behind it; a single long word is cut."""
+    if measure(name) <= width:
+        return name
+    cut = len(name)
+    while cut and measure(name[:cut].rstrip() + "…") > width:
+        cut -= 1
+    start = name[:cut]
+    if cut < len(name) and not name[cut].isspace() and " " in start.strip():
+        start = start[:start.rindex(" ")]
+    return start.rstrip(" ·-–,:") + "…"
+
+
 def schmiedeplan_theme(theme):
     """The HUD theme on the window surface of the second-monitor mode, so every page sits on the same ground."""
     replace = getattr(theme, "_replace", None)
@@ -101,9 +139,10 @@ def schmiedeplan_theme(theme):
 
 def stat_name(key, language):
     ident = key[4:] if key.startswith("max-") else key
+    # The game's words: English in Hybrid as well.
     if ident in SHORT_NAMES:
-        return SHORT_NAMES[ident][language == "en"]
-    return STAT_NAMES[key][language == "en"]
+        return SHORT_NAMES[ident][language != "de"]
+    return STAT_NAMES[key][language != "de"]
 
 
 class PlanningDialog:
@@ -208,6 +247,8 @@ class PlanningDialog:
 
 
 class BuildImportWorkspaceMixin:
+    name_sizes = 12, 11, 10, 9
+
     def pill(self, parent, text, command=None, *, side="left", padx=(0, 6), inner=None, **options):
         if inner is not None:
             options["padx"] = inner
@@ -222,6 +263,9 @@ class BuildImportWorkspaceMixin:
         scale = getattr(self, "ui_scale", 1.0)
         head = tk.Frame(content, bg=colors.bar, padx=round(12 * scale), pady=round(8 * scale))
         head.pack(fill="x")
+        if getattr(self, "host", None) is not None:  # the editor as a page of the planner: back to the reading view
+            self.read_button = self.pill(head, "‹  " + self.text("Zur Ansicht", "Back to the view"), self.host.read,
+                                         padx=(0, round(14 * scale)))
         self.brand = BrandTitle(head, self.text("Blueprint-Planer", "Blueprint planner"),
                                 px=lambda value: round(value * scale), family=chrome_family(self.app),
                                 heading_family=chrome_family(self.app, heading=True), text=colors.text,
@@ -233,7 +277,6 @@ class BuildImportWorkspaceMixin:
             self.close_mark.pack(side="right")
         bar = tk.Frame(content, bg=colors.bar, padx=10, pady=7)
         bar.pack(fill="x")
-        tk.Frame(content, bg=colors.line, height=1).pack(fill="x")
         bar.columnconfigure(1, weight=1)
         left = self.toolbar_left = tk.Frame(bar, bg=colors.bar)
         right = self.toolbar_right = tk.Frame(bar, bg=colors.bar)
@@ -241,10 +284,13 @@ class BuildImportWorkspaceMixin:
         right.grid(row=0, column=1, sticky="e")
         self.toolbar_wide = True
         bar.bind("<Configure>", self.fit_toolbar)
+        left.bind("<Configure>", lambda _event: self.fit_toolbar())  # the phase picker beside it grew or shrank
 
         self.saved_label = self.text("Build öffnen …", "Open build …")
+        self.saved_names = ()
+        self.saved_font = tkfont.Font(root=self.window, family=chrome_family(self.app), size=10)
         self.saved = ttk.Combobox(left, state="readonly", width=20, style=self.looks.combobox(colors.bar),
-                                  font=(chrome_family(self.app), 10))
+                                  font=self.saved_font)
         self.looks.dropdown(self.saved)
         self.saved.pack(side="left", padx=(0, 8), fill="y")
         self.saved.bind("<<ComboboxSelected>>", self.open_saved)
@@ -279,13 +325,30 @@ class BuildImportWorkspaceMixin:
         menu.add_command(label=self.text("Als PoB2-Datei speichern …", "Save as PoB2 file …"),
                          command=self.export_pob_file)
         self.pill(right, self.text("Teilen und exportieren ▾", "Share and export ▾"), menu=menu)
-        self.use_button = self.pill(right, self.text("Im Runbook verwenden →", "Use in Runbook →"), self.use_in_hud,
-                                    tone="primary", padx=0).button
+        label = self.text("Im Runbook verwenden →", "Use in Runbook →") if getattr(self, "host", None) is None else \
+            self.text("Im HUD benutzen", "Use in the HUD")  # as in the reading view
+        self.use_button = self.pill(right, label, self.use_in_hud, tone="primary", padx=0).button
 
-    def fit_toolbar(self, event):
-        """Below the toolbar's left group once both no longer fit in one row, as the website wraps them."""
-        room = event.width - 20
-        wide = self.toolbar_left.winfo_reqwidth() + self.toolbar_right.winfo_reqwidth() + 16 <= room
+    def fit_toolbar(self, event=None):
+        """Below the toolbar's left group once both no longer fit in one row, as the website wraps them. The build picker
+        takes the room that is left for the names of the builds (23.12.2026: "Guide · Terence · Spectra")."""
+        room = (event.width if event is not None else self.toolbar_left.master.winfo_width()) - 20
+        least, most = (fitted_width(self.saved_names, 16, top) for top in (20, 60))
+        letter = self.saved_font.measure("0")
+        if room <= 0:  # not laid out yet
+            self.saved.configure(width=least)
+            return
+        left = packed_width(self.toolbar_left) - int(self.saved.cget("width")) * letter
+        right = self.toolbar_right.winfo_reqwidth() + 16
+        wide = left + least * letter + right <= room
+        # In a very narrow window shorter still: the button at the end of the row went out of the window.
+        width = max(12, min(most, (room - left - (right if wide else 0)) // letter))
+        if width != int(self.saved.cget("width")):
+            self.saved.configure(width=width)
+        if self.saved_names:
+            shown = short_name(self.saved_names[self.saved.chosen], width * letter, self.saved_font.measure)
+            if self.saved.get() != shown:
+                self.saved.set(shown)
         if wide != self.toolbar_wide:
             self.toolbar_wide = wide
             if wide:
@@ -318,8 +381,9 @@ class BuildImportWorkspaceMixin:
         self.more_button = self.pill(parent, "", menu=menu, padx=(0, 0), size=11, inner=6,
                                      image=self.looks.glyph("more", self.palette.text))
         self.phase_menu = self.menu(self.window)
-        self.window.bind("<Control-Prior>", lambda _event: self.step_phase(-1))
-        self.window.bind("<Control-Next>", lambda _event: self.step_phase(1))
+        if getattr(self, "host", None) is None:  # a host steps for both of its pages
+            self.window.bind("<Control-Prior>", lambda _event: self.step_phase(-1))
+            self.window.bind("<Control-Next>", lambda _event: self.step_phase(1))
 
     def refresh_phase_picker(self):
         titles = self.phase_titles()
@@ -347,7 +411,6 @@ class BuildImportWorkspaceMixin:
         colors = self.palette
         row = tk.Frame(content, bg=colors.rail, padx=10, pady=6)
         row.pack(fill="x")
-        tk.Frame(content, bg=colors.line, height=1).pack(fill="x")
         self.page_pills = {}
         # Design C: the pages sit in a round track.
         track = RoundCard(row, self.looks, fill=colors.rail, edge=mix_color(colors.line, colors.rail, .35),
@@ -358,7 +421,8 @@ class BuildImportWorkspaceMixin:
                                                tone="page", padx=(0, 2), pady=2)
         self.screen_button = self.pill(row, "⛶  " + self.text("Im Vollbild öffnen", "Open full screen"),
                                        self.toggle_full_screen, side="right", padx=0, tone="screen", size=9).button
-        self.window.bind("<F11>", lambda _event: self.toggle_full_screen())
+        if getattr(self, "host", None) is None:
+            self.window.bind("<F11>", lambda _event: self.toggle_full_screen())
 
     def select_page(self, index):
         self.tabs.select(index)
@@ -366,7 +430,7 @@ class BuildImportWorkspaceMixin:
     def mark_page(self):
         current = self.tabs.index("current")
         for index, pill in self.page_pills.items():
-            pill.set_tone("selected" if index == current else "page")
+            pill.set_tone(self.page_tones[index == current])
 
     def toggle_full_screen(self, leave=False):
         full = bool(int(self.window.attributes("-fullscreen")))
@@ -409,8 +473,14 @@ class BuildImportWorkspaceMixin:
         self.name_entry = ttk.Entry(who, textvariable=self.name, width=10, style=self.looks.entry(colors.rail, quiet=True),
                                     font=(chrome_family(app, heading=True), 12, "bold"))
         self.name_entry.pack(fill="x")
-        self.name_fonts = {}
+        self.name_fonts, self.naming = {}, False
+        # Over the field while nobody types in it: a name that is too long even in the smallest size, with "…".
+        self.name_short = tk.Label(who, bg=colors.rail, fg=colors.text, anchor="w", bd=0, pady=0, cursor="xterm",
+                                   padx=self.looks.px(8))
+        self.name_short.bind("<Button-1>", lambda _event: self.name_entry.focus_set())
         self.name_entry.bind("<Configure>", lambda _event: self.fit_name(), add="+")
+        self.name_entry.bind("<FocusIn>", lambda _event: self.name_focus(True), add="+")
+        self.name_entry.bind("<FocusOut>", lambda _event: self.name_focus(False), add="+")
         watch(self.window, self.name, lambda *_args: self.fit_name())
         self.identity = tk.Label(who, bg=colors.rail, fg=colors.muted, anchor="w", justify="left", font=(family, 9))
         self.identity.pack(fill="x", padx=(3, 0))
@@ -428,7 +498,7 @@ class BuildImportWorkspaceMixin:
         self.asc_picker.bind("<<ComboboxSelected>>", self.pick_asc)
         self.saved_state = tk.Label(inner, bg=colors.rail, fg=colors.muted, anchor="e", font=(family, 8))
         self.saved_state.grid(row=3, column=0, sticky="ew", pady=(4, 0))
-        tk.Frame(inner, bg=colors.line, height=1).grid(row=4, column=0, sticky="ew", pady=(8, 10))
+        tk.Frame(inner, bg=colors.rail, height=1).grid(row=4, column=0, sticky="ew", pady=(8, 10))
 
         ehp = tk.Frame(inner, bg=colors.rail)
         ehp.grid(row=5, column=0, sticky="ew")
@@ -440,8 +510,8 @@ class BuildImportWorkspaceMixin:
         self.phase_heading.pack(fill="x")
         self.set_line = tk.Label(ehp, bg=colors.rail, fg=colors.muted, anchor="w", justify="left", font=(family, 8))
         self.set_line.pack(fill="x")
-        for label in (self.phase_heading, self.set_line, self.identity):
-            label.bind("<Configure>", lambda event: event.widget.configure(wraplength=max(1, event.width)))
+        for label in (self.phase_heading, self.set_line, self.identity):  # its own border is not room for words
+            label.bind("<Configure>", lambda event: event.widget.configure(wraplength=max(1, event.width - 4)))
 
         self.stat_values = {}
         row = 6
@@ -467,14 +537,19 @@ class BuildImportWorkspaceMixin:
         self.values_job, self.values_state = None, None
         return side
 
+    def name_focus(self, typing):
+        self.naming = typing
+        self.fit_name()
+
     def fit_name(self):
-        """Show the whole plan name: a long name steps down in size until it fits its field."""
+        """Show the whole plan name: a long name steps down in size until it fits its field. What is too long even then
+        ends in "…" until the field is clicked."""
         entry = self.name_entry
         if not entry.winfo_exists():
             return
-        room, text = entry.winfo_width() - 8, self.name.get()
+        room, text = entry.winfo_width() - 2 * self.looks.px(8), self.name.get()  # less the padding of the field
         family = chrome_family(self.app, heading=True)
-        for size in (12, 11, 10, 9):
+        for size in self.name_sizes:
             if size not in self.name_fonts:
                 self.name_fonts[size] = tkfont.Font(root=self.window, family=family, size=size, weight="bold")
             font = self.name_fonts[size]
@@ -482,6 +557,11 @@ class BuildImportWorkspaceMixin:
                 break
         if str(entry.cget("font")) != str(font):
             entry.configure(font=font)
+        if self.naming or room <= 1 or font.measure(text) <= room:
+            self.name_short.place_forget()
+        else:
+            self.name_short.configure(text=short_name(text, room, font.measure), font=font)
+            self.name_short.place(in_=entry, relwidth=1, relheight=1)
 
     def bind_sidebar_wheel(self, widget):
         for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
@@ -629,14 +709,14 @@ class BuildImportWorkspaceMixin:
         detail = self.phase_detail(self.phase)
         self.set_line.configure(text=" · ".join(filter(None, (
             self.text("Waffenset ", "Weapon set ") + ("II" if result["set"] == 2 else "I"), detail))))
-        level = (self.setup.get("blueprintPlan") or {}).get("calculation", {}).get("level") \
-            if isinstance(self.setup.get("blueprintPlan"), dict) else None
+        plan = reckoned_setup(self).get("blueprintPlan")
+        level = plan.get("calculation", {}).get("level") if isinstance(plan, dict) else None
         class_name, asc = self.setup.get("className", ""), self.setup.get("ascendancy", "")
         self.identity.configure(text=" · ".join(filter(None, (
             self.class_labels.get(class_name, class_name) or self.text("Keine Klasse", "No class"),
             self.asc_labels.get(asc, asc),
-            self.text(f"Stufe {level}", f"Level {level}") if type(level) is int else self.text("Stufe offen",
-                                                                                               "Level pending")))))
+            self.text(f"Stufe {level}", f"Level {level}", f"Level {level}") if type(level) is int else
+            self.text("Stufe offen", "Level pending", "Level offen")))))
         for key, label in self.overview_values.items():
             text = self.value_text(key, result)
             label.configure(text=text)
@@ -652,12 +732,17 @@ class BuildImportWorkspaceMixin:
         gear = {slot: item for slot, item in setup.get("gear", {}).items() if isinstance(item, dict) and item}
         self.overview_chip("gear", self.text(f"{len(gear)} Plätze belegt", f"{len(gear)} slots filled") if gear else
                            self.text("Noch keine Ausrüstung", "No equipment yet"))
+        from poe2_blueprint_data import read_item
+
         rows = []
         for slot, item in list(gear.items())[:4]:
             name = item.get("name") or item.get("base") or "—"
+            shown = item.get("name") or item_card(item, self.language).title or name  # as its card names it
+            if getattr(self, "host", None) is not None and (read := read_item(slot, item, self.language)):
+                name = shown = read.name if read.rarity in ("unique", "relic") else read.base or read.name
             fallback = SILHOUETTES.get(slot) or SILHOUETTES.get(_slot_kind(slot))
             art = item_art_ref(name, item.get("base") or "") if name != "—" else ""
-            rows.append((slot_label(slot, self.language), name,
+            rows.append((slot_label(slot, self.language), shown,
                          art or (f"assets/ui/icon_{fallback}.png" if fallback else "")))
         self.overview_rows("gear", rows, more=len(gear) > 4)
         groups = setup.get("gems", [])
@@ -670,7 +755,7 @@ class BuildImportWorkspaceMixin:
         self.overview_rows("gems", rows, more=len(groups) > 4)
         nodes = tree_nodes(setup)
         tree = setup.get("tree", {}) if isinstance(setup.get("tree"), dict) else {}
-        self.overview_chip("tree", self.text(f"{len(nodes)} Knoten", f"{len(nodes)} nodes") if nodes else
+        self.overview_chip("tree", node_count(len(nodes), self.language) if nodes else
                            self.text("Noch keine Passivpunkte", "No passives yet"))
         asc = setup.get("ascendancy", "")
         counts = [(self.text("Gemeinsam", "Shared"), len(tree.get("main", []) or [])),

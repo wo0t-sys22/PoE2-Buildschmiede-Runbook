@@ -33,13 +33,13 @@ RETURN_TO_KINGSMARCH = step(
     "Return to Kingsmarch.", to="Kingsmarch",
 )
 ISLAND_CHOICE = step(
-    "Wähle am Schiff eine Insel mit offenem Questmarker. Mit drei Waffenfragmenten geht es in Arastas weiter. Hast du Matiki befreit, kannst du zum Auge von Hinekora fahren.",
+    "Wähle am Schiff eine Insel mit offenem Questmarker. Mit drei Waffenteilen geht es in Arastas weiter. Hast du Matiki befreit, kannst du zum Auge von Hinekora fahren.",
     "Wähle am Schiff eine Insel mit offenem Questmarker. Mit drei Weapon Pieces geht es in Arastas weiter. Hast du Matiki befreit, kannst du zum Eye of Hinekora fahren.",
     "Choose an island with an open quest marker at the ship. With three Weapon Pieces, you can continue in Arastas. If you freed Matiki, you can sail to Eye of Hinekora.",
     leaves_area=True,
 )
 JOURNEYS_END = step(
-    "Kehre mit den Verisium-Stacheln über den Wegpunkt zum Ende der Welt zurück.",
+    "Kehre mit den Verisium-Nägeln über den Wegpunkt zum Ende der Welt zurück.",
     "Kehre mit den Verisium Spikes über den Waypoint nach Journey's End zurück.",
     "Take the Verisium Spikes back to Journey's End via the Waypoint.", to="Journey's End",
 )
@@ -49,7 +49,7 @@ FIGHT_HARTLIN = step(
     "Summon Tujen and follow the coast to Captain Hartlin. Defeat him and collect his Verisium.", check=HARTLIN,
 )
 FIGHT_OMNIPHOBIA = step(
-    "Sprich mit Freya, benutze die Verisium-Stacheln an den Karui-Totems und besiege Omniphobia.",
+    "Sprich mit Freya, benutze die Verisium-Nägel an den Karui-Totems und besiege Omniphobia.",
     "Sprich mit Freya, benutze die Verisium Spikes an den Karui Totems und besiege Omniphobia.",
     "Speak to Freya, use the Verisium Spikes at the Karui Totems and defeat Omniphobia.", check=OMNIPHOBIA,
 )
@@ -65,7 +65,7 @@ def _kingsmarch(checked, recent):
     hand_ins = []
     if checked.get(OMNIPHOBIA) or checked.get(TUJEN_REWARD):
         hand_ins.append(step(
-            "Hol bei Tujen das Buch und die ungeschnittene Fertigkeitengemme (Stufe 13) ab. Benutze das Buch für +2 Fertigkeitspunkte für Waffensets.",
+            "Hol bei Tujen das Buch und die ungeschnittene Fertigkeitengemme (Stufe 13) ab. Benutze das Buch für +2 Waffenset-Fertigkeitspunkte.",
             "Hol bei Tujen das Buch und die Uncut Skill Gem (Stufe 13) ab. Benutze das Buch für +2 Weapon Set Passive Skill Points.",
             "Collect the book and level 13 Uncut Skill Gem from Tujen. Use the book for +2 Weapon Set Passive Skill Points.",
             check=TUJEN_REWARD, blocks_exit=True,
@@ -74,7 +74,7 @@ def _kingsmarch(checked, recent):
         hand_ins.append(SHARK_HAND_IN)
     if checked.get(HUMMING_PEARL) or checked.get(PEARL_REWARD):
         hand_ins.append(step(
-            "Tausche bei Rog die Summende Perle gegen ein seltenes Perlmuttamulett.",
+            "Tausche bei Rog die Summende Perle gegen ein seltenes Perlmutt-Amulett.",
             "Tausche bei Rog die Humming Pearl gegen ein Rare Pearlescent Amulet.",
             "Trade the Humming Pearl to Rog for a rare Pearlescent Amulet.", check=PEARL_REWARD,
         ))
@@ -87,7 +87,7 @@ def _kingsmarch(checked, recent):
         ))
     if checked.get(HARTLIN) and not (checked.get(OMNIPHOBIA) or checked.get(TUJEN_REWARD)):
         hand_ins.append(step(
-            "Bring Hartlins Verisium zu Dannig und lass es zu Verisium-Stacheln verarbeiten.",
+            "Bring Hartlins Verisium zu Dannig und lass es zu Verisium-Nägeln verarbeiten.",
             "Bring Hartlins Verisium zu Dannig und lass es zu Verisium Spikes verarbeiten.",
             "Take Hartlin's Verisium to Dannig and have him turn it into Verisium Spikes.",
             check=VERISIUM_SPIKES, blocks_exit=True,
@@ -143,7 +143,7 @@ def _kingsmarch(checked, recent):
     arrived_from_islands = bool(ACT_FOUR_ZONES.intersection(recent))
     if onward is ISLAND_CHOICE and not (checked.get(BOAT_CHARTER) or confirmed_island_progress or arrived_from_islands):
         hand_ins.append(step(
-            "Sprich mit Doryani und triff Alva bei Rog. Gib Makoru am Schiff die Schiffspapiere vom Questmarker.",
+            "Sprich mit Doryani und triff Alva bei Rog. Gib Makoru am Schiff den Bootscharter vom Questmarker.",
             "Sprich mit Doryani und triff Alva bei Rog. Gib Makoru am Schiff den Boat Charter vom Questmarker.",
             "Speak to Doryani and meet Alva by Rog. Take the Boat Charter from the quest marker to Makoru at the ship.",
             check=BOAT_CHARTER, blocks_exit=True,
@@ -160,7 +160,7 @@ def _journeys_end(checked):
         return FIGHT_HARTLIN, RETURN_TO_KINGSMARCH
     return (
         step(
-            "Hast du die Verisium-Stacheln schon? Bestätige den Schritt, wenn du sie dabeihast. Sonst kehre nach Königsmark zurück.",
+            "Hast du die Verisium-Nägel schon? Bestätige den Schritt, wenn du sie dabeihast. Sonst kehre nach Königsmark zurück.",
             "Hast du die Verisium Spikes schon? Bestätige den Schritt, wenn du sie dabeihast. Sonst kehre nach Kingsmarch zurück.",
             "Already carrying the Verisium Spikes? Confirm this step if you have them. Otherwise, return to Kingsmarch.",
             check=VERISIUM_SPIKES, leaves_area=True,
@@ -210,7 +210,7 @@ AREA_STEPS = {
         step("Optional für den Runensucher: Hol das Zerrissene Kartenstück beim Gehäuteten Seemann am Ufer.",
              "Optional für The Runeseeker: Hol das Torn Map Piece beim Flayed Sailor am Ufer.",
              "Optional for The Runeseeker: take the Torn Map Piece from the Flayed Sailor on the shore.", check=MAP_PIECES[0]),
-        step("Folge vom Wegpunkt den Felswänden bis zu den Vulkanischen Bauen.",
+        step("Folge vom Wegpunkt den Felswänden bis zu den Lavagrotten.",
              "Folge vom Waypoint den Felswänden bis zu den Volcanic Warrens.",
              "Follow the rock walls from the Waypoint to Volcanic Warrens.", to="Volcanic Warrens"),
     ),
@@ -241,9 +241,9 @@ AREA_STEPS = {
              "Look for the entrance to Singing Caverns. If the checkpoint path stalls, check the opposite rock wall.", to="Singing Caverns"),
     ),
     "singing caverns": (
-        step("Folge der Schleife um die Höhle zu Diamora, Lied des Todes. Prüfe nach dem Sieg den Questmarker beim Verhüllten oder Matikis Käfig, falls markiert.",
-             "Folge der Schleife um die Höhle zu Diamora, Song of Death. Prüfe nach dem Sieg den Questmarker beim Hooded One oder Matikis Käfig, falls markiert.",
-             "Follow the loop around the cavern to Diamora, Song of Death. After winning, check for the Hooded One or Matiki's cage if marked.",
+        step("Folge der Schleife um die Höhle zu Diamora, Lied des Todes. Sprich nach dem Sieg mit dem Verhüllten, falls er erscheint. Als Questbelohnung gibt es eine ungeschnittene Fertigkeitengemme (Stufe 12).",
+             "Folge der Schleife um die Höhle zu Diamora, Song of Death. Sprich nach dem Sieg mit dem Hooded One, falls er erscheint. Als Questbelohnung gibt es eine Uncut Skill Gem (Stufe 12).",
+             "Follow the loop around the cavern to Diamora, Song of Death. After winning, speak to the Hooded One if he appears. The quest reward is an Uncut Skill Gem (level 12).",
              check=DIAMORA),
         step("Optional für Rog: Öffne die Lockende Muschel, räume den Hinterhalt und öffne sie erneut für die Summende Perle.",
              "Optional für Rog: Öffne die Beckoning Clam, räume den Hinterhalt und öffne sie erneut für die Humming Pearl.",
@@ -251,7 +251,7 @@ AREA_STEPS = {
         RETURN_TO_KINGSMARCH,
     ),
     "abandoned prison": (
-        step("Hol den Kapellenschlüssel von einem Nekromanten, besiege Forael und benutze die Göttin der Gerechtigkeit. Wähle 30 % erhöhte Lebens- oder Manawiederherstellung durch Flaschen.",
+        step("Hol den Kapellenschlüssel von einem Nekromanten, besiege Forael und benutze die Göttin der Gerechtigkeit. Wähle 30 % erhöhte Lebens- oder Manawiederherstellung durch Fläschchen.",
              "Hol den Chapel Key von einem Nekromanten, besiege Forael und benutze die Goddess of Justice. Wähle 30 % erhöhte Life Recovery oder Mana Recovery durch Flasks.",
              "Get the Chapel Key from a necromancer, defeat Forael and use the Goddess of Justice. Choose 30% increased Life or Mana Recovery from flasks.", check="route:a4-prison", blocks_exit=True),
         step("Such den Ausgang zum Ort der Abgeschiedenheit. Bei einem frühen Tor parallel zur Küste prüfe den inneren Südweg, bei einem Quertor den Norden.",
@@ -259,16 +259,16 @@ AREA_STEPS = {
              "Look for the exit to Solitary Confinement. If the first gate runs along the coast, check inland to the south. If it crosses the coast, check the north.", to="Solitary Confinement"),
     ),
     "solitary confinement": (
-        step("Öffne die Türen mit den Hebeln. Triff den Gefangenen mit einer Balliste, wenn er sich heilt. Folge nach dem Sieg dem Questmarker, falls einer erscheint.",
-             "Öffne die Türen mit den Hebeln. Triff The Prisoner mit einer Ballista, wenn er sich heilt. Folge nach dem Sieg dem Questmarker, falls einer erscheint.",
-             "Open the doors with the levers. Hit The Prisoner with a ballista whenever he heals. After winning, follow any quest marker that appears.",
+        step("Öffne die Türen mit den Hebeln. Triff den Gefangenen mit einer Balliste, wenn er sich heilt. Folge nach dem Sieg dem Questmarker, falls einer erscheint. Als Questbelohnung gibt es ein Amulett nach Wahl und eine ungeschnittene Fertigkeitengemme (Stufe 12).",
+             "Öffne die Türen mit den Hebeln. Triff The Prisoner mit einer Ballista, wenn er sich heilt. Folge nach dem Sieg dem Questmarker, falls einer erscheint. Als Questbelohnung gibt es ein Amulet nach Wahl und eine Uncut Skill Gem (Stufe 12).",
+             "Open the doors with the levers. Hit The Prisoner with a ballista whenever he heals. After winning, follow any quest marker that appears. The quest reward is an amulet of your choice and an Uncut Skill Gem (level 12).",
              check=PRISONER, blocks_exit=True),
         RETURN_TO_KINGSMARCH,
     ),
     "shrike island": (
-        step("Folge der Felsspirale zur Geißel des Himmels und besiege sie. Sprich mit dem Verhüllten, falls er erscheint. Hol das Waffenfragment oder befreie Matiki, falls der jeweilige Questmarker hier liegt.",
-             "Folge der Felsspirale zur Scourge of the Skies und besiege sie. Sprich mit dem Hooded One, falls er erscheint. Hol das Weapon Piece oder befreie Matiki, falls der jeweilige Questmarker hier liegt.",
-             "Follow the spiral around the rock and defeat Scourge of the Skies. Speak to the Hooded One if he appears. Collect the Weapon Piece or free Matiki if the corresponding quest marker is here.",
+        step("Folge der Felsspirale zum Schrecken der Lüfte und besiege ihn. Sprich mit dem Verhüllten, falls er erscheint. Nimm das Waffenteil mit, falls es hier markiert ist. Als Questbelohnung gibt es einen Ring nach Wahl und eine ungeschnittene Fertigkeitengemme (Stufe 12).",
+             "Folge der Felsspirale zur Scourge of the Skies und besiege sie. Sprich mit dem Hooded One, falls er erscheint. Nimm das Weapon Piece mit, falls es hier markiert ist. Als Questbelohnung gibt es einen Ring nach Wahl und eine Uncut Skill Gem (Stufe 12).",
+             "Follow the spiral around the rock and defeat Scourge of the Skies. Speak to the Hooded One if he appears. Collect the Weapon Piece if it is marked here. The quest reward is a ring of your choice and an Uncut Skill Gem (level 12).",
              check="run:a4-shrike-boss"),
         step("Optional für den Runensucher: Such im Leichennest beim aufgespießten Karui nach dem Zerrissenen Kartenstück.",
              "Optional für The Runeseeker: Such im Corpse Nest beim Impaled Karui nach dem Torn Map Piece.",
@@ -285,8 +285,8 @@ AREA_STEPS = {
              "Take the exit beyond the tests to Halls of the Dead.", to="Halls of the Dead"),
     ),
     "halls of the dead": (
-        step("Optional: Finde in den Außenbereichen die Prüfungen von Tawhoa, Tasalio und Ngamahu. Tausche jede gewonnene Tätowierung am Totem gegen ein Attribut oder eine Resistenz und benutze sie.",
-             "Optional: Finde in den Außenbereichen die Prüfungen von Tawhoa, Tasalio und Ngamahu. Tausche jedes gewonnene Tattoo am Totem gegen ein Attribut oder eine Resistenz und benutze es.",
+        step("Optional: Finde in den Außenbereichen die Prüfungen von Tawhoa, Tasalio und Ngamahu. Tausche jede gewonnene Tätowierung am Totem gegen ein Attribut oder einen Widerstand und benutze sie.",
+             "Optional: Finde in den Außenbereichen die Prüfungen von Tawhoa, Tasalio und Ngamahu. Tausche jedes gewonnene Tattoo am Totem gegen ein Attribut oder einen Widerstand und benutze es.",
              "Optional: find Tawhoa's, Tasalio's and Ngamahu's tests on the outer paths. Trade each blank tattoo at its totem for an attribute or resistance and use it.", check="run:a4-halls-tattoos"),
         step("Besiege Yama den Weißen und nimm die Silbermünze mit.",
              "Besiege Yama the White und nimm den Silver Coin mit.",
@@ -295,7 +295,7 @@ AREA_STEPS = {
              "Take the exit to Trial of the Ancestors.", to="Trial of the Ancestors"),
     ),
     "trial of the ancestors": (
-        step("Sprich mit Navali und Hinekora. Benutze Hinekoras Tätowierung für +2 Fertigkeitspunkte für Waffensets.",
+        step("Sprich mit Navali und Hinekora. Benutze Hinekoras Tätowierung für +2 Waffenset-Fertigkeitspunkte.",
              "Sprich mit Navali und Hinekora. Benutze das Tattoo of Hinekora für +2 Weapon Set Passive Skill Points.",
              "Speak to Navali and Hinekora. Use the Tattoo of Hinekora for +2 Weapon Set Passive Skill Points.",
              check=HINEKORA_REWARD, blocks_exit=True),
@@ -316,7 +316,7 @@ AREA_STEPS = {
         RETURN_TO_KINGSMARCH,
     ),
     "arastas": (
-        step("Hast du drei Waffenfragmente? Dann folge Missionar Lorandis und brich beim Hinterhalt die Barriere auf. Ansonsten wähle am Schiff eine Insel mit offenem Questmarker.",
+        step("Hast du drei Waffenteile? Dann folge Missionar Lorandis und brich beim Hinterhalt die Barriere auf. Ansonsten wähle am Schiff eine Insel mit offenem Questmarker.",
              "Hast du drei Weapon Pieces? Dann folge Missionary Lorandis und brich beim Hinterhalt die Barriere auf. Ansonsten wähle am Schiff eine Insel mit offenem Questmarker.",
              "With three Weapon Pieces, follow Missionary Lorandis and break the barrier during the ambush. If you need pieces, choose an island with an open quest marker at the ship.", check=ARASTAS_BARRIER, leaves_area=True),
         step("Besiege Torvian, Hand des Erlösers. Locke seine Felswürfe zu den Priesterplattformen und weich seitlich aus.",

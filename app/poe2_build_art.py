@@ -1,9 +1,12 @@
 """Offline artwork shared by the build HUD and planner. Requires only Tcl/Tk."""
 
+from array import array
 from collections import OrderedDict
 from functools import lru_cache
+from itertools import compress
 import json
 import math
+from operator import mul
 from pathlib import Path
 import struct
 import tkinter as tk
@@ -22,9 +25,18 @@ MARKET_ITEM_PACK = PACK.with_name("poe2_market_item_art.zip")
 ATLAS_PACK = PACK.with_name("poe2_atlas_art.zip")
 # Icons of the game's interface from the client, e.g. the pencil of the Atlas planning mode (tools/add_topic_art.py).
 UI_PACK = PACK.with_name("poe2_ui_art.zip")
+# Stations of the campaign: the game's map symbols, portraits and quest items (tools/import_campaign_art.py).
+CAMPAIGN_PACK = PACK.with_name("poe2_campaign_art.zip")
+# The Atlas quests' own pictures (tools/import_quest_art.py).
+QUEST_PACK = PACK.with_name("poe2_quest_art.zip")
+# What the Atlas puts on a map: the client's icons of it (tools/build_map_content_lexicon.py).
+MAP_CONTENT_PACK = PACK.with_name("poe2_map_content_art.zip")
 # Artwork of the switchable 1.0 preview (tools/import_preview.py); missing without app/preview.
 PREVIEW_PACK = PACK.parent / "preview" / "poe2-1.0-art.zip"
-_CACHE_LIMIT = 256
+# Symbols kept per Tk root. 256 were too few for a round through search, market, item check and planners: 475 were made
+# small again each time, 2 s of the window standing still (night run 23.12.2026). After a round of 1500
+# symbols that takes 32 MB more than before at 40 pixels, 111 MB more at 90.
+_CACHE_LIMIT = 1500
 # Ascendancy and class art is a faint background of the passive tree. A ref with this prefix shows the same
 # picture opaque and lighter, so a small Lexicon picture stays visible on the dark panels.
 PORTRAIT = "portrait:"
@@ -81,6 +93,21 @@ def _ui_pack():
 
 
 @lru_cache(maxsize=1)
+def _campaign_pack():
+    return _read_pack(CAMPAIGN_PACK)
+
+
+@lru_cache(maxsize=1)
+def _quest_pack():
+    return _read_pack(QUEST_PACK)
+
+
+@lru_cache(maxsize=1)
+def _map_content_pack():
+    return _read_pack(MAP_CONTENT_PACK)
+
+
+@lru_cache(maxsize=1)
 def _preview_pack():
     return _read_pack(PREVIEW_PACK)
 
@@ -110,6 +137,28 @@ def item_art_ref(name, base=""):
         return ""
     return next((index[key] for value in (name, base) if isinstance(value, str)
                  and (key := value.strip().casefold()) in index), "")
+
+
+# Items of the endgame with their picture elsewhere: the Barya is the client's coin on the campaign map, and the coin of
+# the first trial is the same one (client 1.0.0.5.2, ItemVisualIdentity). The item pack holds the waystones by tier, the
+# relics and the other coins (tools/import_client_sharp_art.py).
+WAYSTONE_ART = "topics/waystones.webp"
+UNIQUE_TABLET_ART = "topics/market/UniqueTablets"
+BARYA_ART = "campaign/equipment.djinn_barya"
+
+
+def endgame_art_ref(base, unique=False):
+    """The picture of a waystone, tablet or Barya by its English base; "" for anything else (23.12.2026: the price
+    check headed them without a picture)."""
+    if ref := item_art_ref(base):
+        return ref
+    if base.startswith("Waystone (Tier "):
+        return WAYSTONE_ART
+    if base in ("Djinn Barya", "Test of Strength Barya"):
+        return BARYA_ART
+    if not base.endswith(" Tablet"):
+        return ""
+    return UNIQUE_TABLET_ART if unique else market_item_art_ref(base.casefold())
 
 
 def market_item_art_ref(name, source=""):
@@ -165,25 +214,64 @@ def _positions(source, target):
     return [(int(pos), min(source - 1, int(pos) + 1), round(256 * (pos - int(pos)))) for pos in coordinates]
 
 
+def _weigh(line, positions, length):
+    """Every target line from its two source lines, one after the other. A whole line is one integer, so its lanes are
+    weighted in C."""
+    known, parts = {}, []
+    for first, second, share in positions:
+        for number in (first, second):
+            if number not in known:
+                known[number] = int.from_bytes(line(number), "little")
+        parts.append((known[first] * (256 - share) + known[second] * share).to_bytes(length, "little"))
+    return b"".join(parts)
+
+
+def _weigh_square(lanes, source, positions):
+    """A square of four 32-bit lanes per pixel in the target size, column by column: the first two lanes of every
+    pixel and the last two."""
+    target, wide = len(positions), 16 * source
+    rows = memoryview(_weigh(lambda y: lanes[y * wide:(y + 1) * wide], positions, wide)).cast("Q")
+    return [_weigh(lambda x: rows[2 * x + pair::2 * source].tobytes(), positions, 8 * target) for pair in (0, 1)]
+
+
 def _resize(pixels, source, target):
-    """Bilinear interpolation with premultiplied alpha, from a filtered mip."""
-    xy = _positions(source, target)
-    result = bytearray(target * target * 4)
-    dest = 0
-    for y0, y1, fy in xy:
-        top, bottom = y0 * source * 4, y1 * source * 4
-        for x0, x1, fx in xy:
-            a, b, c, d = top + 4*x0, top + 4*x1, bottom + 4*x0, bottom + 4*x1
-            wa = (256-fx) * (256-fy) * pixels[a+3]
-            wb = fx * (256-fy) * pixels[b+3]
-            wc = (256-fx) * fy * pixels[c+3]
-            wd = fx * fy * pixels[d+3]
-            alpha = wa + wb + wc + wd
-            if alpha:
-                for k in range(3):
-                    result[dest+k] = (wa*pixels[a+k] + wb*pixels[b+k] + wc*pixels[c+k] + wd*pixels[d+k] + alpha//2) // alpha
-                result[dest+3] = (alpha + 32768) >> 16
-            dest += 4
+    """Bilinear interpolation with premultiplied alpha, from a filtered mip.
+
+    Pixel by pixel this was the largest single cost of the big windows (night run 24.12.2026). Whole rows and columns are
+    weighted at once instead, to the bit the same picture: where all four source pixels are opaque their colours are
+    mixed as they are, and only the pixels along soft edges are divided by their alpha one at a time."""
+    pixels, positions, count = bytes(pixels), _positions(source, target), target * target
+    alpha = pixels[3::4]
+    lanes = bytearray(16 * source * source)
+    for k in range(4):
+        lanes[4 * k::16] = pixels[k::4]
+    mixed = [int.from_bytes(pair, "little") for pair in _weigh_square(lanes, source, positions)]
+    half = int.from_bytes(b"\0\x80\0\0" * (2 * count), "little")
+    rounded = [(pair + half).to_bytes(8 * count, "little") for pair in mixed]
+    planes = [rounded[0][2::8], rounded[0][6::8], rounded[1][2::8], rounded[1][6::8]]
+    if alpha.count(255) < len(alpha):
+        # A lane of the mixed alpha is 0 where nothing is drawn and 255 · 65536 between opaque pixels. One more reaches
+        # the fourth byte of the lane from there on.
+        def reaches(least):
+            step = int.from_bytes((0x1000000 - least).to_bytes(4, "little") * (2 * count), "little")
+            return int.from_bytes((mixed[1] + step).to_bytes(8 * count, "little")[7::8], "little")
+        drawn, opaque = reaches(1), reaches(255 * 65536)
+        planes[:3] = [(int.from_bytes(plane, "little") & drawn * 255).to_bytes(count, "little") for plane in planes[:3]]
+        soft = (drawn ^ opaque).to_bytes(count, "little")
+        if any(soft):
+            values = memoryview(lanes).cast("I")
+            for k in range(3):
+                values[k::4] = array("I", map(mul, pixels[k::4], alpha))
+            first, second = (memoryview(pair).cast("I") for pair in _weigh_square(lanes, source, positions))
+            spots, covers = list(compress(range(count), soft)), list(compress(second[1::2], soft))
+            for k, plane in enumerate((first[::2], first[1::2], second[::2])):
+                planes[k] = done = bytearray(planes[k])
+                for spot, value, cover in zip(spots, compress(plane, soft), covers):
+                    done[spot] = (value + (cover >> 1)) // cover
+    result = bytearray(4 * count)
+    for k, plane in enumerate(planes):
+        for x in range(target):
+            result[4 * x + k::4 * target] = plane[x * target:(x + 1) * target]
     return result
 
 
@@ -259,6 +347,12 @@ def _source(ref):
         read_pack = _preview_pack
     elif ref.startswith("ui/"):
         read_pack = _ui_pack
+    elif ref.startswith("campaign/"):
+        read_pack = _campaign_pack
+    elif ref.startswith("quests/"):
+        read_pack = _quest_pack
+    elif ref.startswith("mapcontent/"):
+        read_pack = _map_content_pack
     else:
         read_pack = _pack
     try:
@@ -271,6 +365,11 @@ def _source(ref):
     except (BadZipFile, KeyError, OSError, ValueError):
         return read_pack, None
     return read_pack, key
+
+
+def knows_art(ref):
+    """Whether a pack holds this reference."""
+    return bool(_source(ref)[1])
 
 
 def icon_png(ref, size=32, *, limit=108):
@@ -289,6 +388,23 @@ def icon_png(ref, size=32, *, limit=108):
         return _png(images[source] if source == size else _resize(images[source], source, size), size)
     except (OSError, BadZipFile, KeyError, ValueError, struct.error):
         return None
+
+
+def _fitted(key, read_pack, size, zoom):
+    """The pixels of a picture in its size, before it is darkened or cut round."""
+    images = _pixels(key, read_pack)
+    if zoom > 1:
+        source = max(images)
+        side = max(1, round(source / zoom))
+        pixels = _crop_middle(images[source], source, side)
+        return pixels if side == size else _resize(pixels, side, size)
+    source = next((k for k in images if k >= size), max(images))
+    return bytes(images[source]) if source == size else _resize(images[source], source, size)
+
+
+# The crafting bench shows a currency dark until it can be used and light from then on: only the light changes, so the
+# last pictures stay in their size (night run 24.12.2026). At most 8 MB.
+_kept = lru_cache(maxsize=128)(_fitted)
 
 
 def build_icon(master, ref, size=32, *, shade=1.0, circle=False, limit=None, zoom=1.0):
@@ -315,15 +431,7 @@ def build_icon(master, ref, size=32, *, shade=1.0, circle=False, limit=None, zoo
     entry = key, size, shade, circle, portrait, zoom
     if entry not in cache:
         try:
-            images = _pixels(key, read_pack)
-            if zoom > 1:
-                source = max(images)
-                side = max(1, round(source / zoom))
-                pixels = _crop_middle(images[source], source, side)
-                pixels = pixels if side == size else _resize(pixels, side, size)
-            else:
-                source = next((k for k in images if k >= size), max(images))
-                pixels = images[source] if source == size else _resize(images[source], source, size)
+            pixels = (_kept if size <= 128 else _fitted)(key, read_pack, size, zoom)
             if portrait:
                 pixels = _portrait(pixels)
             if shade < 1:
@@ -337,6 +445,87 @@ def build_icon(master, ref, size=32, *, shade=1.0, circle=False, limit=None, zoo
             cache.popitem(last=False)
     cache.move_to_end(entry)
     return cache[entry]
+
+
+def cover_icon(master, ref, width, height, radius=0):
+    """The middle of a square picture as a wide one with round corners, such as a master beside his choices; None for
+    unknown art."""
+    if not ref or not isinstance(ref, str):
+        return None
+    read_pack, key = _source(ref)
+    if not key:
+        return None
+    width, height, radius = max(1, int(width)), max(1, int(height)), max(0, int(radius))
+    root = master._root()
+    cache = root.__dict__.setdefault("_poe2_cover_cache", OrderedDict())
+    entry = key, width, height, radius
+    if entry not in cache:
+        try:
+            images = _pixels(key, read_pack)
+            side = max(width, height)
+            source = next((size for size in images if size >= side), max(images))
+            pixels = images[source] if source == side else _resize(images[source], source, side)
+            left, top, stride = (side - width) // 2, (side - height) // 2, side * 4
+            rows = [bytearray(pixels[(top + row) * stride + left * 4:(top + row) * stride + (left + width) * 4])
+                    for row in range(height)]
+            for row in range(min(radius, height)):
+                for column in range(min(radius, width)):
+                    away = math.hypot(radius - .5 - column, radius - .5 - row)
+                    cover = max(0, min(255, round(255 * (radius + .5 - away))))
+                    if cover < 255:
+                        for line in (rows[row], rows[height - 1 - row]):
+                            for at in (4 * column + 3, 4 * (width - 1 - column) + 3):
+                                line[at] = line[at] * cover // 255
+            cache[entry] = tk.PhotoImage(master=root, data=_png_rows(rows, width, 6), format="png")
+        except (tk.TclError, OSError, BadZipFile, KeyError, ValueError, struct.error):
+            return None
+        if len(cache) > 24:
+            cache.popitem(last=False)
+    cache.move_to_end(entry)
+    return cache[entry]
+
+
+@lru_cache(maxsize=64)
+def _visible_square(key, read_pack):
+    """The square of a picture without its clear edge: (pixels, side)."""
+    images = _pixels(key, read_pack)
+    source = max(images)
+    pixels = images[source]
+    rows = [pixels[row * source * 4 + 3:(row + 1) * source * 4:4] for row in range(source)]
+    drawn = [index for index, row in enumerate(rows) if max(row) > 24]
+    if not drawn:
+        return pixels, source
+    columns = [index for index in range(source) if any(rows[row][index] > 24 for row in drawn)]
+    top, left = drawn[0], columns[0]
+    high, wide = drawn[-1] - top + 1, columns[-1] - left + 1
+    side = min(source, max(high, wide))
+    top = max(0, min(source - side, top - (side - high) // 2))
+    left = max(0, min(source - side, left - (side - wide) // 2))
+    return b"".join(bytes(pixels[((top + row) * source + left) * 4:((top + row) * source + left + side) * 4])
+                    for row in range(side)), side
+
+
+def snug_icon(master, ref, size, *, limit=420):
+    """A picture without its clear edge, so it fills its tile: a Tablet of the Atlas planner. None for unknown art."""
+    if not ref or not isinstance(ref, str):
+        return None
+    read_pack, key = _source(ref)
+    if not key:
+        return None
+    size = max(1, min(limit, int(size)))
+    root = master._root()
+    cache = root.__dict__.setdefault("_poe2_snug_cache", OrderedDict())
+    if (key, size) not in cache:
+        try:
+            pixels, side = _visible_square(key, read_pack)
+            cache[key, size] = tk.PhotoImage(master=root, format="png",
+                                             data=_png(pixels if side == size else _resize(pixels, side, size), size))
+        except (tk.TclError, OSError, BadZipFile, KeyError, ValueError, struct.error):
+            return None
+        if len(cache) > 48:
+            cache.popitem(last=False)
+    cache.move_to_end((key, size))
+    return cache[key, size]
 
 
 def disc_icon(master, size, colour):

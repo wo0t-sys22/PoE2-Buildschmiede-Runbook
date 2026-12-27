@@ -74,9 +74,9 @@ CONQUEROR_STEPS = {
             check="route:a1-ogham-prison",
         ),
         step(
-            "Sprich danach mit Varric. Heb den Schatzkammerschlüssel auf und plündere damit die Schatzkammer. Als Belohnung von Varric wählst du Blutkupfer oder Blutleder.",
-            "Sprich danach mit Varric. Heb den Treasury Key auf und plündere damit die Schatzkammer. Als Belohnung von Varric wählst du Crimson Copper oder Crimson Leather.",
-            "Then speak to Varric. Pick up the Treasury Key and use it to loot the Treasury. For Varric's reward, choose Crimson Copper or Crimson Leather.",
+            "Sprich danach mit Varric. Heb den Schatzkammerschlüssel auf und plündere damit die Schatzkammer. Als Belohnung von Varric wählst du Sanguarharz oder Sanguarfaden.",
+            "Sprich danach mit Varric. Heb den Treasury Key auf und plündere damit die Schatzkammer. Als Belohnung von Varric wählst du Sanguar Resin oder Sanguar Thread.",
+            "Then speak to Varric. Pick up the Treasury Key and use it to loot the Treasury. For Varric's reward, choose Sanguar Resin or Sanguar Thread.",
             check="run:a1-ogham-prison-varric",
         ),
         RETURN_TO_CLEARFELL_CAMP,

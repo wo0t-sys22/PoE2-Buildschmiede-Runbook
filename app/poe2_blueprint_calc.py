@@ -106,6 +106,7 @@ DEFENCE_PROPERTIES = (("energyShield", "Energy Shield"), ("armour", "Armour"), (
 DEFENCE_INCREASE = re.compile(r"(\d+)% increased ((?:Armour|Evasion(?: Rating)?|Energy Shield|Defences)"
                               r"(?:(?:, |,? and )(?:Armour|Evasion(?: Rating)?|Energy Shield))*)", re.I)
 PENDING_ROLL = re.compile(r"\(\d+(?:\.\d+)?[–—-]\d| · [-+\d]")
+OPEN_RANGE = re.compile(r"\(\s*[+−-]?\d+(?:[.,]\d+)?\s*[–—-]\s*[+−-]?\d+(?:[.,]\d+)?\s*\)")
 EQUIP_LEVEL = re.compile(r"(?:(?:Benötigt|Erfordert|Requires)\s*:?\s*)?(?:Character level|Charakterstufe|LevelReq|"
                          r"Stufe|Level)\s*:?\s*(\d+)", re.I)
 ITEM_KINDS = ("implicit", "explicit", "unique", "crafted", "fractured", "desecrated", "enchant")
@@ -124,7 +125,7 @@ STAT_NAMES = {
     "strength": ("Stärke", "Strength", ""), "dexterity": ("Geschick", "Dexterity", ""),
     "intelligence": ("Intelligenz", "Intelligence", ""), "movement": ("Bewegungstempo", "Movement speed", "%"),
     "rarity": ("Gegenstandsseltenheit", "Item rarity", "%"), "power": ("Energie-Ladungen", "Power charges", ""),
-    "frenzy": ("Raserei-Ladungen", "Frenzy charges", ""), "endurance": ("Ausdauer-Ladungen", "Endurance charges", ""),
+    "frenzy": ("Raserei-Ladungen", "Frenzy charges", ""), "endurance": ("Widerstands-Ladungen", "Endurance charges", ""),
     "life": ("Leben", "Life", ""), "mana": ("Mana", "Mana", ""), "spiritTotal": ("Wille gesamt", "Total Spirit", ""),
     "spiritReserved": ("Wille reserviert", "Reserved Spirit", ""), "spirit": ("Wille frei", "Free Spirit", ""),
     "energyShield": ("Energieschild", "Energy Shield", ""),
@@ -139,7 +140,7 @@ STAT_NAMES = {
     "chaos": ("Chaoswiderstand", "Chaos resistance", "%"),
     "powerMax": ("Max. Energie-Ladungen", "Maximum power charges", ""),
     "frenzyMax": ("Max. Raserei-Ladungen", "Maximum frenzy charges", ""),
-    "enduranceMax": ("Max. Ausdauer-Ladungen", "Maximum endurance charges", ""),
+    "enduranceMax": ("Max. Widerstands-Ladungen", "Maximum endurance charges", ""),
     "esRecharge": ("ES-Aufladung", "ES recharge", "/s"), "esDelay": ("Aufladeverzögerung", "Recharge delay", " s"),
     "ward": ("Runenschutz", "Runic ward", ""),
     "wardRegen": ("Runenschutz-Regeneration", "Runic ward regeneration", "/s"),
@@ -170,95 +171,103 @@ STAT_GROUPS = (
                                           *(f"{prefix}-{ident}" for ident, _de, _en in DAMAGE_TYPES
                                             for prefix in ("taken", "max")))),
 )
-STATUS_LABELS = {"computed": ("Berechnet", "Calculated"), "partial": ("Teilrechnung", "Partial"),
-                 "manual": ("Manuell", "Manual"), "pending": ("Offen", "Pending")}
+STATUS_LABELS = {"computed": ("Berechnet", "Calculated"), "partial": ("Unvollständig", "Incomplete"),
+                 "manual": ("Selbst eingetragen", "Entered by you"), "pending": ("Fehlt noch", "Missing")}
+# Why a value is still incomplete, in the player's words: (German, English, Hybrid). What the calculator cannot do and
+# IDs stay out (Fabi, 22.12.2026); a source the player can complete says what to enter.
+_MISSING = ("Hier fehlen noch Werte.", "Some values are still missing here.", "Hier fehlen noch Werte.")
+_DAMAGE = ("Schaden pro Sekunde fehlt noch.", "Damage per second is still missing.", "Damage per Second fehlt noch.")
+_NOT_COUNTED = ("Diese Wirkung zählt noch nicht mit.", "This effect is not counted yet.",
+                "Diese Wirkung zählt noch nicht mit.")
 REASONS = {
-    "patch": ("Regelsatz für diesen Spielpatch fehlt.", "No ruleset for this game patch."),
-    "level": ("Charakterstufe offen. Sichtbare Ressourcen verwenden die belegte Basis von Stufe 1.",
-              "Character level pending. Visible resources use the verified level 1 baseline."),
-    "penalty": ("Kampagnenabzug offen. Die Elementarwerte stehen vor dem Abzug.",
-                "Campaign penalty pending. Elemental values are shown before the penalty."),
-    "local": ("Lokaler Itemwert nur teilweise auflösbar.", "Local item property only partially resolved."),
-    "class": ("Klassenbasis fehlt.", "Unknown class base."),
-    "unidentified": ("Item oder Modgruppen nicht identifizierbar.", "Unknown item or modifier groups."),
-    "planned": ("Geplanter Mod.", "Planned modifier."),
-    "node": ("Knoten oder Ascendancy passt nicht.", "Unresolved passive or ascendancy."),
-    "choice": ("Attributwahl fehlt.", "Missing attribute choice."),
-    "rune": ("Runeneffekt fehlt.", "Missing rune effect."),
-    "gemLevel": ("Gem-Stufendaten fehlen.", "Missing gem level data."),
-    "reservation": ("Support-, Qualitäts- oder Minion-Reservierung offen.",
-                    "Support, quality or minion reservation unresolved."),
-    "baseItem": ("Unbekannte Itembasis.", "Unknown item base."),
-    "temporary": ("Fläschchen- oder Charm-Mods nicht vollständig zugeordnet.", "Flask or charm modifiers unresolved."),
-    "ring": ("Freischaltung für den dritten Ring fehlt.", "Third ring slot is unavailable."),
-    "wardPool": ("Runenschutz im Trefferpool offen.", "Ward absorption unresolved.", "Ward im Trefferpool offen."),
-    "mixedTree": ("Der Baum gehört zu einem anderen Patch. Knoten und ihre Fassungen sind ausgenommen.",
-                  "The tree belongs to a different patch. Its nodes and sockets are excluded."),
-    "jewelConflict": ("Die Fassung ist mehrmals belegt. Der erste Inventareintrag zählt.",
-                      "More than one jewel occupies the socket. The first inventory entry counts."),
-    "jewelSocket": ("In dieser Phase und diesem Set ist keine gültige Fassung zugeordnet.",
-                    "No valid socket is allocated in this phase and set."),
-    "questEffect": ("Für diese Questvariante fehlt eine Rechnerregel.", "This quest choice has no calculation rule."),
-    "skillPatch": ("Für diese Fertigkeit fehlt ein bestätigter Patch-Rechenweg.",
-                   "This skill has no verified calculation for the selected patch."),
-    "treeCatalogue": ("Der 1.0-Passivbaum konnte nicht geladen werden.", "The 1.0 passive tree could not be loaded."),
-    "nodePending": ("Für diese Knoten-ID fehlen bestätigte Werte.", "Confirmed values are missing for this node ID."),
-    "skillGrant": ("Die Quelle dieser gewährten Fertigkeit fehlt.", "The source of this granted skill is missing."),
-    "skillGemDeleted": ("Ein in 1.0 gelöschter Support wird ausgelassen.", "A support deleted in 1.0 is omitted."),
-    "skillUnavailable": ("Diese Fertigkeit ist in 1.0 nicht erhältlich.", "This skill is unobtainable in 1.0."),
-    "artilleryGrant": ("Supporting Fire benötigt den Taktiker-Knoten Unleash Hell! (1988).",
-                       "Supporting Fire requires the Tactician passive Unleash Hell! (1988)."),
-    "artilleryDps": ("Salven-DPS offen. Für den Befehl fehlen der fertige Pfeiltreffer, die Zahl der Treffer am Ziel "
-                     "je Salve und die Zeit zwischen zwei Befehlen.",
-                     "Volley DPS pending. The command needs final arrow hit damage, hits on target per volley and "
-                     "time between commands."),
-    "snapshotRolls": ("Die Freigabe belegt die Basis. Ob alle Itemwerte vorliegen, ist offen.",
-                      "The snapshot confirms the base. Its full item values are unverified."),
-    "skillLevel": ("Charakterstufe liegt unter der Gem-Anforderung.", "Character level is below the gem requirement."),
-    "skillLevelUnknown": ("Charakterstufe offen. Die Zugangsprüfung steht aus.",
-                          "Character level pending. Eligibility remains unresolved."),
-    "skillWeapon": ("Die erforderliche Waffe fehlt im aktiven Set.",
-                    "The required weapon is absent from the active set."),
-    "skillQuality": ("Der Qualitätseffekt dieser Gemme ist im Rechenweg offen.",
-                     "This gem quality effect is pending in the calculation."),
-    "skillSupports": ("Die Wirkung mindestens eines Supports ist im Rechenweg offen.",
-                      "At least one support effect is pending in this calculation."),
-    "skillMods": ("Nicht alle schadensrelevanten Modifikatoren konnten ausgewertet werden.",
-                  "Some damage modifiers could not be evaluated."),
-    "enemyResist": ("Der wirksame Gegnerwiderstand für diese Schadensart fehlt.",
-                    "The effective enemy resistance for this damage type is missing."),
-    "projectileAssumption": ("Für DPS fehlt die Annahme eines landenden Projektils pro Nutzung.",
-                             "DPS requires one projectile to hit per use."),
-    "fireballParts": ("Explosion und Feuerblitze sind im Projektilwert ausgenommen.",
-                      "The projectile result excludes the explosion and firebolts."),
-    "curseInRange": ("Die Aura wirkt auf Ziele in Reichweite. Der tatsächliche Fluch und seine Wirkung sind im "
-                     "Szenario offen.",
-                     "The aura affects nearby targets. Actual curse application and magnitude remain open in the "
-                     "scenario."),
-    "triggerRule": ("Energiegewinn, Auslösebedingung und Auslöserate sind offen.",
-                    "Energy gain, trigger condition and trigger rate are pending."),
-    "minionDamage": ("Minion-Basis, aktiver Angriff und Nutzungsrate sind für die gewählte Variante offen.",
-                     "Minion base damage, active attack and use rate are pending for the selected variant."),
-    "spiritEffect": ("Reservierung und Wirkung werden getrennt erfasst. Der aktive Effekt braucht eine eigene Regel.",
-                     "Reservation and active effects are tracked separately. The active effect needs its own rule."),
-    "grantedEffect": ("Quelle und Aktivierungsbedingung der gewährten Fertigkeit sind im Rechenweg offen.",
-                      "The source and activation condition of the granted skill are pending."),
-    "reservationSubtotal": ("Der bekannte Reservierungsbedarf ist eine Untergrenze. Freier Wille bleibt offen.",
-                            "Known reservation demand is a lower bound. Free Spirit is pending."),
-    "resistForHit": ("Mindestens ein Widerstand für diesen Trefferpfad ist noch offen.",
-                     "At least one resistance needed for this hit is pending."),
-    "hitConversion": ("Mehr als 100 % Umleitung im selben Eingangs-Schadenstyp. Die Verteilung ist offen.",
-                      "More than 100% is shifted from one incoming damage type. Allocation is pending."),
-    "dotShift": ("Umleitungen bei anhaltendem Schaden stehen hier offen. Der Wert zeigt die Minderung für den "
-                 "gewählten Typ.",
-                 "Damage-over-time shifting is unresolved. The value shows mitigation for the selected type."),
-    "wardNotAssumed": ("Runenschutz ist vorhanden. Aktiviere den vollen Puffer im Trefferprofil, wenn er zu Beginn "
-                       "verfügbar ist.",
-                       "Ward exists. Enable the full pool in the hit profile when available at the start.",
-                       "Ward ist vorhanden. Aktiviere den vollen Puffer im Trefferprofil, wenn er zu Beginn verfügbar "
-                       "ist."),
-    "guardInputs": ("Der angenommene Guard braucht einen Betrag und einen Absorptionsanteil.",
-                    "The assumed guard needs a capacity and an absorption share."),
+    "patch": ("Für diesen Patch fehlen die Werte.", "The values for this patch are missing.",
+              "Für diesen Patch fehlen die Werte."),
+    "level": ("Trag deine Charakterstufe ein. Bis dahin gilt Stufe 1.",
+              "Enter your character level. Until then level 1 counts.",
+              "Trag dein Character-Level ein. Bis dahin gilt Level 1."),
+    "penalty": ("Der Abzug aus der Kampagne ist noch nicht dabei.", "The campaign penalty is not included yet.",
+                "Der Abzug aus der Kampagne ist noch nicht dabei."),
+    "local": _MISSING,
+    "class": ("Wähl zuerst eine Klasse.", "Choose a class first.", "Wähl zuerst eine Klasse."),
+    "unidentified": ("Dieser Gegenstand ist nicht bekannt.", "This item is not known.", "Dieses Item ist nicht bekannt."),
+    "planned": ("Ein Wunschmod zählt noch nicht mit.", "A wished modifier does not count yet.",
+                "Ein Wunschmod zählt noch nicht mit."),
+    "node": ("Dieser Punkt passt nicht zu deiner Klasse.", "This point does not fit your class.",
+             "Dieser Punkt passt nicht zu deiner Klasse."),
+    "choice": ("Wähl hier noch ein Attribut.", "Choose an attribute here.", "Wähl hier noch ein Attribut."),
+    "rune": ("Die Wirkung dieser Rune fehlt noch.", "The effect of this rune is still missing.",
+             "Die Wirkung dieser Rune fehlt noch."),
+    "gemLevel": ("Für diese Gemmenstufe fehlen noch Werte.", "Values for this gem level are still missing.",
+                 "Für dieses Gem-Level fehlen noch Werte."),
+    "reservation": ("Wie viel Wille sie reserviert, steht noch nicht fest.", "Its Spirit reservation is not known yet.",
+                    "Wie viel Spirit sie reserviert, steht noch nicht fest."),
+    "baseItem": ("Diese Basis ist nicht bekannt.", "This item base is not known.", "Diese Base ist nicht bekannt."),
+    "temporary": ("Ein Teil der Werte von Fläschchen und Phiolen fehlt noch.",
+                  "Some flask and charm values are still missing.", "Ein Teil der Werte von Flasks und Charms fehlt noch."),
+    "ring": ("Der dritte Ringplatz ist nicht freigeschaltet.", "The third ring slot is not unlocked.",
+             "Der dritte Ring-Slot ist nicht freigeschaltet."),
+    "wardPool": ("Runenschutz ist hier noch nicht eingerechnet.", "Runic Ward is not included here yet.",
+                 "Runic Ward ist hier noch nicht eingerechnet."),
+    "mixedTree": ("Der Baum stammt aus einem anderen Patch und zählt nicht mit.",
+                  "The tree is from another patch and does not count.",
+                  "Der Tree stammt aus einem anderen Patch und zählt nicht mit."),
+    "jewelConflict": ("In dieser Fassung stecken zwei Juwelen. Nur das erste zählt.",
+                      "Two jewels sit in this socket. Only the first counts.",
+                      "In diesem Socket stecken zwei Jewels. Nur das erste zählt."),
+    "jewelSocket": ("Diese Juwelenfassung ist noch nicht freigeschaltet.", "This jewel socket is not allocated yet.",
+                    "Dieser Jewel Socket ist noch nicht freigeschaltet."),
+    "questEffect": ("Diese Belohnung zählt noch nicht mit.", "This reward is not counted yet.",
+                    "Diese Belohnung zählt noch nicht mit."),
+    "skillPatch": _DAMAGE,
+    "treeCatalogue": ("Der Passivbaum konnte nicht geladen werden.", "The passive tree could not be loaded.",
+                      "Der Passive Tree konnte nicht geladen werden."),
+    "nodePending": _MISSING,
+    "skillGrant": ("Der Gegenstand oder Punkt, der sie gibt, fehlt.", "The item or passive that grants it is missing.",
+                   "Das Item oder der Node, der sie gibt, fehlt."),
+    "skillGemDeleted": ("Diese Unterstützung gibt es in 1.0 nicht mehr.", "This support no longer exists in 1.0.",
+                        "Diesen Support gibt es in 1.0 nicht mehr."),
+    "skillUnavailable": ("Diese Fertigkeit gibt es in 1.0 nicht mehr.", "This skill no longer exists in 1.0.",
+                         "Diesen Skill gibt es in 1.0 nicht mehr."),
+    "artilleryGrant": ("Der passende Punkt der Aszendenz Taktiker fehlt.", "The matching Tactician passive is missing.",
+                       "Der passende Node der Ascendancy Tactician fehlt."),
+    "artilleryDps": _DAMAGE,
+    "snapshotRolls": ("Nur die Basis ist sicher, die Werte können abweichen.",
+                      "Only the base is certain, the values may differ.",
+                      "Nur die Base ist sicher, die Werte können abweichen."),
+    "skillLevel": ("Deine Charakterstufe reicht dafür noch nicht.", "Your character level is too low for it.",
+                   "Dein Character-Level reicht dafür noch nicht."),
+    "skillLevelUnknown": ("Trag deine Charakterstufe ein.", "Enter your character level.",
+                          "Trag dein Character-Level ein."),
+    "skillWeapon": ("In diesem Waffenset fehlt die passende Waffe.", "This weapon set lacks the right weapon.",
+                    "In diesem Weapon Set fehlt die passende Waffe."),
+    "skillQuality": ("Die Qualität zählt noch nicht mit.", "Its quality is not counted yet.",
+                     "Die Quality zählt noch nicht mit."),
+    "skillSupports": ("Eine Unterstützung zählt noch nicht mit.", "One support is not counted yet.",
+                      "Ein Support zählt noch nicht mit."),
+    "skillMods": ("Ein Teil der Schadensmods zählt noch nicht mit.", "Some damage modifiers are not counted yet.",
+                  "Ein Teil der Damage-Mods zählt noch nicht mit."),
+    "enemyResist": ("Trag den Widerstand des Gegners ein.", "Enter the enemy's resistance.",
+                    "Trag die Resistance des Gegners ein."),
+    "projectileAssumption": _DAMAGE,
+    "fireballParts": ("Nur das Projektil zählt, nicht die Explosion.", "Only the projectile counts, not the explosion.",
+                      "Nur das Projectile zählt, nicht die Explosion."),
+    "curseInRange": _NOT_COUNTED,
+    "triggerRule": _DAMAGE,
+    "minionDamage": ("Der Schaden der Kreaturen fehlt noch.", "The minions' damage is still missing.",
+                     "Der Damage der Minions fehlt noch."),
+    "spiritEffect": _NOT_COUNTED,
+    "grantedEffect": _NOT_COUNTED,
+    "reservationSubtotal": ("Es kann noch mehr Wille reserviert sein.", "More Spirit may be reserved.",
+                            "Es kann noch mehr Spirit reserviert sein."),
+    "resistForHit": ("Ein Widerstand fehlt noch.", "A resistance is still missing.", "Eine Resistance fehlt noch."),
+    "hitConversion": _MISSING,
+    "dotShift": ("Umgewandelter Schaden ist hier nicht dabei.", "Converted damage is not included here.",
+                 "Umgewandelter Damage ist hier nicht dabei."),
+    "wardNotAssumed": ("Dein Runenschutz ist nicht eingerechnet. Du kannst ihn beim Treffer einschalten.",
+                       "Your Runic Ward is not included. You can switch it on for the hit.",
+                       "Dein Runic Ward ist nicht eingerechnet. Du kannst ihn beim Treffer einschalten."),
+    "guardInputs": ("Trag ein, wie viel Wache abfängt.", "Enter how much Guard absorbs.",
+                    "Trag ein, wie viel Guard abfängt."),
 }
 
 
@@ -343,6 +352,10 @@ def modifiers(text):
         return [(key, "inc", _value(rule[1])) for key in ATTRIBUTES]
     if line == "converts all evasion rating to armour":
         return [("evasion", "convert", 100, "armour")]
+    # Eldritch Battery converts base and flat Energy Shield before the increases of Energy Shield and Mana.
+    if re.fullmatch(r"converts? 100% of maximum energy shield to maximum mana", line) or \
+            line == "wandelt 100% des maximalen energieschilds in maximales mana um":
+        return [("energyShield", "convert", 100, "mana")]
     if rule := re.fullmatch(r"(\d+)% of maximum life converted to energy shield", line):
         return [("life", "convert", _value(rule[1]), "energyShield")]
     if rule := re.fullmatch(r"(\d+)% increased (armour|energy shield) from equipped body armour", line):
@@ -412,6 +425,10 @@ def modifiers(text):
                          r"(?: and (fire|cold|lightning|chaos))? resistances?", line):
         keys = ELEMENTS if m[3] == "all elemental" else [key for key in (m[3], m[4]) if key]
         return [(key + ("Cap" if m[2] else ""), "flat", _value(m[1])) for key in keys]
+    # The Biostatic Ring's implicit; the client writes "to all maximum Resistances".
+    if m := re.fullmatch(r"([+-]?\d+)% (?:to all maximum (elemental )?resistances|zu allen maximalen "
+                         r"(elementar)?widerständen)", line):
+        return [(key + "Cap", "flat", _value(m[1])) for key in (ELEMENTS if m[2] or m[3] else RESISTANCES)]
     if m := re.fullmatch(r"([+-]?\d+)% (?:zu |auf )?alle elementarwiderstände", line):
         return [(key, "flat", _value(m[1])) for key in ELEMENTS]
     if m := re.fullmatch(r"([+-]?\d+) (?:zu )?(?:maximal(?:em|en|es) (leben|mana)|(stärke|geschick|intelligenz|wille))",
@@ -519,15 +536,25 @@ def _affix(group, line, families):
 def item_view(item):
     """Properties and modifier groups of a gear record, read like the website's item view.
 
-    Imported item text carries final properties ("final"), so its local modifiers are already applied. Catalogue
-    items list the base values; planned_defences() adds their local defence modifiers as the website does.
+    Imported item text carries final properties ("final"), so its local modifiers are already applied; a defence the
+    text does not name comes from the base (missing_defences()). Catalogue items list the base values;
+    planned_defences() adds their local defence modifiers as the website does.
     """
+    def quality(properties):
+        given = next((value for value in (item.get("armourQuality"), item.get("quality")) if _number(value)), None)
+        if given is not None:
+            return given
+        line = next((line for line in properties if re.match(r"(?:Quality|Qualität):", line, re.I)), "")
+        match = re.search(r"\d+", line)
+        return int(match[0]) if match else 0
+
     clipboard = item.get("clipboard")
     if isinstance(clipboard, Mapping):
         groups = [{**group, "lines": [line for line in _list(group.get("lines")) if isinstance(line, str)]}
                   for group in _list(clipboard.get("groups")) if isinstance(group, Mapping)]
-        return {"properties": [line for line in _list(clipboard.get("properties")) if isinstance(line, str)],
-                "groups": groups, "final": True, "statuses": _list(clipboard.get("statuses"))}
+        properties = [line for line in _list(clipboard.get("properties")) if isinstance(line, str)]
+        return {"properties": properties, "groups": groups, "final": True, "quality": quality(properties),
+                "statuses": _list(clipboard.get("statuses"))}
     from poe2_build_items import canonical_base, item_card
     from poe2_item_actions import _english_sections
 
@@ -563,13 +590,37 @@ def item_view(item):
         groups.append({"kind": "explicit", "lines": list(sections["mod"]), "planned": True})
     statuses = ["unidentified" for line in sections.get("status", ()) if line.casefold() == "unidentified"]
     properties = list(sections.get("properties", ()))
-    quality = next((value for value in (item.get("armourQuality"), item.get("quality")) if _number(value)), None)
-    if quality is None:
-        line = next((line for line in properties if re.match(r"(?:Quality|Qualität):", line, re.I)), "")
-        match = re.search(r"\d+", line)
-        quality = int(match[0]) if match else 0
     return {"properties": properties, "groups": groups, "final": bool(raw), "statuses": statuses,
-            "quality": quality}
+            "quality": quality(properties)}
+
+
+def _defence_roll(line, key, term):
+    """(flat, increase) a line of the item gives its own armour, evasion or energy shield, else None."""
+    if added := re.fullmatch(rf"\+(\d+) to (?:maximum )?{term}" if key == "energyShield" else
+                             rf"\+(\d+) to {term}", line, re.I):
+        return int(added[1]), 0
+    increased = DEFENCE_INCREASE.fullmatch(line)
+    if increased and (increased[2].lower() == "defences" or re.search(term, increased[2], re.I)):
+        return 0, int(increased[1])
+    return None
+
+
+def _base_defence(base_stats, key, term):
+    """The base's line of this defence ("Evasion: 451"), or None."""
+    return next((line for line in base_stats if isinstance(line, str) and
+                 re.match(r"Evasion(?: Rating)?:" if key == "evasion" else term + ":", line)), None)
+
+
+def open_defences(base_stats, lines):
+    """BSItemImport defensiveProperties() uncertain: the defences of the item a roll without its value counts for.
+
+    Such a roll still shows its range or stands in one line with another. Any other open roll, a base implicit like
+    "(30-40)% increased Elemental Ailment Threshold" or life, leaves the item's defences alone.
+    """
+    pending = [part.strip() for line in lines if PENDING_ROLL.search(line)
+               for part in OPEN_RANGE.sub("0", line).split(" · ")]
+    return {key for key, term in DEFENCE_PROPERTIES if _base_defence(base_stats, key, term) and
+            any(_defence_roll(part, key, term) for part in pending)}
 
 
 def planned_defences(properties, base_stats, lines, quality):
@@ -577,25 +628,20 @@ def planned_defences(properties, base_stats, lines, quality):
 
     The website counts flat additions and increases of any tier here, together with quality. Every property of
     the item view is final for the calculation afterwards, so a local increase of another property (block chance
-    on a shield, for example) does not change it.
+    on a shield, for example) does not change it. A defence with an open roll of its own keeps the base value.
     """
     properties = list(properties)
-    if any(PENDING_ROLL.search(line) for line in lines):
-        return properties
+    pending = open_defences(base_stats, lines)
     for key, term in DEFENCE_PROPERTIES:
-        stat = next((line for line in base_stats if isinstance(line, str) and
-                     re.match(r"Evasion(?: Rating)?:" if key == "evasion" else term + ":", line)), None)
+        stat = _base_defence(base_stats, key, term)
         raw = re.findall(r"\d+(?:[.,]\d+)?", stat.split(":", 1)[1]) if stat else []
-        if len(raw) != 1:
+        if len(raw) != 1 or key in pending:
             continue
         flat = percent = 0
         for line in lines:
-            added = re.fullmatch(rf"\+(\d+) to (?:maximum )?{term}" if key == "energyShield" else
-                                 rf"\+(\d+) to {term}", line, re.I)
-            increased = DEFENCE_INCREASE.fullmatch(line)
-            flat += int(added[1]) if added else 0
-            if increased and (increased[2].lower() == "defences" or re.search(term, increased[2], re.I)):
-                percent += int(increased[1])
+            added, increased = _defence_roll(line, key, term) or (0, 0)
+            flat += added
+            percent += increased
         if flat or percent or quality:
             effective = js_round((float(raw[0].replace(",", ".")) + flat) * (1 + percent / 100) * (1 + quality / 100))
             entry = f"{stat.split(':')[0]}: {effective} (augmented)"
@@ -606,6 +652,23 @@ def planned_defences(properties, base_stats, lines, quality):
             else:
                 properties[index] = entry
     return properties
+
+
+def missing_defences(properties, base_stats, lines, quality):
+    """BSItemImport plannerProperties() needs() and uncertain: (properties, whether they stay open) of an imported item.
+
+    The game names every defence of an item. A text without the line, one a guide wrote by hand for example, gets the
+    base's value with the item's local rolls and quality. The defences stay open while one of them stands without such
+    a reckoning, at the base's bare value or as the text's only one.
+    """
+    named = {PROPERTY_NAMES.get(line.split(":")[0].strip().lower()) for line in properties if ":" in line}
+    absent = {key: stat for key, term in DEFENCE_PROPERTIES if key not in named and
+              (stat := _base_defence(base_stats, key, term))}
+    pending = open_defences(list(absent.values()), lines)
+    known = [stat for key, stat in absent.items() if key not in pending and len(re.findall(r"\d+", stat)) == 1]
+    planned = planned_defences(known, known, lines, quality)
+    stated = named & {key for key, _term in DEFENCE_PROPERTIES}
+    return [*properties, *planned], bool(absent) and bool(stated or set(planned) & set(known))
 
 
 def planned_block(properties, base_stats, lines, imported):
@@ -643,14 +706,10 @@ def consumed_lines(base_stats, lines):
     """
     consumed = {}
     for key, term in DEFENCE_PROPERTIES:
-        if not any(isinstance(line, str) and re.match(r"Evasion(?: Rating)?:" if key == "evasion" else term + ":", line)
-                   for line in base_stats):
+        if not _base_defence(base_stats, key, term):
             continue
         for line in lines:
-            added = re.fullmatch(rf"\+(\d+) to (?:maximum )?{term}" if key == "energyShield" else
-                                 rf"\+(\d+) to {term}", line, re.I)
-            increased = DEFENCE_INCREASE.fullmatch(line)
-            if added or increased and (increased[2].lower() == "defences" or re.search(term, increased[2], re.I)):
+            if _defence_roll(line, key, term):
                 consumed.setdefault(line, set()).add(key)
     return consumed
 
@@ -1716,7 +1775,13 @@ def calculate(build, weapon_set=1, data=None, augment_slots=None):
         properties = planned_block(properties, base_stats, rolls, properties if view["final"] else ())
         if not view["final"]:
             # The item view of a catalogue item counts its rolls, the socketed runes and its quality.
+            if open_defences(base_stats, rolls):
+                issue(where, "local")
             properties = planned_defences(properties, base_stats, rolls, view["quality"])
+        else:
+            properties, unsure = missing_defences(properties, base_stats, rolls, view["quality"])
+            if unsure and not item.get("unique"):
+                issue(where, "local")
         # The item view already resolves local affixes, quality and imported final properties.
         property_keys, local = set(), {}
         armour_slot = not re.match(r"jewel|ring|belt|amulet", slot)
@@ -1978,8 +2043,8 @@ def resolve_stats(build, weapon_set=1, data=None, augment_slots=None):
 
 
 def reason_text(entry, language="de"):
-    """One open source as the website names it."""
+    """Why one source keeps a value open."""
     texts = REASONS.get(entry.get("reason"))
     if texts:
-        return texts[0 if language == "de" else 1]
+        return texts[{"de": 0, "en": 1}.get(language, 2)]
     return str(entry.get("reason") or "")

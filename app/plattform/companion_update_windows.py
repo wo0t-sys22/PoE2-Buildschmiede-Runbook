@@ -1,4 +1,9 @@
-"""Install authenticated Runbook upgrades from a separate Windows process."""
+"""Install confirmed Runbook upgrades from a separate Windows process.
+
+The Runbook confirms the setup with the immutable GitHub release (poe2_companion_update.verified_setup), downloads
+it and hands it to a copy of PoE2-Companion-Updater.exe. That helper waits until the Runbook has quit, checks the
+file once more against the confirmed size and SHA-256, runs the setup silently and starts the new Runbook.
+"""
 
 from contextlib import contextmanager
 import ctypes
@@ -23,12 +28,11 @@ from poe2_overlay_version import APP_NAME
 
 APP_EXE = "PoE2-Companion.exe"
 UPDATER_EXE = "PoE2-Companion-Updater.exe"
-TRUST_FILE = "companion-update-trust.json"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{28A332EB-B392-4BB5-A80E-B7F89784A463}_is1"
 UPDATE_MUTEX = r"Local\Buildschmiede.PoE2-Companion.Update"
 SHA256 = re.compile(r"[0-9a-f]{64}")
 JOB_NAME = re.compile(r"apply-[a-z0-9_]{8}")
-MAX_METADATA_BYTES = 512 * 1024
+MAX_METADATA_BYTES = 4096
 SYNCHRONIZE = 0x00100000
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 WAIT_OBJECT_0 = 0
@@ -76,22 +80,6 @@ def _frozen_windows():
     return sys.platform == "win32" and getattr(sys, "frozen", False)
 
 
-def get_update_signer():
-    """Return the certificate pin bundled by the signed setup build."""
-    if not _frozen_windows():
-        return None
-    try:
-        path = Path(sys._MEIPASS) / TRUST_FILE
-        with path.open("rb") as stream:
-            raw = stream.read(4097)
-        if len(raw) > 4096:
-            return None
-        value = json.loads(raw).get("authenticode_sha256")
-    except (AttributeError, OSError, ValueError):
-        return None
-    return value if isinstance(value, str) and SHA256.fullmatch(value) else None
-
-
 def _registered_installation(directory):
     import winreg
 
@@ -121,7 +109,8 @@ def _managed_installation():
 
 
 def can_install_update():
-    if not get_update_signer() or not (directory := _managed_installation()):
+    """A setup installation registered for this user with the updater helper beside the Runbook."""
+    if not (directory := _managed_installation()):
         return False
     helper = directory / UPDATER_EXE
     return helper.is_file() and not helper.is_symlink()
@@ -164,50 +153,10 @@ def _independent_environment():
     return {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
 
 
-def authenticode_signer_sha256(path):
-    """Get the SHA-256 digest of the Windows-validated signer certificate."""
-    if sys.platform != "win32":
-        return None
-    system = ctypes.create_unicode_buffer(32768)
-    get = _windows_function("GetSystemDirectoryW", wintypes.UINT, wintypes.LPWSTR, wintypes.UINT)
-    length = get(system, len(system))
-    if not 0 < length < len(system):
-        return None
-    powershell = Path(system.value) / "WindowsPowerShell" / "v1.0" / "powershell.exe"
-    script = (
-        "$ErrorActionPreference = 'Stop'; "
-        "Import-Module (Join-Path $PSHOME 'Modules\\Microsoft.PowerShell.Security\\Microsoft.PowerShell.Security.psd1'); "
-        "$signature = Get-AuthenticodeSignature -LiteralPath $env:POE2_AUTHENTICODE_FILE; "
-        "if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate) { exit 1 }; "
-        "$digest = [Security.Cryptography.SHA256]::Create(); "
-        "[BitConverter]::ToString($digest.ComputeHash($signature.SignerCertificate.RawData))"
-        ".Replace('-', '').ToLowerInvariant()"
-    )
-    try:
-        environment = {**os.environ, "POE2_AUTHENTICODE_FILE": str(Path(path).resolve(strict=True))}
-        environment.pop("PSModulePath", None)  # Do not inherit PowerShell 7's module directories.
-        with _spawn_external(
-            [str(powershell), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script],
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            env=environment,
-            creationflags=subprocess.CREATE_NO_WINDOW,
-        ) as process:
-            try:
-                output, _ = process.communicate(timeout=20)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.communicate()
-                return None
-        value = output.decode("ascii").strip()
-        return value if process.returncode == 0 and SHA256.fullmatch(value) else None
-    except (OSError, RuntimeError, ValueError):
-        return None
-
-
-def _verified_package(package, expected_bytes, expected_sha256, signer):
+def _verified_package(package, expected_bytes, expected_sha256):
+    """The staged setup still has exactly the size and SHA-256 the GitHub release confirmed."""
     if (type(expected_bytes) is not int or expected_bytes <= 0 or
-            not isinstance(expected_sha256, str) or not SHA256.fullmatch(expected_sha256) or
-            not isinstance(signer, str) or not SHA256.fullmatch(signer)):
+            not isinstance(expected_sha256, str) or not SHA256.fullmatch(expected_sha256)):
         return False
     try:
         if not package.is_file() or package.is_symlink() or package.stat().st_size != expected_bytes:
@@ -220,16 +169,13 @@ def _verified_package(package, expected_bytes, expected_sha256, signer):
                 if remaining < 0:
                     return False
                 digest.update(data)
-        return (remaining == 0 and hmac.compare_digest(digest.hexdigest(), expected_sha256)
-                and authenticode_signer_sha256(package) == signer)
+        return remaining == 0 and hmac.compare_digest(digest.hexdigest(), expected_sha256)
     except (OSError, RuntimeError, ValueError):
         return False
 
 
 def prepare_update_installer(package, expected_bytes, expected_sha256):
-    signer = get_update_signer()
-    return bool(signer and can_install_update()
-                and _verified_package(Path(package), expected_bytes, expected_sha256, signer))
+    return bool(can_install_update() and _verified_package(Path(package), expected_bytes, expected_sha256))
 
 
 def _write_request_file(path, data):
@@ -296,36 +242,47 @@ def cleanup_finished_updaters():
         pass
 
 
-def start_update_installer(package, expected_bytes, expected_sha256, *, payload, signature, language="de"):
-    """Start the verified bridge and leave it waiting for an explicit commit."""
-    from poe2_companion_update import authorize_setup
+def _release_request(build, expected_bytes, expected_sha256):
+    """What the helper installs: the confirmed build with the exact size and SHA-256 of its setup."""
     from poe2_overlay_version import BUILD
 
-    signer = get_update_signer()
+    if (type(build) is not int or not BUILD < build <= 2_147_483_647 or type(expected_bytes) is not int
+            or expected_bytes <= 0 or not isinstance(expected_sha256, str) or not SHA256.fullmatch(expected_sha256)):
+        return None
+    return {"build": build, "bytes": expected_bytes, "sha256": expected_sha256}
+
+
+def _read_release_request(path):
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_METADATA_BYTES + 1)
+        data = json.loads(raw) if 0 < len(raw) <= MAX_METADATA_BYTES else None
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    return _release_request(data.get("build"), data.get("bytes"), data.get("sha256"))
+
+
+def start_update_installer(package, expected_bytes, expected_sha256, *, build, language="de"):
+    """Start the helper and leave it waiting for an explicit commit."""
     directory = _managed_installation()
-    if not signer or not directory:
+    if not directory:
         raise OSError("No registered Windows setup installation")
-    if (not isinstance(payload, bytes) or not isinstance(signature, bytes) or
-            not 0 < len(payload) <= MAX_METADATA_BYTES or not 0 < len(signature) <= MAX_METADATA_BYTES):
-        raise OSError("Invalid update authorization")
-    authorized = authorize_setup(payload, signature, signer, BUILD)
-    if not authorized or authorized["bytes"] != expected_bytes or authorized["sha256"] != expected_sha256:
-        raise OSError("Invalid update authorization")
+    request = _release_request(build, expected_bytes, expected_sha256)
+    if request is None:
+        raise OSError("Invalid update request")
     package = _staged_package(package)
     if package.is_relative_to(directory):
         raise OSError("Update files must be staged outside the installation")
     job = Path(mkdtemp(prefix="apply-", dir=package.parent))
     helper = job / UPDATER_EXE
-    payload_file = job / "release.json"
-    signature_file = job / "release.p7s"
+    request_file = job / "release.json"
     pending = None
     try:
-        for path, data in ((payload_file, payload), (signature_file, signature)):
-            _write_request_file(path, data)
+        _write_request_file(request_file, json.dumps(request).encode("ascii"))
         with (directory / UPDATER_EXE).open("rb") as source, helper.open("xb") as target:
             shutil.copyfileobj(source, target)
-        if authenticode_signer_sha256(helper) != signer:
-            raise OSError("Invalid updater signature")
         pid = os.getpid()
         parent = _open_process(pid)
         try:
@@ -344,7 +301,7 @@ def start_update_installer(package, expected_bytes, expected_sha256, *, payload,
         if pending is not None and pending.process.poll() is None:
             cancel_update_install(pending)
             raise
-        _discard(helper, payload_file, signature_file, job / "finished")
+        _discard(helper, request_file, job / "finished")
         try:
             job.rmdir()
         except OSError:
@@ -365,44 +322,98 @@ def cancel_update_install(pending):
         pass
 
 
-def _relaunch(directory, signer, expected_build):
+def _program_state(directory):
+    """Size and time of the Runbook and the number of files in its runtime, else None: tells whether a failed Setup
+    changed anything (Setup deletes _internal before it replaces the Runbook)."""
+    try:
+        found = (directory / APP_EXE).stat()
+        files = sum(1 for _ in (directory / "_internal").rglob("*"))
+        return (found.st_size, found.st_mtime_ns, files) if files else None
+    except OSError:
+        return None
+
+
+def _start_previous(directory, before):
+    """After a failed update: the previous Runbook again if Setup left it as it was."""
+    if before is not None and _program_state(directory) == before:
+        try:
+            _spawn_external([str(directory / APP_EXE)], cwd=directory, env=_independent_environment())
+        except OSError:
+            pass
+
+
+def _relaunch(directory, expected_build):
     executable = directory / APP_EXE
-    if not _registered_installation(directory) or authenticode_signer_sha256(executable) != signer:
-        raise OSError("Could not verify the installed Runbook after Setup")
+    if not _registered_installation(directory) or not executable.is_file() or executable.is_symlink():
+        raise OSError("Could not find the installed Runbook after Setup")
     _spawn_external([str(executable), "--updated-build", str(expected_build)],
                     cwd=directory, env=_independent_environment())
 
 
 def _error_message(language, english, german):
-    ctypes.windll.user32.MessageBoxW(None, english if language == "en" else german, APP_NAME, 0x10)
+    # 0x40000 MB_TOPMOST: the helper runs in the background, its box would open behind the game.
+    ctypes.windll.user32.MessageBoxW(None, english if language == "en" else german, APP_NAME, 0x40010)
 
 
-def _read_staged(path):
-    with path.open("rb") as stream:
-        value = stream.read(MAX_METADATA_BYTES + 1)
-    return value if 0 < len(value) <= MAX_METADATA_BYTES else b""
+def _ask(language, english, german):
+    """Yes/No question with a warning icon; True for Yes."""
+    return ctypes.windll.user32.MessageBoxW(None, english if language == "en" else german, APP_NAME, 0x40034) == 6
 
 
 def _await_confirmation(parent, job):
     wait = _windows_function("WaitForSingleObject", wintypes.DWORD, wintypes.HANDLE, wintypes.DWORD)
     _write_request_file(job / "ready", b"")
+    deadline = None
     while not (job / "cancel").exists():
-        if (job / "commit").is_file():
-            if wait(parent, 60000) != WAIT_OBJECT_0:
-                raise OSError("Runbook did not exit")
-            return not (job / "cancel").exists()
+        if deadline is None and (job / "commit").is_file():
+            deadline = monotonic() + 60  # the Runbook closes right after the commit; a cancel still counts
         state = wait(parent, 100)
         if state == WAIT_OBJECT_0:
             return not (job / "cancel").exists() and (job / "commit").is_file()
         if state != WAIT_TIMEOUT:
             raise OSError("Could not wait for Runbook")
+        if deadline is not None and monotonic() > deadline:
+            raise OSError("Runbook did not exit")
     return False
 
 
-def _apply(parent, directory, package, job, language):
-    from poe2_companion_update import authorize_setup
-    from poe2_overlay_version import BUILD
+def _run_setup(package, directory, log, *, silent):
+    quiet = ["/VERYSILENT", "/SUPPRESSMSGBOXES"] if silent else []
+    with _spawn_external(
+        [str(package), *quiet, "/NORESTART", "/NOCLOSEAPPLICATIONS", f"/RESTARTEXITCODE={SETUP_RESTART_REQUIRED}",
+         "/NORESTARTAPPLICATIONS", f"/DIR={directory}", f"/LOG={log}"],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        env=_independent_environment(),
+    ) as process:
+        return process.wait()
 
+
+def _retry_visibly(package, directory, job, language, result, authorized):
+    """A failed silent setup may leave the program folder half replaced. Keep the confirmed setup and its log in the
+    job folder and offer to run it visibly (review 22.12.2026). True once the visible setup has finished."""
+    kept = job / package.name
+    try:
+        package.replace(kept)
+    except OSError:
+        kept = package
+    where = f"\n\n{kept}\n{job / 'setup.log'}"
+    if not _ask(language,
+                f"Setup could not finish the update (code {result}). Run it again now with its window?{where}",
+                f"Das Setup konnte das Update nicht abschließen (Code {result}). Jetzt mit Fenster erneut ausführen?"
+                f"{where}"):
+        _error_message(language, f"Run this setup later to finish the update:{where}",
+                       f"Starte dieses Setup später, um das Update abzuschließen:{where}")
+        return False
+    if (not _verified_package(kept, authorized["bytes"], authorized["sha256"])
+            or _run_setup(kept, directory, job / "setup-sichtbar.log", silent=False)):
+        _error_message(language, f"Setup could not finish the update.{where}",
+                       f"Das Setup konnte das Update nicht abschließen.{where}")
+        return False
+    _discard(kept)
+    return True
+
+
+def _apply(parent, directory, package, job, language):
     if not _registered_installation(directory) or package.is_relative_to(directory):
         raise OSError("Not a registered installation")
     mutex = _windows_function("CreateMutexW", wintypes.HANDLE, ctypes.c_void_p, wintypes.BOOL,
@@ -410,37 +421,32 @@ def _apply(parent, directory, package, job, language):
     already_running = ctypes.get_last_error() == ALREADY_EXISTS
     if not mutex:
         raise ctypes.WinError(ctypes.get_last_error())
+    before = None  # set once the Runbook has quit for this update
+    installed = False
     try:
         if already_running:
             return 1
         if not _await_confirmation(parent, job):
             return 0
-        signer = get_update_signer()
-        authorized = signer and authorize_setup(_read_staged(job / "release.json"), _read_staged(job / "release.p7s"),
-                                                 signer, BUILD)
-        if not authorized or not _verified_package(package, authorized["bytes"], authorized["sha256"], signer):
+        before = _program_state(directory)
+        authorized = _read_release_request(job / "release.json")
+        if not authorized or not _verified_package(package, authorized["bytes"], authorized["sha256"]):
             _error_message(language, "The update failed verification.", "Die Prüfung des Updates ist fehlgeschlagen.")
             return 1
-        with _spawn_external(
-            [str(package), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOCLOSEAPPLICATIONS",
-             f"/RESTARTEXITCODE={SETUP_RESTART_REQUIRED}",
-             "/NORESTARTAPPLICATIONS", f"/DIR={directory}", f"/LOG={job / 'setup.log'}"],
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            env=_independent_environment(),
-        ) as process:
-            result = process.wait()
-            if result == SETUP_RESTART_REQUIRED:
-                _error_message(language, "Restart Windows to finish installing the update.",
-                               "Starte Windows neu, um die Installation des Updates abzuschließen.")
-                return 1
-            if result:
-                _error_message(language, "Setup could not finish the update.",
-                               "Das Setup konnte das Update nicht abschließen.")
-                return 1
-        _discard(job / "setup.log")
+        result = _run_setup(package, directory, job / "setup.log", silent=True)
+        if result == SETUP_RESTART_REQUIRED:
+            _error_message(language, "Restart Windows to finish installing the update.",
+                           "Starte Windows neu, um die Installation des Updates abzuschließen.")
+            return 1
+        if result and not _retry_visibly(package, directory, job, language, result, authorized):
+            return 1
+        _discard(job / "setup.log", job / "setup-sichtbar.log")
+        installed = True
     finally:
         _close_handle(mutex)
-    _relaunch(directory, signer, authorized["build"])
+        if not installed:
+            _start_previous(directory, before)
+    _relaunch(directory, authorized["build"])
     return 0
 
 
@@ -474,7 +480,7 @@ def main():
     finally:
         if staged:
             job, package = staged
-            _discard(package, *(job / name for name in ("release.json", "release.p7s", "ready", "cancel", "commit")))
+            _discard(package, *(job / name for name in ("release.json", "ready", "cancel", "commit")))
             try:
                 _write_request_file(job / "finished", b"")
             except OSError:

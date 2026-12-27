@@ -264,7 +264,7 @@
         "act1-db",
         "quests-a1"
       ],
-      "plan": "Nutze deine erste Fertigkeit. Zwischen zwei Angriffen des Müllers lohnt sich auch der Standardangriff deiner Waffe.",
+      "plan": "Nutze deinen ersten Skill. Zwischen zwei Angriffen des Müllers lohnt sich auch der Standardangriff deiner Waffe.",
       "build_tips": {
         "whirling-assault": "Glacial Cascade aus sicherem Abstand einsetzen."
       },
@@ -670,7 +670,7 @@
       ],
       "name": "The Crowbell",
       "required": false,
-      "reward": "Benutze das Book of Specialisation für zwei Waffen-Set-Passivpunkte.",
+      "reward": "Benutze das Book of Specialisation für zwei Weapon Set Passive Skill Points.",
       "quick": "Beim Brüllen und bei der Glocke die ganze Kombo abwarten.",
       "window": "",
       "prep": "",
@@ -839,7 +839,7 @@
         {
           "name": "Eiskäfig",
           "tell": "Zwei Frostwände schließen sich vor der Klinge.",
-          "answer": "Vor dem Schwertschlag durch eine Wand rollen.",
+          "answer": "Vor dem Schwertschlag durch eine Mauer rollen.",
           "id": "eiskafig",
           "phase": "Menschengestalt"
         },
@@ -864,7 +864,7 @@
       ],
       "plan": "Bleib im Nebel nahe der Mitte. Die Wölfe können dich am Rand festsetzen, während Geonor aus dem Nebel angreift.",
       "build_tips": {
-        "whirling-assault": "Glacial Cascade plus Frozen Locus für sichtbare Burst-Fenster sparen. Werwölfe für Flaschen beseitigen, ohne tief in den Nebel zu gehen."
+        "whirling-assault": "Glacial Cascade plus Frozen Locus für sichtbare Burst-Fenster sparen. Werwölfe für Flasks beseitigen, ohne tief in den Nebel zu gehen."
       },
       "prepBeforeFight": true,
       "rewardKind": "progress"
@@ -1102,7 +1102,7 @@
       "aliases": [],
       "name": "Kabala, Constrictor Queen",
       "required": false,
-      "reward": "Benutze das Buch für zwei Fertigkeitspunkte für Waffensets.",
+      "reward": "Benutze das Buch für zwei Weapon Set Passive Skill Points.",
       "quick": "Taucht sie ab, durch die Lücke in den Knochenwänden aus der Grube laufen.",
       "window": "",
       "prep": "",
@@ -1334,7 +1334,7 @@
       ],
       "name": "Rattlecage, the Earthbreaker",
       "required": false,
-      "reward": "Im ersten Questlauf kannst du danach am Altar deine Aszendenz wählen. Beim ersten Sieg lässt er außerdem eine Uncut Spirit Gem fallen.",
+      "reward": "Im ersten Questlauf kannst du danach am Altar deine Ascendancy wählen. Beim ersten Sieg lässt er außerdem eine Uncut Spirit Gem fallen.",
       "quick": "Eruptionen lesen und Honour schützen. Schläge immer von der freien Seite.",
       "window": "",
       "prep": "",
@@ -1457,7 +1457,7 @@
       ],
       "name": "Mighty Silverfist",
       "required": false,
-      "reward": "Benutze das Book of Specialisation für zwei Waffen-Set-Passivpunkte.",
+      "reward": "Benutze das Book of Specialisation für zwei Weapon Set Passive Skill Points.",
       "quick": "Säule hoch → zur Flanke. Rollenden Angriff aus der Linie lassen.",
       "window": "",
       "prep": "",
@@ -1573,7 +1573,7 @@
       ],
       "name": "Blackjaw, the Remnant",
       "required": false,
-      "reward": "Benutze den Flame Core für dauerhaft +10 % Feuerwiderstand.",
+      "reward": "Benutze den Flame Core für dauerhaft +10 % Fire Resistance.",
       "quick": "Drei Slams. Die dritte Rolle erst beim verzögerten Schlag.",
       "window": "",
       "prep": "",
@@ -1617,7 +1617,7 @@
       "attacks": [
         {
           "name": "Strahlen von der Wand",
-          "tell": "Seitliche Fonts speisen die sichtbaren Blitzlinien.",
+          "tell": "Seitliche Quellen speisen die sichtbaren Blitzlinien.",
           "answer": "Aus dem Linienverlauf auf trockenen Boden wechseln.",
           "id": "strahlen-von-der-wand"
         },
@@ -1656,7 +1656,7 @@
       "reward": "Bring den Hammer of Kamasa zu Oswald für die Forgemaster's Bench.",
       "quick": "Lavamauer im Rücken → auf trockenem Boden kämpfen.",
       "window": "",
-      "prep": "Wenn du beim ersten Versuch kaum Schaden auf trockenem Boden anrichtest, komm mit einer stärkeren Waffe oder einer aufgewerteten Fertigkeit wieder. Die Lavamauer rückt auch während deiner Angriffe vor.",
+      "prep": "Wenn du beim ersten Versuch kaum Schaden auf trockenem Boden anrichtest, komm mit einer stärkeren Waffe oder einem aufgewerteten Skill wieder. Die Lavamauer rückt auch während deiner Angriffe vor.",
       "attacks": [
         {
           "name": "Lava-Wellen",
@@ -1675,7 +1675,7 @@
         "act3-vault",
         "mektul"
       ],
-      "plan": "Lock Mektul aus der Lava und setz dort deine stärksten Fertigkeiten ein. In der Lava nimmt er weniger Schaden.",
+      "plan": "Lock Mektul aus der Lava und setz dort deine stärksten Skills ein. In der Lava nimmt er weniger Schaden.",
       "build_tips": {
         "whirling-assault": "Glocke und Burst für die Rückkehr auf trockenen Boden aufheben."
       },
@@ -1779,7 +1779,7 @@
       "reward": "Der Weg nach Aggorat ist frei.",
       "quick": "Bei der Speerwelle die synchron ansetzenden Soldaten ansehen und spät durch die Linie rollen.",
       "window": "",
-      "prep": "Eine Phiole gegen Gift hilft, wenn sich die Giftpfützen in der enger werdenden Arena überlagern.",
+      "prep": "Ein Charm gegen Gift hilft, wenn sich die Giftpfützen in der enger werdenden Arena überlagern.",
       "attacks": [
         {
           "name": "Giftschlangen",
@@ -1927,7 +1927,7 @@
       ],
       "plan": "Beobachte beim Wechsel zwischen Kopf und Schwanz auch den Boden. Die Giftpfützen bleiben liegen, wenn die Chimäre sich umdreht.",
       "build_tips": {
-        "whirling-assault": "Bell nur neben dem gelandeten Boss setzen. Die nächste Ausweichroute offen halten."
+        "whirling-assault": "Setz die Bell erst nach dem Slam neben Uxmal und halte die nächste Ausweichroute frei."
       },
       "rewardKind": "none"
     },
@@ -1944,7 +1944,7 @@
       "reward": "",
       "quick": "Frontalen Blut-Slam meiden. Freie Lücken zwischen den Knochenlinien suchen.",
       "window": "",
-      "prep": "Falls Blutung deine Versuche beendet, rüste eine blutstillende Phiole aus.",
+      "prep": "Falls Blutung deine Versuche beendet, rüste einen Charm gegen Blutung aus.",
       "attacks": [
         {
           "name": "Blut-Slam",
@@ -2047,7 +2047,7 @@
       "aliases": [],
       "name": "Krutog, Lord of Kin",
       "required": true,
-      "reward": "Folge nach dem Sieg dem Questmarker auf dieser Insel. Er kann zum Waffenfragment oder zu Matikis Käfig führen.",
+      "reward": "Öffne nach dem Sieg im Thronsaal Matikis Käfig. Ist ein Weapon Piece markiert, nimm es mit.",
       "quick": "Drei Slams komplett abwarten. Sulphite-Felder früh verlassen.",
       "window": "",
       "prep": "",
@@ -2129,7 +2129,7 @@
       "aliases": [],
       "name": "Scourge of the Skies",
       "required": true,
-      "reward": "Folge nach dem Sieg dem Questmarker auf dieser Insel. Er kann zum Waffenfragment oder zu Matikis Käfig führen.",
+      "reward": "Ist nach dem Sieg ein Weapon Piece markiert, nimm es mit. Als Questbelohnung gibt es einen Ring nach Wahl und eine Uncut Skill Gem (Stufe 12).",
       "quick": "Beim Flügelflattern weiterlaufen. Ein sauberes Landefenster nutzen.",
       "window": "",
       "prep": "",
@@ -2202,7 +2202,7 @@
       "aliases": [],
       "name": "Diamora, Song of Death",
       "required": true,
-      "reward": "Folge nach dem Sieg dem Questmarker auf dieser Insel. Er kann zum Waffenfragment oder zu Matikis Käfig führen.",
+      "reward": "Ist nach dem Sieg ein Weapon Piece markiert, nimm es mit. Als Questbelohnung gibt es eine Uncut Skill Gem (Stufe 12).",
       "quick": "Beim Gesang aus ihrem Blickfeld. Wasserblasen und Geysire meiden.",
       "window": "",
       "prep": "",
@@ -2245,7 +2245,7 @@
       ],
       "name": "The Prisoner",
       "required": true,
-      "reward": "Folge nach dem Sieg dem Questmarker auf dieser Insel. Er kann zum Waffenfragment oder zu Matikis Käfig führen.",
+      "reward": "Ist nach dem Sieg ein Weapon Piece markiert, nimm es mit. Als Questbelohnung gibt es ein Amulet nach Wahl und eine Uncut Skill Gem (Stufe 12).",
       "quick": "Wenn er heilt, sofort zur Balliste. Eis-Spikes und den Schlussstampfer abwarten.",
       "window": "",
       "prep": "",
@@ -2378,7 +2378,7 @@
       ],
       "name": "Yama the White",
       "required": false,
-      "reward": "Nimm den Silver Coin mit zum Trial of the Ancestors. Hinekoras Tattoo gibt zwei Waffen-Set-Passivpunkte.",
+      "reward": "Nimm den Silver Coin mit zum Trial of the Ancestors. Hinekoras Tattoo gibt zwei Weapon Set Passive Skill Points.",
       "quick": "Grüne Pfützen meiden und Sprungserie auslaufen lassen.",
       "window": "",
       "prep": "",
@@ -2419,7 +2419,7 @@
       ],
       "name": "Omniphobia, Fear Manifest",
       "required": false,
-      "reward": "Hol das Buch für zwei Waffen-Set-Passivpunkte und den Uncut Skill Gem (Stufe 13) bei Tujen in Kingsmarch ab.",
+      "reward": "Hol das Buch für zwei Weapon Set Passive Skill Points und den Uncut Skill Gem (Stufe 13) bei Tujen in Kingsmarch ab.",
       "quick": "Axt und Bodenkegel verfolgen. Von vorn kommt der gefährliche Treffer.",
       "window": "",
       "prep": "",

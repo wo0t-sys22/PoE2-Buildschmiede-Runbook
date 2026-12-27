@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import struct
+import time
 import tkinter as tk
 from uuid import uuid4
 
@@ -16,7 +17,8 @@ from poe2_overlay_controls import brand_title
 PNG_HEADER = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
 MAX_IMAGE_BYTES = 32 * 1024 * 1024
 MAX_IMAGE_PIXELS = 40_000_000
-HISTORY_LIMIT = 40
+HISTORY_LIMIT = 100
+TYPING_PAUSE = 1  # seconds: letters typed without a longer break are undone together
 # Zoom steps of the image view as (zoom, subsample). Tk scales by whole factors only,
 # so every step keeps text in screenshots sharp instead of mixing both.
 ZOOM_STEPS = ((1, 4), (1, 3), (1, 2), (1, 1), (2, 1), (3, 1), (4, 1), (6, 1), (8, 1))
@@ -101,6 +103,9 @@ class NoteImages:
         self.on_open = on_open
         self.text_cursor = editor["cursor"] or "xterm"
         self.references = {}
+        self.checks = {}     # the boxes of a to-do list: ticked (poe2_note_format)
+        self.format = None   # its NoteFormat shows the Markdown signs of the text
+        self.typed_at = 0
         self.previews = {}
         self.available_width = 0
         self.current = None
@@ -113,34 +118,39 @@ class NoteImages:
             editor.bind("<ButtonPress-1>", self._click, add="+")
             editor.bind("<Motion>", self._hover, add="+")
 
-    def image_at(self, x, y):
-        """The stored image under a point of the editor, if any."""
+    def _name_at(self, x, y):
         for name in self.editor.image_names():
             box = self.editor.bbox(name)
             if box and box[0] <= x < box[0] + box[2] and box[1] <= y < box[1] + box[3]:
-                return self.references.get(name)
+                return name
         return None
 
     def _click(self, event):
-        digest = self.image_at(event.x, event.y)
-        if digest is None:
+        name = self._name_at(event.x, event.y)
+        if name in self.checks:
+            self.format.toggle(name)
+        elif name in self.references:
+            self.on_open(self.references[name])
+        else:
             return None
-        self.on_open(digest)
         return "break"
 
     def _hover(self, event):
-        cursor = "hand2" if self.image_at(event.x, event.y) else self.text_cursor
+        cursor = "hand2" if self._name_at(event.x, event.y) else self.text_cursor
         if self.editor["cursor"] != cursor:
             self.editor.configure(cursor=cursor)
 
-    def read(self):
+    def read(self, start="1.0", end="end-1c"):
         text = []
         images = []
         offset = 0
-        for kind, value, _index in self.editor.dump("1.0", "end-1c", text=True, image=True):
+        for kind, value, _index in self.editor.dump(start, end, text=True, image=True):
             if kind == "text":
                 text.append(value)
                 offset += len(value)
+            elif value in self.checks:
+                text.append("[x] " if self.checks[value] else "[ ] ")
+                offset += 4
             else:
                 images.append((offset, self.references[value]))
         return NoteContent("".join(text), tuple(images))
@@ -148,24 +158,26 @@ class NoteImages:
     def load(self, note):
         self._replace(note, "end-1c")
         self.editor.edit_reset()
-        if note.images:
-            self._start_history(note)
+        self._start_history(self.read())
         self.editor.edit_modified(False)
 
     def _replace(self, note, caret):
         editor = self.editor
         editor.delete("1.0", "end")
         self.references.clear()
+        self.checks.clear()
         offset = 0
         for end, digest in note.images:
             editor.insert("end", note.text[offset:end])
             self._embed("end-1c", digest, self._stored_preview(digest))
             offset = end
         editor.insert("end", note.text[offset:])
+        if self.format is not None:
+            self.format.refresh(whole=True)
         editor.mark_set("insert", caret)
 
     def _start_history(self, note):
-        # Tk's text undo does not reliably restore embedded images.
+        # Tk's text undo does not reliably restore embedded images, neither a pasted one nor the box of a point.
         self.editor.configure(undo=False)
         self.current = (note, self.editor.index("insert"))
 
@@ -173,9 +185,15 @@ class NoteImages:
         if self.current is None:
             return
         note = self.read()
-        if note != self.current[0]:
-            self.past.append(self.current)
-            del self.past[:-HISTORY_LIMIT]
+        before = self.current[0]
+        if note != before:
+            now = time.monotonic()
+            letter = (abs(len(note.text) - len(before.text)) == 1 and note.images == before.images
+                      and note.text.count("\n") == before.text.count("\n"))
+            if not (letter and now - self.typed_at < TYPING_PAUSE):
+                self.past.append(self.current)
+                del self.past[:-HISTORY_LIMIT]
+            self.typed_at = now if letter else 0
             self.current = (note, self.editor.index("insert"))
             self.future.clear()
 
@@ -186,6 +204,7 @@ class NoteImages:
         if source:
             destination.append(self.current)
             self.current = source.pop()
+            self.typed_at = 0
             self._replace(*self.current)
             self.editor.see("insert")
             self.editor.edit_modified(True)
@@ -265,8 +284,9 @@ class NoteImages:
         if event.width <= 1 or width == self.available_width:
             return
         self.available_width = width
-        for name in self.editor.image_names():
-            self.editor.image_configure(name, image=self._stored_preview(self.references[name]))
+        for name, digest in self.references.items():
+            if name in self.editor.image_names():
+                self.editor.image_configure(name, image=self._stored_preview(digest))
 
 
 class ImageViewer:

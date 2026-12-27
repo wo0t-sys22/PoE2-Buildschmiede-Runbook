@@ -38,18 +38,19 @@ CHANGES_HEADINGS = {
     "changed": ("Mit 1.0 geändert", "Mit 1.0 geändert", "Changed in 1.0"),
 }
 PREVIEW_NOTE = (
-    "Vorschau aus den 1.0-Patchnotes, GGGs Vorstellungen und PoE2DB. Werte können sich bis zum Start noch ändern. "
-    "Deutsche Namen und Texte kommen mit dem Spielclient.",
-    "Vorschau aus den 1.0-Patchnotes, GGGs Vorstellungen und PoE2DB. Werte können sich bis zum Start noch ändern. "
-    "Deutsche Namen und Texte kommen mit dem Spielclient.",
-    "Preview from the 1.0 patch notes, GGG's reveals and PoE2DB. Values can still change before launch.",
+    "Vorschau aus der Zeit vor dem Start von 1.0, aus den Patchnotes, GGGs Vorstellungen und PoE2DB. "
+    "Unter diesem Namen führt der Spielclient den Eintrag nicht.",
+    "Vorschau aus der Zeit vor dem Start von 1.0, aus den Patchnotes, GGGs Vorstellungen und PoE2DB. "
+    "Unter diesem Namen führt der Spielclient den Eintrag nicht.",
+    "Preview from before the launch of 1.0, from the patch notes, GGG's reveals and PoE2DB. "
+    "The game client has no entry under this name.",
 )
-ASCENDANCY_LABELS = ("Aufstiegsklasse", "Ascendancy", "Ascendancy")
+ASCENDANCY_LABELS = ("Aszendenzklasse", "Ascendancy", "Ascendancy")
 CLASS_LABELS = ("Klasse", "Klasse", "Class")
 RELATION_LABELS = {
     "class": CLASS_LABELS,
     "ascendancy": ASCENDANCY_LABELS,
-    "ascendancies": ("Aufstiegsklassen", "Ascendancies", "Ascendancies"),
+    "ascendancies": ("Aszendenzklassen", "Ascendancies", "Ascendancies"),
     "start": ("Startpunkt", "Startpunkt", "Starting point"),
     "notables": ("Bedeutende Knoten", "Notables", "Notables"),
     "skills": ("Gewährte Fertigkeiten", "Gewährte Skills", "Granted skills"),
@@ -66,8 +67,14 @@ SOURCE_LABELS = {
 }
 
 
-# Unique names the preview sources spell differently from the game client (tools/import_client_uniques.py).
-CLIENT_SPELLING = {"Blue Tongue": "Bluetongue"}
+# Unique names the preview sources spell differently from the game client (tools/import_client_uniques.py), and
+# announced ones the client gave another name: checked item by item against base, lines and PoE2DB 1.0 (22.12.2026).
+CLIENT_SPELLING = {
+    "Blue Tongue": "Bluetongue", "Ancestral Commander": "Ancestral Arbalest",
+    "Conqueror's Demand": "Pale Sovereign's Demand", "Ervig's Ruin": "Ervig's Cane",
+    "Hand of the Lords": "Dreamer's Benediction", "Molten Tenet": "Infernoclasp",
+    "Pledge of Absolution": "Aerisvane's Wings", "The River": "Viper's Pledge",
+}
 
 
 def name_key(name):
@@ -169,26 +176,38 @@ def preview_assets(data, kind):
     return rows
 
 
-def affix_label(ident, row=None):
-    """The Build Editor's label of a wish affix: its text or name, tier and bases."""
+def affix_label(ident, row=None, language="en"):
+    """The Build Editor's label of a wish affix: its text or name, tier and bases. German shows the client's text."""
     row = row if row is not None else release_affixes().get(ident)
     if not row:
         return ident
-    text = row["lines"][0] if row.get("lines") else row.get("name") or ident
+    lines = (row.get("linesDe") if language == "de" else None) or row.get("lines")
+    text = lines[0] if lines else row.get("name") or ident
     return " · ".join(filter(None, (text, f"T{row['tier']}" if row.get("tier") else "", "/".join(row.get("bases", ())))))
 
 
-def preview_mods():
-    """The 1.0 affixes in the shape of catalogue modifiers, one family per family ID and bases, for the Lexicon."""
+def preview_mods(data):
+    """The 1.0 affixes in the shape of catalogue modifiers, one family per family ID and bases, for the Lexicon.
+
+    The catalogue's own records win, as they do for gems and uniques: a modifier it knows by its game ID and the line
+    of a unique it has stay out, and so does one that does not roll in 1.0 (tools/data/release_affix_check.json).
+    """
+    known = {row["id"] for row in data.get("mods", ())}
+    uniques = {name_key(row["name"]) for row in data.get("items", ()) if row.get("kind") == "unique"}
     rows = []
     for ident, row in release_affixes().items():
+        if (row.get("status") == "gone" or row.get("gameId") in known
+                or row["kind"] == "unique" and name_key(row.get("pool")) in uniques):
+            continue
         family = row.get("familyId") or ident
         rows.append({
             "id": ident, "name": row["name"], "group": f"preview:{family}:{'/'.join(row['bases'])}",
             "category": AFFIX_CATEGORIES.get(row["kind"], "equipment"), "side": row.get("side", ""),
-            "level": row.get("ilvl") or 1, "tier": row.get("tier"), "stats": list(row["lines"]), "statsDe": [],
+            "level": row.get("ilvl") or 1, "tier": row.get("tier"), "stats": list(row["lines"]),
+            "statsDe": list(row.get("linesDe", ())),
             "bases": list(row["bases"]), "tags": [], "weights": [], "source": next(iter(row.get("sources", ())), None),
-            "preview": True, "patch": row["patch"], "patchStatus": "announced",
+            "preview": True, "patch": row["patch"],
+            "patchStatus": "announced" if row.get("open") or row.get("status") != "confirmed" else "verified",
         })
     return rows
 
@@ -213,13 +232,15 @@ def apply_preview(data):
     from that patch.
     """
     document = preview()
-    data["previewMods"] = preview_mods()
+    data["previewMods"] = preview_mods(data)
     for key in ("previewSkills", "previewSupports", "previewNodes"):
         data[key] = {}
     data["previewItems"] = []
     if not document:
         return data
-    gems = {name_key(row["name"]) for group in ("skills", "supports") for row in data[group].values()}
+    # An alias counts too: the preview calls Demon Magus by the gem's name, the catalogue by the skill's.
+    gems = {name_key(name) for group in ("skills", "supports") for row in data[group].values()
+            for name in (row["name"], *row.get("aliases", ()))}
     for group, kind in (("skills", "skill"), ("supports", "support")):
         target = data["preview" + group.title()]
         website, aliases = website_gem_ids(kind, data[group])
@@ -249,9 +270,13 @@ def apply_preview(data):
     for row in data["items"]:
         if (row.get("kind") or "base") == "base" and name_key(row["name"]) in announced:
             row.update(previewBase=True, preview=True, patch=document["patch"], patchStatus=status)
-    items = {(row.get("kind") or "base", name_key(row["name"])) for row in data["items"]}
+    items = {name_key(row["name"]): row for row in data["items"] if row.get("kind") == "unique"}
     for row in document.get("uniques", ()):
-        if ("unique", name_key(CLIENT_SPELLING.get(row["name"], row["name"]))) not in items:
+        if own := items.get(name_key(CLIENT_SPELLING.get(row["name"], row["name"]))):
+            # GGG's patch notes announced it under another name, so the search finds it by both.
+            if name_key(row["name"]) != name_key(own["name"]):
+                own["aliases"] = list(dict.fromkeys((*own.get("aliases", ()), row["name"])))
+        else:
             # The Lexicon links the item's own PoE2DB page by name.
             data["previewItems"].append(_status({key: value for key, value in row.items() if key != "source"}, document))
     return data
@@ -381,6 +406,13 @@ def change_key(group, facet, record):
     return ""
 
 
+# Lines of the preview that only point to the entry's other changes.
+CHANGE_POINTERS = frozenset({
+    "GGG lists this item as rebalanced. See the other entries for its specific changes.",
+    "This item has a new design. The individual changes are listed separately.",
+})
+
+
 def preview_changes(group, facet, record):
     """The announced 1.0 changes of a catalogue or preview entry, oldest patch-note order."""
     document = preview()
@@ -397,7 +429,29 @@ def preview_changes(group, facet, record):
     if found is None and group == "nodes" and facet in ("skill", "support"):
         other = "support" if facet == "skill" else "skill"
         found = changes.get(other + key[len(facet):])
-    return tuple(found or ())
+    # "GGG lists this item as rebalanced. See the other entries …" says nothing where the other entries stand below it.
+    told = tuple(change for change in found or () if (change.get("text") or {}).get("en") not in CHANGE_POINTERS)
+    return told or tuple(found or ())
+
+
+# What the patch notes and the item filter's list say of a thing that is gone as a whole, not of a part of it.
+GONE = ("Removed in 1.0,", "Removed from the available drops.", "Removed from the pool of obtainable content.",
+        "Can no longer be obtained,")
+# Gone without a word in the patch notes: they name Cold Penetration, but the client merged both into Elemental Penetration.
+GONE_UNSAID = frozenset({"support:lightning penetration"})
+
+
+def removed_patch(group, facet, record):
+    """The patch that took this entry out of the game, or None while it can still be found."""
+    if preview() and change_key(group, facet, record) in GONE_UNSAID or any(
+            (change.get("text") or {}).get("en", "").startswith(GONE) for change in preview_changes(group, facet, record)):
+        return preview()["patch"]
+    return None
+
+
+def preview_note(record):
+    """The note on an entry only the preview knows. The new bases (previewBase) stand in the client under their name."""
+    return PREVIEW_NOTE if record.get("patchStatus") == "announced" and not record.get("previewBase") else None
 
 
 def changes_heading(version):
@@ -405,24 +459,34 @@ def changes_heading(version):
     return CHANGES_HEADINGS["changed" if document and reached(version, document["patch"]) else "announced"]
 
 
-@lru_cache(maxsize=1)
-def changes_de():
-    """English change text -> German, or {} where the file is missing or unreadable."""
+@lru_cache(maxsize=2)
+def _change_wording(part):
+    """Preview line -> our wording of it ("texts" German, "en" English), or {} where the file is missing or unreadable."""
     try:
-        return json.loads(CHANGES_DE.read_text(encoding="utf-8"))["texts"]
+        return json.loads(CHANGES_DE.read_text(encoding="utf-8"))[part]
     except (OSError, ValueError, KeyError, TypeError):
         return {}
 
 
-def change_text(change, language):
+def changes_de():
+    """English change text -> German."""
+    return _change_wording("texts")
+
+
+def change_parts(change, language):
+    """(what kind of change it is, its text); no kind where the patch notes give none. Hybrid reads the English line, as
+    it does an item's modifiers: German sentences are full of German game terms."""
     text = change.get("text") or {}
-    german = text.get("de") or changes_de().get(text.get("en", ""), "")
-    value = text.get(language) or (german if language in ("de", "hybrid") else "") or text.get("en", "")
+    source = text.get("en", "")
+    english = _change_wording("en").get(source, source)
+    german = text.get("de") or changes_de().get(source, "")
+    value = german or english if language == "de" else text.get("hybrid") or english if language == "hybrid" else english
     labels = CHANGE_LABELS.get(change.get("type"))
-    if labels and value:
-        label = labels[{"de": 0, "hybrid": 1}.get(language, 2)]
-        return f"{label}: {value}"
-    return value
+    return labels[{"de": 0, "hybrid": 1}.get(language, 2)] if labels and value else "", value
+
+
+def change_text(change, language):
+    return ": ".join(filter(None, change_parts(change, language)))
 
 
 def preview_counts():

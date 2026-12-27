@@ -1,17 +1,15 @@
 """The price check views the options offer. All share TradeDialog's search state; each lays it out differently.
 
-classic  everything by section (TradeDialog itself)
-compact  one card for item and modifiers, folds for free affixes and filters, the listings below
-columns  modifiers left, listings right, searching again by itself after a change
-price    the cheapest price first, the search folded below the listings
-tabs     listings, modifiers and filters as tabs, the chosen modifiers as chips
-quick    a small window beside the mouse, the full view on request
-table    the listings as a table of the chosen modifiers' values
-compare  each listing's values against the item's own
 verdict  what the item sells for, with its own search, how sure it is and what a free affix adds
-market   an item the market prices know, whatever the options name: its price in a currency of choice
-sidebar  a strip at the screen edge that keeps every check of the session
+classic  everything by section (TradeDialog itself)
 toast    one line beside the mouse that closes by itself
+columns  modifiers left, listings right, searching again by itself after a change
+quick    a small window beside the mouse, the full view on request
+sidebar  a strip at the screen edge that keeps every check of the session
+market   an item the market prices know, whatever the options name: its price in a currency of choice
+
+Compact, price first, tabs, table and comparison were removed on 25.12.2026 (Fabi: "Es sind zu viele"); whoever had
+chosen one gets another by poe2_experience.REMOVED_PRICE_VIEWS.
 """
 
 from dataclasses import replace
@@ -25,36 +23,40 @@ from tkinter import font as tkfont
 from tkinter import ttk
 from types import SimpleNamespace
 
-from poe2_atlas_looks import LEVEL_COLORS, STATUS_COLORS as STATUS_TONES, LookCanvas, disc, fit, measure
+from poe2_atlas_looks import (LEVEL_COLORS, STATUS_COLORS as STATUS_TONES, LookCanvas, disc, fit, linespace, measure,
+                              wrap_lines)
 from poe2_build_import_interface_controls import Pill, RoundCard, ground_of
 from poe2_build_art import build_icon
-from poe2_build_items import item_card, rarity_color
+from poe2_build_items import item_card
+from poe2_experience import kept_price_view
 from poe2_hud_icons import hud_icon
-from poe2_item_actions import (ATTRIBUTE_BASES, BASE_RARITIES, listing_age, market_archetype, market_archetype_first,
-                               market_base_pair, market_exceptional, market_high_resistances, market_own_base,
-                               market_socket_limit, trade_item, trade_league_name)
-from poe2_item_actions_ui import DEFAULT_TOLERANCE, TradeDialog
+from poe2_item_actions import (ATTRIBUTE_BASES, BASE_RARITIES, BOTH_WAYS, NO_BETTER, NO_WORSE, listing_age,
+                               market_archetype, market_archetype_first, market_base_pair, market_exceptional,
+                               market_high_resistances, market_own_base, market_socket_limit, trade_item,
+                               trade_league_name)
+from poe2_item_actions_ui import DEFAULT_TOLERANCE, NoOffersTile, TradeDialog
 from poe2_market import MARKET_UNITS, market_art, market_exchange_rates, market_unit_art
 from poe2_market_history import DETAIL_HOURS, HOUR, ROW_HOURS, history_series, series_stats
 from poe2_market_history_ui import draw_line, open_market_history, row_series
+from poe2_language import span_text
 from poe2_overlay_base import DANGER, GOLD, MUTED, SUCCESS
-from poe2_overlay_controls import FlowRow, brand_icon
+from poe2_overlay_controls import FlowRow, brand_icon, round_off
 from poe2_overlay_theme_art import mix_color
 from poe2_prose import prose_label
 from poe2_round_art import pill_image
 import poe2_price_log as price_log
-from poe2_price_summary import (count_text, listed_text, modifier_values, price_text, row_value, sale_prices,
-                                sale_range, short_label, shown_quote, shown_text, summarize_prices, unit_label,
-                                value_of)
+from poe2_price_summary import (count_text, listed_text, price_text, sale_prices, sale_range, short_label, shown_quote,
+                                shown_text, summarize_prices, unit_label, whole_label)
 from poe2_price_verdict import (BONE_PARTS, STRONG_ROLL, TOTAL_NAMES, TOTAL_SCORES, Loosen, Reason, affix_upgrades,
                                 assess,
                                 desecrate_text, filter_score, loosen_choices, missing_drivers, price_reasons, slam_text,
                                 kombi_reason, rarity_reason, resistance_name, smart_selection, socket_reason,
-                                verdict_sentences)
+                                under_market, under_market_sentence, verdict_sentences)
 from poe2_stack_amounts import stack_amounts, stacks
 from poe2_trade_interest import every_line, tier_quality
 from poe2_tablets import chip_text, parse_tablet, sell_tip, text as tablet_text, tablet_chip
 from poe2_well_of_souls import veiled_sides
+from plattform import place_window, window_origin
 
 DEFAULT_VIEW = "classic"
 # Opened without a copied item, a small view opens this full one instead; "Full view" opens it, too.
@@ -62,9 +64,9 @@ DEFAULT_VIEW = "classic"
 FULL_VIEW = "classic"
 # A change of the search runs it again after this pause, so typing a bound does not search on every key.
 AUTO_DELAY = 700
-# Columns of the chosen modifiers in the table and comparison; more would not fit the window.
-VALUE_COLUMNS = 4
 TOAST_SECONDS = 4
+# The notice right after it was chosen in another view's menu: time to read what changed and to go back.
+SWITCHED_SECONDS = 15
 HISTORY_LIMIT = 20
 # Verdict's chips by the kind of value, from the colours the Runbook already gives them: white for totals and the
 # base (Fabi, 18.12.2026: no gold), blue and violet for prefix and suffix, the rune teal for implicits, the abyss
@@ -74,6 +76,7 @@ CHIP_COLORS = {"total": "#ece8e1", "Prefix": "#7fa6ea", "Suffix": "#b9a3f0", "im
                "desecrated": "#b8d77d", "fractured": "#e4c782", "crafted": "#b8daf2", "rune": "#b8daf2",
                "corrupted": "#e36a62", "other": "#b9b5ad", "base": "#d6dbe2", "unique": "#d38b52"}
 NUMBER_TEXT = re.compile(r"\d+(?:\.\d+)?")
+DECIMAL_POINT = re.compile(r"(?<=\d)\.(?=\d)")
 # A copied tablet's chips (Fabi's choice A, 20.12.2026): as large as in the design under the name, smaller in the quick
 # look; blue for a good tablet and green for a great one, the colours of "good" and of the top level of the Atlas
 # planner's ratings.
@@ -85,20 +88,19 @@ TABLET_COLORS = {"good": LEVEL_COLORS[2], "great": LEVEL_COLORS[3]}
 # website's sand (#b9a482) reads beige beside that green, the amber of "Mittel" (#e3a84c) as a warning in the same box.
 SALE_TONES = {"quick": STATUS_TONES["ok"], "patient": GOLD}
 SALE_ICONS = {"quick": "bolt", "patient": "hourglass"}
-# Logical pixels between the tiles and inside each.
-SALE_GAP, SALE_TILE_PAD = 10, (12, 10)
-TIP_DELAY = 400  # ms over the i before its tooltip shows, as over a term in the HUD (poe2_term_tooltip.DELAY_MS)
-TIP_WIDTH = 340  # logical pixels a tooltip line wraps at, as in the HUD (poe2_term_tooltip.MAX_WIDTH)
+# Logical pixels between the tiles.
+SALE_GAP = 10
 
 
 class _Fold:
-    """A bar that opens and closes a part of a view; the part is built on its first opening. A `headless` fold keeps
+    """A grey pill, blue while open, that opens and closes a part of a view; the part is built on its first opening. A
+    `headless` fold keeps
     its bar out of sight: a button elsewhere opens it (the verdict's "Ergebnis verbessern" row), and its part opens
     with a gap above it."""
 
     OPEN_GAP = 14
 
-    def __init__(self, dialog, parent, caption, summary, build, *, shown=False, eager=False, pady=(4, 0),
+    def __init__(self, dialog, parent, caption, summary, build, *, shown=False, eager=False, pady=(8, 0),
                  headless=False):
         self.dialog, self.parent, self.caption, self.summary, self.build = dialog, parent, caption, summary, build
         self.headless = headless
@@ -106,8 +108,7 @@ class _Fold:
         self.bar = tk.Frame(parent, bg=dialog.panel)
         if not headless:
             self.bar.pack(fill="x", pady=tuple(px(value) for value in pady))
-        self.button = ttk.Button(self.bar, command=self.toggle, cursor="hand2", takefocus=False,
-                                 style=dialog._link(dialog.panel, points=getattr(dialog, "FOLD_POINTS", 10)))
+        self.button = ttk.Button(self.bar, command=self.toggle, cursor="hand2", takefocus=False)
         self.button.pack(side="left")
         self.note = dialog._label(self.bar, color=dialog.colors.muted, points=getattr(dialog, "FOLD_NOTE_POINTS", 9))
         self.note.pack(side="left", fill="x", expand=True, padx=(px(10), 0))
@@ -150,7 +151,8 @@ class _Fold:
         if not self.button.winfo_exists():
             return
         caption = self.caption() if callable(self.caption) else self.dialog.text(*self.caption)
-        self.button.configure(text=f"{caption}  {'▾' if self.shown else '▸'}")
+        self.button.configure(text=f"{caption}  {'▾' if self.shown else '▸'}",
+                              style=self.dialog._fold_style(self.shown, getattr(self.dialog, "FOLD_POINTS", 10)))
         # A summary may end in a picture: (text, picture), such as the cheapest price and its currency.
         summary = "" if self.shown else self.summary()
         text, art = summary if isinstance(summary, tuple) else (summary, None)
@@ -162,10 +164,11 @@ class _Fold:
             changed()
 
 
-class CompactView(TradeDialog):
-    """One card for item and modifiers without section captions; free affixes and filters fold away."""
-    VIEW = "compact"
-    WIDTH = 600
+class PriceView(TradeDialog):
+    """What the views beside the detailed one share: the price line, parts that fold away, searching again after a
+    change, a copied tablet's chips and the way into the detailed view. Each lays itself out in _compose."""
+    SHOWS_PRICES = True
+    WIDTH = TradeDialog.BASE_WIDTH
     MORE_CAPTION = ("Filter", "Filters")
     # Search again by itself once a search ran and the search changed.
     AUTO_SEARCH = False
@@ -177,52 +180,42 @@ class CompactView(TradeDialog):
         self.folds = []
         self.auto_job = None
         self.searched = False
-        # A copied tablet's chips (_draw_tablet): their row, what it shows, the i's tooltip and its timer.
+        # A copied tablet's chips (_draw_tablet): their row and what it shows.
         self.tablet_row = self.tablet_shown = None
-        self.tip = self.tip_job = None
         # True while a search is being started: its listings are cleared before its request is on its way.
         self.search_starting = False
         super().__init__(*args, **options)
 
+    def _parts_shown(self):
+        return super()._parts_shown(), [fold.shown for fold in self.folds]
+
+    def _show_parts(self, parts):
+        cards, folds = parts
+        for fold, shown in zip(tuple(self.folds), folds):
+            if fold.shown != shown:
+                fold.show(shown)
+        super()._show_parts(cards)
+
     # ---- layout pieces shared by the views
 
-    def _compose(self):
-        self.folds = []
-        item = self._card(self.form)
-        self._item_header(item.body, tolerance=False, icon=40, points=15)
-        with self._filter_part(item.body):
-            self._compact_mods(item.body)
-            self._more_filters(item.body, prices=True, tolerance=True)
-        offers = self._card(self.form, pady=(0, 0))
-        self._offer_panel(offers.body, title=self._offers_caption(), prices=False)
-        self._small_caption(self.offer_title)
-        self._compact_footer()
-
     def _compact_footer(self):
-        footer = self._footer(search=self.text("Neu suchen", "Search again"), trade=self.text("Trade ↗", "Trade ↗"),
-                              crafter=self.text("Crafter ↗", "Crafter ↗"))
+        footer = self._footer(trade="Trade ↗", crafter="Crafter ↗")
         self._detailed_button(footer).pack(side="right", padx=(0, self.px(8)))
         return footer
 
-    def _detailed_button(self, parent, *, primary=False, close=True):
-        """The way into the detailed view, with this item and the modifiers chosen here."""
+    def _detailed_button(self, parent, *, close=True, ground=None):
+        """The way into the detailed view, with this item and the modifiers chosen here. ground: the colour of the
+        card it stands on, where that is not the foot of the window."""
         px = self.px
         self.detailed_button = ttk.Button(
             parent, text=self.text("Ausführlich", "Detailed"), command=lambda: self._open_full(close=close),
-            style="Primary.Trade.TButton" if primary else "Outline.Trade.TButton", cursor="hand2",
-            padding=(px(12), px(4)) if primary else (px(14), px(5)))
+            style=self.looks.button("card", ground, size=self.FOOTER_POINTS) if ground else "Outline.Trade.TButton",
+            cursor="hand2", padding=(px(14), px(5)))
         return self.detailed_button
 
-    def _small_caption(self, label):
-        label.configure(font=(self.family, 8, "bold"), fg=self.colors.muted)
-
-    def _offers_caption(self):
-        order = self.price_order.get().upper()
-        return f"{self.text('ANGEBOTE', 'LISTINGS')} · {order}"
-
     def _compact_mods(self, parent):
-        """The modifier rows without captions and the free affixes behind "+ Add modifier"."""
-        self._filters(parent, compact=True)
+        """The tiles of the modifiers and the free affixes behind "+ Add modifier"."""
+        self._filters(parent, heading=False)
         if not self.listing.unique:
             self.slot_fold = _Fold(self, parent, ("+ Mod hinzufügen", "+ Add modifier"), self._slot_summary,
                                    lambda _: None)
@@ -265,13 +258,14 @@ class CompactView(TradeDialog):
             for key, german, english in choices:
                 checked, lower, upper = ranges[key]
                 if checked.get():
-                    parts.append(f"{self.text(german, english)} {lower.get().strip() or '…'}–{upper.get().strip() or '…'}")
+                    bounds = span_text(lower.get().strip(), upper.get().strip(), self.language)
+                    parts.append(f"{self.text(german, english)} {bounds}")
         if not self._corruption_shown() and (scope := self._corruption_note()):
             parts.append(scope)
         parts.extend(self.terms(german, english, english) for key, german, english in self.STATES
                      if key in self.state_filters and self.state_filters[key].get())
-        if self.tolerance.get().strip() not in (DEFAULT_TOLERANCE, ""):
-            parts.append(f"± {self.tolerance.get().strip()} %")
+        if tolerance := self._tolerance_part():
+            parts.append(tolerance)
         if self.currency:
             parts.append(next(self.terms(german, unit, unit) for ident, unit, german in self.CURRENCIES
                               if ident == self.currency))
@@ -280,34 +274,31 @@ class CompactView(TradeDialog):
                          f"{self.price_maximum.get().strip() or '…'}")
         return parts
 
+    def _tolerance_part(self):
+        """"± 20 %" or "− 10 %" where the tolerance is not the usual one, else ""."""
+        percent = self.tolerance.get().strip() or DEFAULT_TOLERANCE
+        return "" if (percent, self.tolerance_way) == (DEFAULT_TOLERANCE, BOTH_WAYS) else \
+            f"{self._way_sign()} {percent} %"
+
+    def _refine_summary(self):
+        chosen = sum(controls.checked.get() for controls in self.filter_rows)
+        mods = self.text(f"{chosen} von {len(self.filter_rows)} Mods", f"{chosen} of {len(self.filter_rows)} mods")
+        return " · ".join([mods, *self._more_filter_parts()])
+
     def _filters_refreshed(self):
-        title = getattr(self, "offer_title", None)
-        if title is not None and title.winfo_exists():
-            title.configure(text=self._offers_caption())
         for fold in self.folds:
             fold.refresh()
-
-    def _mod_chips(self, parent, *, chosen_only=False, add=None):
-        """The modifiers as chips; `chosen_only` lists only those in the search, `add` ends with "+ Mod"."""
-        for child in parent.winfo_children():
-            child.destroy()
-        for controls in self.filter_rows:
-            # A total the search leaves out would repeat its lines as a chip of its own.
-            if not controls.checked.get() and (chosen_only or controls.total):
-                continue
-            label = short_label(self._row_text(controls.modifier))
-            self._chip(parent, controls, f"Σ {label}" if controls.total else label)
-        if add:
-            more = tk.Label(parent, text=self.text("+ Mod", "+ Mod"), bd=0, padx=self.px(8), pady=self.px(2),
-                            font=(self.family, 9), cursor="hand2", bg=self.panel, fg=self.colors.text)
-            more.bind("<Button-1>", lambda _: add())
-        parent.reflow()
 
     # ---- prices
 
     def _summary(self):
         rates = self.offer_rates or self._exchange_rates(trade_league_name(self.league.get()))
         return summarize_prices(((offer.amount, offer.currency) for offer, _, _ in self.offers), rates)
+
+    def _assess(self, rates):
+        """The listings' Assessment, those of one seller at one price as one."""
+        return assess([(offer.amount, offer.currency) for offer, _, _ in self.offers], rates,
+                      [offer.seller for offer, _, _ in self.offers])
 
     def _shown(self, amount, currency, rates=None):
         """(text, currency) of a price the listings give, as the HUD writes prices (shown_text): 1,43 Chaos Orbs
@@ -320,12 +311,14 @@ class CompactView(TradeDialog):
         to the width it gets; a line in a row of its own (the notice) keeps it on one line, as breaking it there
         would change the row's width again and again."""
         line = tk.Frame(parent, bg=ground_of(parent))
+        # Digits in the plain writing: in the Vaal theme's heading font "11" read like a Roman two (26.12.2026).
         self.price_big = tk.Label(line, text="…", bg=line.cget("bg"), fg=self.colors.text, bd=0,
-                                  font=(self.heading_family, points, "bold"))
+                                  font=(self.family, self.pt(points), "bold"))
         self.price_big.pack(side="left")
         self.price_icon = tk.Label(line, bg=line.cget("bg"), bd=0)
         self.price_icon.pack(side="left", padx=(self.px(5), self.px(8)))
-        self.price_note = self._label(line, "", color=self.colors.muted, points=note)
+        # The note can name a price ("· 3 Stück je Chaos"): its currency as its picture (poe2_money).
+        self.price_note = self._money_note(line, "", color=self.colors.muted, points=note)
         self.price_note.pack(side="left", fill="x", expand=True)
         if wrap:
             self._wrap(self.price_note)
@@ -335,10 +328,17 @@ class CompactView(TradeDialog):
         """The currency icon's size in pixels: at least `icon`, and a little more than the price's line, so the orb
         (its art leaves a margin) stands as tall as the digits whatever the screen's scale makes of the font
         (Fabi, 18.12.2026: the Regal Orb read smaller than "1–1,2")."""
-        try:
-            line = tkfont.Font(font=self.price_big.cget("font")).metrics("linespace")
-        except tk.TclError:
-            line = 0
+        # The price's font is a description such as ("Segoe UI", 26, "bold"): measured once per view, not for
+        # every price (night run 22.12.2026: a new Font and its metrics take about 1 ms under X11).
+        font = str(self.price_big.cget("font"))
+        lines = self.__dict__.setdefault("price_linespaces", {})
+        line = lines.get(font)
+        if line is None:
+            try:
+                line = tkfont.Font(font=font).metrics("linespace")
+            except tk.TclError:
+                line = 0
+            lines[font] = line
         return max(self.px(icon), round(line * self.PRICE_ICON_LINE))
 
     def _show_price(self, summary, *, icon=22):
@@ -354,7 +354,10 @@ class CompactView(TradeDialog):
         if summary is None:
             self.price_big.configure(text="–" if self.searched and self.request_job is None else "…")
             self.price_icon.configure(image="")
-            self.price_note.configure(text=self.message.cget("text"))
+            # The reason stands in the message below; beside the price only that there is none.
+            missing = self.searched and self.request_job is None
+            self.price_note.configure(text=self.text("Gerade kein Kurs", "No price right now") if missing else
+                                      self.message.cget("text"))
             return
         amount, unit = self._shown(summary.amount, summary.currency)
         self.price_big.configure(text=f"{self.text('ab', 'from')} {amount}")
@@ -405,7 +408,7 @@ class CompactView(TradeDialog):
 
     def _query_changed(self, *_):
         super()._query_changed()
-        if self.AUTO_SEARCH and self.searched and self.listing:
+        if self.AUTO_SEARCH and self.searched and self.listing and not self._waits_for_button():
             if self.auto_job is not None:
                 self.window.after_cancel(self.auto_job)
             self.auto_job = self.window.after(AUTO_DELAY, self._auto_search)
@@ -487,76 +490,7 @@ class CompactView(TradeDialog):
         row.reflow()
 
     def _tablet_font(self, points, *style):
-        return (self.family, points, *style)
-
-    def _tip_later(self, widget, tip):
-        self._hide_tip()
-        self.tip_job = self.window.after(TIP_DELAY, lambda: self._show_tip(widget, tip))
-
-    def _show_tip(self, widget, tip):
-        """A tooltip as the HUD draws its own (poe2_term_tooltip) and the item filter's i does: a thin edge, the title
-        in the accent colour, the text below, under the widget and inside the screen. It lets clicks through and
-        leaves the keyboard with the game."""
-        if self.tip_job is not None:
-            self.window.after_cancel(self.tip_job)
-            self.tip_job = None
-        if not widget.winfo_exists():
-            return
-        px, theme = self.px, self.theme
-        window = self.tip
-        if window is None or not window.winfo_exists():
-            window = self.tip = tk.Toplevel(self.window)
-            window.withdraw()
-            window.overrideredirect(True)
-            window.attributes("-topmost", True)
-            window.frame = tk.Frame(window, padx=px(10), pady=px(7))
-            window.frame.pack(fill="both", expand=True)
-            window.title_label = tk.Label(window.frame, anchor="w", justify="left", bd=0)
-            window.title_label.pack(anchor="w")
-            window.body_label = tk.Label(window.frame, anchor="w", justify="left", bd=0)
-            window.body_label.pack(anchor="w", pady=(px(3), 0))
-        title, body = tip
-        control = getattr(theme, "control", None) or self.panel
-        window.configure(bg=getattr(theme, "edge", None) or self.edge, padx=1, pady=1)
-        window.frame.configure(bg=control)
-        window.title_label.configure(text=title, bg=control, fg=getattr(theme, "accent", None) or self.colors.text,
-                                     font=(self.heading_family, 10, "bold"), wraplength=px(TIP_WIDTH))
-        window.body_label.configure(text=body, bg=control, fg=getattr(theme, "text", None) or self.colors.text,
-                                    font=(self.family, 10), wraplength=px(TIP_WIDTH))
-        # A name alone (the currencies of "Preis in") needs no line below it.
-        if body:
-            window.body_label.pack(anchor="w", pady=(px(3), 0))
-        else:
-            window.body_label.pack_forget()
-        window.update_idletasks()
-        width, height = window.winfo_reqwidth(), window.winfo_reqheight()
-        x, y = widget.winfo_rootx(), widget.winfo_rooty() + widget.winfo_height() + px(6)
-        native = getattr(self.app, "native", None)
-        area = native.work_area(point=(x, y)) if native is not None else None
-        left, top, right, bottom = area or (0, 0, window.winfo_screenwidth(), window.winfo_screenheight())
-        if x + width > right:
-            x = max(left, widget.winfo_rootx() + widget.winfo_width() - width)
-        if y + height > bottom:
-            y = max(top, widget.winfo_rooty() - px(6) - height)
-        window.geometry(f"+{x}+{y}")
-        window.deiconify()
-        window.lift()
-        if native is not None and hasattr(native, "set_click_mode"):
-            try:
-                window.update_idletasks()
-                native.set_click_mode(window, True, no_activate=True)
-            except (OSError, tk.TclError):
-                pass
-
-    def _hide_tip(self):
-        if self.tip_job is not None:
-            try:
-                self.window.after_cancel(self.tip_job)
-            except tk.TclError:
-                pass
-            self.tip_job = None
-        if self.tip is not None and self.tip.winfo_exists():
-            self.tip.withdraw()
+        return (self.family, self.pt(points), *style)
 
     def _elsewhere(self, raw, listing):
         from poe2_item_actions_ui import market_item, open_trade_dialog
@@ -571,23 +505,27 @@ class CompactView(TradeDialog):
                 view = FULL_VIEW
         else:
             return False
-        parent, theme, language, px, app = self.parent, self.theme, self.language, self.px, self.app
+        parent, theme, language, px, app = self.parent, self.theme, self.language, self.plain_px, self.app
         self.window.destroy()
         open_trade_dialog(parent, theme, language, px, app, item_text=raw, view=view)
         return True
 
     def _open_full(self, view=FULL_VIEW, *, close=True):
-        """The full window with this item and the modifiers chosen here; returns it."""
+        """The full window with this item, the whole search as it stands here and its listings; returns it. A free
+        affix being tried stays here: the item goes on as it is."""
         from poe2_item_actions_ui import open_trade_dialog
 
+        if getattr(self, "trial", None) is not None:
+            self._back_to_original()
         raw, selection, handover = self._handed_item()
         if not raw:
             return
-        parent, theme, language, px, app = self.parent, self.theme, self.language, self.px, self.app
+        state = self._handed_state() if self.whatif is None else self._original_state()
+        parent, theme, language, px, app = self.parent, self.theme, self.language, self.plain_px, self.app
         if close:
             self.window.destroy()
             return open_trade_dialog(parent, theme, language, px, app, item_text=raw, view=view, selection=selection,
-                                     handover=handover)
+                                     handover=handover, state=state)
         # Beside a window that stays (the sidebar): its own window, not the one the hotkey fills.
         copied = self._copied_gear(raw)
         from poe2_item_actions import trade_item
@@ -598,47 +536,235 @@ class CompactView(TradeDialog):
             return
         dialog = view_class(app, view, small=False)(parent, listing, theme, language, px, app,
                                                     item_card(copied, language), gear=copied, checked=True, raw=raw,
-                                                    selection=selection)
+                                                    selection=selection, state=state)
         dialog.window.attributes("-topmost", True)
-        dialog.search_on_open(handover)
+        dialog.take_on(state)
         return dialog.window
 
 
-class ColumnsView(CompactView):
-    """Modifiers and filters on the left, the listings on the right; every change searches again by itself."""
+class ColumnsView(PriceView):
+    """The cards of the detailed view side by side: item, modifiers and filters on the left, the listings on the
+    right; every change searches again by itself. Like the detailed view it leaves the price to the listings (Fabi,
+    25.12.2026)."""
     VIEW = "columns"
     WIDTH = 1000
     AUTO_SEARCH = True
+    ITEM_ICON, ITEM_POINTS = 70, 16
+    MORE_CAPTION = TradeDialog.MORE_CAPTION
+    _more_filter_parts = TradeDialog._more_filter_parts
+
+    def _cover_page(self, cover):
+        return self._sides(cover)[0]
+
+    def _sides(self, parent):
+        px = self.px
+        grid = tk.Frame(parent, bg=self.shell)
+        grid.pack(fill="both", expand=True)
+        left, right = (tk.Frame(grid, bg=self.shell) for _ in range(2))
+        for column, side in enumerate((left, right)):
+            grid.columnconfigure(column, weight=1, uniform="half")
+            side.grid(row=0, column=column, sticky="nsew", padx=(px(5), 0) if column else (0, px(5)))
+        return left, right
 
     def _compose(self):
         self.folds = []
-        px = self.px
-        grid = tk.Frame(self.form, bg=self.shell)
-        grid.pack(fill="both", expand=True)
-        for column in (0, 1):
-            grid.columnconfigure(column, weight=1, uniform="half")
-        left = RoundCard(grid, self.looks, fill=self.colors.card, ground=self.colors.shell, padx=16, pady=13)
-        left.grid(row=0, column=0, sticky="nsew", padx=(0, px(5)))
-        right = RoundCard(grid, self.looks, fill=self.colors.card, ground=self.colors.shell, padx=16, pady=13)
-        right.grid(row=0, column=1, sticky="nsew", padx=(px(5), 0))
-        self._item_header(left.body, tolerance=False, icon=40, points=15)
-        with self._filter_part(left.body):
-            self._compact_mods(left.body)
-            self._more_filters(left.body, prices=True, tolerance=True)
-        self._offer_panel(right.body, title=self._offers_caption(), prices=False)
-        self._small_caption(self.offer_title)
+        left, right = self._sides(self.form)
+        self._item_cards(left)
+        self._offers_in_card(right)
+        self.again_note = self._label(self.offers_card.tools, color=self.colors.muted, points=self.SMALL)
+        self.again_note.pack(side="right")
         self._compact_footer()
 
-    def _offers_caption(self):
-        caption = super()._offers_caption()
-        return caption + (self.text(" · SUCHT NACH JEDER ÄNDERUNG NEU", " · SEARCHES AGAIN ON EVERY CHANGE")
-                          if self.searched else "")
+    def _filters_refreshed(self):
+        super()._filters_refreshed()
+        self._name_again()
+
+    def _offers_changed(self):
+        super()._offers_changed()
+        self._name_again()
+
+    def _take_over(self, handover):
+        taken = super()._take_over(handover)
+        self._name_again()
+        return taken
+
+    def _usual_price(self):
+        """poe.ninja's price of a unique as in the detailed view: small above the listings, its rolls stay in view."""
+        return self.listing is not None and bool(self.listing.unique)
+
+    def _name_again(self):
+        note = getattr(self, "again_note", None)
+        if note is not None and note.winfo_exists():
+            note.configure(text=self.text("Sucht nach jeder Änderung neu", "Searches again after every change")
+                           if self.searched else "")
 
 
-class PriceFirstView(CompactView):
-    """The cheapest price large at the top, the listings below it and the search folded at the bottom."""
-    VIEW = "price"
-    WIDTH = 560
+def pill_height(canvas, tall, points):
+    """`tall` logical pixels, or as much as a larger writing (the options' text size) needs inside a pill."""
+    return max(canvas.px(tall), linespace(canvas, canvas.font(points, "bold")) + canvas.px(3))
+
+
+class _QuietChip(LookCanvas):
+    """A calm chip of numbers and currency pictures side by side in the field's colour (Fabi, 20.12.2026: no colour, it
+    only sums up). parts: ("t", text, colour, points, bold) | ("i", picture) | ("g", gap in px)."""
+
+    def __init__(self, parent, *, ground, px, font, tall, fill, pad=11):
+        super().__init__(parent, ground=ground, px=px, font=font, height=px(tall))
+        self.tall, self.fill, self.pad = tall, fill, pad
+        self.parts = ()
+        self.inline_links = False
+
+    def _width(self, part):
+        if part[0] == "t":
+            return measure(self, self.font(part[3], *(("bold",) if part[4] else ())), part[1])
+        if part[0] == "i":
+            return part[1].width() if part[1] else 0
+        return self.px(part[1])
+
+    def show(self, parts):
+        self.parts = tuple(parts)
+        self.configure(width=self.px(self.pad) * 2 + sum(self._width(part) for part in self.parts))
+        self.draw()
+        return self
+
+    def render(self, width):
+        height = pill_height(self, self.tall, max((part[3] for part in self.parts if part[0] == "t"), default=1))
+        self.paint.box(0, 0, width, height, height // 2, self.fill)
+        x = self.px(self.pad)
+        for part in self.parts:
+            if part[0] == "t":
+                self.create_text(x, height / 2, text=part[1], anchor="w", fill=part[2], tags=("chip_text",),
+                                 font=self.font(part[3], *(("bold",) if part[4] else ())))
+            elif part[0] == "i" and part[1]:
+                self.paint.image(part[1], x, height / 2, anchor="w", tags=("chip_image",))
+            x += self._width(part)
+        return height
+
+
+class _AmountSwitch(LookCanvas):
+    """×1 · ×10 beside the market price (Fabi's choice C, 20.12.2026): a calm pill, the chosen amount blue in bold
+    white, the others in a softer tone. on_pick(count) chooses."""
+
+    def __init__(self, parent, *, ground, px, font, tall, fill, chosen_fill, text, muted, points, on_pick):
+        super().__init__(parent, ground=ground, px=px, font=font, height=px(tall))
+        self.tall, self.fill, self.chosen_fill = tall, fill, chosen_fill
+        self.text_color, self.muted, self.points, self.on_pick = text, muted, points, on_pick
+        self.amounts, self.chosen, self.cells = (), 1, ()
+
+    def show(self, amounts, chosen):
+        self.amounts, self.chosen = tuple(amounts), chosen
+        self.cells = tuple(measure(self, self.font(self.points, "bold"), self.label(count)) + self.px(24)
+                           for count in self.amounts)
+        self.configure(width=sum(self.cells) + self.px(4))
+        self.draw()
+        return self
+
+    @staticmethod
+    def label(count):
+        return f"×{count:,}".replace(",", ".")
+
+    def render(self, width):
+        height = pill_height(self, self.tall, self.points)
+        self.paint.box(0, 0, width, height, height // 2, self.fill)
+        x = self.px(2)
+        for count, cell in zip(self.amounts, self.cells):
+            tag, chosen = f"amount_{count}", count == self.chosen
+            if chosen:
+                self.paint.box(x, self.px(2), x + cell, height - self.px(2), (height - self.px(4)) // 2,
+                               self.chosen_fill, over=self.fill, tags=(tag,))
+            else:
+                self.create_rectangle(x, 0, x + cell, height, outline="", fill="", tags=(tag,))
+            self.create_text(x + cell / 2, height / 2, text=self.label(count), tags=(tag, "amount_label"),
+                             fill=self.text_color if chosen else self.muted,
+                             font=self.font(self.points, "bold" if chosen else "normal"))
+            self.click(tag, lambda count=count: self.on_pick(count))
+            x += cell
+        return height
+
+
+class MarketView(PriceView):
+    """An item the market prices know (currency, runes, essences, omens …), whatever view the options name: its price
+    large at the top in a currency of choice, "Auto" picking the one it reads best in (Fabi, 17.12.2026). The other
+    views' modifiers and filters have nothing to do for such an item. Once its market price is there, the window shows
+    only that, the currency choice and the price history (Fabi, 18.12.2026): no listings, no search, no other item. An
+    item the market has no price for searches the Trade: the cheapest price large at the top, a bar per listing below it,
+    then the listings and the search folded at the bottom.
+
+    The price line (Fabi's choice C, 20.12.2026): the price of the amount chosen in the switch beside it, ×1 and the
+    stacks that make sense for the item (poe2_stack_amounts); the currency only as its picture, and for an item worth
+    less than one orb a chip "310 [Exalted] = 1 [Divine]" below."""
+    VIEW = "market"
+    LEADS = False
+    # Currency, runes, essences, omens: what the market prices know (Fabi, 20.12.2026: "Currency Price Check").
+    FUNCTION = ("Währungs-Check", "Currency-Check", "Currency Check")
+    MARKET_SOURCE = False
+    # As small as price and history are (Fabi, 26.12.2026: "vorher eigentlich perfekt"). The base size is for a search
+    # on the Trade alone: _take_size gives it to an item the market has no price for.
+    WIDTH, BASE_HEIGHT = 560, 0
+    # A place of its own, once the player moved this smaller window; until then it opens where the item check stands.
+    PLACE_PREF = "currency_check_place"
+    # The currency chosen by hand, for the rest of the session or until "Auto" again; None: Auto.
+    unit = None
+    # The amount chosen, for the rest of the session; an item without it shows ×1.
+    amount = 1
+    UNIT_NAMES = {"": ("Auto", "Auto"), "Divine Orb": ("Göttlich", "Divine"), "Exalted Orb": ("Erhaben", "Exalted"),
+                  "Chaos Orb": ("Chaos", "Chaos"), "Orb of Annulment": ("Annullierung", "Annulment")}
+    # The calm chips: numbers a little larger than the words beside them, pictures as large as the digits.
+    CHIP_NUMBER, CHIP_WORD, CHIP_TALL, CHIP_ICON, UNIT_ICON = 14, 13, 36, 24, 24
+    # The price history in a card of its own below the price (Fabi, 18.12.2026, draft 1): its change as a chip,
+    # 48 hours or the two weeks the website keeps, low and high at the axis, each price under the pointer; a click
+    # opens the HUD's history window. While the website's history loads it is asked again.
+    HISTORY_HEIGHT = 150
+    HISTORY_SPANS = ((ROW_HOURS, "48 h", "48 h"), (DETAIL_HOURS, "2 Wochen", "2 weeks"))
+    # The span chosen, for the rest of the session.
+    span = ROW_HOURS
+    HISTORY_POLL, HISTORY_TRIES = 150, 40
+    history_job = None
+    history_tries = 0
+    history_series = ()
+    history_points = ()
+    history_shown = None
+    # The window shows once price and history stand (TradeDialog.SHOW_WHEN_READY).
+    SHOW_WHEN_READY = True
+
+    def search_on_open(self, handover=None):
+        super().search_on_open(handover)
+        if self.market_quote is None and self.market_job is None:
+            # No market price on its way: the window shows what it has.
+            self._take_size(trade=not self._exchange_item())
+            self._reveal()
+
+    def _search_on_open(self):
+        self._take_size(trade=True)
+        self._reveal()
+        super()._search_on_open()
+
+    def window_px(self, length):
+        """Without a base size the window follows the zoom below 100 % as well, as its content does."""
+        return super().window_px(length) if self.BASE_HEIGHT else self.px(length)
+
+    def _take_size(self, trade):
+        """The base size of the price checks for a search on the Trade, else the small window of a market price. One
+        window can show both in turn: each brings its own width, also after the player resized it for the other."""
+        width, height = (self.BASE_WIDTH, TradeDialog.BASE_HEIGHT) if trade else (MarketView.WIDTH, 0)
+        if (width, height) == (self.WIDTH, self.BASE_HEIGHT):
+            return
+        self.WIDTH, self.BASE_HEIGHT = width, height
+        left, _, right, _ = self._work_area(self.window)
+        old = self.window.winfo_width() if self.window.winfo_ismapped() else self.open_width
+        new = self.open_width = min(self.width_px(width), max(1, right - left - self.px(20)))
+        self.canvas.itemconfigure(self.contents, width=max(1, new - 2))
+        if self.centered_at is not None:
+            x, y = self.centered_at
+            # The wider window stays on the screen; the small one after it is back where the player put it.
+            spot = self.kept_top is not None and (self.known_spot or self._kept_place())
+            x = max(left, min(spot[0], right - new)) if spot else x + (old - new) // 2
+            self.centered_at = (x, y)
+        if self.window.winfo_ismapped():
+            x, y = window_origin(self.window)
+            over = max(0, self.window.winfo_rootx() + new - right)
+            place_window(self.window, x - over, y, new, self.window.winfo_height())
+        self._fit_to_content()
 
     def _compose(self):
         self.folds = []
@@ -649,7 +775,7 @@ class PriceFirstView(CompactView):
         self.strip = tk.Canvas(item.body, bg=self.panel, height=px(30), bd=0, highlightthickness=0)
         self.strip.pack(fill="x", pady=(px(6), 0))
         self.strip.bind("<Configure>", lambda _: self._draw_strip())
-        self.strip_hint = self._label(item.body, "", color=self.colors.muted, points=8)
+        self.strip_hint = self._label(item.body, "", color=self.colors.muted, points=9)
         self.strip_hint.pack(fill="x", pady=(px(2), 0))
         offers = self.offer_card = self._card(self.form)
         self._offer_panel(offers.body, title="", prices=False)
@@ -660,16 +786,46 @@ class PriceFirstView(CompactView):
         self.filter_parts.extend((self.strip, self.strip_hint, refine))
         self._compact_footer()
         self._show_price(None)
+        line = self.price_big.master
+        theme = self.theme
+        self.chip_colors = SimpleNamespace(
+            field=getattr(theme, "field_color", None) or mix_color(self.panel, self.colors.text, .06),
+            soft=mix_color(self.colors.text, self.colors.muted, .45))
+        chips = self.chip_colors
+        self.amount_switch = _AmountSwitch(
+            line, ground=line.cget("bg"), px=px, font=self._chip_font, tall=self.CHIP_TALL - 2, fill=chips.field,
+            chosen_fill=self.active, text=self.colors.text, muted=chips.soft, points=self.CHIP_WORD,
+            on_pick=self._pick_amount)
+        self.rate_row = tk.Frame(line.master, bg=line.cget("bg"))
+        self.rate_chip = None
+        row = self.unit_row = tk.Frame(line.nametowidget(line.winfo_parent()), bg=self.panel)
+        self._label(row, self.text("Preis in", "Price in"), color=self.colors.muted, points=9).pack(
+            side="left", padx=(0, px(8)))
+        self.unit_choices = {}
+        units = ("", *MARKET_UNITS)
+        for unit in units:
+            # Currency names are game terms: English in Hybrid, as the HUD's market prices name them. A currency shows
+            # only its picture, a little larger, and names itself as a tooltip (Fabi, 20.12.2026); "Auto" stays a word.
+            german, english = self.UNIT_NAMES[unit]
+            name = german if self.language == "de" else english
+            art = build_icon(row, market_unit_art(unit), px(self.UNIT_ICON)) if unit else None
+            button = ttk.Button(row, text="" if art else name, image=art or "",
+                                compound="image" if art else "text", command=lambda unit=unit: self._pick_unit(unit),
+                                cursor="hand2", takefocus=False, style=self._unit_style(False),
+                                padding=(px(7), px(1)) if art else (px(8), px(3)))
+            button.image, button.name = art, name
+            button.pack(side="left", fill="y", padx=(px(4) if unit else 0, 0))
+            if art:
+                button.tip = (name, "")
+                button.bind("<Enter>", lambda _event, button=button: self._tip_later(button, button.tip), add="+")
+                button.bind("<Leave>", lambda _event: self._hide_tip(), add="+")
+            self.unit_choices[unit] = button
+        self._history_card()
 
     def _build_refine(self, body):
         self._compact_mods(body)
         self._more_filters(body, prices=True, tolerance=True)
         self._refresh_filters()
-
-    def _refine_summary(self):
-        chosen = sum(controls.checked.get() for controls in self.filter_rows)
-        mods = self.text(f"{chosen} von {len(self.filter_rows)} Mods", f"{chosen} of {len(self.filter_rows)} mods")
-        return " · ".join([mods, *self._more_filter_parts()])
 
     def _reveal_filters(self):
         if not self.refine.shown:
@@ -703,7 +859,7 @@ class PriceFirstView(CompactView):
         for index, value in enumerate(known):
             x = index * (bar + gap)
             if value is None:
-                canvas.create_rectangle(x, height - px(3), x + bar, height, fill=self.edge, width=0)
+                canvas.create_rectangle(x, height - px(3), x + bar, height, fill=self.field, width=0)
                 continue
             share = math.log(value / low) / spread if spread else 1
             tall = px(5) + round((height - px(5)) * share)
@@ -713,176 +869,8 @@ class PriceFirstView(CompactView):
         self.strip_hint.configure(text=self.text("Jeder Balken ist ein Angebot, höher heißt teurer.",
                                                  "Each bar is a listing; taller means more expensive."))
 
-
-class _QuietChip(LookCanvas):
-    """A calm chip of numbers and currency pictures side by side (Fabi, 20.12.2026: no colour, it only sums up): the
-    field's colour with a fine edge. parts: ("t", text, colour, points, bold) | ("i", picture) | ("g", gap in px)."""
-
-    def __init__(self, parent, *, ground, px, font, tall, fill, edge, pad=11):
-        super().__init__(parent, ground=ground, px=px, font=font, height=px(tall))
-        self.tall, self.fill, self.edge, self.pad = tall, fill, edge, pad
-        self.parts = ()
-        self.inline_links = False
-
-    def _width(self, part):
-        if part[0] == "t":
-            return measure(self, self.font(part[3], *(("bold",) if part[4] else ())), part[1])
-        if part[0] == "i":
-            return part[1].width() if part[1] else 0
-        return self.px(part[1])
-
-    def show(self, parts):
-        self.parts = tuple(parts)
-        self.configure(width=self.px(self.pad) * 2 + sum(self._width(part) for part in self.parts))
-        self.draw()
-        return self
-
-    def render(self, width):
-        height = self.px(self.tall)
-        self.paint.box(0, 0, width, height, height // 2, self.fill, self.edge)
-        x = self.px(self.pad)
-        for part in self.parts:
-            if part[0] == "t":
-                self.create_text(x, height / 2, text=part[1], anchor="w", fill=part[2], tags=("chip_text",),
-                                 font=self.font(part[3], *(("bold",) if part[4] else ())))
-            elif part[0] == "i" and part[1]:
-                self.paint.image(part[1], x, height / 2, anchor="w", tags=("chip_image",))
-            x += self._width(part)
-        return height
-
-
-class _AmountSwitch(LookCanvas):
-    """×1 · ×10 beside the market price (Fabi's choice C, 20.12.2026): a calm pill, the chosen amount on the field's
-    colour in bold white, the others in a softer tone. on_pick(count) chooses."""
-
-    def __init__(self, parent, *, ground, px, font, tall, fill, chosen_fill, edge, text, muted, points, on_pick):
-        super().__init__(parent, ground=ground, px=px, font=font, height=px(tall))
-        self.tall, self.fill, self.chosen_fill, self.edge = tall, fill, chosen_fill, edge
-        self.text_color, self.muted, self.points, self.on_pick = text, muted, points, on_pick
-        self.amounts, self.chosen, self.cells = (), 1, ()
-
-    def show(self, amounts, chosen):
-        self.amounts, self.chosen = tuple(amounts), chosen
-        self.cells = tuple(measure(self, self.font(self.points, "bold"), self.label(count)) + self.px(24)
-                           for count in self.amounts)
-        self.configure(width=sum(self.cells) + self.px(4))
-        self.draw()
-        return self
-
-    @staticmethod
-    def label(count):
-        return f"×{count:,}".replace(",", ".")
-
-    def render(self, width):
-        height = self.px(self.tall)
-        self.paint.box(0, 0, width, height, height // 2, self.fill, self.edge)
-        x = self.px(2)
-        for count, cell in zip(self.amounts, self.cells):
-            tag, chosen = f"amount_{count}", count == self.chosen
-            if chosen:
-                self.paint.box(x, self.px(2), x + cell, height - self.px(2), (height - self.px(4)) // 2,
-                               self.chosen_fill, self.edge, over=self.fill, tags=(tag,))
-            else:
-                self.create_rectangle(x, 0, x + cell, height, outline="", fill="", tags=(tag,))
-            self.create_text(x + cell / 2, height / 2, text=self.label(count), tags=(tag, "amount_label"),
-                             fill=self.text_color if chosen else self.muted,
-                             font=self.font(self.points, "bold" if chosen else "normal"))
-            self.click(tag, lambda count=count: self.on_pick(count))
-            x += cell
-        return height
-
-
-class MarketView(PriceFirstView):
-    """An item the market prices know (currency, runes, essences, omens …), whatever view the options name: its price
-    large at the top in a currency of choice, "Auto" picking the one it reads best in (Fabi, 17.12.2026). The other
-    views' modifiers and filters have nothing to do for such an item. Once its market price is there, the window shows
-    only that, the currency choice and the price history (Fabi, 18.12.2026): no listings, no search, no other item. An
-    item the market has no price for searches the Trade as in "Price first".
-
-    The price line (Fabi's choice C, 20.12.2026): the price of the amount chosen in the switch beside it, ×1 and the
-    stacks that make sense for the item (poe2_stack_amounts); the currency only as its picture, and for an item worth
-    less than one orb a chip "310 [Exalted] = 1 [Divine]" below."""
-    VIEW = "market"
-    # Currency, runes, essences, omens: what the market prices know (Fabi, 20.12.2026: "Currency Price Check").
-    FUNCTION = ("Währungs-Check", "Currency-Check", "Currency Check")
-    MARKET_SOURCE = False
-    # The currency chosen by hand, for the rest of the session or until "Auto" again; None: Auto.
-    unit = None
-    # The amount chosen, for the rest of the session; an item without it shows ×1.
-    amount = 1
-    UNIT_NAMES = {"": ("Auto", "Auto"), "Divine Orb": ("Göttlich", "Divine"), "Exalted Orb": ("Erhaben", "Exalted"),
-                  "Chaos Orb": ("Chaos", "Chaos"), "Orb of Annulment": ("Annullierung", "Annulment")}
-    # The calm chips: numbers a little larger than the words beside them, pictures as large as the digits.
-    CHIP_NUMBER, CHIP_WORD, CHIP_TALL, CHIP_ICON, UNIT_ICON = 14, 13, 36, 24, 24
-    # The price history in a card of its own below the price (Fabi, 18.12.2026, draft 1): its change as a chip,
-    # 48 hours or the two weeks the website keeps, low and high at the axis, each price under the pointer; a click
-    # opens the HUD's history window. While the website's history loads it is asked again.
-    HISTORY_HEIGHT = 150
-    HISTORY_SPANS = ((ROW_HOURS, "48 h", "48 h"), (DETAIL_HOURS, "2 Wochen", "2 weeks"))
-    # The span chosen, for the rest of the session.
-    span = ROW_HOURS
-    HISTORY_POLL, HISTORY_TRIES = 150, 40
-    history_job = None
-    history_tries = 0
-    history_series = ()
-    history_points = ()
-    history_shown = None
-    # The window shows once price and history stand (TradeDialog.SHOW_WHEN_READY).
-    SHOW_WHEN_READY = True
-
-    def search_on_open(self, handover=None):
-        super().search_on_open(handover)
-        if self.market_quote is None and self.market_job is None:
-            # No market price on its way: the window shows what it has.
-            self._reveal()
-
-    def _search_on_open(self):
-        self._reveal()
-        super()._search_on_open()
-
-    def _compose(self):
-        super()._compose()
-        px = self.px
-        line = self.price_big.master
-        theme = self.theme
-        self.chip_colors = SimpleNamespace(
-            field=getattr(theme, "field_color", None) or mix_color(self.panel, self.colors.text, .06),
-            edge=getattr(theme, "edge", None) or self.edge, quiet=getattr(theme, "control", None) or self.panel,
-            soft=mix_color(self.colors.text, self.colors.muted, .45))
-        chips = self.chip_colors
-        self.amount_switch = _AmountSwitch(
-            line, ground=line.cget("bg"), px=px, font=self._chip_font, tall=self.CHIP_TALL - 2, fill=chips.quiet,
-            chosen_fill=chips.field, edge=chips.edge, text=self.colors.text, muted=chips.soft, points=self.CHIP_WORD,
-            on_pick=self._pick_amount)
-        self.rate_row = tk.Frame(line.master, bg=line.cget("bg"))
-        self.rate_chip = None
-        row = self.unit_row = tk.Frame(line.nametowidget(line.winfo_parent()), bg=self.panel)
-        self._label(row, self.text("Preis in", "Price in"), color=self.colors.muted, points=9).pack(
-            side="left", padx=(0, px(8)))
-        self.unit_choices = {}
-        units = ("", *MARKET_UNITS)
-        for position, unit in enumerate(units):
-            segment = "start" if position == 0 else "end" if position == len(units) - 1 else "middle"
-            # Currency names are game terms: English in Hybrid, as the HUD's market prices name them. A currency shows
-            # only its picture, a little larger, and names itself as a tooltip (Fabi, 20.12.2026); "Auto" stays a word.
-            german, english = self.UNIT_NAMES[unit]
-            name = german if self.language == "de" else english
-            art = build_icon(row, market_unit_art(unit), px(self.UNIT_ICON)) if unit else None
-            button = ttk.Button(row, text="" if art else name, image=art or "",
-                                compound="image" if art else "text", command=lambda unit=unit: self._pick_unit(unit),
-                                cursor="hand2", takefocus=False, style=self._unit_style(False, segment),
-                                padding=(px(7), px(1)) if art else (px(8), px(3)))
-            button.image, button.segment, button.name = art, segment, name
-            button.pack(side="left", fill="y")
-            if art:
-                button.tip = (name, "")
-                button.bind("<Enter>", lambda _event, button=button: self._tip_later(button, button.tip), add="+")
-                button.bind("<Leave>", lambda _event: self._hide_tip(), add="+")
-            self.unit_choices[unit] = button
-        self._history_card()
-
     def _chip_font(self, points, *style):
-        return (self.family, points, *style)
+        return (self.family, self.pt(points), *style)
 
     def _amounts(self):
         """The amounts the switch offers for the item of the market price: (1,) offers none."""
@@ -922,7 +910,7 @@ class MarketView(PriceFirstView):
                      ("t", "1", self.colors.text, self.CHIP_NUMBER, True), ("g", 6),
                      ("i", build_icon(rate, market_unit_art(quote.unit), icon)))
             self.rate_chip = _QuietChip(rate, ground=rate.cget("bg"), px=px, font=self._chip_font,
-                                        tall=self.CHIP_TALL, fill=chips.field, edge=chips.edge).show(parts)
+                                        tall=self.CHIP_TALL, fill=chips.field).show(parts)
             self.rate_chip.pack(side="left")
             if not rate.winfo_manager():
                 rate.pack(fill="x", pady=(px(8), 0), after=self.price_big.master)
@@ -956,16 +944,14 @@ class MarketView(PriceFirstView):
         spans = tk.Frame(head, bg=self.panel)
         spans.pack(side="right")
         self.span_choices = {}
-        for position, (hours, german, english) in enumerate(self.HISTORY_SPANS):
-            segment = "start" if position == 0 else "end"
+        for hours, german, english in self.HISTORY_SPANS:
             button = ttk.Button(spans, text=self.text(german, english), command=lambda hours=hours: self._pick_span(hours),
-                                cursor="hand2", takefocus=False, style=self._unit_style(hours == MarketView.span, segment),
+                                cursor="hand2", takefocus=False, style=self._unit_style(hours == MarketView.span),
                                 padding=(px(9), px(2)))
-            button.segment = segment
-            button.pack(side="left", fill="y")
+            button.pack(side="left", fill="y", padx=(px(4) if self.span_choices else 0, 0))
             self.span_choices[hours] = button
         self.history_trend = tk.Label(head, text="", compound="center", bd=0, padx=0, pady=0, bg=self.panel,
-                                      font=(self.family, 10, "bold"))
+                                      font=(self.family, self.pt(10), "bold"))
         self.history_trend.pack(side="right", padx=(0, px(10)))
         chart = self.history_chart = tk.Canvas(card.body, height=px(self.HISTORY_HEIGHT), bg=self.panel, bd=0,
                                                highlightthickness=0, cursor="hand2")
@@ -1002,6 +988,7 @@ class MarketView(PriceFirstView):
             self._fit_brand()
             self.market_quote = (quote, stack)
             self.history_tries = 0
+            self._take_size(trade=False)
             # The currency choice takes its room before the window fits itself to the market price.
             self._show_price(self._summary())
             super()._show_market_quote(quote, stack)
@@ -1095,7 +1082,7 @@ class MarketView(PriceFirstView):
     def _pick_span(self, hours):
         MarketView.span = hours
         for key, button in self.span_choices.items():
-            button.configure(style=self._unit_style(key == hours, button.segment))
+            button.configure(style=self._unit_style(key == hours))
         self.history_tries = 0
         self._draw_history()
 
@@ -1137,11 +1124,11 @@ class MarketView(PriceFirstView):
             if self.history_job is not None:
                 chart.create_text(max(1, chart.winfo_width()) // 2, int(chart.cget("height")) // 2,
                                   text=self.text("Preisverlauf wird geladen …", "Loading the price history …"),
-                                  fill=self.colors.muted, font=(self.family, 9), tags="loading")
+                                  fill=self.colors.muted, font=(self.family, self.pt(9)), tags="loading")
             return
         px = self.px
         width, height = max(1, chart.winfo_width()), int(chart.cget("height"))
-        font = (self.family, 9)
+        font = (self.family, self.pt(9))
         measure = tkfont.Font(font=font)
         low, high = min(value for _, value in series), max(value for _, value in series)
         # The prices as the window writes them (Fabi, 20.12.2026: "0,569" had too many decimals); where low and high
@@ -1188,7 +1175,7 @@ class MarketView(PriceFirstView):
         chart.create_oval(x - radius, y - radius, x + radius, y + radius, fill=self.history_color, outline=self.panel,
                           width=max(1, px(2)), tags="hover")
         # "2,53 [Chaos] · jetzt": the currency as its picture, not its name (Fabi, 20.12.2026).
-        font = tkfont.Font(font=(self.family, 9, "bold"))
+        font = tkfont.Font(font=(self.family, self.pt(9), "bold"))
         price, ago = self._history_price(value), f"· {self._ago(moment, self.history_series[-1][0])}"
         unit = self.market_quote[0].unit if self.market_quote is not None else ""
         art = self.history_unit_art = build_icon(chart, market_unit_art(unit), px(15)) if unit else None
@@ -1229,7 +1216,7 @@ class MarketView(PriceFirstView):
         values = dict(self.market_quote[0].values)
         chosen = MarketView.unit if MarketView.unit in values else ""
         for unit, button in self.unit_choices.items():
-            button.configure(style=self._unit_style(unit == chosen, button.segment))
+            button.configure(style=self._unit_style(unit == chosen))
             button.state(["!disabled"] if not unit or unit in values else ["disabled"])
 
     def _pick_unit(self, unit):
@@ -1240,194 +1227,18 @@ class MarketView(PriceFirstView):
         self._offers_changed()
 
 
-class TabsView(CompactView):
-    """Listings, modifiers and filters as tabs; the chosen modifiers stay visible as chips."""
-    VIEW = "tabs"
-    WIDTH = 600
-
-    def _compose(self):
-        self.folds = []
-        px = self.px
-        item = self._card(self.form)
-        self._item_header(item.body, tolerance=False, icon=40, points=15)
-        self.chip_row = FlowRow(item.body, bg=self.panel, gap=px(5))
-        self.chip_row.pack(fill="x", pady=(px(8), 0))
-        self.filter_parts.append(self.chip_row)
-        card = self._card(self.form, pady=(0, 0))
-        with self._filter_part(card.body):
-            bar = tk.Frame(card.body, bg=self.panel)
-            bar.pack(fill="x")
-            tk.Frame(card.body, bg=self.edge, height=max(1, px(1))).pack(fill="x", pady=(0, px(8)))
-        self.tab_pages, self.tab_buttons, self.tab_lines = {}, {}, {}
-        for key, german, english in (("offers", "Angebote", "Listings"), ("mods", "Mods", "Mods"),
-                                     ("filters", "Filter", "Filters")):
-            cell = tk.Frame(bar, bg=self.panel)
-            cell.pack(side="left", padx=(0, px(14)))
-            button = ttk.Button(cell, text=self.text(german, english), command=lambda key=key: self._show_tab(key),
-                                style=self._link(self.panel), cursor="hand2", takefocus=False)
-            button.pack(pady=(0, px(5)))
-            line = tk.Frame(cell, bg=self.panel, height=max(2, px(2)))
-            line.pack(fill="x")
-            self.tab_buttons[key], self.tab_lines[key] = button, line
-            self.tab_pages[key] = tk.Frame(card.body, bg=self.panel)
-        self.tab_built = {"offers"}
-        self._offer_panel(self.tab_pages["offers"], title="", prices=False)
-        self._compact_footer()
-        self._show_tab("offers")
-
-    def _show_tab(self, key):
-        page = self.tab_pages[key]
-        if key not in self.tab_built:
-            self.tab_built.add(key)
-            if key == "mods":
-                self._compact_mods(page)
-            else:
-                self.more_extras = (True, True)
-                self.more_summary = None
-                self._fill_more_filters(page)
-            self._refresh_filters()
-        for other, frame in self.tab_pages.items():
-            frame.pack_forget()
-            self.tab_lines[other].configure(bg=self.colors.text if other == key else self.panel)
-            self.tab_buttons[other].configure(style=self._link(self.panel, None if other == key else self.colors.muted))
-        page.pack(fill="x")
-        self.tab = key
-
-    def _reveal_filters(self):
-        self._show_tab("filters")
-
-    def _filters_refreshed(self):
-        super()._filters_refreshed()
-        if getattr(self, "chip_row", None) is not None and self.chip_row.winfo_exists():
-            self._mod_chips(self.chip_row, chosen_only=True, add=lambda: self._show_tab("mods"))
-
-    def _offers_changed(self):
-        button = getattr(self, "tab_buttons", {}).get("offers")
-        if button is not None and button.winfo_exists():
-            count = len(self.offers)
-            button.configure(text=self.text("Angebote", "Listings") + (f" ({count})" if count else ""))
-
-
-class TableView(CompactView):
-    """The listings as a table: one column per chosen modifier with each listing's value, the item's own on top."""
-    VIEW = "table"
-    WIDTH = 680
-
-    def _draw_offer(self, offer, gear, card, status, **_):
-        """Drawn as a whole in _offers_changed, so the columns follow the chosen modifiers."""
-
-    def _columns(self):
-        return [controls for controls in self.filter_rows if controls.checked.get()][:VALUE_COLUMNS]
-
-    def _filters_refreshed(self):
-        """A modifier taken out of the search or added to it changes the columns at once."""
-        super()._filters_refreshed()
-        if self.offers and self._columns() != getattr(self, "drawn_columns", None):
-            self._offers_changed()
-
-    def _offers_changed(self):
-        results = self.results
-        for child in results.winfo_children():
-            child.destroy()
-        self.drawn_columns = self._columns()
-        if not self.offers:
-            return
-        px, muted = self.px, self.colors.muted
-        columns = self._columns()
-        status = self._choice_key(self.STATUSES, self.availability)
-        results.columnconfigure(0, weight=1)
-        heading = self._label(results, self.text("Angebot", "Listing"), color=muted, points=8, bold=True)
-        heading.grid(row=0, column=0, sticky="w", pady=(0, px(4)))
-        for index, controls in enumerate(columns, 1):
-            # Wide enough for one long German word ("Elementarwiderstand"); Tk breaks a word that is wider.
-            label = self._label(results, short_label(self._row_text(controls.modifier), 30), color=self.colors.text,
-                                points=8, bold=True)
-            label.configure(cursor="hand2", anchor="e", justify="right", wraplength=px(135))
-            label.bind("<Button-1>", lambda _, controls=controls: self._flip(controls))
-            label.grid(row=0, column=index, sticky="e", padx=(px(10), 0), pady=(0, px(4)))
-        self._label(results, self.text("Preis", "Price"), color=muted, points=8,
-                    bold=True).grid(row=0, column=len(columns) + 1, sticky="e", padx=(px(10), 0), pady=(0, px(4)))
-        # The item itself first, as the line to compare with.
-        self._label(results, self.text("Dein Item", "Your item"), color=self.colors.text, points=9,
-                    bold=True).grid(row=1, column=0, sticky="w")
-        for index, controls in enumerate(columns, 1):
-            own = row_value(controls.modifier)
-            self._label(results, "" if own is None else f"{own:g}", color=self.colors.text,
-                        points=9, bold=True).grid(row=1, column=index, sticky="e", padx=(px(10), 0))
-        for position, (offer, gear, card) in enumerate(self.offers, 2):
-            values = self._values(offer, gear)
-            cell = tk.Frame(results, bg=self.panel)
-            cell.grid(row=position, column=0, sticky="ew", pady=(px(5), 0))
-            name = ttk.Button(cell, text=card.title or card.base, style=self._link(self.panel, rarity_color(card.rarity)),
-                              command=lambda cell=cell, card=card, offer=offer: self._inspect_offer(cell, card, offer),
-                              cursor="hand2", takefocus=False)
-            name.pack(anchor="w")
-            name.trade_card, name.trade_offer, name.trade_row = card, offer, cell
-            self._label(cell, self._offer_details(offer, card, status), color=muted, points=8).pack(anchor="w")
-            self._hover_target(cell, card, offer)
-            for index, controls in enumerate(columns, 1):
-                found = value_of(values, controls.modifier.id)
-                self._label(results, found[1] if found else "–", color=self.colors.text if found else muted,
-                            points=9).grid(row=position, column=index, sticky="e", padx=(px(10), 0), pady=(px(5), 0))
-            self._price_label(results, offer, points=9, icon=19).grid(row=position, column=len(columns) + 1,
-                                                                     sticky="e", padx=(px(10), 0), pady=(px(5), 0))
-
-    def _values(self, offer, gear):
-        cache = self.__dict__.setdefault("value_cache", {})
-        if offer.id not in cache:
-            cache[offer.id] = modifier_values(gear)
-        return cache[offer.id]
-
-
-class CompareView(TableView):
-    """Each listing with green and red marks: how its values of the chosen modifiers compare with the item's."""
-    VIEW = "compare"
-    WIDTH = 620
-
-    def _offers_changed(self):
-        results = self.results
-        for child in results.winfo_children():
-            child.destroy()
-        self.drawn_columns = self._columns()
-        status = self._choice_key(self.STATUSES, self.availability)
-        for offer, gear, card in self.offers:
-            row = TradeDialog._draw_offer(self, offer, gear, card, status, compact=True)
-            marks = FlowRow(row, bg=self.panel, gap=self.px(4))
-            marks.grid(row=2, column=1, columnspan=2, sticky="ew", pady=(self.px(3), 0))
-            self._marks(marks, self._values(offer, gear))
-            marks.reflow()
-
-    def _marks(self, parent, values):
-        good, bad = "#6fd07a", "#ff8f80"
-        for controls in self._columns():
-            own = row_value(controls.modifier)
-            found = value_of(values, controls.modifier.id)
-            name = short_label(self._row_text(controls.modifier), 24)
-            if found is None:
-                text, color = f"{name} " + self.text("fehlt", "missing"), bad
-            elif own is None:
-                text, color = f"{name} {found[1]}", self.colors.muted
-            else:
-                delta = found[0] - own
-                if abs(delta) < 1e-9:
-                    shown = self.text("gleich", "equal")
-                else:
-                    shown = f"{round(delta, 2):+g}"
-                    shown = shown if self.language == "en" else shown.replace(".", ",")
-                text, color = f"{name} {shown}", good if delta >= 0 else bad
-            tk.Label(parent, text=text, bg=mix_color(color, self.panel, .82), fg=color, bd=0, padx=self.px(6),
-                     pady=0, font=(self.family, 8, "bold"))
-
-
 class FilterChips(LookCanvas):
     """The search as round chips, coloured by the kind of value: a click takes a value in or out of the search, the
-    padlock at its end searches the item's own value without tolerance."""
+    padlock at its end searches the item's own value without tolerance. A name too long for the line goes on in the
+    next one inside its chip, never cut (26.12.2026)."""
 
     def __init__(self, parent, *, ground, colors, px, font, chosen, points=9):
         self.points = points
+        # A value out of the search: a shade above the card or tile it lies on.
+        self.rest = mix_color(ground, colors.text, .07)
         super().__init__(parent, ground=ground, px=px, font=font, height=px(points * 3 + 1))
         self.colors = colors
-        # Fill and line of a chosen chip: the theme's blue (TradeDialog._chosen_colors).
+        # The fill of a chosen chip: the theme's blue.
         self.chosen = chosen
         self.chips = ()
 
@@ -1437,40 +1248,59 @@ class FilterChips(LookCanvas):
         self.chips = tuple(chips)
         self.draw()
 
+    def _lines(self, font, label, room):
+        """The label in lines of at most `room` pixels; a single word wider than that parts where the line ends."""
+        lines = []
+        for line in wrap_lines(self, font, label, room) or [label]:
+            while len(line) > 1 and measure(self, font, line) > room:
+                end = len(line) - 1
+                while end > 1 and measure(self, font, line[:end]) > room:
+                    end -= 1
+                lines.append(line[:end])
+                line = line[end:]
+            lines.append(line)
+        return lines
+
     def render(self, width):
         px, paint, colors = self.px, self.paint, self.colors
         points = self.points
-        height, gap, dot, lock_size = px(points * 3 - 1), px(6), px(7), px(points * 2)
+        height, gap, dot, lock_size = pill_height(self, points * 3 - 1, points), px(6), px(7), px(points * 2)
         font, bold = self.font(points), self.font(points, "bold")
         x = y = 0
+        tall = height  # of the row
         for index, (label, bounds, color, checked, locked, flip, lock) in enumerate(self.chips):
             if color is None:
                 # "+ Mod": opens the folded search, where every modifier and free affix waits.
-                shown = fit(self, font, label, width - px(20))
-                chip = measure(self, font, shown) + px(20)
-                fill, edge, ink = self.ground, mix_color(self.ground, colors.muted, .35), colors.text
+                lines = self._lines(font, label, max(px(40), width - px(20)))
+                named = max(measure(self, font, line) for line in lines)
+                chip = named + px(20)
+                fill, ink = self.rest, colors.text
             else:
                 padlock = locked is not None and checked
                 bounds = bounds if checked else ""
                 extra = (measure(self, bold, bounds) + px(6) if bounds else 0) + (lock_size + px(6) if padlock else 0)
-                shown = fit(self, font, label, max(px(40), width - px(24) - dot - px(6) - extra))
-                chip = px(10) + dot + px(6) + measure(self, font, shown) + extra + (px(5) if padlock else px(10))
+                lines = self._lines(font, label, max(px(40), width - px(24) - dot - px(6) - extra))
+                named = max(measure(self, font, line) for line in lines)
+                chip = px(10) + dot + px(6) + named + extra + (px(5) if padlock else px(10))
                 if checked:
-                    (fill, edge), ink = self.chosen, colors.text
+                    fill, ink = self.chosen, colors.text
                 else:
-                    fill, edge, ink = colors.field, mix_color(colors.field, colors.muted, .22), colors.muted
+                    fill, ink = self.rest, colors.muted
             if x and x + chip > width:
-                x, y = 0, y + height + gap
-            tag, middle = f"chip:{index}", y + height / 2
-            paint.box(x, y, x + chip, y + height, height // 2, fill, edge, tags=(tag,))
+                x, y, tall = 0, y + tall + gap, height
+            high = height + (len(lines) - 1) * linespace(self, font)
+            tall = max(tall, high)
+            shown = "\n".join(lines)
+            tag, middle = f"chip:{index}", y + high / 2
+            paint.box(x, y, x + chip, y + high, height // 2, fill, tags=(tag,))
             if color is None:
                 self.create_text(x + px(10), middle, text=shown, anchor="w", fill=ink, font=font, tags=(tag,))
             else:
-                paint.image(disc(self, dot, color if checked else mix_color(colors.field, color, .45)),
+                paint.image(disc(self, dot, color if checked else mix_color(self.rest, color, .45)),
                             x + px(10) + dot / 2, middle, tags=(tag,))
                 text_x = x + px(10) + dot + px(6)
                 self.create_text(text_x, middle, text=shown, anchor="w", fill=ink, font=font, tags=(tag,))
-                text_x += measure(self, font, shown)
+                text_x += named
                 if bounds:
                     self.create_text(text_x + px(6), middle, text=bounds, anchor="w", fill=color, font=bold,
                                      tags=(tag,))
@@ -1484,12 +1314,13 @@ class FilterChips(LookCanvas):
                                 centre, middle, tags=(lock_tag,))
                     self.click(lock_tag, lock)
             self.click(tag, flip)
-            x += chip + gap
-        return y + height if self.chips else 1
+            # A chip of several lines stands alone in its row.
+            x = x + chip + gap if len(lines) == 1 else width
+        return y + tall if self.chips else 1
 
 
 class _Badge(LookCanvas):
-    """A small round label, such as how sure the verdict is."""
+    """A round label, such as how sure the verdict is; everything in it grows with its writing."""
 
     def __init__(self, parent, *, ground, px, font, points=8):
         self.points, self.tall = points, round(points * 2.5)
@@ -1499,18 +1330,32 @@ class _Badge(LookCanvas):
 
     def show(self, text, color):
         self.value = (text, color) if text else None
-        self.configure(width=measure(self, self.font(self.points, "bold"), text) + self.px(27) if text else 1)
+        # Drawn anew once it has its width: hidden for a search, the same word came back at the width drawn before and
+        # stayed empty.
+        self.drawn_width = None
+        self.configure(width=self.room(self.points))
         self.draw()
+
+    def room(self, points):
+        """The width it needs with its writing in `points`."""
+        return measure(self, self.font(points, "bold"), self.value[0]) + self.px(points * 2.7) if self.value else 1
+
+    def resize(self, points):
+        if points != self.points:
+            self.points, self.tall = points, round(points * 2.5)
+            # Its height at once: one that is not drawn yet keeps the place it will need.
+            self.configure(height=pill_height(self, self.tall, points))
+            self.show(*(self.value or ("", "")))
 
     def render(self, width):
         if not self.value:
             return 1
         text, color = self.value
-        px, height = self.px, self.px(self.tall)
-        self.paint.box(0, 0, width, height, height // 2, mix_color(self.ground, color, .15),
-                       mix_color(self.ground, color, .45))
-        self.paint.image(disc(self, px(6), color), px(11), height / 2)
-        self.create_text(px(18), height / 2, text=text, anchor="w", fill=color, font=self.font(self.points, "bold"))
+        px, height = self.px, pill_height(self, self.tall, self.points)
+        self.paint.box(0, 0, width, height, height // 2, mix_color(self.ground, color, .15))
+        self.paint.image(disc(self, px(self.points * .6), color), px(self.points * 1.1), height / 2)
+        self.create_text(px(self.points * 1.8), height / 2, text=text, anchor="w", fill=color,
+                         font=self.font(self.points, "bold"))
         return height
 
 
@@ -1546,11 +1391,10 @@ class _TabletChip(LookCanvas):
         if not self.value:
             return 1
         text, color, reason, info = self.value
-        px, height = self.px, self.px(self.tall)
+        px, height = self.px, pill_height(self, self.tall, self.points)
         tags = ("chip",) if self.command else ()
         fill = mix_color(self.ground, color, .06 if info else .16)
-        self.paint.box(0, 0, width, height, height // 2, fill, mix_color(self.ground, color, .45 if info else .5),
-                       tags=tags)
+        self.paint.box(0, 0, width, height, height // 2, fill, tags=tags)
         if info:
             x = px(13)
         else:
@@ -1564,8 +1408,7 @@ class _TabletChip(LookCanvas):
         if info:
             size = px(self.points + 4)
             middle = width - px(10) - size / 2
-            self.paint.disc(middle, height / 2, size, fill, mix_color(fill, color, .8), max(1, px(1.2)), over=fill,
-                            tags=tags)
+            self.paint.disc(middle, height / 2, size, mix_color(fill, color, .2), over=fill, tags=tags)
             self.create_text(middle, height / 2, text="i", fill=color, font=self.font(max(7, self.points - 3), "bold"),
                              tags=tags)
         if self.command:
@@ -1575,7 +1418,7 @@ class _TabletChip(LookCanvas):
 
 class _SaleChip(LookCanvas):
     """The caption of a price tile, "Schnell weg" or "Mit Geduld" (Fabi's choice A, 20.12.2026): a small pill
-    tinted in its tone without an edge, its symbol and word in the tone itself, as large as the badge "Sicher"."""
+    tinted in its tone without an edge, its symbol and word in the tone itself."""
 
     def __init__(self, parent, *, ground, px, font, points=10):
         self.points, self.tall = points, round(points * 2.5)
@@ -1602,7 +1445,7 @@ class _SaleChip(LookCanvas):
         if not self.value:
             return 1
         text, color, icon = self.value
-        px, height = self.px, self.px(self.tall)
+        px, height = self.px, pill_height(self, self.tall, self.points)
         self.paint.box(0, 0, width, height, height // 2, mix_color(self.ground, color, .16))
         x = px(10)
         if icon:
@@ -1630,40 +1473,41 @@ def _refine_glyph(master, shape, size, color, gap):
             image.put(color, to=(0, top, size, top + bar))
     return image
 
-class VerdictView(CompactView):
-    """What the item sells for, in a few sentences: Verdict picks its own search (poe2_price_verdict), reads the
-    listings without lures, says how sure the range is and how to loosen a search that finds too few. A free affix
-    can be tried: the view searches the item as if it had a fitting modifier and compares. Listings and the full
-    search wait in folds."""
-    VIEW = "verdict"
-    # Wide enough for the footer's four buttons beside "1 / 7 Mods gewählt" at 11 pt.
-    WIDTH = 620
-    # The item, its price and the verdict near the size the game draws them; the rest waits folded (Dom via Fabi,
-    # 18.12.2026: icons and writing were too small to read beside the game). One small size, 10 pt, is left for side
-    # notes; captions and summaries take 11, the verdict 12 (Fabi, 18.12.2026: "nicht mehr so viele kleine Schriften").
-    # The item free on the card; the currency at least as tall as the price's digits; a thin socket ring around
-    # a large rune (Fabi, 18.12.2026).
-    ITEM_ICON, ITEM_POINTS = 90, 18
+
+class SaleView(PriceView):
+    """What the item sells for, as every view that names a price shows it (Fabi, 25.12.2026: one design in all of them):
+    the search the Verdict picks, "Schnell weg" and "Mit Geduld" as tiles, how sure they are, one sentence on the
+    listings and the ways to loosen a search that finds too few. The Verdict adds its folds and the free affix, the
+    small views lay out the same parts smaller."""
     PRICE_POINTS, PRICE_ICON = 30, 42
-    SOCKET_ICON, TRAIT_POINTS = 32, 11
-    SOCKET_RIM, SOCKET_ART = .05, .92
-    FOLD_POINTS, FOLD_NOTE_POINTS, FOOTER_POINTS = 11, 11, 11
-    SMALL, BODY, VERDICT = 10, 11, 12
+    # The sentence below the price; a small view's tiles, chips and side notes.
+    VERDICT = 12
+    # How sure the price is and "verderbt" (Fabi, 27.12.2026: larger, "da ist noch genug Platz"); smaller, down to
+    # SMALL, only where they do not fit beside the caption (_fit_badges).
+    BADGE, BADGE_GAP = 13, 7
+    # The room inside the box of the price and inside each of its tiles, in logical pixels.
+    SALE_BOX_PAD, SALE_TILE_PAD = (14, 12), (12, 10)
+    # A tile's chip above its number, or beside it in one row.
+    SALE_INLINE = False
+    # Why the search compares as it does stands below the sentence; a small view tells it behind the badge.
+    SHOWS_REASONS = True
+    # "+ Mod" at the end of the search's chips, where the view has a list to open.
+    MOD_CHIP = False
     CONFIDENCE = {"sure": (("Sicher", "Reliable"), STATUS_TONES["ok"]),
-              "fair": (("Mittel", "Fair"), STATUS_TONES["change"]),
-              "unsure": (("Unsicher", "Uncertain"), STATUS_TONES["open"])}
+                  "fair": (("Mittel", "Fair"), STATUS_TONES["change"]),
+                  "unsure": (("Unsicher", "Uncertain"), STATUS_TONES["open"])}
 
     def __init__(self, *args, **options):
         self.smart = None
         self.assessment = None
         self.answered = None
-        self.upgrades = ()
-        # The free affix being tried: SimpleNamespace(upgrade, original) with the item as it was.
+        # The free affix the Verdict tries: SimpleNamespace(upgrade, original) with the item as it was.
         self.trial = None
         super().__init__(*args, **options)
+        self.canvas.configure(yscrollcommand=self._scrolled)
 
     def _look_font(self, points, *style):
-        return (self.family, points, *style)
+        return (self.family, self.pt(points), *style)
 
     # ---- the search Verdict chooses
 
@@ -1683,7 +1527,8 @@ class VerdictView(CompactView):
                 # A value whose price rises steeply is searched in the narrower span a night run found (rule 9).
                 # Only one narrower than the window's: at ±5 % a learned ±5 % is the usual span, no other.
                 learned = self._learned_span(controls.modifier.id)
-                if learned is not None and not controls.tolerance.get().strip():
+                # A unique's fixed roll stays fixed (_check_rolls): the span waits behind its padlock.
+                if learned is not None and not controls.tolerance.get().strip() and controls.saved_bounds is None:
                     # Set while the view is built: no search waits for it yet.
                     controls.updating = True
                     controls.tolerance.set(str(learned))
@@ -1693,6 +1538,7 @@ class VerdictView(CompactView):
                 if controls.checked.get() and controls.covers:
                     controls.replaced = tuple(rows[ident] for ident in controls.covers
                                               if ident in rows and rows[ident] is not controls)
+        self._check_every_modifier()
         # The item's lines the Verdict searches on its own: one of them left out makes the price at best fair
         # (_left_out_reason).
         self.default_lines = frozenset(controls.modifier.id for controls in self.filter_rows
@@ -1700,27 +1546,1075 @@ class VerdictView(CompactView):
         for controls in self.filter_rows:
             if controls.side != "defence":
                 continue
-            name, _, value = controls.modifier.text.rpartition(": ")
+            name = controls.modifier.text.rpartition(": ")[0]
             scaled = self.smart.scaled.get(controls.modifier.id) if self.smart else None
             if scaled is not None:
                 controls.modifier = replace(controls.modifier, text=f"{name}: {scaled}")
                 self._set_bounds(controls)
-            # A defence total can be fixed, too: the lock searches at least the item's own value.
-            controls.roll = int(scaled if scaled is not None else value)
+                controls.roll = int(scaled)
         for controls in self.filter_rows:
             if controls.modifier.id in chosen:
                 controls.checked.set(chosen[controls.modifier.id])
 
-    def _toggle_lock(self, controls):
-        # A top roll already searches exactly its value.
-        roll = self.rolls.get(controls.modifier.id)
-        if ((controls.modifier.at_least or roll is not None and not roll.perfect) and controls.saved_bounds is None
-                and controls.roll is not None):
-            controls.saved_bounds = controls.minimum.get(), controls.maximum.get()
-            self._write_bounds(controls, self._number(controls.roll), "")
-            self._query_changed()
+    def _show_price(self, summary, *, icon=None):
+        super()._show_price(summary, icon=icon or self.PRICE_ICON)
+        if summary is None:
+            self._show_sale(None)
+        if summary is None and self.market_quote is None:
+            # The status stands once, in the verdict's sentence below (Fabi, 18.12.2026: it stood twice).
+            self.price_note.configure(text="")
+        # The currency is the large picture beside the price; its name no longer stands beside it as well (Fabi,
+        # 20.12.2026: "1,5–1,6 [Divine]" instead of "1,5–1,6 [Divine] Divine").
+        self._show_start()
+
+    def _awaits_search(self):
+        """No price yet and nothing on the way: the search has not started, or a changed search waits for it."""
+        return (not self.offers and self.market_quote is None and self.request_job is None
+                and self.auto_job is None and not self.open_search_waits
+                and self.message.cget("text") == self._initial_message())
+
+    def _show_start(self):
+        """The start button in the price's place while a search waits. "Neu suchen" below shows from the first
+        search on, and wherever the start button does not stand (a market price, a message)."""
+        button, text = getattr(self, "start_button", None), getattr(self, "verdict_text", None)
+        if button is None or not button.winfo_exists() or text is None or not text.winfo_exists():
             return
-        super()._toggle_lock(controls)
+        waiting = self._awaits_search()
+        if waiting and not button.winfo_manager():
+            self._bare_sale(False)
+            for part in (self.price_big, self.price_icon, self.range_rest, self.range_icon):
+                part.pack_forget()
+            button.pack(side="left", before=self.price_note, pady=(self.px(4), self.px(4)))
+            # The button says it all: no empty line of the verdict's sentence below it.
+            text.pack_forget()
+        elif not waiting and button.winfo_manager():
+            button.pack_forget()
+            self.price_big.pack(side="left", before=self.price_note)
+            self.price_icon.pack(side="left", after=self.price_big, padx=(self.px(5), self.px(8)))
+            if self.price_row.winfo_manager():
+                text.pack(fill="x", pady=(self.px(6), 0), after=self.price_row)
+            if not self.offers:
+                text.configure(text=self.message.cget("text"))
+        self._show_search_below()
+
+    def _show_search_below(self):
+        """One main button at a time (26.12.2026): the search's button at the foot steps aside while the start button
+        stands in the price's place, and takes over once that is scrolled out of sight. Not while the search of the
+        copied item waits for the league list: it starts by itself."""
+        footer = getattr(self, "search_button", None)
+        if footer is None or not footer.winfo_exists():
+            return
+        waiting = bool(self.start_button.winfo_manager())
+        self._footer_show(footer, not self._start_in_sight() if waiting else self.searched or not self.open_search_waits)
+
+    def _start_in_sight(self):
+        """Whether the start button shows in the part of the check on screen; before it is laid out it counts as
+        shown."""
+        button, canvas = self.start_button, self.canvas
+        if not button.winfo_ismapped() or not canvas.winfo_ismapped():
+            return True
+        top = button.winfo_rooty() - canvas.winfo_rooty()
+        return top >= 0 and top + button.winfo_height() <= canvas.winfo_height()
+
+    def _scrolled(self, first, last):
+        self.scrollbar.set(first, last)
+        start = getattr(self, "start_button", None)
+        if self.sight_job is None and start is not None and start.winfo_exists() and start.winfo_manager():
+            # Not at once: this may come while Tk lays the window out.
+            self.sight_job = self.window.after_idle(self._look_for_start)
+
+    def _look_for_start(self):
+        self.sight_job = None
+        self._show_search_below()
+
+    def _search_offers(self, cursor=None, reason=None):
+        super()._search_offers(cursor, reason)
+        self._show_start()
+
+    def _query_changed(self, *_):
+        super()._query_changed(*_)
+        # A changed search that the view runs again by itself shows no start button meanwhile.
+        self._show_start()
+
+    def _span_of(self, controls):
+        """The span in percent a row is searched with, its own or the window's; None for a fixed or hand-set row, for
+        a unique's top roll, which searches exactly its value, and for a line without a number (Mastered Domain's
+        biome): a wider tolerance would send the same search again (Review 22.12.2026)."""
+        if controls.saved_bounds is not None or controls.manual_bounds:
+            return None
+        if not controls.minimum.get().strip() and not controls.maximum.get().strip():
+            return None
+        if (roll := self.rolls.get(controls.modifier.id)) is not None and roll.perfect:
+            return None
+        if self.tolerance_way != BOTH_WAYS and (self._free_bounds(controls, percent="0")
+                                                == self._free_bounds(controls, percent="100")):
+            # Without worse items a unique's roll or a tablet's line has the own value as its only end.
+            return None
+        value = controls.tolerance.get().strip() or self.tolerance.get().strip()
+        return float(value.replace(",", ".")) if self._valid_tolerance(value) else None
+
+    def _learned_span(self, ident):
+        """The span a night run learned for the filter `ident` (rule 9) as the rules give it, only where it is
+        narrower than the window's tolerance: with the check's ±5 % a learned ±5 % is no narrower span; None
+        otherwise."""
+        learned = getattr(self.smart, "tolerances", {}).get(ident) if self.smart else None
+        if learned is None:
+            return None
+        window = self.tolerance.get().strip()
+        if self._valid_tolerance(window) and float(learned) >= float(window.replace(",", ".")):
+            return None
+        return learned
+
+    def _compose_sale(self, parent):
+        """The price with how sure it is, and what the listings say of it."""
+        px, colors = self.px, self.colors
+        fill = mix_color(self.panel, "#ffffff", .035)
+        box = self.sale_box = RoundCard(parent, self.looks, fill=fill, ground=self.panel, padx=self.SALE_BOX_PAD[0],
+                                        pady=self.SALE_BOX_PAD[1])
+        box.pack(fill="x", pady=(px(10), 0))
+        ground = box.body.cget("bg")
+        top = self.verdict_top = tk.Frame(box.body, bg=ground)
+        top.pack(fill="x")
+        self.verdict_caption = tk.Label(top, bg=ground, fg=colors.text, bd=0,
+                                        font=(self.family, self.pt(self.BODY), "bold"),
+                                        anchor="w")
+        self.verdict_badges = tk.Frame(top, bg=ground)
+        self._sale_badges(self.verdict_badges).pack(side="right")
+        top.columnconfigure(1, weight=1)
+        self.verdict_caption.grid(row=0, column=0, sticky="w")
+        self.verdict_badges.grid(row=0, column=1, sticky="e")
+        top.bind("<Configure>", self._fit_badges, add="+")
+        self._sale_parts(box.body)
+
+    def _fit_badges(self, _event=None):
+        """The badges as large as they fit beside the caption, below it where even the smallest do not."""
+        top, badges = self.verdict_top, getattr(self, "verdict_badges", None)
+        if badges is None or not badges.winfo_exists() or (width := top.winfo_width()) <= 1:
+            return
+        px, chips = self.px, [chip for chip in (self.badge, self.scope_chip) if chip.value]
+        room = width - self.verdict_caption.winfo_reqwidth() - px(12)
+        gaps = px(self.BADGE_GAP) * (len(chips) - 1)
+        points = next((points for points in range(self.BADGE, self.SMALL - 1, -1)
+                       if sum(chip.room(points) for chip in chips) + gaps <= room), None)
+        for chip in (self.badge, self.scope_chip):
+            chip.resize(points or self.SMALL)
+        row, place = (0, 1) if points else (1, 0)
+        badges.grid_configure(row=row, column=place, columnspan=2 - place, sticky="e" if points else "w",
+                              pady=0 if points else (px(5), 0))
+
+    def _estimate_note(self):
+        return self.text("Schätzung aus aktuellen Angeboten, keine Verkaufspreise.",
+                         "An estimate from current listings, not sales.")
+
+    def _sale_badges(self, top):
+        """How sure the price is, and beside it "verderbt" where the search says so: a chip, not a loose word behind
+        the price (25.12.2026)."""
+        self.badge, self.scope_chip = (_Badge(top, ground=top.cget("bg"), px=self.px, font=self._look_font,
+                                              points=self.BADGE) for _ in range(2))
+        return self.badge
+
+    def _sale_parts(self, body):
+        """Below `verdict_top` in `body`: the price as a line or as two tiles, the sentence and the notice."""
+        px, colors = self.px, self.colors
+        ground = self.verdict_ground = body.cget("bg")
+        if self.SALE_INLINE:
+            # A single price, a range or a market price on one tile as wide as the two prices' (26.12.2026).
+            tile = self.price_row = self._sale_tile(body)
+            self.price_caption = tk.Label(tile.body, bg=tile.fill, fg=colors.muted, bd=0,
+                                          font=(self.family, self.pt(self.SMALL), "bold"))
+            self.price_caption.pack(side="left", padx=(0, px(10)))
+            line = self._price_line(tile.body, points=self.PRICE_POINTS, note=self.BODY, wrap=False)
+            line.pack(side="right")
+        else:
+            line = self.price_row = self._price_line(body, points=self.PRICE_POINTS, note=self.BODY)
+        self.price_row.pack(fill="x", pady=(px(4), 0))
+        plate = line.cget("bg")
+        # The range's upper end where it lists in another currency (option "Spanne", Fabi, 20.12.2026):
+        # "10 [Exalted] – 2 [Chaos]". It stands in the price line behind the first currency's picture (_show_sale).
+        self.range_rest = tk.Label(line, text="", bg=plate, fg=colors.text, bd=0,
+                                   font=(self.family, self.pt(self.PRICE_POINTS), "bold"))
+        self.range_icon = tk.Label(line, bg=plate, bd=0)
+        # Two prices a player can list instead of the listings' range (Fabi's variant C, 20.12.2026): "Schnell weg"
+        # and "Mit Geduld", each a whole number with its currency's picture, as two tiles side by side (his choice A
+        # of the same day). They take the price line's place where they differ (_show_sale); the listings' own price
+        # stands small below them.
+        self.sale_row = tk.Frame(body, bg=ground)
+        self.sale_quick = self._sale_price(self.sale_row, "quick", self.text("Schnell weg", "Sells fast"))
+        self.sale_patient = self._sale_price(self.sale_row, "patient", self.text("Mit Geduld", "With patience"))
+        self.sale_apart = None
+        self._fit_sale()
+        self.sale_row.bind("<Configure>", self._fit_sale)
+        self.offers_from = prose_label(body, self.app, self.language, bg=ground, fg=colors.muted,
+                                       font=(self.family, self.pt(self.BODY)))
+        self._wrap(self.offers_from)
+        # Before the first search the price's place holds the button that starts it; "Neu suchen" below is for searching
+        # again (Fabi, 18.12.2026).
+        self.start_button = Pill(line, self.text("Angebote suchen", "Search listings"),
+                                 lambda: self._search_clicked("Suche-starten-Knopf"), looks=self.looks,
+                                 tone="primary", size=self.VERDICT, padx=16, pady=5, ground=plate)
+        self._search_on_rest(self.start_button.button)
+        # The sentence in the term look of the HUD: terms in their colour, numbers bold, a price as its number with
+        # the currency's picture (poe2_prose, Fabi's choice B, L144, 19.12.2026).
+        self.verdict_text = prose_label(body, self.app, self.language, bg=ground, fg=colors.text,
+                                        font=(self.family, self.pt(self.VERDICT)))
+        self.verdict_text.pack(fill="x", pady=(px(6), 0))
+        self._wrap(self.verdict_text)
+        # Why the search compares as it does, with what a night run saw (rule 9); empty where no rule applies.
+        self.reason_text = tk.Label(body, bg=ground, fg=colors.muted, bd=0, anchor="w", justify="left",
+                                    font=(self.family, self.pt(self.BODY)))
+        self._wrap(self.reason_text)
+        self.notice = tk.Frame(body, bg=ground)
+        # The notice stands above the end of the box: in the Verdict above the line on what the price is.
+        self.sale_end = tk.Frame(body, bg=ground, height=1)
+        self.sale_end.pack(fill="x")
+
+    def _sale_tile(self, parent):
+        ground = parent.cget("bg")
+        fill = mix_color(ground, "#ffffff", .045)
+        return RoundCard(parent, self.looks, fill=fill, edge=fill, ground=ground, padx=self.SALE_TILE_PAD[0],
+                         pady=self.SALE_TILE_PAD[1], radius=self.px(12))
+
+    def _sale_price(self, parent, key, caption):
+        """One price of the sale as a tile (Fabi's choice A, 20.12.2026): a grey card without an edge, the caption
+        as a small chip in the price's tone (SALE_TONES), below it the number as large as the price line's with the
+        currency's picture. The chip says it all: no line of text under the number. SALE_INLINE: both in one row."""
+        px, tile = self.px, self._sale_tile(parent)
+        fill = tile.fill
+        chip = _SaleChip(tile.body, ground=fill, px=px, font=self._look_font, points=self.SMALL)
+        chip.pack(**({"side": "left"} if self.SALE_INLINE else {"anchor": "w"}))
+        chip.show(caption, SALE_TONES[key], SALE_ICONS[key])
+        row = tk.Frame(tile.body, bg=fill)
+        row.pack(**({"side": "right"} if self.SALE_INLINE else {"anchor": "w", "pady": (px(6), 0)}))
+        big = tk.Label(row, text="", bg=fill, fg=self.colors.text, bd=0,
+                       font=(self.family, self.pt(self.PRICE_POINTS), "bold"))
+        big.pack(side="left")
+        icon = tk.Label(row, bg=fill, bd=0)
+        icon.pack(side="left", padx=(px(5), 0))
+        return SimpleNamespace(tile=tile, chip=chip, big=big, icon=icon)
+
+    def _tile_width(self, shown):
+        """The pixels a price tile needs for its chip, or its number and picture, whichever is wider."""
+        price = shown.big.winfo_reqwidth() + self.px(5) + shown.icon.winfo_reqwidth()
+        chip = shown.chip.winfo_reqwidth()
+        return (chip + self.px(10) + price if self.SALE_INLINE else max(chip, price)) + 2 * self.px(
+            self.SALE_TILE_PAD[0])
+
+    def _fit_sale(self, _event=None):
+        """The two tiles side by side as equal halves, or one under the other where the window is too narrow for
+        both: stacked rather than cut off (Fabi, 20.12.2026)."""
+        row = getattr(self, "sale_row", None)
+        if row is None or not row.winfo_exists():
+            return
+        gap, width = self.px(SALE_GAP), row.master.winfo_width()
+        shown = (self.sale_quick, self.sale_patient)
+        # Before the box has its width it stands side by side; its first <Configure> checks again.
+        apart = width <= 1 or tiles_side_by_side(width, [self._tile_width(price) for price in shown], gap)
+        if apart == self.sale_apart:
+            return
+        self.sale_apart = apart
+        quick, patient = (price.tile for price in shown)
+        if apart:
+            for column in (0, 1):
+                row.columnconfigure(column, weight=1, uniform="sale")
+            quick.grid(row=0, column=0, sticky="nsew", padx=(0, gap // 2), pady=0)
+            patient.grid(row=0, column=1, sticky="nsew", padx=(gap - gap // 2, 0), pady=0)
+        else:
+            row.columnconfigure(0, weight=1, uniform="")
+            row.columnconfigure(1, weight=0, uniform="")
+            quick.grid(row=0, column=0, sticky="ew", padx=0, pady=0)
+            patient.grid(row=1, column=0, sticky="ew", padx=0, pady=(gap, 0))
+
+    def _set_sale_price(self, shown, price):
+        big, icon = shown
+        big.configure(text=str(price[0]))
+        art = build_icon(icon, market_unit_art(price[1]), self._price_icon_px(self.PRICE_ICON))
+        icon.configure(image=art or "")
+        icon.image = art
+
+    def _show_scope(self, scope):
+        self.scope_chip.show(scope, CHIP_COLORS["corrupted" if self.corrupted_item else "other"])
+        if scope:
+            self.scope_chip.pack(side="right", padx=(0, self.px(self.BADGE_GAP)))
+        else:
+            self.scope_chip.pack_forget()
+
+    def _show_sale(self, found, rates=None):
+        """The price to list the item for, from the Assessment `found` (Fabi's variant C, 20.12.2026: "1,4–2 Chaos"
+        cannot be listed). One price stands in the price line; two take its place side by side as "Schnell weg" and
+        "Mit Geduld". Below, small, the listings' own price where it reads otherwise: "Angebote ab 1,4 [Chaos]".
+        With the option "Spanne" both stand in the price line as the old range, in the same whole numbers: "10–14
+        [Exalted]" or "10 [Exalted] – 2 [Chaos]" (Fabi, 20.12.2026). Without `found` the price line shows what it shows
+        before a search or with a market price."""
+        row, below = getattr(self, "sale_row", None), getattr(self, "offers_from", None)
+        if row is None or not row.winfo_exists():
+            return
+        self._bare_sale(False)
+        line = self.price_row
+        top, pady = self.verdict_top, (self.px(4), 0)
+        currency = found.summary.currency if found is not None else None
+        quick, patient = sale_prices(found.low, found.high, currency, rates) if found is not None else (None, None)
+        self.sale_shown = (quick, patient) if found is not None else None
+        # Two prices side by side, or one line: a single price, or both as a range.
+        apart = patient is not None and price_style(self.app) == "sale"
+        if not apart:
+            row.pack_forget()
+            if not line.winfo_manager():
+                line.pack(fill="x", pady=pady, after=top)
+        else:
+            line.pack_forget()
+            if not row.winfo_manager():
+                row.pack(fill="x", pady=pady, after=top)
+            self._set_sale_price((self.sale_quick.big, self.sale_quick.icon), quick)
+            self._set_sale_price((self.sale_patient.big, self.sale_patient.icon), patient)
+            # Longer numbers may no longer fit side by side, shorter ones again.
+            self._fit_sale()
+        ends = sale_range(quick, None if apart else patient) if quick is not None else ()
+        if ends:
+            self._set_sale_price((self.price_big, self.price_icon), ends[0])
+        if len(ends) > 1:
+            self._set_sale_price((self.range_rest, self.range_icon), (f"– {ends[1][0]}", ends[1][1]))
+            self.range_rest.pack(side="left", after=self.price_icon)
+            self.range_icon.pack(side="left", after=self.range_rest, padx=(self.px(5), self.px(8)))
+        else:
+            self.range_rest.pack_forget()
+            self.range_icon.pack_forget()
+        parts = []
+        # The cheapest listing as the HUD writes prices: 1,43 Chaos Orbs read "10 [Exalted]" like the quick price and
+        # go unsaid, 1,5 Divine Orbs beside "30 [Chaos]" stand below (Fabi, 20.12.2026: fewer decimals).
+        shown = self._shown(found.low, currency, rates) if quick is not None else None
+        if shown is not None and shown != (price_text(quick[0], self.language, quick[1]), quick[1]):
+            listed = f"{shown[0]} {unit_label(shown[1], self.language)}"
+            parts.append(self.text(f"Angebote ab {listed}", f"Listings from {listed}"))
+        if not parts:
+            below.pack_forget()
+            return
+        below.configure(text=" · ".join(parts))
+        if not below.winfo_manager():
+            below.pack(fill="x", pady=(self.px(2), 0), after=row if apart else line)
+
+    def _chip_name(self, controls, *, value=True, whole=False):
+        """"Σ Ausweichwert 833" for a total, the short line for a modifier. `whole` never cuts it: a chip's name goes
+        on in the next line where its line ends (FilterChips)."""
+        row = controls.modifier
+        if controls.side in self.COMPUTED and row.id in TOTAL_NAMES:
+            name = TOTAL_NAMES[row.id][self.language != "de"]
+            number = NUMBER_TEXT.search(row.text.rpartition(": ")[2] if ": " in row.text else row.text)
+            shown = f"Σ {name}"
+            return f"{shown} {number[0].replace('.', ',') if self.language != 'en' else number[0]}" \
+                if value and number else shown
+        label = (whole_label if whole else short_label)(self._row_text(row))
+        if self.language != "en":
+            label = DECIMAL_POINT.sub(",", label)  # "6,2% des …" beside its bounds "5,6–6,8"
+        if value and (roll := self.rolls.get(row.id)) is not None:
+            # A unique's roll beside its best: "Ausweichwert 125/125".
+            return f"{label} {self._number(roll.value)}/{self._number(roll.best)}"
+        return f"Σ {label}" if controls.total else label
+
+    # ---- the base: every base of the archetype or the own one
+
+    def _sells_by_base(self):
+        """Normal items, magic jewellery, jewels and flasks sell by their base and item level (Fabi, 17.12.2026):
+        their own base leads the search (market_trade_bases puts it first) and a search across the whole class is
+        never "reliable". Magic armour and weapons start on their archetype instead (Fabi, 20.12.2026)."""
+        values = getattr(self, "base_values", ())
+        return (self.listing.rarity in BASE_RARITIES and not self.listing.unique and len(values) > 1
+                and bool(values[0][0]) and not values[0][0].startswith(ATTRIBUTE_BASES))
+
+    def _whole_class(self):
+        """True while a normal or magic item is compared with every base of its class, or of one attribute type."""
+        if not self._sells_by_base():
+            return False
+        key = self._base_value()
+        return not key or key.startswith(ATTRIBUTE_BASES)
+
+    # ---- the verdict
+
+    def _publish_offers(self, page, levels=({}, {}), status="securable"):
+        # The listings of this search: a notice below the verdict may speak of them.
+        self.answered = self.generation
+        return super()._publish_offers(page, levels, status)
+
+    # ---- a unique's rolls
+
+    def _name_only(self):
+        """True while a unique whose lines roll is searched without any of its rolls."""
+        return bool(self.rolls) and not any(controls.checked.get() for controls in self.filter_rows
+                                            if controls.modifier.id in self.rolls)
+
+    def _roll_sentence(self):
+        """The strong rolls by name: a unique's price follows them."""
+        strong = [(controls, self.rolls[controls.modifier.id]) for controls in self.filter_rows
+                  if controls.modifier.id in self.rolls and self.rolls[controls.modifier.id].quality >= STRONG_ROLL
+                  and self._rates_roll(controls)]
+        if not strong:
+            return ""
+        parts = []
+        for controls, roll in strong:
+            name = self._chip_name(controls, value=False)
+            best = self.text(" (perfekt)", " (perfect)") if roll.perfect else ""
+            parts.append(f"{name} {self._number(roll.value)}/{self._number(roll.high)}{best}")
+        listed = ", ".join(parts)
+        return self.text(f"Der Preis richtet sich nach den Würfen: {listed}.",
+                         f"The price follows the rolls: {listed}.")
+
+    def _missing_drivers(self):
+        checked = {controls.modifier.id for controls in self.filter_rows if controls.checked.get()}
+        found = missing_drivers(self.listing, self.smart, checked, self.language) if self.smart else ()
+        sockets = socket_reason(self.listing, self._sockets_checked(), self.language)
+        found += (sockets,) if sockets is not None and sockets.kind == "missing" else ()
+        # Rarity out of the search: the price misses what drives it, never "sure" (rule 10, Fabi 19.12.2026).
+        rarity = rarity_reason(self.listing, checked, self.language)
+        found += (rarity,) if rarity is not None and rarity.kind == "missing" else ()
+        # A combination a night run found raising the price, partly out of the search (round 3, 19.12.2026).
+        kombi = kombi_reason(self.listing, checked, self.language) if self.smart else None
+        # Flat modifiers another warning names already stay out of it.
+        named = {ident for reason in found for ident in reason.idents}
+        found += (kombi,) if kombi is not None and kombi.kind == "missing" and not set(kombi.idents) <= named else ()
+        named.update(ident for reason in found for ident in reason.idents)
+        left = self._left_out_reason(named)
+        wide = self._wide_tolerance_reason()
+        return found + tuple(reason for reason in (left, self._one_way_reason(), wide) if reason is not None)
+
+    # From this tolerance on, the listings' values differ too far for a sure price (Fabi, 21.12.2026).
+    SURE_TOLERANCE = 10
+
+    def _left_out_reason(self, named=()):
+        """A line the Verdict searches on its own is out of the search (the player, or "Ohne … suchen"): the
+        listings need not have it, so the price is at best fair (Fabi, 21.12.2026: in doubt "Mittel"). Not while a
+        free affix or a what-if is tried: their rows follow the changed item."""
+        if self.trial is not None or getattr(self, "whatif", None) is not None:
+            return None
+        covered = {ident for controls in self.filter_rows if controls.checked.get() for ident in controls.covers}
+        left = [controls for controls in self.filter_rows
+                if controls.modifier.id in getattr(self, "default_lines", ()) and not controls.checked.get()
+                and controls.modifier.id not in covered and controls.modifier.id not in named]
+        if not left:
+            return None
+        names = ", ".join(f"„{self._chip_name(controls, value=False, whole=True)}“" if self.language != "en"
+                          else f"“{self._chip_name(controls, value=False, whole=True)}”" for controls in left)
+        one = len(left) == 1
+        return Reason("missing", self.text(
+            f"Ohne {names} gesucht: Die Angebote haben {'diesen Mod' if one else 'diese Mods'} nicht unbedingt, "
+            "dein Item ist eher mehr wert.",
+            f"Searched without {names}: the listings need not have {'it' if one else 'them'}, your item is likely "
+            "worth more."), tuple(controls.modifier.id for controls in left))
+
+    def _wide_tolerance_reason(self):
+        """A checked value searched wider than SURE_TOLERANCE: the listings' rolls differ, the price is at best
+        fair."""
+        spans = [span for controls in self.filter_rows
+                 if controls.checked.get() and (span := self._span_of(controls)) is not None]
+        widest = max(spans, default=0)
+        if widest <= self.SURE_TOLERANCE:
+            return None
+        shown = f"{widest:g}" if self.language == "en" else f"{widest:g}".replace(".", ",")
+        sign = self._way_sign()
+        return Reason("missing", self.text(f"Toleranz {sign}{shown} %: Die Werte der Angebote weichen stärker ab.",
+                                           f"Tolerance {sign}{shown}%: the listings' values differ more."))
+
+    def _one_way_reason(self):
+        """Only better or only worse items beside the own values: their prices say where the item's own ends, not what
+        it is, so the price is at best fair (Fabi, 26.12.2026). Not where the way changes no search: values set by
+        hand, small counts, and a unique's rolls without worse ones, which are searched like that anyway
+        (_check_rolls)."""
+        way = self.tolerance_way
+        if way == BOTH_WAYS or not any(
+                controls.checked.get() and controls.saved_bounds is None and not controls.manual_bounds
+                and not (way == NO_WORSE and controls.modifier.id in self.rolls)
+                and self._free_bounds(controls) != self._free_bounds(controls, way=BOTH_WAYS)
+                for controls in self.filter_rows):
+            return None
+        return Reason("missing", self.text("Ohne schlechtere Items gesucht: Der Preis liegt eher zu hoch.",
+                                           "Searched without worse items: the price is likely too high.")
+                      if way == NO_WORSE else
+                      self.text("Ohne bessere Items gesucht: Der Preis liegt eher zu niedrig.",
+                                "Searched without better items: the price is likely too low."))
+
+    def _sockets_checked(self):
+        sockets = getattr(self, "trait_filters", {}).get("sockets")
+        return bool(sockets and sockets[0].get())
+
+    def _draw_reasons(self, shown):
+        """The reasons for the search below the verdict, one line each, once listings stand; none for a trial or an
+        item no learned rule touches."""
+        label = getattr(self, "reason_text", None)
+        if label is None or not label.winfo_exists():
+            return
+        reasons = price_reasons(self.listing, self.smart, self.language) if shown and self.trial is None else ()
+        # Only what still holds: a reason for a value the player took out of the search goes, a warning takes its
+        # place.
+        checked = {controls.modifier.id for controls in self.filter_rows if controls.checked.get()}
+        reasons = [reason for reason in reasons if set(reason.idents) <= checked]
+        if shown and self.trial is None:
+            sockets = socket_reason(self.listing, self._sockets_checked(), self.language)
+            reasons += [sockets] if sockets is not None and sockets.kind == "sockets" else []
+            kombi = kombi_reason(self.listing, checked, self.language) if self.smart else None
+            reasons += [kombi] if kombi is not None and kombi.kind == "kombi" else []
+            rarity = rarity_reason(self.listing, checked, self.language)
+            reasons += [rarity] if rarity is not None and rarity.kind == "rarity" else []
+        if shown:
+            # The warnings also stand while a free affix is tried: they hold for its search, and they are why the
+            # badge says at best "fair" (review, 19.12.2026).
+            reasons += list(self._missing_drivers())
+        label.configure(text="\n".join(f"· {reason.text}" for reason in reasons))
+        if reasons and self.SHOWS_REASONS and not label.winfo_manager():
+            label.pack(fill="x", pady=(self.px(6), 0), after=self.verdict_text)
+        elif not reasons and label.winfo_manager():
+            label.pack_forget()
+
+    def _draw_notice(self):
+        """Too few listings: why the range is unsure, and the ways to compare more, each one click."""
+        notice = self.notice
+        for child in notice.winfo_children():
+            child.destroy()
+        found = self.assessment
+        answered = self.answered == self.generation and self.request_job is None
+        if not answered or (found is not None and found.level != "unsure"):
+            notice.pack_forget()
+            return
+        # What a night run found raising the price (a combination of flat attack modifiers) is never the weakest
+        # filter: left out, it would only bring the warning that the price is likely too low (review, 19.12.2026).
+        backed = set(self.smart.combined) if self.smart else set()
+        rows = [(controls.modifier.id, controls.checked.get(),
+                 controls.saved_bounds is not None and self._frees(controls),
+                 max(filter_score(self.listing, controls.modifier.id), TOTAL_SCORES["dps"])
+                 if controls.modifier.id in backed else self._drop_score(controls))
+                for controls in self.filter_rows]
+        whole, by_name = self._whole_class(), self._name_only()
+        if found is not None and found.level != "unsure":
+            choices = []
+        elif whole:
+            choices = [Loosen("base", value=self.base_values[0][1])]
+        elif by_name:
+            choices = [Loosen("rolls")]
+        else:
+            # The narrowest span a checked free row is searched with: a learned ±3 % is still narrow when the
+            # window's own field says 20 (second review, 19.12.2026).
+            narrowest = min((span for controls in self.filter_rows
+                             if controls.checked.get() and (span := self._span_of(controls)) is not None), default=None)
+            # No checked row searched with a span (a unique's fixed rolls, Fabi 21.12.2026): a wider tolerance would
+            # change nothing.
+            widen = any(controls.checked.get() and self._span_of(controls) is not None for controls in self.filter_rows)
+            choices = list(loosen_choices(rows, self.tolerance.get() if narrowest is None else f"{narrowest:g}",
+                                          widen=widen))
+            if found is None and every_line(self.listing.category):
+                # A jewel searches every line (Fabi, 21.12.2026): without any listing, leaving out its weakest line
+                # comes first.
+                choices.sort(key=lambda choice: choice.kind != "drop")
+            if self._own_base_chosen() and market_archetype_first(self.listing):
+                # Searched by its own base, an item that starts on its archetype finds its way back first (Fabi,
+                # 20.12.2026): every base of the same kind.
+                wide = next(label for key, label in self._base_pair() if key != market_own_base(self.listing))
+                choices.insert(0, Loosen("archetype", value=wide))
+        if not choices:
+            notice.pack_forget()
+            return
+        px, warn = self.px, STATUS_TONES["change"]
+        ground = self.verdict_ground
+        card = RoundCard(notice, self.looks, fill=mix_color(ground, self.colors.text, .06), ground=ground, padx=12,
+                         pady=10)
+        card.pack(fill="x")
+        body = card.body
+        if whole:
+            title = self.text("Basis wählen", "Choose the base")
+            scope = self.base_choice.get()
+            hint = self.text(f"Verglichen wurde mit „{scope}“. Normale und magische Items handelt man nach ihrer "
+                             "Basis:", f"Compared with “{scope}”. Normal and magic items trade by their base:")
+        elif by_name:
+            title = self.text("Nur nach dem Namen verglichen", "Compared by name only")
+            hint = self.text("Bei diesem Unique richtet sich der Preis nach den Würfen:",
+                             "This unique's price follows its rolls:")
+        elif found is None and choices[0].kind == "drop" and every_line(self.listing.category):
+            by_id = {controls.modifier.id: controls for controls in self.filter_rows}
+            weakest = self._chip_name(by_id[choices[0].idents[0]], value=False, whole=True).removeprefix("Σ ")
+            title = self.text("Suche lockern", "Loosen the search")
+            hint = self.text(f"Am wenigsten zählt „{weakest}“. Ohne diesen Mod findet die Suche eher Angebote. Jeder "
+                             "Knopf sucht einmal bei GGG:", f"“{weakest}” counts least. Without it the search finds "
+                             "listings more likely. Each button searches GGG once:")
+        else:
+            # "Keine Angebote gefunden" stands above it.
+            title = (self.text("Suche lockern", "Loosen the search") if found is None else
+                     self.text("Spanne unsicher", "Range uncertain"))
+            # Offered, never done by itself: each way is one more search at GGG (Fabi, 18.12.2026).
+            hint = self.text("Lockere die Suche, dann vergleicht der Preis mehr Angebote. Jeder Knopf sucht einmal "
+                             "bei GGG:", "Loosen the search to compare more listings. Each button searches GGG once:")
+        head = self._label(body, title, color=warn, points=self.BODY, bold=True)
+        head.pack(fill="x", pady=(0, 0 if self.SHOWS_REASONS else px(6)))
+        if self.SHOWS_REASONS:
+            hint = self._label(body, hint, color=self.colors.muted, points=self.SMALL)
+            hint.pack(fill="x", pady=(px(2), px(6)))
+            self._wrap(hint)
+        else:
+            # A small window keeps the title and the buttons; the sentence shows under the mouse.
+            tip = title, hint.removesuffix(":") + "."
+            head.bind("<Enter>", lambda _event: self._tip_later(head, tip))
+            head.bind("<Leave>", lambda _event: self._hide_tip())
+        row = FlowRow(body, bg=body.cget("bg"), gap=px(6))
+        row.pack(fill="x")
+        # The ways to loosen read as buttons on the notice, which is lighter than the cards.
+        tones, text = self.looks.palette.tones, self.colors.text
+        fill, hover = (mix_color(body.cget("bg"), text, share) for share in (.1, .18))
+        tones["notice-button"] = (fill, fill, text, hover)
+        by_id = {controls.modifier.id: controls for controls in self.filter_rows}
+        # The way stays when the search widens, and the button says so.
+        sign = "" if self.tolerance_way == BOTH_WAYS else self._way_sign()
+        for choice in choices:
+            names = [self._chip_name(by_id[ident], value=False).removeprefix("Σ ")
+                     for ident in choice.idents if ident in by_id]
+            name = names[0] if len(names) == 1 else ""
+            text = {"unlock": self.text(f"{name} mit Toleranz", f"{name} with tolerance") if name else
+                    self.text("Feste Werte mit Toleranz", "Fixed values with tolerance"),
+                    "tolerance": self.text(f"Toleranz {sign}{choice.value} %", f"Tolerance {sign}{choice.value}%"),
+                    "drop": self.text(f"Ohne {name} suchen", f"Search without {name}"),
+                    "base": self.text(f"Nur {choice.value} suchen", f"Search {choice.value} only"),
+                    "archetype": self.text(f"{choice.value} suchen",
+                                           f"Search {choice.value[:1].lower()}{choice.value[1:]}"),
+                    "rolls": self.text("Nach Würfen suchen", "Search by rolls")}[choice.kind]
+            Pill(row, text, lambda choice=choice: self._loosen(choice), looks=self.looks, tone="notice-button",
+                 size=self.SMALL, padx=10, pady=3, ground=body.cget("bg"))
+        row.reflow()
+        notice.pack(fill="x", pady=(self.px(10), 0), before=self.sale_end)
+
+    def _drop_score(self, controls):
+        """How much a row is worth keeping when the search loosens; among lines worth the same the lower tier goes
+        first (a tenth of a point at most, below any difference of interest)."""
+        score = filter_score(self.listing, controls.modifier.id)
+        if controls.side in self.COMPUTED:
+            return score
+        tier = self.affix_details.get(controls.modifier.id, ("other", None))[1]
+        return score + tier_quality(tier) / 10
+
+    def _loosen(self, choice):
+        chosen = [controls for controls in self.filter_rows if controls.modifier.id in choice.idents]
+        if choice.kind == "tolerance":
+            self.tolerance.set(choice.value)
+            # A row with its own narrower tolerance (a span a night run learned) widens along, or the button would
+            # leave the search as it was.
+            for controls in self.filter_rows:
+                own = controls.tolerance.get().strip()
+                # A fixed or hand-set row stays as it is (second review, 19.12.2026).
+                if (controls.checked.get() and own and self._valid_tolerance(own)
+                        and controls.saved_bounds is None and not controls.manual_bounds
+                        and float(own.replace(",", ".")) < float(choice.value)):
+                    controls.tolerance.set(choice.value)
+        elif choice.kind in ("base", "archetype"):
+            self.base_choice.set(choice.value)
+        elif choice.kind == "rolls":
+            for controls in self.filter_rows:
+                if controls.modifier.id in self.smart.checked and not controls.checked.get():
+                    controls.checked.set(True)
+                    self._set_bounds(controls)
+                    # The rolls fixed again, as the check started (Fabi, 21.12.2026).
+                    self._fix_roll(controls)
+            self._query_changed()
+        for controls in chosen:
+            if choice.kind == "unlock" and controls.saved_bounds is not None:
+                self._toggle_lock(controls)
+            elif choice.kind == "drop":
+                # Left out, a total does not bring back the lines it stood in for.
+                controls.replaced = ()
+                controls.checked.set(False)
+                self._query_changed()
+        self._search_offers(reason=f"Lockern ({choice.kind})")
+
+    def _status(self, message):
+        super()._status(message)
+        text = getattr(self, "verdict_text", None)
+        if text is not None and text.winfo_exists() and not self.offers:
+            # The start button says it already.
+            text.configure(text="" if self._awaits_search() else message)
+            self._bare_sale(self.none_found and self.market_quote is None)
+
+    def _place_none_tile(self):
+        """In the price's place, above poe.ninja's."""
+        body = self.sale_end.master
+        tile = NoOffersTile(self, body, points=self.NONE_POINTS, small=self.NONE_SMALL)
+        self._bare_sale(False)
+        tile.pack(fill="x", pady=(0, self.px(8)), before=self.verdict_top)
+        return tile
+
+    # Whether the box of the price holds only "Keine Angebote gefunden" and the ways to loosen the search.
+    bare = False
+
+    def _bare_sale(self, bare):
+        """Without a listing and a market price nothing of the price stands below "Keine Angebote gefunden": no
+        caption, no dash, no empty line."""
+        if not bare and not self.bare:
+            return
+        self.bare = bare
+        parts = [self.verdict_top, self.price_row]
+        if not self.verdict_text.cget("text"):
+            parts.append(self.verdict_text)
+        if (disclaimer := getattr(self, "disclaimer", None)) is not None and disclaimer.winfo_exists():
+            parts.append(disclaimer)
+        if bare:
+            for part in parts:
+                part.pack_forget()
+            if not self.sale_end.pack_slaves():
+                self.sale_end.configure(height=1)  # Tk keeps the height of a frame's last packed content
+            return
+        tile = self.none_tile
+        first = {"after": tile} if tile is not None and tile.winfo_exists() and tile.winfo_manager() else {}
+        others = self.verdict_top.master.pack_slaves()
+        if not self.verdict_top.winfo_manager():
+            self.verdict_top.pack(fill="x", **(first or {"before": others[0]}))
+        if not self.price_row.winfo_manager():
+            self.price_row.pack(fill="x", pady=(self.px(4), 0), after=self.verdict_top)
+        if not self.verdict_text.winfo_manager():
+            self.verdict_text.pack(fill="x", pady=(self.px(6), 0), after=self.price_row)
+        if disclaimer is not None and disclaimer.winfo_exists() and not disclaimer.winfo_manager():
+            disclaimer.pack(fill="x", pady=(self.px(10), 0))
+
+    def _base_pair(self):
+        """(choice, choice) the base chips flip between, the search's first; None without (market_base_pair)."""
+        return market_base_pair(self.listing, self.language) if getattr(self, "base_values", ()) else None
+
+    def _own_base_chosen(self):
+        return self._base_value() == market_own_base(self.listing) if self._base_pair() else False
+
+    # ---- the search as chips
+
+    def _chip_kind(self, controls):
+        if controls.side in self.COMPUTED:
+            return "total"
+        group = controls.modifier.id.partition(".")[0]
+        if self.listing.unique and group == "explicit":
+            return "unique"
+        if group in ("desecrated", "fractured", "crafted", "rune"):
+            return group
+        if controls.tier == "corrupted":
+            return "corrupted"
+        return controls.side if controls.side in CHIP_COLORS else "other"
+
+    def _chip_bounds(self, controls):
+        lower, upper = controls.minimum.get().strip(), controls.maximum.get().strip()
+        if lower and not upper:
+            return f"≥ {lower}"
+        if upper and not lower:
+            return f"≤ {upper}"
+        if lower and lower == upper:
+            return f"= {lower}"
+        return span_text(lower, upper, self.language) if lower else ""
+
+    def _filters_refreshed(self):
+        super()._filters_refreshed()
+        chips = getattr(self, "chip_row", None)
+        if chips is None or not chips.winfo_exists():
+            return
+        covered = {ident for controls in self.filter_rows if controls.checked.get() for ident in controls.covers}
+        shown = []
+        by_base = self._sells_by_base()
+        bases = self._base_chips()
+        if by_base:
+            # A normal item, magic jewellery, a jewel or a flask: base and item level come first, they are most of its
+            # price.
+            shown.extend(bases)
+        hint = getattr(self, "chip_hint", None)
+        if hint is not None and hint.winfo_exists():
+            hint.configure(text=self._chip_hint_text(by_base))
+        own_base = self._own_base_chosen()
+        # Totals first, then the item's lines in their order; a click never moves a chip.
+        for controls in sorted(self.filter_rows, key=lambda controls: controls.side not in self.COMPUTED):
+            checked = controls.checked.get()
+            # An unchecked total and the lines a checked total counts would say the same twice. The base's own
+            # implicit comes with the base.
+            # A rolling unique's fixed lines are on every copy of it.
+            if not checked and (controls.side in self.COMPUTED or controls.added
+                                or controls.modifier.id in covered
+                                or own_base and self._chip_kind(controls) == "implicit"
+                                or self.rolls and controls.modifier.id not in self.rolls):
+                continue
+            locked = None if controls.roll is None else controls.saved_bounds is not None
+            shown.append((self._chip_name(controls, whole=True), self._chip_bounds(controls),
+                          CHIP_COLORS[self._chip_kind(controls)], checked, locked,
+                          lambda controls=controls: self._flip(controls),
+                          lambda controls=controls: self._toggle_lock(controls)))
+        if not by_base:
+            # Magic and rare armour and weapons: the values lead, the bases they are compared across follow.
+            shown.extend(bases)
+        if self.MOD_CHIP:
+            shown.append((self.text("+ Mod", "+ Mod"), "", None, True, None, self._reveal_mods, None))
+        chips.show(self._folded_chips(shown))
+        for fold in self.folds:
+            fold.refresh()
+
+    def _folded_chips(self, chips):
+        """The chips a view shows of `chips`."""
+        return chips
+
+    def _chip_field(self, parent, ground):
+        """The search as chips on `ground`."""
+        return FilterChips(parent, ground=ground, colors=self.colors, px=self.px, font=self._look_font,
+                           chosen=self.active, points=self.SMALL)
+
+    def _archetype_chosen(self):
+        """True while the search spans every base of the archetype, as it starts for magic and rare armour and
+        weapons."""
+        return bool(self._base_pair()) and market_archetype_first(self.listing) and \
+            self._base_value() == market_archetype(self.listing)
+
+    def _base_chips(self):
+        """Every base of the archetype ("Alle Handschuhe (Intelligenz)", "Alle Kampfstäbe") and the own base ("Basis
+        Vaal-Handschuhe") as two chips, the chosen one blue: a click on the other searches its bases, on the chosen
+        one the other's. A normal or magic item adds its item level."""
+        pair = self._base_pair()
+        if not pair:
+            return []
+        chosen, own = self._base_value(), market_own_base(self.listing)
+        chips = [(self.text(f"Basis {label}", f"Base {label}") if key == own else label, "", CHIP_COLORS["base"],
+                  chosen == key, None, lambda key=key: self._pick_base(key), None) for key, label in pair]
+        checked, lower, _ = self.level_filters["item_level"]
+        if self.listing.item_level and self.listing.rarity in BASE_RARITIES:
+            level = lower.get().strip()
+            chips.append((self.text("Gegenstandsstufe", "Item level"), f"≥ {level}" if level else "",
+                          CHIP_COLORS["base"], checked.get(), None, self._flip_item_level, None))
+        return chips
+
+    def _pick_base(self, key):
+        """Search the bases of a base chip; a click on the chosen one searches the other of the pair."""
+        pair = self._base_pair()
+        if not pair:
+            return
+        if self._base_value() == key:
+            key = next(other for other, _ in pair if other != key)
+        self.base_choice.set(dict(pair)[key])
+
+    def _flip_item_level(self):
+        checked = self.level_filters["item_level"][0]
+        checked.set(not checked.get())
+        self._query_changed()
+
+    # ---- what the listings say
+
+    def _offers_changed(self):
+        if getattr(self, "verdict_text", None) is None or not self.verdict_text.winfo_exists():
+            return
+        self._bare_sale(False)
+        rates = self.offer_rates or self._exchange_rates(trade_league_name(self.league.get()))
+        found = said = self._assess(rates)
+        if found is not None and (self._whole_class() or self._name_only()):
+            # Among every base of its class, a normal or magic item's price says little; a rolling unique by its
+            # name alone neither: never more than unsure.
+            found = replace(found, level="unsure")
+        if found is not None and found.level == "sure" and self._missing_drivers():
+            # A price driver a night run found, or rarity (rule 10), is out of the search: the listings miss it
+            # (Fabi, 19.12.2026).
+            found = replace(found, level="fair")
+        # poe.ninja's price stands from before the search (_check_market); an Exceptional unique has none.
+        quote = self.market_quote[0] if self.market_quote is not None and self.listing.unique else None
+        market = under_market(found, quote) if found and quote else None
+        if market is not None and found.level == "sure":
+            found = replace(found, level="fair")
+        self.assessment = found
+        self.verdict_caption.configure(text=self.text("MIT DEM MOD ETWA", "WITH THE MODIFIER ABOUT") if self.trial
+                                       else self.text("SO GEÄNDERT ETWA", "AS CHANGED, ABOUT") if self.whatif
+                                       else self.text("VERKAUFEN FÜR", "SELL FOR"))
+        if found is None:
+            self._show_price(None, icon=self.PRICE_ICON)
+            if self.market_quote is None:
+                # The status stands once, in the verdict's sentence below; before a search the start button says it.
+                self.price_note.configure(text="")
+            self.verdict_text.configure(text="" if self.offers or self._awaits_search() else self.message.cget("text"))
+            self.badge.show("", "")
+            self._show_scope("")
+        else:
+            self._show_price(found.summary, icon=self.PRICE_ICON)
+            # Whole numbers a player can list for, not the listings' range (Fabi's variant C, 20.12.2026).
+            self._show_sale(found, rates)
+            # The currency is the picture beside the price, what differs from the default search a chip above it.
+            self.price_note.configure(text="")
+            self._show_scope(self._corruption_note())
+            # The sentences tell the listings as they are; only the badge says how far they compare.
+            ranged = price_style(self.app) == "range"
+            self.verdict_text.configure(text=" ".join(filter(None, (verdict_sentences(said, self.language, rates,
+                                                                                      ranged=ranged),
+                                                                     market and under_market_sentence(
+                                                                         market, self.language),
+                                                                     self._roll_sentence()))))
+            label, color = self.CONFIDENCE[found.level]
+            self.badge.show(self.text(*label), color)
+        self._fit_badges()
+        self._draw_reasons(found is not None)
+        self._draw_notice()
+        self._sale_changed(found)
+        self._draw_tablet(found, rates)
+        for fold in self.folds:
+            fold.refresh()
+        self._bare_sale(self.none_found and self.market_quote is None)
+
+    def _sale_changed(self, found):
+        """What else a view shows from the Assessment `found`, None without listings."""
+
+
+class _RefineRow:
+    """The buttons above a view's modifiers, "+ Mod hinzufügen", "Nur diese Basis" and "Weitere Filter", with the
+    tolerance at their end: the Verdict's "Mods & Filter"."""
+
+    # ---- "Mods & Filter": a row of buttons above the modifiers
+
+    # (key, German, hybrid, English) of the buttons above the modifiers, in their order.
+    REFINE_BUTTONS = (("slots", "+ Mod hinzufügen", "+ Mod hinzufügen", "+ Add modifier"),
+                      ("base", "Nur diese Basis", "Nur diese Base", "This base only"),
+                      ("more", "Weitere Filter", "Weitere Filter", "More filters"))
+    REFINE_POINTS, REFINE_PADDING, REFINE_GAP = 10, (8, 4), 6
+
+    def _build_refine(self, body):
+        """Under the buttons everything tidy, the actions as buttons of their own (Fabi, 21.12.2026: "+ Mod
+        hinzufügen", "nur Base anzeigen"): one row with "+ Mod hinzufügen", "Nur diese Basis" and "Weitere Filter",
+        the tolerance at its end, above the values it widens (Fabi, 20.12.2026). Below it the modifiers; free slots
+        open among them, the further filters below them with "Auch verderbte" (_item_states). Before, two blue chips
+        with quiet summaries stood under the list."""
+        px = self.px
+        self._fold_tones()
+        actions = self.refine_actions = tk.Frame(body, bg=self.panel)
+        actions.pack(fill="x", pady=(px(8), px(4)))
+        row, self.refine_tolerance = self._tolerance_field(actions)
+        self.refine_tolerance_row, self.refine_wide = row, None
+        self.refine_line = tk.Frame(actions, bg=self.panel)
+        self._fit_refine_actions()
+        actions.bind("<Configure>", lambda _event: self._fit_refine_actions(), add="+")
+        padx, pady = self.REFINE_PADDING
+        commands = {"slots": self._toggle_slots, "base": self._toggle_own_base, "more": self._toggle_more_filters}
+        # A sign before two of them (Fabi's choice B, 21.12.2026): the sand of "yours" for the item's own base, a
+        # quiet ☰ for the filters; "+ Mod hinzufügen" says its sign in its text.
+        glyphs = {"base": _refine_glyph(actions, "diamond", px(11) | 1, self.theme.accent, px(6)),
+                  "more": _refine_glyph(actions, "bars", px(10), self.colors.muted, px(6))}
+        self.refine_pills = {key: Pill(self.refine_line, "", commands[key], looks=self.looks, tone="fold-button",
+                                       size=self.REFINE_POINTS, padx=padx, pady=pady, ground=self.panel,
+                                       image=glyphs.get(key))
+                             for key, *_ in self.REFINE_BUTTONS}
+        self.refine_glyphs = glyphs
+        self.refine_shown = None
+        self._filters(body, heading=False)
+        self.slot_fold = None
+        self._more_filters(body, prices=True, tolerance=False)
+        self._refresh_filters()
+
+    def _fit_refine_actions(self):
+        """The tolerance at the end of the buttons' row, or below them on the right where the row is too narrow
+        for both (a German window of 620 px)."""
+        actions, row, line = self.refine_actions, self.refine_tolerance_row, self.refine_line
+        if not actions.winfo_exists():
+            return
+        need = line.winfo_reqwidth() + row.winfo_reqwidth() + self.px(12)
+        wide = actions.winfo_width() <= 1 or actions.winfo_width() >= need
+        if wide == self.refine_wide:
+            return
+        self.refine_wide = wide
+        row.pack_forget()
+        line.pack_forget()
+        if wide:
+            row.pack(side="right", anchor="n", pady=(self.px(3), 0))
+            line.pack(side="left", fill="x", expand=True)
+        else:
+            line.pack(side="top", fill="x")
+            row.pack(side="top", anchor="e", pady=(self.px(2), 0))
+
+    def _more_filters(self, parent, *, prices=False, tolerance=False):
+        """No bar of their own: "Weitere Filter" above the modifiers opens the further filters below them."""
+        self.more_bar = tk.Frame(parent, bg=self.panel, height=1)
+        self.more_bar.pack(fill="x")
+        self.more_toggle = self.more_summary = None
+        self.more_parent, self.more_extras, self.more_box = parent, (prices, tolerance), None
+        self._show_more_filters(False)
+
+    def _show_more_filters(self, shown):
+        self.more_shown = shown
+        if shown:
+            if self.more_box is None:
+                self.more_box = tk.Frame(self.more_parent, bg=self.panel)
+                self._fill_more_filters(self.more_box)
+            self.more_box.pack(fill="x", after=self.more_bar, pady=(self.px(6), 0))
+        elif self.more_box is not None:
+            self.more_box.pack_forget()
+        # The search line names "Auch verderbte" only while the further filters are folded.
+        self._folds_changed()
+
+    def _tolerance_part(self):
+        """The search line names the tolerance already ("Toleranz ±10 %")."""
+        return ""
+
+    def _toggle_slots(self):
+        """Free slots open among the modifiers; with none free the button says so and stays."""
+        if not any(self._free_slots().values()) and not self.show_empty.get():
+            return
+        self.show_empty.set(not self.show_empty.get())
+        self._render_empty_slots()
+
+    def _slots_changed(self):
+        self._paint_refine_buttons()
+
+    def _toggle_own_base(self):
+        """Only listings of the item's own base, or again every base of its archetype."""
+        pair = self._base_pair()
+        if not pair:
+            return
+        own = market_own_base(self.listing)
+        labels = dict(pair)
+        if self._own_base_chosen():
+            self.base_choice.set(next(label for key, label in pair if key != own))
+        elif own in labels:
+            self.base_choice.set(labels[own])
+
+    def _refine_buttons(self):
+        """{key: (title, open)} of the buttons the item has: no free slots for a unique, no base button without a
+        pair of bases to switch between."""
+        buttons = {}
+        if not self.listing.unique:
+            free = any(self._free_slots().values())
+            title = self.text("+ Mod hinzufügen", "+ Add modifier") if free or self.show_empty.get() else \
+                self.text("Kein Slot frei", "No open slot")
+            buttons["slots"] = (title, free and self.show_empty.get())
+        if self._base_pair():
+            buttons["base"] = (self.terms("Nur diese Basis", "Nur diese Base", "This base only"),
+                               self._own_base_chosen())
+        buttons["more"] = (self.text("Weitere Filter", "More filters"), bool(getattr(self, "more_shown", False)))
+        return buttons
+
+    def _paint_refine_buttons(self):
+        pills = getattr(self, "refine_pills", None)
+        if not pills or not pills["more"].winfo_exists():
+            return
+        buttons = self._refine_buttons()
+        for key, (title, opened) in buttons.items():
+            pill = pills[key]
+            if pill.button.cget("text") != title:
+                pill.button.configure(text=title)
+            pill.set_tone("fold-button-open" if opened else "fold-button")
+        shown = tuple(key for key, *_ in self.REFINE_BUTTONS if key in buttons)
+        if shown != self.refine_shown:
+            self.refine_shown = shown
+            for pill in pills.values():
+                pill.pack_forget()
+            for key in shown:
+                pills[key].pack(side="left", padx=(0, self.px(self.REFINE_GAP)), pady=(0, self.px(4)))
+            # Another set of buttons may need the room of the tolerance, once they are laid out.
+            self.window.after_idle(self._fit_refine_actions)
+
+    def _corruption_shown(self):
+        """"Auch verderbte" stands in the further filters: while they are folded, the search line names it."""
+        return super()._corruption_shown() and bool(getattr(self, "more_shown", False))
+
+
+class VerdictView(_RefineRow, SaleView):
+    """What the item sells for, in a few sentences: Verdict picks its own search (poe2_price_verdict), reads the
+    listings without lures, says how sure the range is and how to loosen a search that finds too few. A free affix
+    can be tried: the view searches the item as if it had a fitting modifier and compares. Listings and the full
+    search wait in folds."""
+    VIEW = "verdict"
+    # Wide enough for the footer's four buttons beside "1 / 7 Mods gewählt" at 11 pt.
+    WIDTH = TradeDialog.BASE_WIDTH
+    # The item, its price and the verdict near the size the game draws them; the rest waits folded (Dom via Fabi,
+    # 18.12.2026: icons and writing were too small to read beside the game). One small size, 10 pt, is left for side
+    # notes; captions and summaries take 11, the verdict 12 (Fabi, 18.12.2026: "nicht mehr so viele kleine Schriften").
+    # The item free on the card; the currency at least as tall as the price's digits; a thin socket ring around
+    # a large rune (Fabi, 18.12.2026).
+    FOLD_POINTS, FOLD_NOTE_POINTS = 11, 11
+    MOD_CHIP = True
+
+    def __init__(self, *args, **options):
+        self.upgrades = ()
+        super().__init__(*args, **options)
 
     # ---- layout
 
@@ -1758,6 +2652,12 @@ class VerdictView(CompactView):
         self._offers_changed()
         self._folds_changed()
 
+    def _place_none_tile(self):
+        tile = super()._place_none_tile()
+        # "Angebote ansehen" opens to the same words, not to nothing.
+        tile.twin = TradeDialog._place_none_tile(self)
+        return tile
+
     # ---- "Ergebnis verbessern": the folds behind three buttons
 
     # (fold, HUD icon) of each button, in their order.
@@ -1778,12 +2678,8 @@ class VerdictView(CompactView):
         block = self.fold_block = tk.Frame(parent, bg=self.panel)
         block.pack(fill="x")
         tk.Label(block, text=self.text("ERGEBNIS VERBESSERN", "IMPROVE THE RESULT"), bg=self.panel, fg=colors.text, bd=0,
-                 anchor="w", font=(self.family, self.BODY, "bold")).pack(fill="x")
-        tones = self.looks.palette.tones
-        fill, hover = mix_color(self.panel, colors.text, .07), tones["plain"][3]
-        chosen, _ = self._chosen_colors()
-        tones["fold-button"] = (fill, fill, colors.text, hover)
-        tones["fold-button-open"] = (chosen, chosen, colors.text, hover)
+                 anchor="w", font=(self.family, self.pt(self.BODY), "bold")).pack(fill="x")
+        self._fold_tones()
         self.fold_lines = [tk.Frame(block, bg=self.panel) for _ in self.FOLD_BUTTONS]
         self.fold_pills = []
         padx, pady = self.FOLD_BUTTON_PADDING
@@ -1794,7 +2690,7 @@ class VerdictView(CompactView):
             pill.picture = picture
             self.fold_pills.append(pill)
         self.fold_summary = tk.Label(block, bg=self.panel, fg=colors.muted, bd=0, anchor="w", justify="left",
-                                     font=(self.family, self.SMALL))
+                                     font=(self.family, self.pt(self.SMALL)))
         self._wrap(self.fold_summary)
         self.fold_layout = None
         block.bind("<Configure>", lambda _event: self._layout_fold_buttons(), add="+")
@@ -1854,6 +2750,8 @@ class VerdictView(CompactView):
             parts.append(self._search_summary())
         if getattr(self, "refine", None) is not None:
             parts.extend(self._refine_summary().split(" · ")[1:])
+        if self.answered_at is not None:
+            parts.append(self._age_note())
         text = " · ".join(part for part in parts if part)
         self.fold_summary.configure(text=self.text("Gesucht: ", "Searched: ") + text if text else "")
         self._layout_fold_buttons()
@@ -2014,64 +2912,22 @@ class VerdictView(CompactView):
         self._checked_changed(controls)
 
     def _fold_row(self, parent):
-        """A further fold of the card of folds, under a rule."""
+        """A further fold of the card of folds."""
         row = tk.Frame(parent, bg=self.panel)
         row.pack(fill="x")
-        self._rule(row, pady=(self.px(10), self.px(10)))
+        self._gap(row, 14)
         return row
 
-    def _show_price(self, summary, *, icon=None):
-        super()._show_price(summary, icon=icon or self.PRICE_ICON)
-        if summary is None:
-            self._show_sale(None)
-        if summary is None and self.market_quote is None:
-            # The status stands once, in the verdict's sentence below (Fabi, 18.12.2026: it stood twice).
-            self.price_note.configure(text="")
-        # The currency is the large picture beside the price; its name no longer stands beside it as well (Fabi,
-        # 20.12.2026: "1,5–1,6 [Divine]" instead of "1,5–1,6 [Divine] Divine").
-        self._show_start()
-
-    def _awaits_search(self):
-        """No price yet and nothing on the way: the search has not started, or a changed search waits for it."""
-        return (not self.offers and self.market_quote is None and self.request_job is None
-                and self.auto_job is None and not self.open_search_waits
-                and self.message.cget("text") == self._initial_message())
-
-    def _show_start(self):
-        """The start button in the price's place while a search waits. "Neu suchen" below shows from the first
-        search on, and wherever the start button does not stand (a market price, a message)."""
-        button, text = getattr(self, "start_button", None), getattr(self, "verdict_text", None)
-        if button is None or not button.winfo_exists() or text is None or not text.winfo_exists():
-            return
-        waiting = self._awaits_search()
-        if waiting and not button.winfo_manager():
-            for part in (self.price_big, self.price_icon, self.range_rest, self.range_icon):
-                part.pack_forget()
-            button.pack(side="left", before=self.price_note, pady=(self.px(4), self.px(4)))
-            # The button says it all: no empty line of the verdict's sentence below it.
-            text.pack_forget()
-        elif not waiting and button.winfo_manager():
-            button.pack_forget()
-            self.price_big.pack(side="left", before=self.price_note)
-            self.price_icon.pack(side="left", after=self.price_big, padx=(self.px(5), self.px(8)))
-            text.pack(fill="x", pady=(self.px(6), 0), after=self.price_big.master)
-            if not self.offers:
-                text.configure(text=self.message.cget("text"))
-        footer = getattr(self, "search_button", None)
-        if footer is None or not footer.winfo_exists():
-            return
-        # Not while the search of the copied item waits for the league list: it starts by itself.
-        again = self.searched or not (waiting or self.open_search_waits)
-        self._footer_show(footer, again)
-
-    def _search_offers(self, cursor=None, reason=None):
-        super()._search_offers(cursor, reason)
-        self._show_start()
+    def _search_on_open(self):
+        super()._search_on_open()
+        if (self._waits_for_button() and getattr(self, "fold_pills", None) and self.request_job is None
+                and not any(getattr(self, name).shown for name, _ in self.FOLD_BUTTONS)):
+            # Every modifier is chosen and the search waits: the modifiers stand open to take some out first.
+            self._fold_pressed(2)
+            self.refine_auto = True
 
     def _query_changed(self, *_):
         super()._query_changed(*_)
-        # A changed search that the view runs again by itself shows no start button meanwhile.
-        self._show_start()
         self._refresh_resistance_hints()
 
     def _search_fold(self, parent):
@@ -2080,25 +2936,6 @@ class VerdictView(CompactView):
         self.search_fold = _Fold(self, row, ("Suche", "Search"), self._search_summary, self._compose_search,
                                  eager=True, pady=(0, 0))
         return row
-
-    def _span_of(self, controls):
-        """The span in percent a row is searched with, its own or the window's; None for a fixed or hand-set row."""
-        if controls.saved_bounds is not None or controls.manual_bounds:
-            return None
-        value = controls.tolerance.get().strip() or self.tolerance.get().strip()
-        return float(value.replace(",", ".")) if self._valid_tolerance(value) else None
-
-    def _learned_span(self, ident):
-        """The span a night run learned for the filter `ident` (rule 9) as the rules give it, only where it is
-        narrower than the window's tolerance: with the check's ±5 % a learned ±5 % is no narrower span; None
-        otherwise."""
-        learned = getattr(self.smart, "tolerances", {}).get(ident) if self.smart else None
-        if learned is None:
-            return None
-        window = self.tolerance.get().strip()
-        if self._valid_tolerance(window) and float(learned) >= float(window.replace(",", ".")):
-            return None
-        return learned
 
     def _search_summary(self):
         """The folded search in a few words: by base, how many values and the tolerance."""
@@ -2109,7 +2946,7 @@ class VerdictView(CompactView):
         if chosen:
             parts.append(self.text(f"{chosen} Werte" if chosen != 1 else "1 Wert",
                                    f"{chosen} values" if chosen != 1 else "1 value"))
-            tolerance = self.tolerance.get().strip()
+            tolerance, sign = self.tolerance.get().strip(), self._way_sign()
             # A row's own tolerance (learned at night or set by hand) counts as well: else the summary says ±10 %
             # while the reason above says ±3 % (screenshot, 19.12.2026).
             numbers = sorted({span for controls in self.filter_rows
@@ -2121,192 +2958,23 @@ class VerdictView(CompactView):
 
             if len(numbers) > 1:
                 low, high = shown(numbers[0]), shown(numbers[-1])
-                parts.append(self.text(f"Toleranz ±{low}–{high} %", f"tolerance ±{low}–{high}%"))
-            elif numbers or tolerance:
-                span = shown(numbers[0]) if numbers else tolerance
-                parts.append(self.text(f"Toleranz ±{span} %", f"tolerance ±{span}%"))
+                parts.append(self.text(f"Toleranz {sign}{low}–{high} %", f"tolerance {sign}{low}–{high}%"))
+            elif numbers:
+                parts.append(self.text(f"Toleranz {sign}{shown(numbers[0])} %",
+                                       f"tolerance {sign}{shown(numbers[0])}%"))
+            elif any(controls.checked.get() and self._span_of(controls) is None for controls in self.filter_rows):
+                # Only fixed values: a unique's rolls (Fabi, 21.12.2026) or rows set by hand.
+                parts.append(self.text("feste Werte", "fixed values"))
+            elif tolerance:
+                parts.append(self.text(f"Toleranz {sign}{tolerance} %", f"tolerance {sign}{tolerance}%"))
         elif not by_base:
             parts.append(self.text("nur nach Name", "by name only"))
         return " · ".join(parts)
 
-    def _compose_sale(self, parent):
-        """The verdict and the free affix below it."""
-        px, colors = self.px, self.colors
-        fill = mix_color(self.panel, "#ffffff", .035)
-        box = RoundCard(parent, self.looks, fill=fill, ground=self.panel, padx=14, pady=12)
-        box.pack(fill="x", pady=(px(10), 0))
-        ground = self.verdict_ground = box.body.cget("bg")
-        top = tk.Frame(box.body, bg=ground)
-        top.pack(fill="x")
-        self.verdict_caption = tk.Label(top, bg=ground, fg=colors.text, bd=0, font=(self.family, self.BODY, "bold"),
-                                        anchor="w")
-        self.verdict_caption.pack(side="left")
-        self.badge = _Badge(top, ground=ground, px=px, font=self._look_font, points=self.SMALL)
-        self.badge.pack(side="right")
-        self.verdict_top = top
-        line = self._price_line(box.body, points=self.PRICE_POINTS, note=self.BODY)
-        line.pack(fill="x", pady=(px(4), 0))
-        # The range's upper end where it lists in another currency (option "Spanne", Fabi, 20.12.2026):
-        # "10 [Exalted] – 2 [Chaos]". It stands in the price line behind the first currency's picture (_show_sale).
-        self.range_rest = tk.Label(line, text="", bg=ground, fg=colors.text, bd=0,
-                                   font=(self.heading_family, self.PRICE_POINTS, "bold"))
-        self.range_icon = tk.Label(line, bg=ground, bd=0)
-        # Two prices a player can list instead of the listings' range (Fabi's variant C, 20.12.2026): "Schnell weg"
-        # and "Mit Geduld", each a whole number with its currency's picture, as two tiles side by side (his choice A
-        # of the same day). They take the price line's place where they differ (_show_sale); the listings' own price
-        # stands small below them.
-        self.sale_row = tk.Frame(box.body, bg=ground)
-        self.sale_quick = self._sale_price(self.sale_row, "quick", self.text("Schnell weg", "Sells fast"))
-        self.sale_patient = self._sale_price(self.sale_row, "patient", self.text("Mit Geduld", "With patience"))
-        self.sale_apart = None
-        self._fit_sale()
-        self.sale_row.bind("<Configure>", self._fit_sale)
-        self.offers_from = prose_label(box.body, self.app, self.language, bg=ground, fg=colors.muted,
-                                       font=(self.family, self.BODY))
-        self._wrap(self.offers_from)
-        # Before the first search the price's place holds the button that starts it, in the Buildschmiede blue of
-        # the main buttons; "Neu suchen" below is for searching again (Fabi, 18.12.2026).
-        tone = "trade-search" if "trade-search" in self.looks.palette.tones else "primary"
-        self.start_button = Pill(line, self.text("Suche starten", "Start search"),
-                                 lambda: self._search_offers(reason="Suche-starten-Knopf"), looks=self.looks,
-                                 tone=tone, size=self.VERDICT, padx=16, pady=5, ground=ground)
-        # The sentence in the term look of the HUD: terms in their colour, numbers bold, a price as its number with
-        # the currency's picture (poe2_prose, Fabi's choice B, L144, 19.12.2026).
-        self.verdict_text = prose_label(box.body, self.app, self.language, bg=ground, fg=colors.text,
-                                        font=(self.family, self.VERDICT))
-        self.verdict_text.pack(fill="x", pady=(px(6), 0))
-        self._wrap(self.verdict_text)
-        # Why the search compares as it does, with what a night run saw (rule 9); empty where no rule applies.
-        self.reason_text = tk.Label(box.body, bg=ground, fg=colors.muted, bd=0, anchor="w", justify="left",
-                                    font=(self.family, self.BODY))
-        self._wrap(self.reason_text)
-        self.notice = tk.Frame(box.body, bg=ground)
-        self.disclaimer = tk.Label(box.body, bg=ground, fg=mix_color(colors.muted, ground, .2), bd=0, anchor="w",
-                                   justify="left", font=(self.family, self.SMALL),
-                                   text=self.text("Schätzung aus aktuellen Angeboten, keine Verkaufspreise.",
-                                                  "An estimate from current listings, not sales."))
-        self.disclaimer.pack(fill="x", pady=(px(10), 0))
-        self._wrap(self.disclaimer)
-        self.craft_holder = tk.Frame(parent, bg=self.panel)
-        self.craft_holder.pack(fill="x")
-
-    def _sale_price(self, parent, key, caption):
-        """One price of the sale as a tile (Fabi's choice A, 20.12.2026): a grey card without an edge, the caption
-        as a small chip in the price's tone (SALE_TONES), below it the number as large as the price line's with the
-        currency's picture. The chip says it all: no line of text under the number."""
-        px, ground = self.px, parent.cget("bg")
-        fill = mix_color(ground, "#ffffff", .045)
-        tile = RoundCard(parent, self.looks, fill=fill, edge=fill, ground=ground, padx=SALE_TILE_PAD[0],
-                         pady=SALE_TILE_PAD[1], radius=px(12))
-        chip = _SaleChip(tile.body, ground=fill, px=px, font=self._look_font, points=self.SMALL)
-        chip.pack(anchor="w")
-        chip.show(caption, SALE_TONES[key], SALE_ICONS[key])
-        row = tk.Frame(tile.body, bg=fill)
-        row.pack(anchor="w", pady=(px(6), 0))
-        big = tk.Label(row, text="", bg=fill, fg=self.colors.text, bd=0,
-                       font=(self.heading_family, self.PRICE_POINTS, "bold"))
-        big.pack(side="left")
-        icon = tk.Label(row, bg=fill, bd=0)
-        icon.pack(side="left", padx=(px(5), 0))
-        return SimpleNamespace(tile=tile, chip=chip, big=big, icon=icon)
-
-    def _tile_width(self, shown):
-        """The pixels a price tile needs for its chip, or its number and picture, whichever is wider."""
-        price = shown.big.winfo_reqwidth() + self.px(5) + shown.icon.winfo_reqwidth()
-        return max(shown.chip.winfo_reqwidth(), price) + 2 * self.px(SALE_TILE_PAD[0])
-
-    def _fit_sale(self, _event=None):
-        """The two tiles side by side as equal halves, or one under the other where the window is too narrow for
-        both: stacked rather than cut off (Fabi, 20.12.2026)."""
-        row = getattr(self, "sale_row", None)
-        if row is None or not row.winfo_exists():
-            return
-        gap, width = self.px(SALE_GAP), row.master.winfo_width()
-        shown = (self.sale_quick, self.sale_patient)
-        # Before the box has its width it stands side by side; its first <Configure> checks again.
-        apart = width <= 1 or tiles_side_by_side(width, [self._tile_width(price) for price in shown], gap)
-        if apart == self.sale_apart:
-            return
-        self.sale_apart = apart
-        quick, patient = (price.tile for price in shown)
-        if apart:
-            for column in (0, 1):
-                row.columnconfigure(column, weight=1, uniform="sale")
-            quick.grid(row=0, column=0, sticky="nsew", padx=(0, gap // 2), pady=0)
-            patient.grid(row=0, column=1, sticky="nsew", padx=(gap - gap // 2, 0), pady=0)
-        else:
-            row.columnconfigure(0, weight=1, uniform="")
-            row.columnconfigure(1, weight=0, uniform="")
-            quick.grid(row=0, column=0, sticky="ew", padx=0, pady=0)
-            patient.grid(row=1, column=0, sticky="ew", padx=0, pady=(gap, 0))
-
-    def _set_sale_price(self, shown, price):
-        big, icon = shown
-        big.configure(text=str(price[0]))
-        art = build_icon(icon, market_unit_art(price[1]), self._price_icon_px(self.PRICE_ICON))
-        icon.configure(image=art or "")
-        icon.image = art
-
-    def _show_sale(self, found, rates=None):
-        """The price to list the item for, from the Assessment `found` (Fabi's variant C, 20.12.2026: "1,4–2 Chaos"
-        cannot be listed). One price stands in the price line; two take its place side by side as "Schnell weg" and
-        "Mit Geduld". Below, small, the listings' own price where it reads otherwise: "Angebote ab 1,4 [Chaos]".
-        With the option "Spanne" both stand in the price line as the old range, in the same whole numbers: "10–14
-        [Exalted]" or "10 [Exalted] – 2 [Chaos]" (Fabi, 20.12.2026). Without `found` the price line shows what it shows
-        before a search or with a market price."""
-        row, line, below = getattr(self, "sale_row", None), self.price_big.master, getattr(self, "offers_from", None)
-        if row is None or not row.winfo_exists():
-            return
-        top, pady = self.verdict_top, (self.px(4), 0)
-        currency = found.summary.currency if found is not None else None
-        quick, patient = sale_prices(found.low, found.high, currency, rates) if found is not None else (None, None)
-        self.sale_shown = (quick, patient) if found is not None else None
-        # Two prices side by side, or one line: a single price, or both as a range.
-        apart = patient is not None and price_style(self.app) == "sale"
-        if not apart:
-            row.pack_forget()
-            if not line.winfo_manager():
-                line.pack(fill="x", pady=pady, after=top)
-        else:
-            line.pack_forget()
-            if not row.winfo_manager():
-                row.pack(fill="x", pady=pady, after=top)
-            self._set_sale_price((self.sale_quick.big, self.sale_quick.icon), quick)
-            self._set_sale_price((self.sale_patient.big, self.sale_patient.icon), patient)
-            # Longer numbers may no longer fit side by side, shorter ones again.
-            self._fit_sale()
-        ends = sale_range(quick, None if apart else patient) if quick is not None else ()
-        if ends:
-            self._set_sale_price((self.price_big, self.price_icon), ends[0])
-        if len(ends) > 1:
-            self._set_sale_price((self.range_rest, self.range_icon), (f"– {ends[1][0]}", ends[1][1]))
-            self.range_rest.pack(side="left", after=self.price_icon)
-            self.range_icon.pack(side="left", after=self.range_rest, padx=(self.px(5), self.px(8)))
-        else:
-            self.range_rest.pack_forget()
-            self.range_icon.pack_forget()
-        parts = []
-        # The cheapest listing as the HUD writes prices: 1,43 Chaos Orbs read "10 [Exalted]" like the quick price and
-        # go unsaid, 1,5 Divine Orbs beside "30 [Chaos]" stand below (Fabi, 20.12.2026: fewer decimals).
-        shown = self._shown(found.low, currency, rates) if quick is not None else None
-        if shown is not None and shown != (price_text(quick[0], self.language, quick[1]), quick[1]):
-            listed = f"{shown[0]} {unit_label(shown[1], self.language)}"
-            parts.append(self.text(f"Angebote ab {listed}", f"Listings from {listed}"))
-        if apart and (scope := self._corruption_note()):
-            # Beside a single price or a range it stands in the price line.
-            parts.append(scope)
-        if not parts:
-            below.pack_forget()
-            return
-        below.configure(text=" · ".join(parts))
-        if not below.winfo_manager():
-            below.pack(fill="x", pady=(self.px(2), 0), after=row if apart else line)
-
     def _compose_search(self, search):
         """The search as chips with the tolerance, in the search's fold."""
         px, colors = self.px, self.colors
-        self.chip_row = FilterChips(search, ground=self.panel, colors=colors, px=px, font=self._look_font,
-                                    chosen=self._chosen_colors(), points=self.SMALL)
+        self.chip_row = self._chip_field(search, self.panel)
         self.chip_row.pack(fill="x", pady=(px(8), 0))
         head, self.tolerance_entry = self._tolerance_field(search)
         head.pack(fill="x", pady=(px(8), 0))
@@ -2317,170 +2985,12 @@ class VerdictView(CompactView):
         self.chip_hint.pack(fill="x", pady=(px(5), 0))
         self._wrap(self.chip_hint)
 
-    def _tolerance_field(self, parent):
-        """"Toleranz ± [5] %" in a row of its own in `parent`: (row, entry). Every field is the window's one
-        tolerance; a change waits for "Suche starten" like any other change of the search."""
-        px, muted = self.px, self.colors.muted
-        row = tk.Frame(parent, bg=self.panel)
-        self._label(row, self.text("Toleranz ±", "Tolerance ±"), color=muted, points=self.BODY).pack(
-            side="left", padx=(0, px(6)))
-        entry = self._entry(row, self.tolerance, width=4)
-        entry.configure(font=(self.family, self.BODY))
-        entry.pack(side="left")
-        self._label(row, "%", color=muted, points=self.BODY).pack(side="left", padx=(px(4), 0))
-        return row, entry
-
-    # ---- "Mods & Filter": a row of buttons above the modifiers
-
-    # (key, German, hybrid, English) of the buttons above the modifiers, in their order.
-    REFINE_BUTTONS = (("slots", "+ Mod hinzufügen", "+ Mod hinzufügen", "+ Add modifier"),
-                      ("base", "Nur diese Basis", "Nur diese Base", "This base only"),
-                      ("more", "Weitere Filter", "Weitere Filter", "More filters"))
-    REFINE_POINTS, REFINE_PADDING, REFINE_GAP = 10, (8, 4), 6
-
-    def _build_refine(self, body):
-        """Under the buttons everything tidy, the actions as buttons of their own (Fabi, 21.12.2026: "+ Mod
-        hinzufügen", "nur Base anzeigen"): one row with "+ Mod hinzufügen", "Nur diese Basis" and "Weitere Filter",
-        the tolerance at its end, above the values it widens (Fabi, 20.12.2026). Below it the modifiers; free slots
-        open among them, the further filters below them with "Auch verderbte" (_item_states). Before, two blue chips
-        with quiet summaries stood under the list."""
-        px = self.px
-        actions = self.refine_actions = tk.Frame(body, bg=self.panel)
-        actions.pack(fill="x", pady=(px(8), px(4)))
-        row, self.refine_tolerance = self._tolerance_field(actions)
-        self.refine_tolerance_row, self.refine_wide = row, None
-        self.refine_line = tk.Frame(actions, bg=self.panel)
-        self._fit_refine_actions()
-        actions.bind("<Configure>", lambda _event: self._fit_refine_actions(), add="+")
-        padx, pady = self.REFINE_PADDING
-        commands = {"slots": self._toggle_slots, "base": self._toggle_own_base, "more": self._toggle_more_filters}
-        # A sign before two of them (Fabi's choice B, 21.12.2026): the sand of "yours" for the item's own base, a
-        # quiet ☰ for the filters; "+ Mod hinzufügen" says its sign in its text.
-        glyphs = {"base": _refine_glyph(actions, "diamond", px(11) | 1, self.theme.accent, px(6)),
-                  "more": _refine_glyph(actions, "bars", px(10), self.colors.muted, px(6))}
-        self.refine_pills = {key: Pill(self.refine_line, "", commands[key], looks=self.looks, tone="fold-button",
-                                       size=self.REFINE_POINTS, padx=padx, pady=pady, ground=self.panel,
-                                       image=glyphs.get(key))
-                             for key, *_ in self.REFINE_BUTTONS}
-        self.refine_glyphs = glyphs
-        self.refine_shown = None
-        self._filters(body, compact=True)
-        self.slot_fold = None
-        self._more_filters(body, prices=True, tolerance=False)
-        self._refresh_filters()
-
-    def _fit_refine_actions(self):
-        """The tolerance at the end of the buttons' row, or below them on the right where the row is too narrow
-        for both (a German window of 620 px)."""
-        actions, row, line = self.refine_actions, self.refine_tolerance_row, self.refine_line
-        if not actions.winfo_exists():
-            return
-        need = line.winfo_reqwidth() + row.winfo_reqwidth() + self.px(12)
-        wide = actions.winfo_width() <= 1 or actions.winfo_width() >= need
-        if wide == self.refine_wide:
-            return
-        self.refine_wide = wide
-        row.pack_forget()
-        line.pack_forget()
-        if wide:
-            row.pack(side="right", anchor="n", pady=(self.px(3), 0))
-            line.pack(side="left", fill="x", expand=True)
-        else:
-            line.pack(side="top", fill="x")
-            row.pack(side="top", anchor="e", pady=(self.px(2), 0))
-
-    def _more_filters(self, parent, *, prices=False, tolerance=False):
-        """No bar of their own: "Weitere Filter" above the modifiers opens the further filters below them."""
-        self.more_bar = tk.Frame(parent, bg=self.panel, height=1)
-        self.more_bar.pack(fill="x")
-        self.more_toggle = self.more_summary = None
-        self.more_parent, self.more_extras, self.more_box = parent, (prices, tolerance), None
-        self._show_more_filters(False)
-
-    def _show_more_filters(self, shown):
-        self.more_shown = shown
-        if shown:
-            if self.more_box is None:
-                self.more_box = tk.Frame(self.more_parent, bg=self.panel)
-                self._fill_more_filters(self.more_box)
-            self.more_box.pack(fill="x", after=self.more_bar, pady=(self.px(6), 0))
-        elif self.more_box is not None:
-            self.more_box.pack_forget()
-        # The search line names "Auch verderbte" only while the further filters are folded.
-        self._folds_changed()
-
-    def _more_filter_parts(self):
-        """The search line names the tolerance already ("Toleranz ±10 %")."""
-        return [part for part in super()._more_filter_parts() if not part.startswith("± ")]
-
-    def _toggle_slots(self):
-        """Free slots open among the modifiers; with none free the button says so and stays."""
-        if not any(self._free_slots().values()) and not self.show_empty.get():
-            return
-        self.show_empty.set(not self.show_empty.get())
-        self._render_empty_slots()
-
-    def _slots_changed(self):
-        self._paint_refine_buttons()
-
-    def _toggle_own_base(self):
-        """Only listings of the item's own base, or again every base of its archetype."""
-        pair = self._base_pair()
-        if not pair:
-            return
-        own = market_own_base(self.listing)
-        labels = dict(pair)
-        if self._own_base_chosen():
-            self.base_choice.set(next(label for key, label in pair if key != own))
-        elif own in labels:
-            self.base_choice.set(labels[own])
-
-    def _refine_buttons(self):
-        """{key: (title, open)} of the buttons the item has: no free slots for a unique, no base button without a
-        pair of bases to switch between."""
-        buttons = {}
-        if not self.listing.unique:
-            free = any(self._free_slots().values())
-            title = self.text("+ Mod hinzufügen", "+ Add modifier") if free or self.show_empty.get() else \
-                self.text("Kein Slot frei", "No open slot")
-            buttons["slots"] = (title, free and self.show_empty.get())
-        if self._base_pair():
-            buttons["base"] = (self.terms("Nur diese Basis", "Nur diese Base", "This base only"),
-                               self._own_base_chosen())
-        buttons["more"] = (self.text("Weitere Filter", "More filters"), bool(getattr(self, "more_shown", False)))
-        return buttons
-
-    def _paint_refine_buttons(self):
-        pills = getattr(self, "refine_pills", None)
-        if not pills or not pills["more"].winfo_exists():
-            return
-        buttons = self._refine_buttons()
-        for key, (title, opened) in buttons.items():
-            pill = pills[key]
-            if pill.button.cget("text") != title:
-                pill.button.configure(text=title)
-            pill.set_tone("fold-button-open" if opened else "fold-button")
-        shown = tuple(key for key, *_ in self.REFINE_BUTTONS if key in buttons)
-        if shown != self.refine_shown:
-            self.refine_shown = shown
-            for pill in pills.values():
-                pill.pack_forget()
-            for key in shown:
-                pills[key].pack(side="left", padx=(0, self.px(self.REFINE_GAP)), pady=(0, self.px(4)))
-            # Another set of buttons may need the room of the tolerance, once they are laid out.
-            self.window.after_idle(self._fit_refine_actions)
-
-    _refine_summary = PriceFirstView._refine_summary
 
     def _reveal_filters(self):
         if not self.refine.shown:
             self.refine.show(True)
         if not self.more_shown:
             self._show_more_filters(True)
-
-    def _corruption_shown(self):
-        """"Auch verderbte" stands in the further filters: while they are folded, the search line names it."""
-        return super()._corruption_shown() and bool(getattr(self, "more_shown", False))
 
     def _search_note(self):
         if not self.smart or not self.smart.scaled:
@@ -2506,94 +3016,18 @@ class VerdictView(CompactView):
         if not self.refine.shown:
             self.refine.show(True)
 
-    # ---- the chips
-
-    def _chip_kind(self, controls):
-        if controls.side in self.COMPUTED:
-            return "total"
-        group = controls.modifier.id.partition(".")[0]
-        if self.listing.unique and group == "explicit":
-            return "unique"
-        if group in ("desecrated", "fractured", "crafted", "rune"):
-            return group
-        if controls.tier == "corrupted":
-            return "corrupted"
-        return controls.side if controls.side in CHIP_COLORS else "other"
-
-    def _chip_name(self, controls, *, value=True):
-        """"Σ Ausweichwert 833" for a total, the short line for a modifier."""
-        row = controls.modifier
-        if controls.side in self.COMPUTED and row.id in TOTAL_NAMES:
-            name = TOTAL_NAMES[row.id][self.language != "de"]
-            number = NUMBER_TEXT.search(row.text.rpartition(": ")[2] if ": " in row.text else row.text)
-            shown = f"Σ {name}"
-            return f"{shown} {number[0].replace('.', ',') if self.language != 'en' else number[0]}" \
-                if value and number else shown
-        label = short_label(self._row_text(row))
-        if value and (roll := self.rolls.get(row.id)) is not None:
-            # A unique's roll beside its best: "Ausweichwert 125/125".
-            return f"{label} {self._number(roll.value)}/{self._number(roll.high)}"
-        return f"Σ {label}" if controls.total else label
-
-    def _chip_bounds(self, controls):
-        lower, upper = controls.minimum.get().strip(), controls.maximum.get().strip()
-        if lower and not upper:
-            return f"≥ {lower}"
-        if upper and not lower:
-            return f"≤ {upper}"
-        if lower and lower == upper:
-            return f"= {lower}"
-        return f"{lower}–{upper}" if lower else ""
-
-    def _filters_refreshed(self):
-        super()._filters_refreshed()
-        chips = getattr(self, "chip_row", None)
-        if chips is None or not chips.winfo_exists():
-            return
-        covered = {ident for controls in self.filter_rows if controls.checked.get() for ident in controls.covers}
-        shown = []
-        by_base = self._sells_by_base()
-        bases = self._base_chips()
-        if by_base:
-            # A normal item, magic jewellery, a jewel or a flask: base and item level come first, they are most of its
-            # price.
-            shown.extend(bases)
-        hint = getattr(self, "chip_hint", None)
-        if hint is not None and hint.winfo_exists():
-            hint.configure(text=self._chip_hint_text(by_base))
-        own_base = self._own_base_chosen()
-        # Totals first, then the item's lines in their order; a click never moves a chip.
-        for controls in sorted(self.filter_rows, key=lambda controls: controls.side not in self.COMPUTED):
-            checked = controls.checked.get()
-            # An unchecked total and the lines a checked total counts would say the same twice. The base's own
-            # implicit comes with the base.
-            # A rolling unique's fixed lines are on every copy of it.
-            if not checked and (controls.side in self.COMPUTED or controls.added
-                                or controls.modifier.id in covered
-                                or own_base and self._chip_kind(controls) == "implicit"
-                                or self.rolls and controls.modifier.id not in self.rolls):
-                continue
-            locked = None if controls.roll is None else controls.saved_bounds is not None
-            shown.append((self._chip_name(controls), self._chip_bounds(controls),
-                          CHIP_COLORS[self._chip_kind(controls)], checked, locked,
-                          lambda controls=controls: self._flip(controls),
-                          lambda controls=controls: self._toggle_lock(controls)))
-        if not by_base:
-            # Magic and rare armour and weapons: the values lead, the bases they are compared across follow.
-            shown.extend(bases)
-        shown.append((self.text("+ Mod", "+ Mod"), "", None, True, None, self._reveal_mods, None))
-        chips.show(shown)
-        for fold in self.folds:
-            fold.refresh()
-
     def _chip_hint_text(self, by_base):
         if self.rolls:
-            return self.text("Ein Unique zählt nach seinen Würfen: Wurf/Bestwert, gesucht ab dem eigenen Wurf minus "
-                             "Toleranz der Spanne, ein Höchstwurf genau mit seinem Wert. Feste Zeilen hat jedes "
-                             "Exemplar, sie bleiben aus.",
-                             "A unique counts by its rolls: roll/best, searched from the own roll less the tolerance "
-                             "of the range, a top roll at exactly its value. Every copy has the fixed lines; they stay "
-                             "out.")
+            # Without worse items the padlock adds nothing: the search starts at the own roll either way.
+            lock = {NO_WORSE: "", NO_BETTER: self.text("„Keine besseren“ gilt für einen Wurf erst mit offenem Schloss. ",
+                                                       "“No better ones” holds for a roll once its padlock is open. "),
+                    }.get(self.tolerance_way, self.text("Das Schloss nimmt die Toleranz dazu. ",
+                                                        "The padlock adds the tolerance. "))
+            return self.text("Ein Unique zählt nach seinen Würfen: Wurf/Bestwert, gesucht fest ab dem eigenen Wurf, "
+                             f"ein Höchstwurf genau mit seinem Wert. {lock}Feste Zeilen hat jedes Exemplar, sie "
+                             "bleiben aus.",
+                             "A unique counts by its rolls: roll/best, searched fixed from the own roll on, a top roll "
+                             f"at exactly its value. {lock}Every copy has the fixed lines; they stay out.")
         if by_base:
             return self.text("Normale und magische Items handelt man nach Basis und Gegenstandsstufe. Ein Klick "
                              "nimmt einen Wert in die Suche oder heraus.",
@@ -2610,144 +3044,28 @@ class VerdictView(CompactView):
                          "Σ counts every line of the item that gives the value. A click takes a value in or out of "
                          "the search, the padlock searches your exact value.")
 
-    # ---- the base: every base of the archetype or the own one
-
-    def _sells_by_base(self):
-        """Normal items, magic jewellery, jewels and flasks sell by their base and item level (Fabi, 17.12.2026):
-        their own base leads the search (market_trade_bases puts it first) and a search across the whole class is
-        never "reliable". Magic armour and weapons start on their archetype instead (Fabi, 20.12.2026)."""
-        values = getattr(self, "base_values", ())
-        return (self.listing.rarity in BASE_RARITIES and not self.listing.unique and len(values) > 1
-                and bool(values[0][0]) and not values[0][0].startswith(ATTRIBUTE_BASES))
-
-    def _whole_class(self):
-        """True while a normal or magic item is compared with every base of its class, or of one attribute type."""
-        if not self._sells_by_base():
-            return False
-        key = self._base_value()
-        return not key or key.startswith(ATTRIBUTE_BASES)
-
-    def _base_pair(self):
-        """(choice, choice) the base chips flip between, the search's first; None without (market_base_pair)."""
-        return market_base_pair(self.listing, self.language) if getattr(self, "base_values", ()) else None
-
-    def _own_base_chosen(self):
-        return self._base_value() == market_own_base(self.listing) if self._base_pair() else False
-
-    def _archetype_chosen(self):
-        """True while the search spans every base of the archetype, as it starts for magic and rare armour and
-        weapons."""
-        return bool(self._base_pair()) and market_archetype_first(self.listing) and \
-            self._base_value() == market_archetype(self.listing)
-
-    def _base_chips(self):
-        """Every base of the archetype ("Alle Handschuhe (Intelligenz)", "Alle Kampfstäbe") and the own base ("Basis
-        Vaal-Handschuhe") as two chips, the chosen one blue: a click on the other searches its bases, on the chosen
-        one the other's. A normal or magic item adds its item level."""
-        pair = self._base_pair()
-        if not pair:
-            return []
-        chosen, own = self._base_value(), market_own_base(self.listing)
-        chips = [(self.text(f"Basis {label}", f"Base {label}") if key == own else label, "", CHIP_COLORS["base"],
-                  chosen == key, None, lambda key=key: self._pick_base(key), None) for key, label in pair]
-        checked, lower, _ = self.level_filters["item_level"]
-        if self.listing.item_level and self.listing.rarity in BASE_RARITIES:
-            level = lower.get().strip()
-            chips.append((self.text("Gegenstandsstufe", "Item level"), f"≥ {level}" if level else "",
-                          CHIP_COLORS["base"], checked.get(), None, self._flip_item_level, None))
-        return chips
-
-    def _pick_base(self, key):
-        """Search the bases of a base chip; a click on the chosen one searches the other of the pair."""
-        pair = self._base_pair()
-        if not pair:
-            return
-        if self._base_value() == key:
-            key = next(other for other, _ in pair if other != key)
-        self.base_choice.set(dict(pair)[key])
-
-    def _flip_item_level(self):
-        checked = self.level_filters["item_level"][0]
-        checked.set(not checked.get())
-        self._query_changed()
-
-    # ---- the verdict
-
-    def _publish_offers(self, page, levels=({}, {}), status="securable"):
-        # The listings of this search: a notice below the verdict may speak of them.
-        self.answered = self.generation
-        return super()._publish_offers(page, levels, status)
-
-    # ---- a unique's rolls
-
-    def _name_only(self):
-        """True while a unique whose lines roll is searched without any of its rolls."""
-        return bool(self.rolls) and not any(controls.checked.get() for controls in self.filter_rows
-                                            if controls.modifier.id in self.rolls)
-
-    def _roll_sentence(self):
-        """The strong rolls by name: a unique's price follows them."""
-        strong = [(controls, self.rolls[controls.modifier.id]) for controls in self.filter_rows
-                  if controls.modifier.id in self.rolls and self.rolls[controls.modifier.id].quality >= STRONG_ROLL]
-        if not strong:
-            return ""
-        parts = []
-        for controls, roll in strong:
-            name = self._chip_name(controls, value=False)
-            best = self.text(" (perfekt)", " (perfect)") if roll.perfect else ""
-            parts.append(f"{name} {self._number(roll.value)}/{self._number(roll.high)}{best}")
-        listed = ", ".join(parts)
-        return self.text(f"Der Preis richtet sich nach den Würfen: {listed}.",
-                         f"The price follows the rolls: {listed}.")
-
     def _offers_changed(self):
+        super()._offers_changed()
         if getattr(self, "verdict_text", None) is None or not self.verdict_text.winfo_exists():
             return
-        rates = self.offer_rates or self._exchange_rates(trade_league_name(self.league.get()))
-        found = said = assess([(offer.amount, offer.currency) for offer, _, _ in self.offers], rates)
-        if found is not None and (self._whole_class() or self._name_only()):
-            # Among every base of its class, a normal or magic item's price says little; a rolling unique by its
-            # name alone neither: never more than unsure.
-            found = replace(found, level="unsure")
-        if found is not None and found.level == "sure" and self._missing_drivers():
-            # A price driver a night run found, or rarity (rule 10), is out of the search: the listings miss it
-            # (Fabi, 19.12.2026).
-            found = replace(found, level="fair")
-        self.assessment = found
-        self._log_check(found)
-        self.verdict_caption.configure(text=self.text("MIT DEM MOD ETWA", "WITH THE MODIFIER ABOUT") if self.trial
-                                       else self.text("SO GEÄNDERT ETWA", "AS CHANGED, ABOUT") if self.whatif
-                                       else self.text("VERKAUFEN FÜR", "SELL FOR"))
-        if found is None:
-            self._show_price(None, icon=self.PRICE_ICON)
-            if self.market_quote is None:
-                # The status stands once, in the verdict's sentence below; before a search the start button says it.
-                self.price_note.configure(text="")
-            self.verdict_text.configure(text="" if self.offers or self._awaits_search() else self.message.cget("text"))
-            self.badge.show("", "")
-        else:
-            self._show_price(found.summary, icon=self.PRICE_ICON)
-            # Whole numbers a player can list for, not the listings' range (Fabi's variant C, 20.12.2026).
-            self._show_sale(found, rates)
-            # The currency is the picture beside the price; the note only says what differs from the default search.
-            self.price_note.configure(text=self._corruption_note())
-            # The sentences tell the listings as they are; only the badge says how far they compare.
-            ranged = price_style(self.app) == "range"
-            self.verdict_text.configure(text=" ".join(filter(None, (verdict_sentences(said, self.language, rates,
-                                                                                      ranged=ranged),
-                                                                     self._roll_sentence()))))
-            label, color = self.CONFIDENCE[found.level]
-            self.badge.show(self.text(*label), color)
-        self._draw_reasons(found is not None)
-        self._draw_notice()
-        self._draw_craft()
-        self._draw_recipes()
-        self._draw_tablet(found, rates)
-        for fold in self.folds:
-            fold.refresh()
-        self._open_refine_if_unsure(found)
+        self._open_refine_if_unsure(self.assessment)
         if self.offers:
             self._watch_height()
+
+    def _sale_changed(self, found):
+        self._log_check(found)
+        self._draw_craft()
+        self._draw_recipes()
+
+    def _compose_sale(self, parent):
+        """The price, what it is, and the free affix below it."""
+        super()._compose_sale(parent)
+        self.disclaimer = self._label(self.sale_end, self._estimate_note(), points=self.SMALL,
+                                      color=mix_color(self.colors.muted, self.verdict_ground, .2))
+        self.disclaimer.pack(fill="x", pady=(self.px(10), 0))
+        self._wrap(self.disclaimer)
+        self.craft_holder = tk.Frame(parent, bg=self.panel)
+        self.craft_holder.pack(fill="x")
 
     def _open_refine_if_unsure(self, found):
         """A price that is not sure opens "Mods & Filter" once per search, so the player sees what it compared and
@@ -2840,15 +3158,6 @@ class VerdictView(CompactView):
         return sum(fold.body.winfo_reqheight() + self.px(fold.OPEN_GAP)
                    for fold in getattr(self, "folds", ()) if fold.headless and fold.shown and fold.body is not None)
 
-    def _natural_height(self):
-        """The window height that shows this check whole, without scrolling and without room below it: the window's
-        own height corrected by what its scrolled body lacks or leaves empty. A maximised or hand-sized window, or a
-        tall check before, so leaves no larger height behind (review, 19.12.2026). None once the body is gone."""
-        try:
-            return self.window.winfo_height() + self.body.winfo_reqheight() - self.canvas.winfo_height()
-        except tk.TclError:
-            return None
-
     def _craft_rates(self, league):
         """The exchange rates of the listings or the league, with the Abyss bones' prices from Buildschmiede's market
         data in the same unit; None while unknown. The market loads in the background, a first card may lack bones."""
@@ -2867,234 +3176,6 @@ class VerdictView(CompactView):
                     rates.setdefault(name, value / abyss["Divine Orb"] * rates["Divine Orb"])
         return rates
 
-    def _missing_drivers(self):
-        checked = {controls.modifier.id for controls in self.filter_rows if controls.checked.get()}
-        found = missing_drivers(self.listing, self.smart, checked, self.language) if self.smart else ()
-        sockets = socket_reason(self.listing, self._sockets_checked(), self.language)
-        found += (sockets,) if sockets is not None and sockets.kind == "missing" else ()
-        # Rarity out of the search: the price misses what drives it, never "sure" (rule 10, Fabi 19.12.2026).
-        rarity = rarity_reason(self.listing, checked, self.language)
-        found += (rarity,) if rarity is not None and rarity.kind == "missing" else ()
-        # A combination a night run found raising the price, partly out of the search (round 3, 19.12.2026).
-        kombi = kombi_reason(self.listing, checked, self.language) if self.smart else None
-        # Flat modifiers another warning names already stay out of it.
-        named = {ident for reason in found for ident in reason.idents}
-        found += (kombi,) if kombi is not None and kombi.kind == "missing" and not set(kombi.idents) <= named else ()
-        named.update(ident for reason in found for ident in reason.idents)
-        left = self._left_out_reason(named)
-        wide = self._wide_tolerance_reason()
-        return found + tuple(reason for reason in (left, wide) if reason is not None)
-
-    # From this tolerance on, the listings' values differ too far for a sure price (Fabi, 21.12.2026).
-    SURE_TOLERANCE = 10
-
-    def _left_out_reason(self, named=()):
-        """A line the Verdict searches on its own is out of the search (the player, or "Ohne … suchen"): the
-        listings need not have it, so the price is at best fair (Fabi, 21.12.2026: in doubt "Mittel"). Not while a
-        free affix or a what-if is tried: their rows follow the changed item."""
-        if self.trial is not None or getattr(self, "whatif", None) is not None:
-            return None
-        covered = {ident for controls in self.filter_rows if controls.checked.get() for ident in controls.covers}
-        left = [controls for controls in self.filter_rows
-                if controls.modifier.id in getattr(self, "default_lines", ()) and not controls.checked.get()
-                and controls.modifier.id not in covered and controls.modifier.id not in named]
-        if not left:
-            return None
-        names = ", ".join(f"„{self._chip_name(controls, value=False)}“" if self.language != "en"
-                          else f"“{self._chip_name(controls, value=False)}”" for controls in left)
-        one = len(left) == 1
-        return Reason("missing", self.text(
-            f"Ohne {names} gesucht: Die Angebote haben {'diesen Mod' if one else 'diese Mods'} nicht unbedingt, "
-            "dein Item ist eher mehr wert.",
-            f"Searched without {names}: the listings need not have {'it' if one else 'them'}, your item is likely "
-            "worth more."), tuple(controls.modifier.id for controls in left))
-
-    def _wide_tolerance_reason(self):
-        """A checked value searched wider than SURE_TOLERANCE: the listings' rolls differ, the price is at best
-        fair."""
-        spans = [span for controls in self.filter_rows
-                 if controls.checked.get() and (span := self._span_of(controls)) is not None]
-        widest = max(spans, default=0)
-        if widest <= self.SURE_TOLERANCE:
-            return None
-        shown = f"{widest:g}" if self.language == "en" else f"{widest:g}".replace(".", ",")
-        return Reason("missing", self.text(f"Toleranz ±{shown} %: Die Werte der Angebote weichen stärker ab.",
-                                           f"Tolerance ±{shown}%: the listings' values differ more."))
-
-    def _sockets_checked(self):
-        sockets = getattr(self, "trait_filters", {}).get("sockets")
-        return bool(sockets and sockets[0].get())
-
-    def _draw_reasons(self, shown):
-        """The reasons for the search below the verdict, one line each, once listings stand; none for a trial or an
-        item no learned rule touches."""
-        label = getattr(self, "reason_text", None)
-        if label is None or not label.winfo_exists():
-            return
-        reasons = price_reasons(self.listing, self.smart, self.language) if shown and self.trial is None else ()
-        # Only what still holds: a reason for a value the player took out of the search goes, a warning takes its
-        # place.
-        checked = {controls.modifier.id for controls in self.filter_rows if controls.checked.get()}
-        reasons = [reason for reason in reasons if set(reason.idents) <= checked]
-        # The span stands only while the row keeps it: set to another tolerance, the sentence would name the wrong
-        # one (review, 19.12.2026).
-        # Compared as numbers: "5,0" typed again is still 5 (second review, 19.12.2026).
-        own = {controls.modifier.id: self._span_of(controls) for controls in self.filter_rows}
-        # And only while it is narrower than the window's: "statt der üblichen Toleranz" (20.12.2026).
-        reasons = [reason for reason in reasons if reason.kind != "span"
-                   or all((learned := self._learned_span(ident)) is not None and own.get(ident) == float(learned)
-                          for ident in reason.idents)]
-        if shown and self.trial is None:
-            sockets = socket_reason(self.listing, self._sockets_checked(), self.language)
-            reasons += [sockets] if sockets is not None and sockets.kind == "sockets" else []
-            kombi = kombi_reason(self.listing, checked, self.language) if self.smart else None
-            reasons += [kombi] if kombi is not None and kombi.kind == "kombi" else []
-            rarity = rarity_reason(self.listing, checked, self.language)
-            reasons += [rarity] if rarity is not None and rarity.kind == "rarity" else []
-        if shown:
-            # The warnings also stand while a free affix is tried: they hold for its search, and they are why the
-            # badge says at best "fair" (review, 19.12.2026).
-            reasons += list(self._missing_drivers())
-        label.configure(text="\n".join(f"· {reason.text}" for reason in reasons))
-        if reasons and not label.winfo_manager():
-            label.pack(fill="x", pady=(self.px(6), 0), after=self.verdict_text)
-        elif not reasons and label.winfo_manager():
-            label.pack_forget()
-
-    def _draw_notice(self):
-        """Too few listings: why the range is unsure, and the ways to compare more, each one click."""
-        notice = self.notice
-        for child in notice.winfo_children():
-            child.destroy()
-        found = self.assessment
-        answered = self.answered == self.generation and self.request_job is None
-        if not answered or (found is not None and found.level != "unsure"):
-            notice.pack_forget()
-            return
-        # What a night run found raising the price (a combination of flat attack modifiers) is never the weakest
-        # filter: left out, it would only bring the warning that the price is likely too low (review, 19.12.2026).
-        backed = set(self.smart.combined) if self.smart else set()
-        rows = [(controls.modifier.id, controls.checked.get(), controls.saved_bounds is not None,
-                 max(filter_score(self.listing, controls.modifier.id), TOTAL_SCORES["dps"])
-                 if controls.modifier.id in backed else self._drop_score(controls))
-                for controls in self.filter_rows]
-        whole, by_name = self._whole_class(), self._name_only()
-        if found is not None and found.level != "unsure":
-            choices = []
-        elif whole:
-            choices = [Loosen("base", value=self.base_values[0][1])]
-        elif by_name:
-            choices = [Loosen("rolls")]
-        else:
-            # The narrowest span a checked free row is searched with: a learned ±3 % is still narrow when the
-            # window's own field says 20 (second review, 19.12.2026).
-            narrowest = min((span for controls in self.filter_rows
-                             if controls.checked.get() and (span := self._span_of(controls)) is not None), default=None)
-            choices = list(loosen_choices(rows, self.tolerance.get() if narrowest is None else f"{narrowest:g}"))
-            if found is None and every_line(self.listing.category):
-                # A jewel searches every line (Fabi, 21.12.2026): without any listing, leaving out its weakest line
-                # comes first.
-                choices.sort(key=lambda choice: choice.kind != "drop")
-            if self._own_base_chosen() and market_archetype_first(self.listing):
-                # Searched by its own base, an item that starts on its archetype finds its way back first (Fabi,
-                # 20.12.2026): every base of the same kind.
-                wide = next(label for key, label in self._base_pair() if key != market_own_base(self.listing))
-                choices.insert(0, Loosen("archetype", value=wide))
-        if not choices:
-            notice.pack_forget()
-            return
-        px, warn = self.px, STATUS_TONES["change"]
-        ground = self.verdict_ground
-        card = RoundCard(notice, self.looks, fill=mix_color(ground, warn, .1), edge=mix_color(ground, warn, .4),
-                         ground=ground, padx=12, pady=10)
-        card.pack(fill="x")
-        body = card.body
-        if whole:
-            title = self.text("Basis wählen", "Choose the base")
-            scope = self.base_choice.get()
-            hint = self.text(f"Verglichen wurde mit „{scope}“. Normale und magische Items handelt man nach ihrer "
-                             "Basis:", f"Compared with “{scope}”. Normal and magic items trade by their base:")
-        elif by_name:
-            title = self.text("Nur nach dem Namen verglichen", "Compared by name only")
-            hint = self.text("Bei diesem Unique richtet sich der Preis nach den Würfen:",
-                             "This unique's price follows its rolls:")
-        elif found is None and choices[0].kind == "drop" and every_line(self.listing.category):
-            by_id = {controls.modifier.id: controls for controls in self.filter_rows}
-            weakest = self._chip_name(by_id[choices[0].idents[0]], value=False).removeprefix("Σ ")
-            title = self.text("Keine Angebote mit allen Mods", "No listings with every modifier")
-            hint = self.text(f"Am wenigsten zählt „{weakest}“. Ohne diesen Mod findet die Suche eher Angebote. Jeder "
-                             "Knopf sucht einmal bei GGG:", f"“{weakest}” counts least. Without it the search finds "
-                             "listings more likely. Each button searches GGG once:")
-        else:
-            title = (self.text("Keine Angebote zum Vergleich", "No listings to compare") if found is None else
-                     self.text("Spanne unsicher", "Range uncertain"))
-            # Offered, never done by itself: each way is one more search at GGG (Fabi, 18.12.2026).
-            hint = self.text("Lockere die Suche, dann vergleicht der Preis mehr Angebote. Jeder Knopf sucht einmal "
-                             "bei GGG:", "Loosen the search to compare more listings. Each button searches GGG once:")
-        self._label(body, title, color=warn, points=self.BODY, bold=True).pack(fill="x")
-        hint = self._label(body, hint, color=self.colors.muted, points=self.SMALL)
-        hint.pack(fill="x", pady=(px(2), px(6)))
-        self._wrap(hint)
-        row = FlowRow(body, bg=body.cget("bg"), gap=px(6))
-        row.pack(fill="x")
-        by_id = {controls.modifier.id: controls for controls in self.filter_rows}
-        for choice in choices:
-            names = [self._chip_name(by_id[ident], value=False).removeprefix("Σ ")
-                     for ident in choice.idents if ident in by_id]
-            name = names[0] if len(names) == 1 else ""
-            text = {"unlock": self.text(f"{name} mit Toleranz", f"{name} with tolerance") if name else
-                    self.text("Feste Werte mit Toleranz", "Fixed values with tolerance"),
-                    "tolerance": self.text(f"Toleranz {choice.value} %", f"Tolerance {choice.value}%"),
-                    "drop": self.text(f"Ohne {name} suchen", f"Search without {name}"),
-                    "base": self.text(f"Nur {choice.value} suchen", f"Search {choice.value} only"),
-                    "archetype": self.text(f"{choice.value} suchen",
-                                           f"Search {choice.value[:1].lower()}{choice.value[1:]}"),
-                    "rolls": self.text("Nach Würfen suchen", "Search by rolls")}[choice.kind]
-            Pill(row, text, lambda choice=choice: self._loosen(choice), looks=self.looks, tone="plain", size=self.SMALL,
-                 padx=8, pady=2, ground=body.cget("bg"))
-        row.reflow()
-        notice.pack(fill="x", pady=(self.px(10), 0), before=self.disclaimer)
-
-    def _drop_score(self, controls):
-        """How much a row is worth keeping when the search loosens; among lines worth the same the lower tier goes
-        first (a tenth of a point at most, below any difference of interest)."""
-        score = filter_score(self.listing, controls.modifier.id)
-        if controls.side in self.COMPUTED:
-            return score
-        tier = self.affix_details.get(controls.modifier.id, ("other", None))[1]
-        return score + tier_quality(tier) / 10
-
-    def _loosen(self, choice):
-        chosen = [controls for controls in self.filter_rows if controls.modifier.id in choice.idents]
-        if choice.kind == "tolerance":
-            self.tolerance.set(choice.value)
-            # A row with its own narrower tolerance (a span a night run learned) widens along, or the button would
-            # leave the search as it was.
-            for controls in self.filter_rows:
-                own = controls.tolerance.get().strip()
-                # A fixed or hand-set row stays as it is (second review, 19.12.2026).
-                if (controls.checked.get() and own and self._valid_tolerance(own)
-                        and controls.saved_bounds is None and not controls.manual_bounds
-                        and float(own.replace(",", ".")) < float(choice.value)):
-                    controls.tolerance.set(choice.value)
-        elif choice.kind in ("base", "archetype"):
-            self.base_choice.set(choice.value)
-        elif choice.kind == "rolls":
-            for controls in self.filter_rows:
-                if controls.modifier.id in self.smart.checked and not controls.checked.get():
-                    controls.checked.set(True)
-                    self._set_bounds(controls)
-            self._query_changed()
-        for controls in chosen:
-            if choice.kind == "unlock" and controls.saved_bounds is not None:
-                self._toggle_lock(controls)
-            elif choice.kind == "drop":
-                # Left out, a total does not bring back the lines it stood in for.
-                controls.replaced = ()
-                controls.checked.set(False)
-                self._query_changed()
-        self._search_offers(reason=f"Lockern ({choice.kind})")
-
     # ---- a free affix
 
     def _draw_craft(self):
@@ -3109,14 +3190,14 @@ class VerdictView(CompactView):
             self.craft_drawn = None
             return
         px, colors = self.px, self.colors
-        color = CHIP_COLORS[upgrade.side]
-        side = self.text("Präfix" if upgrade.side == "Prefix" else "Suffix", upgrade.side)
+        one, many = ("Präfix", "Präfixe") if upgrade.side == "Prefix" else ("Suffix", "Suffixe")
+        side = self.text(one, upgrade.side)
         line = upgrade.german if self.language == "de" else upgrade.line
         mod = f"T{upgrade.tier} „{line}“" if self.language != "en" else f"T{upgrade.tier} “{line}”"
         if trial is None:
             free = upgrade.free
-            caption = self.text(f"{free} {side.upper()} FREI" if free == 1 else f"{free} {side.upper()}E FREI",
-                                f"{free} OPEN {side.upper()}" + ("" if free == 1 else "ES"))
+            sides = side if free == 1 else self.text(many, f"{upgrade.side}es")
+            caption = self.text(f"{free} {sides.upper()} FREI", f"{free} OPEN {sides.upper()}")
             gain = self._gain_text(upgrade)
             text = self.text(f"Ein passender Mod in der Stufe deiner übrigen Mods: {mod} ({upgrade.values}){gain}.",
                              f"A fitting modifier at the tier of your other modifiers: {mod} ({upgrade.values})"
@@ -3136,31 +3217,30 @@ class VerdictView(CompactView):
                                                        desecrate_text(self.listing, upgrade, self.language, rates)))
                 text = "\n".join(filter(None, (text, *cached[1])))
             button = (self.text("Passenden Mod einsetzen und nachsehen", "Insert a fitting modifier and check"),
-                      self._try_upgrade, "plain")
+                      self._try_upgrade, "card")
         else:
             caption = self.text(f"PROBE MIT {side.upper()}", f"TRIAL WITH {side.upper()}")
             text = self._trial_text(trial)
-            button = (self.text("Zurück zum Original", "Back to the original"), self._back_to_original, "plain")
+            button = (self.text("Zurück zum Original", "Back to the original"), self._back_to_original, "card")
         # Every answer redraws the Verdict; the card only when it says something else (Phase 2, 19.12.2026: its
         # frame and images cost ~12 ms each time).
-        drawn = (caption, text, button[0], color)
+        drawn = (caption, text, button[0])
         if drawn == getattr(self, "craft_drawn", None) and holder.winfo_children():
             return
         for child in holder.winfo_children():
             child.destroy()
         self.craft_drawn = drawn
-        card = RoundCard(holder, self.looks, fill=mix_color(self.panel, color, .07),
-                         edge=mix_color(self.panel, color, .32), ground=self.panel, padx=14, pady=11)
+        card = RoundCard(holder, self.looks, fill=self.tile, ground=self.panel, padx=14, pady=11)
         card.pack(fill="x", pady=(px(12), 0))
         body = card.body
         ground = body.cget("bg")
-        self._label(body, caption, color=color, points=self.SMALL, bold=True).pack(fill="x")
+        self._label(body, caption, color=colors.muted, points=self.SMALL, bold=True).pack(fill="x")
         paragraphs = text.split("\n")
         for index, paragraph in enumerate(paragraphs):
             # In the term look of the verdict's sentence: a price such as "1,5–2 Divine" as its number with the
             # currency's picture instead of its name (Fabi, 20.12.2026).
             label = prose_label(body, self.app, self.language, text=paragraph, bg=ground, fg=colors.text,
-                                font=(self.family, self.BODY))
+                                font=(self.family, self.pt(self.BODY)))
             label.pack(fill="x", pady=(px(3) if index == 0 else px(6), px(8) if index == len(paragraphs) - 1 else 0))
             self._wrap(label)
         Pill(body, button[0], button[1], looks=self.looks, tone=button[2], size=self.SMALL, padx=10, pady=3,
@@ -3213,8 +3293,9 @@ class VerdictView(CompactView):
             return
         original = SimpleNamespace(raw=self.raw, gear=self.gear, listing=self.listing, card=self.card,
                                    offers=list(self.offers), rates=self.offer_rates, assessment=self.assessment,
-                                   selection=self.selected_modifiers(), tolerance=self.tolerance.get(),
-                                   upgrades=self.upgrades, spans=self._row_spans())
+                                   selection=self.selected_modifiers(), tolerance=self._tolerance_now(),
+                                   upgrades=self.upgrades, spans=self._row_spans(), found_with=self.found_with,
+                                   state=self._search_state())
         self.trial = SimpleNamespace(upgrade=upgrade, original=original)
         self._swap_item(upgrade.raw, gear, listing, original.selection, original.tolerance, original.spans)
         self._search_offers(reason="Probe: freies Affix")
@@ -3225,6 +3306,7 @@ class VerdictView(CompactView):
             return
         original, self.trial = self.trial.original, None
         self.upgrades = original.upgrades
+        self.handed = original.state
         self._swap_item(original.raw, original.gear, original.listing, original.selection, original.tolerance,
                         original.spans)
         self.offer_rates = original.rates
@@ -3232,6 +3314,8 @@ class VerdictView(CompactView):
             self.seen_offers.add(offer.id)
             self.offers.append((offer, gear, card))
             self._draw_offer(offer, gear, card, "securable")
+        self.found_with = original.found_with
+        self._name_search()
         if original.offers:
             self.searched = True
             self.answered = self.generation
@@ -3243,8 +3327,7 @@ class VerdictView(CompactView):
         self.selection = dict(selection)
         self.card = item_card(gear, self.language)
         self._render_item()
-        if tolerance != self.tolerance.get():
-            self.tolerance.set(tolerance)
+        self._set_tolerance(tolerance)
         # The rows' own spans as they were, loosened or typed: else the trial searches ±5 % where the original
         # searched ±20, and back at the original its listings stand beside a ±5 the row says (second review).
         for controls in self.filter_rows:
@@ -3267,20 +3350,157 @@ class VerdictView(CompactView):
         # A new item from the game ends a trial.
         self.trial = None
 
+
+class _SmallWindow(SaleView):
+    """A view that opens beside the mouse instead of in the middle of the screen: the Verdict's price in small, then
+    only the cheapest few listings. Quick look and sidebar share head, distances and buttons (Fabi, 25.12.2026)."""
+    SHOW_MORE = False
+    LEADS = False
+    KEEPS_PLACE = False
+    BASE_HEIGHT = 0
+    # The three buttons at the foot in one row, also as "Angebote suchen" (400 broke them into two, 26.12.2026).
+    WIDTH = 420
+    SHOWN_OFFERS = 3
+    ITEM_ICON, ITEM_POINTS = 46, 14
+    SOCKET_ICON, TRAIT_POINTS = 24, 10
+    PRICE_POINTS, PRICE_ICON, VERDICT = 20, 28, 11
+    NONE_POINTS = 13
+    SALE_BOX_PAD, SALE_TILE_PAD = (12, 10), (9, 8)
+    SHOWS_REASONS = False
+
+    # Every chip of the search instead of "+ 2 weitere", and the chips that stood in it since the item came.
+    all_chips = False
+    seen_chips = frozenset()
+
+    def wanted_width(self):
+        """WIDTH, and as much more as a larger writing needs: these windows are only as wide as their lines."""
+        return round(self.px(self.WIDTH) * max(1, self.writing / self.zoom))
+
+    _usual_width = wanted_width
+
+    def _compose_item(self, parent):
+        """The item and what it sells for, the same in every small window."""
+        self.change_item.pack_forget()
+        self._fit_brand()
+        self.body.configure(padx=self.px(10), pady=self.px(10))
+        self._item_header(parent, tolerance=False, icon=self.ITEM_ICON, points=self.ITEM_POINTS)
+        # A tablet's chips under its name and before the price, as in the Verdict (Fabi's choice A, 20.12.2026).
+        self._tablet_row(parent, lambda row: row.pack(fill="x", before=self.sale_box), small=True)
+        self._compose_sale(parent)
+
+    def _small_title(self, parent, title):
+        """The caption of a part, like "VERKAUFEN FÜR" above the price."""
+        return self._label(parent, title.upper(), points=self.BODY, bold=True)
+
+    def _compose_searched(self, parent):
+        """"Gesucht nach": the search as chips on a tile of its own."""
+        px = self.px
+        self.all_chips, self.seen_chips = False, set()
+        tile = RoundCard(parent, self.looks, fill=self.tile, ground=self.panel, padx=11, pady=8)
+        self._small_title(tile.body, self.text("Gesucht nach", "Searched by")).pack(fill="x")
+        self.chip_row = self._chip_field(tile.body, self.tile)
+        self.chip_row.pack(fill="x", pady=(px(5), 0))
+        if self.filter_rows or self._base_pair():
+            tile.pack(fill="x", pady=(px(10), 0))
+            self.filter_parts.append(tile)
+
+    def _folded_chips(self, chips):
+        """What the search takes; the rest waits behind "+ 2 weitere", so the card stays small (26.12.2026). A chip
+        taken out of the search keeps its place."""
+        self.seen_chips.update(label for label, _, _, chosen, *_ in chips if chosen)
+        shown = [chip for chip in chips if chip[0] in self.seen_chips]
+        rest = len(chips) - len(shown)
+        if not shown or not rest:
+            return chips
+        title = self.text("Weniger", "Fewer") if self.all_chips else self.text(f"+ {rest} weitere", f"+ {rest} more")
+        return [*(chips if self.all_chips else shown), (title, "", None, True, None, self._toggle_chips, None)]
+
+    def _toggle_chips(self):
+        self._hide_tip()
+        self.all_chips = not self.all_chips
+        self._filters_refreshed()
+        self._fit_mode()
+
+    def _compose_offers(self, parent):
+        self._offer_panel(parent, title="", prices=False, gap=True)
+        self.offer_heading = self._small_title(self.status_area, self.text("Passende Angebote", "Matching listings"))
+
+    def _name_offers(self):
+        """The listings' caption stands while there are any."""
+        heading = getattr(self, "offer_heading", None)
+        if heading is None or not heading.winfo_exists():
+            return
+        if self.offers and not heading.winfo_manager():
+            heading.pack(fill="x", before=self.results)
+        elif not self.offers and heading.winfo_manager():
+            heading.pack_forget()
+
+    def _small_footer(self, *, close=True):
+        footer = self._footer(trade="Trade ↗", crafter=False, count=False)
+        self._detailed_button(footer, close=close).pack(side="right", padx=(0, self.px(8)))
+        self.message.pack_forget()
+        return footer
+
+    def _sale_badges(self, top):
+        badge = super()._sale_badges(top)
+        badge.bind("<Enter>", lambda _: self._tip_later(badge, tip) if (tip := self._sale_tip()) else None, add="+")
+        badge.bind("<Leave>", lambda _: self._hide_tip(), add="+")
+        return badge
+
+    def _sale_tip(self):
+        """(title, text) behind the badge: what the Verdict says around its price and this window has no room for."""
+        if self.assessment is None:
+            return None
+        lines = [self.verdict_text.cget("text"), self.reason_text.cget("text"), self._estimate_note()]
+        return self.text(*self.CONFIDENCE[self.assessment.level][0]), "\n".join(filter(None, lines))
+
+    def _sale_changed(self, found):
+        """The cheapest listings stand right below the price: the sentence on them only where it warns and no notice
+        does, else behind the badge."""
+        self._name_offers()
+        text = self.verdict_text
+        if self.notice.winfo_manager() or found is not None and found.level != "unsure" and not found.outliers:
+            text.pack_forget()
+        elif not text.winfo_manager() and not self.start_button.winfo_manager():
+            text.pack(fill="x", pady=(self.px(6), 0),
+                      before=self.notice if self.notice.winfo_manager() else self.sale_end)
+
+    def _unpriced(self):
+        """True while neither a price nor the start button has a place in the price line."""
+        return not self.offers and self.market_quote is None and not self.start_button.winfo_manager()
+
+    def _show_price(self, summary, *, icon=None):
+        super()._show_price(summary, icon=icon)
+        if getattr(self, "start_button", None) is not None and self._unpriced():
+            # The status below says it; no lone dash above it.
+            self.price_row.pack_forget()
+
     def _status(self, message):
         super()._status(message)
-        text = getattr(self, "verdict_text", None)
-        if text is not None and text.winfo_exists() and not self.offers:
-            # The start button says it already.
-            text.configure(text="" if self._awaits_search() else message)
+        if not self.offers:
+            # The status stands in the price's place, not below it once more.
+            self.message.pack_forget()
 
+    def _draw_offer(self, offer, gear, card, status, **_):
+        if len(self.offers) <= self.SHOWN_OFFERS:
+            TradeDialog._draw_offer(self, offer, gear, card, status, compact=True)
 
-class _SmallWindow(CompactView):
-    """A view that opens beside the mouse instead of in the middle of the screen and lists only the cheapest few."""
-    SHOW_MORE = False
+    SHOWS_AT_ONCE = True
+
+    def _search_on_open(self):
+        super()._search_on_open()
+        if self.start_button.winfo_manager():
+            # Without the search's button at the foot, and its row, the card is shorter than it opened.
+            self._fit_mode()
 
     def _place(self, width, height):
         window, px = self.window, self.px
+        if self.home is not None:
+            # The content in the place of the content it was chosen in, a title bar above it on the screen.
+            left, top, right, bottom = self._area_at(self.home) or self._work_area(window)
+            top += 0 if window.overrideredirect() else self._frame_insets()[1]
+            x, y = self.home
+            return max(left, min(x, right - width)), max(top, min(y, bottom - height - px(8)))
         x, y = window.winfo_pointerxy()
         left, top, right, bottom = self._work_area(window)
         native = getattr(self.app, "native", None)
@@ -3290,11 +3510,12 @@ class _SmallWindow(CompactView):
                 left, top, right, bottom = area
         place_x = x + px(24) if x + px(24) + width <= right else x - px(24) - width
         place_y = min(max(top, y - px(40)), bottom - height - px(8))
-        return max(left, place_x), max(top, place_y)
+        # A mouse the system reports off the screen must not take the notice along (26.12.2026).
+        return max(left, min(place_x, right - width)), max(top, place_y)
 
     def _show(self, owner):
         window, px = self.window, self.px
-        width = px(self.WIDTH)
+        width = self.wanted_width()
         self.canvas.itemconfigure(self.contents, width=max(1, width - 2))
         window.update_idletasks()
         self.canvas.configure(height=self.body.winfo_reqheight())
@@ -3303,70 +3524,34 @@ class _SmallWindow(CompactView):
         height = min(self.content.winfo_reqheight(), max(1, bottom - top - px(52)))
         x, y = self._place(width, height)
         self.centered_at = None
-        window.geometry(f"{width}x{height}+{x}+{y}")
+        if self.home is not None:
+            # `home` is where the content of the view before stood: placed like a frame, the window went down by its
+            # title bar with every switch (36 px a round trip, 26.12.2026).
+            self._place_content(x, y, width, height)
+        else:
+            window.geometry(f"{width}x{height}+{x}+{y}")
         window.deiconify()
         self.looks.dress(window, caption=self.colors.bar)
 
 
 class QuickView(_SmallWindow):
-    """A small card beside the mouse: chips to choose the modifiers, the price and the cheapest listings."""
+    """A small card beside the mouse: the price, chips to choose the modifiers and the cheapest listings."""
     VIEW = "quick"
-    WIDTH = 400
     AUTO_SEARCH = True
-    SHOWN_OFFERS = 4
 
     def _compose(self):
         self.folds = []
-        px = self.px
-        # The item's name in the quiet line under the brand, before its league.
-        if getattr(self, "item_name", None) is None:
-            self.item_name = self._label(self.brand.detail, points=9, bold=True)
-            self.item_name.pack(side="left", before=self.league_dot)
-            self.league_dot.configure(text="·")
-            self.league_dot.pack_configure(padx=px(5))
-        self.item_name.configure(text=self._item_title(), fg=self._title_color())
-        self.change_item.pack_forget()
-        self._fit_brand()
-        self.body.configure(padx=px(10), pady=px(10))
         card = self._card(self.form, pady=(0, 0))
-        self.chip_row = FlowRow(card.body, bg=self.panel, gap=px(5))
-        self.chip_row.pack(fill="x")
-        # A tablet's chips, smaller, above its modifiers (Fabi's choice A, 20.12.2026).
-        self._tablet_row(card.body, lambda row: row.pack(fill="x", pady=(0, px(8)), before=self.chip_row),
-                         small=True)
-        self.filter_parts.append(self.chip_row)
-        self._price_line(card.body, points=20).pack(fill="x", pady=(px(10), px(2)))
-        self._offer_panel(card.body, title="", prices=False)
-        footer = self._footer_bar()
-        self.search_button = ttk.Button(footer, text=self.text("Neu suchen", "Search again"),
-                                        command=self._search_offers)
-        self._detailed_button(footer, primary=True).pack(side="right")
-        ttk.Button(footer, text="Trade ↗", command=self._open_trade, style="Outline.Trade.TButton", cursor="hand2",
-                   padding=(px(12), px(4))).pack(side="right", padx=(0, px(8)))
-        self._show_price(None)
-
-    def _filters_refreshed(self):
-        super()._filters_refreshed()
-        if getattr(self, "chip_row", None) is not None and self.chip_row.winfo_exists() and not self.chip_row.winfo_children():
-            self._mod_chips(self.chip_row)
-
-    def _draw_offer(self, offer, gear, card, status, **_):
-        if len(self.offers) <= self.SHOWN_OFFERS:
-            TradeDialog._draw_offer(self, offer, gear, card, status, compact=True)
-
-    def _offers_changed(self):
-        self._show_price(self._summary(), icon=20)
-        if self.tablet_row is not None:
-            # The tablet's chips follow the Verdict's reading of the listings: without lures, reliable from a few.
-            rates = self.offer_rates or self._exchange_rates(trade_league_name(self.league.get()))
-            self._draw_tablet(assess([(offer.amount, offer.currency) for offer, _, _ in self.offers], rates), rates)
+        self._compose_item(card.body)
+        self._compose_searched(card.body)
+        self._compose_offers(card.body)
+        self._small_footer()
+        self._offers_changed()
 
 
 class SidebarView(_SmallWindow):
     """A strip at the edge of the screen that keeps the checks of this session: the newest on top."""
     VIEW = "sidebar"
-    WIDTH = 360
-    SHOWN_OFFERS = 3
     # The strip stays beside the game while the player plays on.
     CLOSE_ON_LEAVE = False
     # The checks of this session, newest first: (time, name, rarity colour, (price text, currency or None), item
@@ -3374,35 +3559,23 @@ class SidebarView(_SmallWindow):
     # A subclass may keep its own list, such as the tutorial's example.
     history = []
 
+    @property
+    def SHOWN_OFFERS(self):
+        """The strip has room for more listings than a small card, fewer where the checks before stand below them."""
+        return 5 if any(entry[4] != self.raw for entry in self.history) else 8
+
     def _compose(self):
         self.folds = []
-        px = self.px
-        self.change_item.pack_forget()
-        self._set_function(self.text("Preis-Verlauf", "Price history"))
-        self.body.configure(padx=px(10), pady=px(10))
         card = self._card(self.form)
-        self._item_header(card.body, tolerance=False, icon=34, points=13)
-        self._price_line(card.body, points=18).pack(fill="x", pady=(px(8), px(2)))
-        self._offer_panel(card.body, title="", prices=False)
-        # The sidebar stays: the detailed view opens as a window of its own.
-        self._detailed_button(card.body, close=False).pack(anchor="e", pady=(px(6), 0))
+        self._compose_item(card.body)
+        self._compose_searched(card.body)
+        self._compose_offers(card.body)
         self.history_box = tk.Frame(self.form, bg=self.shell)
         self.history_box.pack(fill="x")
-        footer = self._footer_bar()
-        self.search_button = ttk.Button(footer, text=self.text("Neu suchen", "Search again"),
-                                        command=self._search_offers)
-        ttk.Button(footer, text=self.text("Verlauf leeren", "Clear history"), command=self._clear_history,
-                   style="Outline.Trade.TButton", cursor="hand2", padding=(px(12), px(4))).pack(side="right")
-        self.count = None
-        self._show_price(None)
+        # The sidebar stays: the detailed view opens as a window of its own.
+        self._small_footer(close=False)
+        self._offers_changed()
         self._draw_history()
-
-    def _draw_offer(self, offer, gear, card, status, **_):
-        if len(self.offers) <= self.SHOWN_OFFERS:
-            TradeDialog._draw_offer(self, offer, gear, card, status, compact=True)
-
-    def _offers_changed(self):
-        self._show_price(self._summary(), icon=18)
 
     def _on_destroy(self, event):
         if event.widget is self.window:
@@ -3410,23 +3583,32 @@ class SidebarView(_SmallWindow):
             self._item_changed()
         super()._on_destroy(event)
 
+    def _history_price(self):
+        """(text, currency) the history keeps of the check: the prices to list for as they stood above, else the
+        market's."""
+        if shown := getattr(self, "sale_shown", None):
+            quick, patient = shown
+            if patient is not None and patient[1] == quick[1]:
+                return f"{quick[0]}–{patient[0]}", quick[1]
+            return (str(quick[0]) if patient is None else f"{self.text('ab', 'from')} {quick[0]}"), quick[1]
+        if self.market_quote is not None:
+            quote = self.market_quote[0]
+            return price_text(quote.value, self.language, quote.unit), quote.unit
+        return self.text("kein Angebot", "no listing"), None
+
     def _item_changed(self):
         """The item shown so far moves into the history with its price."""
-        if not self.listing or not self.raw:
+        if not self.listing or not self.raw or self.spare:
             return
-        summary = self._summary()
-        shown = self._shown(summary.amount, summary.currency) if summary else None
-        price = ((f"{self.text('ab', 'from')} {shown[0]}", shown[1])
-                 if summary else (self.text("kein Angebot", "no listing"), None))
-        if not summary and self.market_quote is not None:
-            quote = self.market_quote[0]
-            price = price_text(quote.value, self.language, quote.unit), quote.unit
-        base = self._item_title()
-        entry = (time.time(), self.card.title or base if self.card else base, self._title_color(), price, self.raw, base)
+        # A unique's title names it and its base: below its name the base alone.
+        base = self.card.base if self.listing.unique and self.card and self.card.base else self._item_title()
+        entry = (time.time(), self.card.title or base if self.card else base, self._title_color(),
+                 self._history_price(), self.raw, base)
         history = [old for old in self.history if old[4] != self.raw]
         self.history[:] = [entry, *history][:HISTORY_LIMIT]
 
     def _draw_history(self):
+        """The checks before this one as tiles like the listings, a click checks the item again."""
         box = getattr(self, "history_box", None)
         if box is None or not box.winfo_exists():
             return
@@ -3435,30 +3617,42 @@ class SidebarView(_SmallWindow):
         px = self.px
         entries = [entry for entry in self.history if entry[4] != self.raw]
         if not entries:
+            # Tk keeps the height of a frame's last packed content.
+            box.configure(height=1)
             return
-        self._label(box, self.text("FRÜHER GEPRÜFT", "CHECKED BEFORE"), color=self.colors.muted, points=8,
-                    bold=True).pack(fill="x", pady=(px(4), px(4)), padx=px(4))
+        card = self._card(box, pady=(0, 0)).body
+        head = tk.Frame(card, bg=self.panel)
+        head.pack(fill="x")
+        self._label(head, self.text("FRÜHER GEPRÜFT", "CHECKED BEFORE"), points=self.BODY, bold=True).pack(side="left")
+        self.clear_button = ttk.Button(head, text=self.text("Verlauf leeren", "Clear history"),
+                                       command=self._clear_history, cursor="hand2", takefocus=False,
+                                       style=self.looks.button("card", self.panel, size=9), padding=(px(10), px(3)))
+        self.clear_button.pack(side="right")
+        name_points, small, points, money = self.OFFER_SMALL
         for when, title, color, price, raw, base in entries:
-            row = tk.Frame(box, bg=self.shell, cursor="hand2")
-            row.pack(fill="x", pady=(0, px(2)))
+            row = tk.Frame(card, bg=self.tile, padx=px(11), pady=px(6), cursor="hand2")
+            row.pack(fill="x", pady=(px(6), 0))
+            round_off(row, px(12))
             row.columnconfigure(0, weight=1)
-            name = self._label(row, title, color=color, points=10, bold=True)
-            name.grid(row=0, column=0, sticky="w", padx=(px(4), 0))
+            name = self._label(row, title, color=color, points=name_points, bold=True)
+            name.grid(row=0, column=0, sticky="ew")
+            self._wrap(name)
             age = listing_age(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(when)), self.language)
             # A rare's name tells two rings apart, its base what it is.
             line = age if base == title else f"{base} · {age}"
-            self._label(row, line, color=self.colors.muted, points=8).grid(row=1, column=0, sticky="w",
-                                                                           padx=(px(4), 0))
+            note = self._label(row, line, color=self.colors.muted, points=small)
+            note.grid(row=1, column=0, sticky="ew")
+            self._wrap(note)
             text, unit = price
-            amount = self._label(row, text, points=9)
-            if unit and (art := build_icon(row, market_unit_art(unit), px(16))):
+            amount = self._label(row, text, points=points if unit else small, bold=bool(unit),
+                                 color=None if unit else self.colors.muted)
+            if unit and (art := build_icon(row, market_unit_art(unit), px(money))):
                 amount.configure(text=f"{text} ", image=art, compound="right")
                 amount.image = art
-            amount.grid(row=0, column=1, rowspan=2, sticky="e", padx=(0, px(4)))
+            amount.grid(row=0, column=1, rowspan=2, sticky="e", padx=(px(8), 0))
             for widget in (row, *row.winfo_children()):
                 widget.configure(cursor="hand2")
                 widget.bind("<Button-1>", lambda _, raw=raw: self.load_item_text(raw))
-            tk.Frame(box, bg=self.edge, height=max(1, px(1))).pack(fill="x", pady=(px(2), px(4)))
 
     def _clear_history(self):
         self.history.clear()
@@ -3466,109 +3660,271 @@ class SidebarView(_SmallWindow):
 
     def _show(self, owner):
         window, px = self.window, self.px
-        width = px(self.WIDTH)
+        width = self.wanted_width()
         self.canvas.itemconfigure(self.contents, width=max(1, width - 2))
         x, y = window.winfo_pointerxy()
         native = getattr(self.app, "native", None)
         area = native.work_area(point=(x, y)) if native is not None else None
         left, top, right, bottom = area or self._work_area(owner)
-        height = max(px(300), bottom - top - px(120))
-        self.canvas.configure(height=max(1, height - px(110)))
+        # As tall as what it holds (26.12.2026: most of the strip was empty), at most to the foot of the screen.
+        self.strip_room = max(px(300), bottom - top - px(120))
+        window.update_idletasks()
+        self.canvas.configure(height=self.body.winfo_reqheight())
+        window.update_idletasks()
+        height = min(self.content.winfo_reqheight(), self.strip_room)
         self.centered_at = None
         window.geometry(f"{width}x{height}+{right - width - px(16)}+{top + px(60)}")
         window.deiconify()
         self.looks.dress(window, caption=self.colors.bar)
 
     def _fit_height(self):
-        """The strip keeps its height; its content scrolls."""
+        """The strip grows down with its content, never jumps back and never moves; at the foot of the screen its
+        content scrolls."""
         self.fit_job = None
+        window = self.window
+        if self.fitting:
+            return
+        self._settle()
+        if not window.winfo_exists():
+            return
+        height = min(self.strip_room, window.winfo_height() + self.body.winfo_reqheight() - self.canvas.winfo_height())
+        if height > window.winfo_height():
+            window.geometry(f"{window.winfo_width()}x{height}")
+
+    def _fit_mode(self):
+        if self.fit_job is None:
+            self.fit_job = self.window.after_idle(self._fit_height)
+
+    def _refit(self, usual):
+        """In its new size it stands at the edge of the screen again, as tall as what it holds."""
+        window = self.window
+        width = max(self.px(300), self._usual_width() + window.winfo_width() - usual)
+        x, y = window_origin(window)
+        _, _, right, bottom = self._work_area(window)
+        self.canvas.itemconfigure(self.contents, width=max(1, width - 2))
+        self._settle()
+        self.canvas.configure(height=self.body.winfo_reqheight())
+        self._settle()
+        self.strip_room = max(self.px(300), bottom - self.px(60) - y)
+        place_window(window, min(x + window.winfo_width(), right) - width, y, width,
+                     min(self.content.winfo_reqheight(), self.strip_room))
 
 
 class ToastView(_SmallWindow):
-    """One line beside the mouse: name, cheapest price and number of listings. It closes by itself."""
+    """A notice beside the mouse: name and how sure the price is, below them the two prices to list for, small. It
+    closes by itself."""
     VIEW = "toast"
     WIDTH = 440
     TAKES_FOCUS = False
     LIMIT_NOTE = False
-    NAME_LENGTH = 28
+    SHOWS_MODES = False
+    # The mouse is on the notice: no countdown starts, also not after the search its resting on the button started.
+    mouse_on = mouse_bound = False
+    # The widest name in logical pixels: the notice grows with it (notice_size).
+    NAME_WIDTH = 300
+    PRICE_POINTS, PRICE_ICON, VERDICT = 16, 24, 10
+    # As high as "mehr" and the X beside it: the notice stays one low line.
+    BADGE = 11
+    NONE_POINTS, NONE_SMALL = 11, True
+    SALE_TILE_PAD, SALE_INLINE = (9, 6), True
 
-    def _compose(self):
-        self.folds = []
-        px = self.px
+    def _notice_body(self):
+        """The bare notice without a header; returns the frame its lines stand in."""
+        px, ground = self.px, self.colors.bar
         # A new item in an open notice: the countdown of the previous one stops, the new one starts after its search.
         if getattr(self, "timer_job", None) is not None:
             self.window.after_cancel(self.timer_job)
         self.timer_job = None
         self.counting = False
         self.window.overrideredirect(True)
+        # Round corners like the menus' where the system draws them.
+        native = getattr(self.looks, "native", None)
+        if native is not None and hasattr(native, "style_popup"):
+            native.style_popup(self.window, border=ground)
         self.header.pack_forget()
-        self.header_line.pack_forget()
-        self.body.configure(padx=0, pady=0, bg=self.colors.bar)
-        self.form.configure(bg=self.colors.bar)
-        line = tk.Frame(self.form, bg=self.colors.bar, padx=px(12), pady=px(8),
-                        highlightthickness=1, highlightbackground=self._chosen_colors()[1])
-        line.pack(fill="x")
-        self.panel_backup = self.panel
-        self.panel = self.colors.bar
-        # The packer squeezes what it packs last: the buttons go first, so a long name or note never hides them.
-        self.toast_close = close = tk.Label(line, text="✕", bg=self.colors.bar, fg=self.colors.muted,
-                                            cursor="hand2", bd=0, font=(self.family, 9))
-        close.pack(side="right")
+        self.body.configure(padx=0, pady=0, bg=ground)
+        self.form.configure(bg=ground)
+        body = tk.Frame(self.form, bg=ground, padx=px(12), pady=px(9))
+        body.pack(fill="x")
+        self.timer = tk.Canvas(self.form, bg=ground, height=max(2, px(2)), bd=0, highlightthickness=0)
+        self.timer.pack(fill="x")
+        # The mouse on the notice holds the countdown; leaving it starts it again once the price is there.
+        if not self.mouse_bound:
+            self.mouse_bound = True
+            self.window.bind("<Enter>", lambda _: self._mouse_over(True))
+            self.window.bind("<Leave>", lambda _: self._mouse_over(False))
+        return body
+
+    def _mouse_over(self, on):
+        self.mouse_on = on
+        if on:
+            self._pause()
+        elif self.counting:
+            self._countdown()
+
+    def _notice_head(self, body, title, color, more, *, badges=False):
+        """The notice's first line: whose it is, what it is about, "mehr" and the X."""
+        px, ground = self.px, body.cget("bg")
+        head = self.verdict_top = tk.Frame(body, bg=ground)
+        head.pack(fill="x")
+        # The packer squeezes what it packs last: the buttons go first, so a long name never hides them. The X is
+        # large enough to hit, and stands apart from "mehr" (26.12.2026).
+        self.toast_close = close = tk.Label(head, bg=ground, cursor="hand2", bd=0, padx=0, pady=0)
+        close.image = hud_icon(close, "close", px(14), self.colors.muted)
+        close.configure(image=close.image, width=px(28), height=px(28))
+        close.pack(side="right", padx=(px(12), 0))
+        lit = mix_color(ground, self.colors.text, .12)
+        close.bind("<Enter>", lambda _: close.configure(bg=lit))
+        close.bind("<Leave>", lambda _: close.configure(bg=ground))
         close.bind("<Button-1>", lambda _: self.window.destroy())
-        self.toast_more = more = ttk.Button(line, text=self.text("mehr", "more"), command=self._open_full,
-                                            style=self.looks.button("card", self.colors.bar, size=9),
-                                            cursor="hand2", padding=(px(8), px(2)))
-        more.pack(side="right", padx=(px(8), px(8)))
+        self.toast_more = button = ttk.Button(head, text=self.text("mehr", "more"), command=more,
+                                              style=self.looks.button("card", ground, size=10),
+                                              cursor="hand2", padding=(px(9), px(2)))
+        button.pack(side="right", padx=(px(8), 0))
+        if badges:
+            self._sale_badges(head).pack(side="right")
         # The Runbook's icon before the name: the notice over the game names the tool, too (Fabi, 20.12.2026).
-        self.toast_mark = mark = tk.Label(line, bg=self.colors.bar, bd=0)
+        self.toast_mark = mark = tk.Label(head, bg=ground, bd=0)
         mark.image = brand_icon(mark, px(26))
         if mark.image is not None:
             mark.configure(image=mark.image)
             mark.pack(side="left", padx=(0, px(8)))
-        title = self._item_title()
-        if len(title) > self.NAME_LENGTH:
-            title = title[:self.NAME_LENGTH - 1].rstrip() + "…"
-        name = self._label(line, title, color=self._title_color(), points=10, bold=True)
+        name = self.toast_name = self._label(head, color=color, points=11, bold=True)
+        name.configure(text=fit(name, name.cget("font"), title, round(px(self.NAME_WIDTH) * max(
+            1, self.writing / self.zoom))))
         name.pack(side="left")
-        self._price_line(line, points=12, wrap=False).pack(side="left", padx=(px(10), 0))
-        self.timer = tk.Canvas(self.form, bg=self.colors.bar, height=max(2, px(2)), bd=0, highlightthickness=0)
-        self.timer.pack(fill="x")
-        hidden = tk.Frame(self.form, bg=self.colors.bar)
+
+    def _compose(self):
+        self.folds = []
+        px = self.px
+        body = self._notice_body()
+        # A unique goes by its name alone: with its base "Matsya's Judgement · …" was cut (26.12.2026).
+        title = self.card.title if self.listing.unique and self.card and self.card.title else self._item_title()
+        self._notice_head(body, title, self._title_color(), self._open_full, badges=True)
+        self.toast_count = self._label(self.verdict_top, color=self.colors.muted, points=self.SMALL)
+        self.toast_count.pack(side="left", padx=(px(6), px(12)))
+        self._sale_parts(body)
+        self.verdict_text.configure(wraplength=self.wanted_width() - px(24))
+        if self.switched_from is not None:
+            self._switched_line(body)
+        self.verdict_caption = tk.Label(body)
+        # The listings themselves show in the full view.
+        hidden = tk.Frame(self.form, bg=body.cget("bg"))
         self._offer_panel(hidden, title="", prices=False)
-        self.search_button = ttk.Button(hidden, command=self._search_offers)
-        # The mouse on the notice holds the countdown; leaving it starts it again once the price is there.
-        self.window.bind("<Enter>", lambda _: self._pause())
-        self.window.bind("<Leave>", lambda _: self._countdown() if self.counting else None)
-        self._show_price(None)
-        self.panel = self.panel_backup
+        self.search_button = ttk.Button(tk.Frame(hidden), command=self._search_offers)
+        self._offers_changed()
+
+    def _switched_line(self, body):
+        """Chosen in the menu of another view, that window went: the notice says what it is now and leads back."""
+        px, ground = self.px, body.cget("bg")
+        row = tk.Frame(body, bg=ground)
+        row.pack(side="bottom", fill="x", pady=(px(8), 0))
+        name = self._view_name(self.switched_from)
+        self.toast_back = ttk.Button(row, text=self.text(f"Zurück zu {name}", f"Back to {name}"),
+                                     command=lambda: self._pick_view(self.switched_from),
+                                     style=self.looks.button("card", ground, size=10), cursor="hand2",
+                                     padding=(px(9), px(2)))
+        self.toast_back.pack(side="right", padx=(px(12), 0))
+        self._label(row, self.text("So zeigt sich der Preis-Check ab jetzt.", "Price checks look like this now."),
+                    color=self.colors.muted, points=self.SMALL).pack(side="left")
+
+    def _item_changed(self):
+        super()._item_changed()
+        self.switched_from = None
+
+    # ---- a text that is no item
+
+    def load_item_text(self, raw):
+        gear = self._copied_gear(raw)
+        if gear is None or trade_item(gear) is None:
+            self._show_unread(raw)
+            return
+        super().load_item_text(raw)
+
+    def _show_unread(self, raw=""):
+        """The key copied something the Runbook does not read as an item (26.12.2026: the notice failed on it): one
+        line says so, "mehr" opens the window an item can be pasted into."""
+        for name in ("request_job", "auto_job"):
+            if (job := getattr(self, name)) is not None:
+                self.window.after_cancel(job)
+                setattr(self, name, None)
+        self._cancel_market()
+        self.generation += 1
+        self.listing = self.raw = self.card = self.gear = self.found_with = self.market_quote = None
+        self.offers.clear()
+        self.importbox.pack_forget()
+        while self.start:
+            self.start.pop().destroy()
+        for child in self.form.winfo_children():
+            child.destroy()
+        self._notice_head(self._notice_body(), self.text("Itemtext nicht erkannt", "Item text not recognized"), None,
+                          lambda: self._open_unread(raw))
+        self._fit_soon()
+        self._countdown()
+
+    def _open_unread(self, raw):
+        from poe2_item_actions_ui import open_trade_dialog
+
+        parent, theme, language, px, app = self.parent, self.theme, self.language, self.plain_px, self.app
+        self.window.destroy()
+        return open_trade_dialog(parent, theme, language, px, app, item_text=raw or None, view=FULL_VIEW)
 
     def _draw_offer(self, offer, gear, card, status, **_):
         """The notice names only the price; the full view lists the offers."""
 
-    def _show_price(self, summary, *, icon=22):
-        """One line, the currency only as its picture: "ab 1 ⬤ · 8 Angebote" (Fabi, 20.12.2026)."""
+    def _place_none_tile(self):
+        tile = NoOffersTile(self, self.verdict_top.master, points=self.NONE_POINTS, small=self.NONE_SMALL)
+        tile.pack(fill="x", pady=(self.px(7), 0), after=self.verdict_top)
+        return tile
+
+    def _bare_sale(self, bare):
+        """The head stays: it names the item; _arrange sees to the rest."""
+
+    def _draw_notice(self):
+        """No room for the ways to loosen the search: "mehr" opens them."""
+
+    def _show_price(self, summary, *, icon=None):
         super()._show_price(summary, icon=icon)
-        if summary is not None:
-            count = self.text(f"{summary.count} Angebote" if summary.count != 1 else "1 Angebot",
-                              f"{summary.count} listings" if summary.count != 1 else "1 listing")
-            self.price_note.configure(text=f"· {count}")
-        elif self.market_quote is not None:
-            self.price_note.configure(text=f"· {self._market_note(short=True)}")
+        # The caption at the left of the tile names the price: no words behind it.
+        self.price_note.configure(text="")
+        self._arrange()
+
+    def _arrange(self):
+        """Either the price or, while there is none, what the search is at: never both, and no empty line."""
+        text = getattr(self, "verdict_text", None)
+        if text is None or not text.winfo_exists():
+            return
+        self.offers_from.pack_forget()
+        if not self._unpriced() or self.none_found and not text.cget("text"):
+            text.pack_forget()
+        elif not text.winfo_manager():
+            text.pack(fill="x", pady=(self.px(6), self.px(2)), after=self.none_tile or self.verdict_top)
+        self.price_caption.configure(text=self.text("Verkaufen für", "Sell for") if self.offers
+                                     else self._market_note(short=True) if self.market_quote is not None
+                                     else self.text("Noch nicht gesucht", "Not searched yet"))
+        count = len(self.offers)
+        self.toast_count.configure(text="" if not count else self.text(
+            f"{count} Angebot{'' if count == 1 else 'e'}", f"{count} listing{'' if count == 1 else 's'}"))
+        self._fit_soon()
+
+    def _sale_changed(self, found):
+        self._arrange()
 
     def _market_shown(self):
         # The market price is the result: the notice counts down as after a search.
         self._countdown()
 
     def _offers_changed(self):
-        self._show_price(self._summary(), icon=16)
+        super()._offers_changed()
         if self.offers:
             self._countdown()
 
     def _status(self, message):
         super()._status(message)
+        self._arrange()
         # A search that ended without listings: the notice names the reason and closes, too. While the search
         # runs its button is disabled; the message a new search starts with is no result either.
-        if (not self.offers and message and self.searched and message != self._initial_message()
+        if (not self.offers and (message or self.none_found) and self.searched and message != self._initial_message()
                 and str(self.search_button.cget("state")) == "normal"):
             self._countdown()
 
@@ -3580,14 +3936,17 @@ class ToastView(_SmallWindow):
             self.timer.delete("all")
 
     def _countdown(self, started=None):
-        """A line that shrinks over TOAST_SECONDS; the mouse on the notice holds it."""
+        """A line that shrinks over TOAST_SECONDS, longer right after the view was chosen (SWITCHED_SECONDS); the
+        mouse on the notice holds it."""
         if not self.timer.winfo_exists():
             return
         if started is None:
             self._pause()
             self.counting = True
+            if self.mouse_on:
+                return
             started = time.monotonic()
-        left = 1 - (time.monotonic() - started) / TOAST_SECONDS
+        left = 1 - (time.monotonic() - started) / (TOAST_SECONDS if self.switched_from is None else SWITCHED_SECONDS)
         if left <= 0:
             self.window.destroy()
             return
@@ -3602,69 +3961,118 @@ class ToastView(_SmallWindow):
             self.timer_job = None
         super()._on_destroy(event)
 
-    def _show(self, owner):
-        window = self.window
-        window.update_idletasks()
-        width = max(self.px(260), self.form.winfo_reqwidth())
+    def notice_size(self):
+        """(width, height) of the notice with what it shows now: as wide as its two lines need, never narrower than
+        WIDTH, so a price or a message in place of the other moves nothing."""
+        self._settle()
+        needs = [self.wanted_width(), self.form.winfo_reqwidth()]
+        row = getattr(self, "sale_row", None)
+        if row is not None and row.winfo_exists() and row.winfo_manager():
+            # Equal halves need twice the wider tile.
+            needs.append(2 * max(map(self._tile_width, (self.sale_quick, self.sale_patient))) + self.px(SALE_GAP + 24))
+        width = max(needs)
         self.canvas.itemconfigure(self.contents, width=width)
-        window.update_idletasks()
+        self._settle()
         height = self.form.winfo_reqheight()
         self.canvas.configure(height=height, width=width)
+        return width, height
+
+    def _show(self, owner):
+        window = self.window
+        if self.listing is None:
+            self._show_unread()
+        width, height = self.notice_size()
         x, y = self._place(width, height)
         self.centered_at = None
         window.geometry(f"{width}x{height}+{x}+{y}")
         window.attributes("-topmost", True)
         window.deiconify()
 
+    def restyle(self):
+        # A text that is no item: the notice on it goes in a few seconds.
+        if self.listing is not None:
+            super().restyle()
+
+    def _refit(self, usual):
+        self._fit_height()
+
+    def _fit_soon(self):
+        if self.fit_job is None and self.window.winfo_ismapped():
+            self.fit_job = self.window.after_idle(self._fit_height)
+
     def _fit_height(self):
+        """The open notice takes the size of what it shows, in place and on its screen."""
         self.fit_job = None
+        if self.fitting or not self.window.winfo_exists():
+            return
+        window = self.window
+        size = self.notice_size()
+        if not window.winfo_exists() or size == (window.winfo_width(), window.winfo_height()):
+            return
+        x, y = window.winfo_x(), window.winfo_y()
+        native = getattr(self.app, "native", None)
+        left, top, right, bottom = (native.work_area(point=(x, y)) if native is not None else None) \
+            or self._work_area(window)
+        x, y = max(left, min(x, right - size[0])), max(top, min(y, bottom - size[1]))
+        window.geometry(f"{size[0]}x{size[1]}+{x}+{y}")
+
+    def _fit_now(self):
+        self._fit_height()
 
 
-# key: (class, German name, English name, German description, English description)
+class SsfView(TradeDialog):
+    """The item check of SSF mode (Espiroth, L188): the crafting card alone. No price, no search, no league; what the
+    price check keeps of them stays out of sight."""
+    VIEW = "ssf"
+    LEADS = False
+    FUNCTION = ("Item-Check", "Item Check", "Item Check")
+    WIDTH = TradeDialog.BASE_WIDTH
+    MIN_VIEWPORT_HEIGHT = 240
+    SSF, SHOWS_MODES, SHOWS_SOURCE, LIMIT_NOTE = True, False, False, False
+    REMEMBERS = False
+    mode = "craft"
+
+    def _compose(self):
+        self.brand.show_detail(False)
+        hidden = tk.Frame(self.form, bg=self.panel)
+        self._offer_panel(hidden, title="", prices=False)
+        self.search_button = ttk.Button(hidden, state="disabled")
+
+    def search_on_open(self, handover=None):
+        """Nothing is searched."""
+
+
+# key: (class, German name, English name, German description, English description), in the order of the options: the
+# three shown as pictures there, then the others.
 VIEWS = {
-    "classic": (TradeDialog, "Ausführlich", "Detailed",
-                "Alle Mods nach Abschnitten, darunter Filter und Angebote. Die bisherige Ansicht.",
-                "Every modifier by section, filters and listings below. The previous view."),
-    "compact": (CompactView, "Kompakt", "Compact",
-                "Item und Mods in einer Karte, Filter und freie Affixe eingeklappt, die Angebote darunter.",
-                "Item and modifiers in one card, filters and open affixes folded, the listings below."),
-    "columns": (ColumnsView, "Zwei Spalten", "Two columns",
-                "Mods links, Angebote rechts. Jede Änderung sucht nach kurzer Pause von selbst neu.",
-                "Modifiers left, listings right. Every change searches again after a short pause."),
-    "price": (PriceFirstView, "Preis zuerst", "Price first",
-              "Der günstigste Preis groß oben, die Suche zum Aufklappen unten.",
-              "The cheapest price large at the top, the search folded at the bottom."),
-    "tabs": (TabsView, "Reiter", "Tabs",
-             "Angebote, Mods und Filter als Reiter, die gewählten Mods als Chips.",
-             "Listings, modifiers and filters as tabs, the chosen modifiers as chips."),
-    "quick": (QuickView, "Schnellblick", "Quick look",
-              "Kleine Karte neben der Maus mit Preis und den günstigsten Angeboten. „Ausführlich“ öffnet alle "
-              "Mods und Filter.", "A small card beside the mouse with the price and the cheapest listings. "
-              "“Detailed” opens every modifier and filter."),
-    "table": (TableView, "Tabelle", "Table",
-              "Die Angebote als Tabelle: je gewähltem Mod eine Spalte mit den Werten der Angebote.",
-              "The listings as a table: a column with the listings' values per chosen modifier."),
-    "compare": (CompareView, "Vergleich", "Comparison",
-                "Jedes Angebot zeigt grün oder rot, ob seine Werte besser oder schlechter sind als deine.",
-                "Each listing shows in green or red whether its values beat yours."),
     "verdict": (VerdictView, "Verdikt", "Verdict",
                 "Der Preis groß oben, ein Satz, wie schnell es weggeht, und welcher freie Affix sich lohnt. "
                 "Angebote und Suche klappst du bei Bedarf auf.",
                 "The price large at the top, one sentence on how fast it sells, and which open affix pays off. "
                 "Listings and search fold out when you need them."),
+    "classic": (TradeDialog, "Ausführlich", "Detailed",
+                "Alle Mods nach Abschnitten, darunter Filter und Angebote.",
+                "Every modifier by section, filters and listings below."),
+    "toast": (ToastView, "Mini-Hinweis", "Mini notice",
+              "Klein neben der Maus: Name, „Schnell weg“ und „Mit Geduld“. Schließt sich nach 4 Sekunden von selbst, "
+              "„mehr“ zeigt alle Details.", "Small beside the mouse: name, “Sells fast” and “With patience”. Closes "
+              "by itself after 4 seconds, “more” shows every detail."),
+    "columns": (ColumnsView, "Zwei Spalten", "Two columns",
+                "Wie Ausführlich, nur nebeneinander: Mods links, Angebote rechts. Jede Änderung sucht nach kurzer Pause von selbst neu.",
+                "Like Detailed, side by side: modifiers left, listings right. Every change searches again after a short pause."),
+    "quick": (QuickView, "Schnellblick", "Quick look",
+              "Kleine Karte neben der Maus mit Preis und den günstigsten Angeboten. „Ausführlich“ öffnet alle "
+              "Mods und Filter.", "A small card beside the mouse with the price and the cheapest listings. "
+              "“Detailed” opens every modifier and filter."),
     "sidebar": (SidebarView, "Seitenleiste", "Sidebar",
                 "Bleibt am Bildschirmrand offen und sammelt alle Checks dieser Sitzung mit Preis.",
                 "Stays open at the screen edge and keeps every check of this session with its price."),
-    "toast": (ToastView, "Mini-Hinweis", "Mini notice",
-              "Eine Zeile neben der Maus mit Name und Preis. Schließt sich nach 4 Sekunden von selbst, „mehr“ "
-              "zeigt alle Details.", "One line beside the mouse with name and price. Closes by itself after "
-              "4 seconds, “more” shows every detail."),
 }
 SMALL_VIEWS = {"quick", "sidebar", "toast"}
 
 
 def view_key(app, view=None):
-    key = view or getattr(app, "prefs", {}).get("item_check_view") or DEFAULT_VIEW
+    key = kept_price_view(view or getattr(app, "prefs", {}).get("item_check_view"))
     return key if key in VIEWS else DEFAULT_VIEW
 
 
@@ -3687,7 +4095,7 @@ def view_choices(language):
     return tuple((key, entry[1 + english], entry[3 + english]) for key, entry in VIEWS.items())
 
 
-# How Verdict shows what an item sells for (option "Verkaufspreis", Fabi, 20.12.2026): two prices to list for side by
+# How the Verdict and the small views show what an item sells for (option "Verkaufspreis", Fabi, 20.12.2026): two prices to list for side by
 # side, "Schnell weg" and "Mit Geduld" (variant C), or the old range in the same whole numbers.
 PRICE_STYLES = {"sale": ("Zwei Preise", "Two prices"), "range": ("Spanne", "Range")}
 DEFAULT_PRICE_STYLE = "sale"

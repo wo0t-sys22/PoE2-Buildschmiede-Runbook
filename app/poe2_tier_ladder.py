@@ -44,8 +44,8 @@ class TierLadder(LookCanvas):
 
     BAR, CAPTION, MARK = 30, 16, 4
 
-    def __init__(self, parent, ladder, *, ground, px, family, colors, language, level, roll, own, on_pick):
-        super().__init__(parent, ground=ground, px=px, font=lambda points, *style: (family, points, *style),
+    def __init__(self, parent, ladder, *, ground, px, family, colors, language, level, roll, own, on_pick, pt=int):
+        super().__init__(parent, ground=ground, px=px, font=lambda points, *style: (family, pt(points), *style),
                          height=px(self.BAR + self.CAPTION + self.MARK))
         self.steps = tuple(reversed(ladder))  # worst left
         self.colors, self.language, self.level, self.roll, self.own = colors, language, level, roll, own

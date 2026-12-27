@@ -38,12 +38,13 @@ ART_ROOT = "market/modules/site/images/topics"
 TEXT = {
     "device": ("Kartenapparat", "Map Device", "Map Device"),
     "suggestion": ("Vorschlag", "Vorschlag", "Suggestion"),
-    "fourth": ("Platz 4 nur auf Stadtkarten · −{penalty} % Wirkung",
+    "fourth": ("Platz 4 nur auf Stadt-Maps · −{penalty} % Wirkung",
                "Slot 4 nur auf City Maps · −{penalty} % Wirkung",
                "Slot 4 on City maps only · −{penalty}% effect"),
-    "fourth_on": ("4. Tafel auf Stadtkarten", "4. Tablet auf City Maps", "4th Tablet on City maps"),
+    "fourth_on": ("4. Tafel auf Stadt-Maps", "4. Tablet auf City Maps", "4th Tablet on City maps"),
     "slot": ("Platz {number}", "Slot {number}", "Slot {number}"),
     "uses": ("{uses} Nutzungen", "{uses} Uses", "{uses} uses"),
+    "one_use": ("1 Nutzung", "1 Use", "1 use"),
     "rare": ("Mehrere ★ auf derselben Seite gehen nur auf einer seltenen Tafel.",
              "Mehrere ★ auf derselben Seite gehen nur auf einem Rare Tablet.",
              "Several ★ on the same side need a rare Tablet."),
@@ -78,6 +79,13 @@ def load_tablets(path=DATA_PATH):
     if not isinstance(data.get("bases"), dict) or not isinstance(data.get("mods"), dict):
         raise ValueError("invalid_tablets")
     return data
+
+
+@lru_cache(maxsize=1)
+def without_prices():
+    """The tablets' data for SSF mode (poe2_ssf): nothing about what they fetch, and "unpriced", so that a farm's
+    tablets have no price levels but simply every modifier it wants."""
+    return {**load_tablets(), "market": {}, "unpriced": True}
 
 
 def english(language):
@@ -118,7 +126,9 @@ class Plan:
 
 
 LEAGUE_SECOND = "irradiated"  # Fabi (18.12.): "2x Abyss 1x irradiated ist gängig"
-GENERAL = ("TowerPackSizeIncrease1", "TowerDroppedItemRarityIncrease1")
+# Quantity and value of what monsters drop. Effectiveness instead of Pack Size since 23.12.2026: in 1.0 the community
+# puts it first and Pack Size last, for the farms of poe2_farming_strategies.json as well as in Maxroll's 1.0 guide.
+GENERAL = ("TowerMonsterEffectiveness1", "TowerDroppedItemRarityIncrease1")
 
 
 def _league(base, *stars, third=LEAGUE_SECOND, extra=GENERAL):
@@ -141,10 +151,16 @@ PLANS = {
                        "TowerRarePackIncrease1", "TowerMapBossExperience")),
     "waystones": Plan(("overseer", "irradiated", "irradiated"), "irradiated",
                       ("TowerMapBossWaystoneChance", "TowerMapDroppedMapsIncrease")),
+    # Tablets count as Waystones for the quantity of Waystones found (Maxroll, tablet farming, 1.0, 22.12.2026).
     "tablets": Plan(("irradiated", "irradiated", "irradiated"), "irradiated",
-                    ("TowerAdditionalExile1", "TowerAdditionalExileChance", "TowerDroppedItemRarityIncrease1")),
+                    ("TowerMapDroppedMapsIncrease", "TowerMonsterEffectiveness1", "TowerMapAdditionalModifier",
+                     "TowerRarePackIncrease1")),
     "essences": Plan(("overseer", "irradiated", "irradiated"), "irradiated",
                      ("TowerMapBossAdditionalEssence", "TowerAdditionalEssence1", "TowerAdditionalEssenceChance")),
+    "bosses": Plan(("overseer", "overseer", "irradiated"), "overseer",
+                   ("TowerMapBossRarity", "TowerMapBossQuantity", "TowerDroppedItemRarityIncrease1")),
+    "spirits": Plan(("overseer", "irradiated", "irradiated"), "irradiated",
+                    ("TowerMapBossAdditionalSpirit", "TowerAdditionalAzmeriWisp1", "TowerAdditionalSpiritChance")),
     # The league goals: two tablets of the league for its suffixes, one Irradiated tablet.
     "breach-wombgifts": _league("breach", "TowerBreachWombgiftQuantity", "TowerBreachWombgiftLevelChance",
                                 "TowerBreachMonsterQuantity"),
@@ -180,14 +196,14 @@ PLANS = {
                                 "TowerAbyssRareMonsterIncrease"),
     "abyss-depths": _league("abyss", "TowerAbyssDepthsChance", "TowerAbyssAdditionalChance",
                             "TowerAbyss4AdditionalChance"),
-    "temple-currency": _league("temple", "TowerIncursionTokenChance", "TowerIncursionRareChestChance"),
-    "temple-medallions": _league("temple", "TowerIncursionBossChance", "TowerIncursionSecondaryEncounters"),
-    "temple-atziri": _league("temple", "TowerIncursionBossChance", "TowerIncursionRareChestChance"),
-    "temple-rooms": _league("temple", "TowerIncursionTokenChance", "TowerIncursionExtraPacks"),
+    # Both ways through the temple only need its Crystals: three Temple tablets, their modifiers matter little
+    # (RsFearless and Master T, December 2026).
+    "temple-rush": Plan(("temple",) * 3, "temple", ("TowerIncursionTokenChance",)),
+    "temple-snake": Plan(("temple",) * 3, "temple", ("TowerIncursionTokenChance",)),
 }
 # Without a goal of its own a league tree uses its first goal's tablets.
 TREE_PLANS = {"breach": "breach-wombgifts", "delirium": "delirium-emotions", "ritual": "ritual-omens",
-              "expedition": "expedition-logbooks", "abyss": "abyss-omens", "temple": "temple-currency"}
+              "expedition": "expedition-logbooks", "abyss": "abyss-omens", "temple": "temple-rush"}
 
 
 def plan_for(goal=None, subtree=None):
@@ -290,25 +306,39 @@ def _words(line):
     return [word for word in re.split(r"\s+", plain) if word]
 
 
-def fragment(mod, language, data=None):
-    """The shortest run of words of a modifier no other tablet modifier contains: what the stash search looks for."""
+def fragment(mod, language, data=None, base=""):
+    """The shortest run of words of a modifier no other tablet modifier contains: what the stash search looks for. Beside
+    a base's name in the search that base's modifiers will do. Where no run will, the line's first and last words:
+    "Effectiveness" stands in an Abyss modifier too, so "^monsters .*effectiveness$" (25.12.2026: the search left such
+    a star out)."""
     data = data or load_tablets()
     key = "en" if english(language) else "de"
     # lower(), not casefold(): the stash search reads "Gruppengröße", not "gruppengrösse".
     own = " ".join(data["mods"][mod][key]).lower()
-    others = [" ".join(entry[key]).lower() for ident, entry in data["mods"].items() if ident != mod]
+    others = [[" ".join(data["mods"][ident][key]).lower() for ident in pool if ident != mod]
+              for pool in (data["mods"], *([mods_of(base, data)] if base else []))]
     words = _words(own)
     # Shortest first, then the earlier words: the same search on every run.
     candidates = sorted(dict.fromkeys(" ".join(words[start:start + size]) for size in range(1, 5)
                                       for start in range(len(words) - size + 1)), key=len)
-    return next((part for part in candidates if len(part) >= 5 and part in own
-                 and not any(part in other for other in others)), None)
+    for lines in others:
+        for part in candidates:
+            if len(part) >= 5 and part in own and not any(part in other for other in lines):
+                return part
+    first, last = re.split(NUMBERS, own)[0].split(), re.split(NUMBERS, own)[-1].split()
+    ends = sorted((("^" + " ".join(first[:size]) + " " if size else "") + ".*" * bool(size)
+                   + " ".join(last[len(last) - count:]) + "$"
+                   for size in range(len(first) + 1) for count in range(1, len(last) + 1)), key=len)
+    if not first:                                  # "1 extra Gruppe ..." beside "33% Chance auf eine extra Gruppe ..."
+        ends += [r"^\d+ " + " ".join(last[:count]) for count in range(1, len(last) + 1)]
+    return next((part for part in ends if re.search(part, own)
+                 and not any(re.search(part, other) for other in others[-1])), None)
 
 
 def stash_search(slot, language, data=None):
     """The search for the slot's tablets in the stash: its base and any of its stars."""
     data = data or load_tablets()
-    parts = [part for mod in own_stars(slot, data) if (part := fragment(mod, language, data))]
+    parts = [part for mod in own_stars(slot, data) if (part := fragment(mod, language, data, slot.base))]
     name = f'"{base_name(slot.base, language, data).lower()}"'
     while parts and len(query := f'{name} "{"|".join(parts)}"') > STASH_LIMIT:
         parts.pop()
@@ -348,29 +378,36 @@ def chaos_rate(data=None):
     return rate if isinstance(rate, (int, float)) and rate > 0 else None
 
 
-def amount(value):
-    """A price's number as the strip writes it: whole from 10 on, one decimal below."""
-    return f"{value:.0f}" if value >= 10 else f"{value:.1f}".rstrip("0").rstrip(".")
+# Prices are stored in Exalted Orbs with two decimals, so "1 Chaos" or "3 and 4 Chaos" land a hair above or below at
+# another day's rate; half a percent keeps the unit and the tiers (poe2_farming_strategies) the same every day.
+ROUNDING = .995
 
 
-def price_parts(value, data=None):
+def amount(value, language="en"):
+    """A price's number as the strip writes it: whole from 10 on, one decimal below, with the decimal comma in German
+    and Hybrid as the market and the price check write theirs."""
+    text = f"{value:.0f}" if value >= 10 else f"{value:.1f}".rstrip("0").rstrip(".")
+    return text if language == "en" else text.replace(".", ",")
+
+
+def price_parts(value, data=None, language="en"):
     """(number, unit) of a tablet price given in Exalted Orbs, as players price (poe2_market.readable_unit): from
     one Chaos Orb on in Chaos Orbs, below that in Exalted Orbs (Fabi, 21.12.2026: "die Ex bitte in Chaos umrechnen
     Exalt ist zu inflationär inzwischen"; 19.12.2026: never "0,36 Chaos"). Without the rate in Exalted Orbs."""
     rate = chaos_rate(data)
-    if rate and value >= rate:
-        return amount(value / rate), "Chaos"
-    return amount(value), "Ex"
+    if rate and value >= rate * ROUNDING:
+        return amount(value / rate, language), "Chaos"
+    return amount(value, language), "Ex"
 
 
-def price_label(value, data=None):
-    """"5.5 Chaos" or "5 Ex" (price_parts)."""
-    return " ".join(price_parts(value, data))
+def price_label(value, data=None, language="en"):
+    """"5.5 Chaos" ("5,5 Chaos" in German and Hybrid) or "5 Ex" (price_parts)."""
+    return " ".join(price_parts(value, data, language))
 
 
-def price_span(low, high, data=None):
+def price_span(low, high, data=None, language="en"):
     """"17–35 Chaos", "5 Ex–2 Chaos", or one price where both read the same."""
-    (first, unit), (last, top) = price_parts(low, data), price_parts(high, data)
+    (first, unit), (last, top) = price_parts(low, data, language), price_parts(high, data, language)
     if (first, unit) == (last, top):
         return f"{first} {unit}"
     return f"{first}–{last} {top}" if unit == top else f"{first} {unit}–{last} {top}"
@@ -396,7 +433,7 @@ def sought_mods(data=None):
 
 # --------------------------------------------------------------------------------------------- copied tablets
 
-USES = re.compile(r"(\d+)\s+(?:uses? remaining|Nutzungen? übrig)", re.I)
+USES = re.compile(r"(\d+)\s+(?:uses? remaining|Nutzung(?:en)? übrig)", re.I)
 
 
 @dataclass(frozen=True)
@@ -493,9 +530,30 @@ VALUABLE_BASES = ("delirium",)
 # German client's words, Hybrid and English in the English client's (Regelwerk §3, "Spielbegriffe in drei Sprachen").
 SHORT_LIMIT = 18
 SHORT_NAMES = {
+    "TowerAbyss4AdditionalChance": ("Chance: 4 Abgründe", "Chance: 4 Abysses", "Chance: 4 Abysses"),
+    "TowerAbyssAdditionalChance": ("+1 Abgrund", "+1 Abyss", "+1 Abyss"),
+    "TowerAbyssDepthsChance": ("Tiefen-Chance", "Depths chance", "Depths chance"),
+    "TowerAbyssEffectivenessPerChasm": ("Mehr je Grube", "More per Pit", "More per Pit"),
+    "TowerAbyssExtraModifiers": ("Abgrund-Mods", "Abyssal Mods", "Abyssal Mods"),
+    "TowerAbyssExtraTickets": ("Entweihte Währung", "Desecr. Currency", "Desecr. Currency"),
+    "TowerAbyssIncreasedRewards": ("Mehr Belohnungen", "More Pit Rewards", "More Pit Rewards"),
+    "TowerAbyssMonsterIncrease": ("Mehr Monster", "More Monsters", "More Monsters"),
+    "TowerAbyssRareMonsterIncrease": ("+2–3 Seltene", "+2–3 Rares", "+2–3 Rares"),
+    "TowerAdditionalAzmeriWisp1": ("+1 Azmeri-Geist", "+1 Azmeri Spirit", "+1 Azmeri Spirit"),
+    "TowerAdditionalEssence1": ("+1 Essenz", "+1 Essence", "+1 Essence"),
+    "TowerAdditionalEssenceChance": ("Essenz-Chance", "Essence chance", "Essence chance"),
+    "TowerAdditionalExileChance": ("Verbannten-Chance", "Rogue Exile chance", "Rogue Exile chance"),
+    "TowerAdditionalShrine1": ("+1 Schrein", "+1 Shrine", "+1 Shrine"),
+    "TowerAdditionalShrineChance": ("Schrein-Chance", "Shrine chance", "Shrine chance"),
+    "TowerAdditionalSpiritChance": ("Azmeri-Chance", "Azmeri chance", "Azmeri chance"),
+    "TowerAdditionalStoneCircle": ("+1 Beschwörkreis", "+1 Summon. Circle", "+1 Summon. Circle"),
+    "TowerAdditionalStrongbox1": ("+1 Tresor", "+1 Strongbox", "+1 Strongbox"),
+    "TowerAdditionalStrongboxChance": ("Tresor-Chance", "Strongbox chance", "Strongbox chance"),
     "TowerAdditionalExile1": ("+1 Abtrünniger", "+1 Rogue Exile", "+1 Rogue Exile"),
+    "TowerBreachAdditionalRares": ("Seltene in Rissen", "Rares in Breaches", "Rares in Breaches"),
     "TowerBreachBossChance": ("Vruun-Chance", "Vruun chance", "Vruun chance"),
     "TowerBreachHivebloodQuantity": ("Mehr Schwarmblut", "More Hiveblood", "More Hiveblood"),
+    "TowerBreachMonsterQuantity": ("Riss-Gruppen", "Breach Pack Size", "Breach Pack Size"),
     "TowerBreachRareMonsterPotency": ("Riss-Schlagkraft", "Rare Effectiveness", "Rare Effectiveness"),
     "TowerBreachWombgiftLevelChance": ("Fruchtkeim-Stufe", "Wombgift level", "Wombgift level"),
     "TowerBreachWombgiftQuantity": ("Mehr Fruchtkeime", "More Wombgifts", "More Wombgifts"),
@@ -507,15 +565,58 @@ SHORT_NAMES = {
     "TowerDeliriumMonsterSplinterIncrease": ("Splitter-Stapel", "Splinter stacks", "Splinter stacks"),
     "TowerDeliriumPackSizeIncrease": ("Delirium-Gruppen", "Delirium Pack Size", "Delirium Pack Size"),
     "TowerDeliriumRareMonsterPause": ("Spiegeltimer-Pause", "Mirror Timer pause", "Mirror Timer pause"),
+    "TowerDroppedGoldIncrease1": ("Mehr Gold", "More Gold", "More Gold"),
+    "TowerDroppedItemRarityIncrease1": ("Item-Seltenheit", "Item Rarity", "Item Rarity"),
+    "TowerExperienceGainIncrease1": ("Mehr Erfahrung", "More Experience", "More Experience"),
+    "TowerExpedition2RunicModPassoverChance": ("+1 Runen-Mod", "+1 Runic Modifier", "+1 Runic Modifier"),
+    "TowerExpeditionAdditionalSentinels": ("Verisium-Wächter", "Verisium Sentries", "Verisium Sentries"),
+    "TowerExpeditionBuriedStrongboxes": ("Vergrabene Tresore", "Buried Strongboxes", "Buried Strongboxes"),
+    "TowerExpeditionChanceForTwinnedElites": ("Runenmonster ×2", "Runic Monsters ×2", "Runic Monsters ×2"),
     "TowerExpeditionChanceForVerisiumRemnant": ("Verisium-Relikt", "Verisium Remnant", "Verisium Remnant"),
+    "TowerExpeditionExplosionRadius": ("Größere Sprengung", "Larger Explosions", "Larger Explosions"),
+    "TowerExpeditionFrozenBosses": ("+1 Boss im Eis", "+1 Boss in Ice", "+1 Boss in Ice"),
+    "TowerExpeditionIncreasedMonsterRarity": ("Seltenere Monster", "Expedition Rarity", "Expedition Rarity"),
+    "TowerExpeditionIncreasedVerisium": ("Mehr Verisium", "More Verisium", "More Verisium"),
+    "TowerExpeditionLogbookIncrease": ("Mehr Logbücher", "More Logbooks", "More Logbooks"),
+    "TowerExpeditionRunicMonsters": ("Mehr Runenmonster", "Runic Monsters", "Runic Monsters"),
+    "TowerExpeditionUnearthedRares": ("Seltene zuerst", "Rares first", "Rares first"),
+    "TowerExpeditionVaalRemnants": ("Vaal-Relikte", "Vaal Relics", "Vaal Relics"),
+    "TowerIncursionBossChance": ("Einzigartiger Vaal", "Unique Vaal", "Unique Vaal"),
+    "TowerIncursionExtraPacks": ("+1 Monstergruppe", "+1 Monster Pack", "+1 Monster Pack"),
+    "TowerIncursionExtraPacksChance": ("Extra-Gruppen", "Extra Packs", "Extra Packs"),
+    "TowerIncursionPackSize": ("Leuchtfeuer-Gruppe", "Beacon Pack Size", "Beacon Pack Size"),
+    "TowerIncursionRareChestChance": ("Seltene Truhen", "Rare Chests", "Rare Chests"),
+    "TowerIncursionSecondaryEncounters": ("Extra-Monster", "Extra Monsters", "Extra Monsters"),
     "TowerIncursionTokenChance": ("Extra-Kristall", "Extra Crystal", "Extra Crystal"),
+    "TowerMagicPackIncrease1": ("Magische Monster", "Magic Monsters", "Magic Monsters"),
     "TowerMapAdditionalModifier": ("+1 Modifikator", "+1 Map Modifier", "+1 Map Modifier"),
     "TowerMapAdditionalUniqueMonsterModifier": ("Einzigartige +Mod", "Unique Monster Mod", "Unique Monster Mod"),
+    "TowerMapBossAdditionalEssence": ("+1–2 Essenzen", "+1–2 Essences", "+1–2 Essences"),
+    "TowerMapBossAdditionalShrine": ("+1–2 Schreine", "+1–2 Shrines", "+1–2 Shrines"),
+    "TowerMapBossAdditionalSpirit": ("+1–2 Azmeri", "+1–2 Azmeri", "+1–2 Azmeri"),
+    "TowerMapBossAdditionalStrongbox": ("+1–2 Tresore", "+1–2 Strongboxes", "+1–2 Strongboxes"),
     "TowerMapBossExperience": ("Boss-Erfahrung", "Boss Experience", "Boss Experience"),
     "TowerMapBossQuantity": ("Boss-Itemmenge", "Boss Item Quantity", "Boss Item Quantity"),
     "TowerMapBossRarity": ("Boss-Seltenheit", "Boss Item Rarity", "Boss Item Rarity"),
     "TowerMapBossWaystoneChance": ("Boss-Wegsteine", "Boss Waystones", "Boss Waystones"),
+    "TowerMapDroppedMapsIncrease": ("Mehr Wegsteine", "More Waystones", "More Waystones"),
+    "TowerMonsterEffectiveness1": ("Schlagkraft", "Effectiveness", "Effectiveness"),
+    "TowerMonsterRarityIncrease1": ("Monsterseltenheit", "Monster Rarity", "Monster Rarity"),
+    "TowerPackSizeIncrease1": ("Gruppengröße", "Pack Size", "Pack Size"),
+    "TowerRareChestCount1": ("+2–3 Truhen", "+2–3 Rare Chests", "+2–3 Rare Chests"),
+    "TowerRarePackIncrease1": ("Seltene Monster", "Rare Monsters", "Rare Monsters"),
     "TowerRitualAdditionalReroll": ("Gaben neu würfeln", "Rerolling Favours", "Rerolling Favours"),
+    "TowerRitualChanceForNoCost": ("Gratis-Gaben", "Free Favours", "Free Favours"),
+    "TowerRitualDeferCostIncrease": ("Billig aufbewahren", "Cheaper Deferring", "Cheaper Deferring"),
+    "TowerRitualDeferSpeed": ("Gaben früher", "Favours sooner", "Favours sooner"),
+    # The two names of the client are swapped against what their lines say (1.0.0.5.2).
+    "TowerRitualMagicMonsters": ("Seltene im Ritual", "Rares in Rituals", "Rares in Rituals"),
+    "TowerRitualOmenChance": ("Omen-Chance", "Omen chance", "Omen chance"),
+    "TowerRitualRareMonsters": ("Magische im Ritual", "Magic in Rituals", "Magic in Rituals"),
+    "TowerRitualRerollCostIncrease": ("Billig würfeln", "Cheaper Rerolls", "Cheaper Rerolls"),
+    "TowerRitualTributeIncrease": ("Mehr Tribut", "More Tribute", "More Tribute"),
+    "TowerStoneCircleChance": ("Kreis-Chance", "Circle chance", "Circle chance"),
+    "TowerDeliriumDifficultyIncrease": ("Mehr Deliriösität", "More Deliriousness", "More Deliriousness"),
 }
 
 

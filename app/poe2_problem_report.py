@@ -65,7 +65,7 @@ class Part:
 
 PARTS = (
     Part("errors", "fehlerprotokoll.txt", ("Fehlerprotokoll", "Fehlerprotokoll", "Error log")),
-    Part("prices", "preis-checks.jsonl", ("Letzte Preis-Checks", "Letzte Preis-Checks", "Recent price checks")),
+    Part("prices", "preis-checks.jsonl", ("Letzte Preis-Checks", "Letzte Price Checks", "Recent price checks")),
     Part("settings", "einstellungen.json", ("Einstellungen", "Einstellungen", "Settings")),
     Part("system", "system.txt", ("Version und System", "Version und System", "Version and system")),
 )
@@ -326,19 +326,26 @@ def scrubber_for(directory, client_log=None, environ=None):
 # Settings go out only by name; a new setting stays home until it is added here.
 HUD_SETTINGS = (
     "language", "theme", "beginner_theme", "experience_level", "card_background", "beginner_card_background",
-    "card_accents", "color_intensity", "font_style", "transparency", "hud_background", "hud_layout", "top_bar_edge",
+    "card_accents", "color_intensity", "font_style", "text_size",
+    "transparency", "hud_background", "menu_background", "hud_layout", "top_bar_edge", "vertical_page_height",
+    "linux_transparent",
     "second_monitor_mode", "red_green_aid", "show_welcome_on_start", "welcome_setup_completed",
     "show_tutorial_on_start", "tutorial_seen_build", "news_seen_version", "timer", "collapse_in_hubs", "hide_in_hubs",
-    "collapse_when_panels_open", "mouse_passthrough_when_locked", "checklist_enabled", "checklist_fold_completed",
-    "checklist_hide_completed", "hidden_hud_quick", "hidden_hud_tabs", "hidden_sections", "hidden_search_bars",
-    "shown_vertical_search_bars", "hud_quick_visible", "hud_icon_labels", "campaign_focus_mode",
-    "campaign_live_tracker", "campaign_book", "campaign_context_tips", "campaign_height_limit", "late_act_guides",
+    "mouse_passthrough_when_locked", "checklist_enabled", "checklist_fold_completed",
+    "checklist_hide_completed", "hidden_hud_quick", "hidden_hud_tabs", "shown_hud_tabs", "beginner_extras",
+    "hidden_sections",
+    "hidden_search_bars", "shown_vertical_search_bars", "hud_quick_visible", "hud_icon_labels", "campaign_focus_mode",
+    "campaign_live_tracker", "hideout_start", "map_tip_frequency", "term_tooltips", "website_content", "price_check_only",
+    "trade_site", "reforge_emotions", "campaign_book", "campaign_context_tips", "campaign_height_limit", "late_act_guides",
     "focus_detail_mode", "focus_detail_checklist", "legacy_detail_mode", "level_visible", "auto_boss",
-    "endgame_map_visibility", "boss_fight_visibility", "game_panel_modes", "hotkeys", "hotkeys_follow_game",
+    "endgame_map_visibility", "hotkeys", "own_book_key", "hotkeys_follow_game",
     "overlays_follow_game", "second_character", "map_tier",
-    "item_trade_league", "item_trade_season", "item_check_view", "item_check_price_style", "item_check_empty_affixes",
+    "item_trade_league", "item_trade_season", "item_check_view", "item_check_price_style",
+    "item_check_first", "item_check_empty_affixes",
     "item_check_more_filters", "item_check_key_default", "item_check_key_alt", "item_check_intro_seen",
-    "item_check_close_on_leave", "item_check_heights", "item_check_exact_searches", "experience_unlock",
+    "item_check_close_on_leave", "item_check_heights", "item_check_exact_searches", "item_check_all_mods",
+    "item_check_mods_folded", "item_check_place", "currency_check_place", "item_check_ssf",
+    "experience_unlock",
     "runeshape_names",
 )
 WINDOW_SETTINGS = (

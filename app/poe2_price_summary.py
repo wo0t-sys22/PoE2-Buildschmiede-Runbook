@@ -1,18 +1,14 @@
-"""What the price check views derive from the listings: the cheapest price, a selling range and each listing's
-values of the chosen modifiers. Plain data, no Tk."""
+"""What the price check views derive from the listings: the cheapest price and a selling range. Plain data, no Tk."""
 
 from dataclasses import dataclass
 import math
 import re
 
-from poe2_item_actions import (market_default_filters, market_map_filters, market_pseudo_totals, market_trade_bounds,
-                               market_weapon_filters, trade_item)
 from poe2_market import QUOTE_UNITS, WHOLE_UNITS, format_price, readable_price
 
 # Short names of the usual price currencies; the icon beside them shows which orb it is.
 SHORT_UNITS = {"Exalted Orb": ("Erhabene", "Exalted"), "Divine Orb": ("Göttliche", "Divine"),
                "Chaos Orb": ("Chaos", "Chaos"), "Orb of Annulment": ("Annullierung", "Annulment")}
-NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
 # Listings within this share of the cheapest price count as priced like it.
 ALIKE = .01
 # The selling range runs from the cheapest listing to the fourth cheapest, within the cheaper half of the listings.
@@ -23,23 +19,60 @@ LISTABLE_LOSS = .1
 
 
 # Words a short modifier name can do without, in both languages: "+26 to Strength" names "Strength".
-FILLER = {"adds", "to", "total", "increased", "zu", "fügt", "angriffen", "bis", "hinzu", "erhöhte", "erhöhter",
+FILLER = {"adds", "to", "total", "increased", "zu", "fügt", "bis", "hinzu", "erhöhte", "erhöhter",
           "erhöhtes", "erhöhten", "insgesamt", "gesamte", "gesamter", "gesamtes", "gesamten", "gesamtem"}
 # German adjectives keep the case of "zu maximalem Mana"; on a chip they read as in a heading.
 SHORTER = {"maximum": "max.", "maximalem": "max.", "maximalen": "max.", "maximaler": "max.", "maximales": "max.",
            "allen": "alle", "Elementarwiderständen": "Elementarwiderstände", "Widerständen": "Widerstände",
            "Attributen": "Attribute"}
+# "12% of Armour also applies to Cold Damage": what follows the number belongs to it.
+PART_OF = {"of", "des", "der", "eures", "eurer", "von", "per", "pro"}
+# "+1 Meter zur Ausweichrollen-Distanz": a unit says nothing without its number either.
+UNITS = {"meter", "metre", "metres", "sekunde", "sekunden", "second", "seconds"}
+# What else joins the number to the name behind it: "+12 zur Stufe aller Fertigkeiten", "+12 gesamt zu Stärke".
+LEADING = {"zur", "zum", "gesamt"}
+JOINING = FILLER | LEADING | {"angriffen"}
+NUMBER_WORD = re.compile(r"[-+]?\d+(?:[.,]\d+)?%?")
 SHORT_LENGTH = 26
 
 
 def short_label(text, limit=SHORT_LENGTH):
-    """A modifier without its numbers and filler words, cut to `limit` characters: chips and table headings. The
+    """A modifier without its numbers and filler words, cut to `limit` characters, for chips. The
     roll range of advanced text goes, too: "+11(10-13)% to Chaos Resistance" is "Chaos Resistance"."""
     text = re.sub(r"\(-?\d[\d.,]*--?\d[\d.,]*\)", "", text)
-    words = [SHORTER.get(word, word) for word in re.sub(r"[+-]?\d+(?:[.,]\d+)?\s*%?", " ", text).split()
+    # "Angriffen" goes with its "Fügt" only: "Kosteneffizienz von Angriffen" needs its last word.
+    plain = re.sub(r"\bFügt Angriffen\b", " ", re.sub(r"[+-]?\d+(?:[.,]\d+)?\s*%?", " ", text))
+    words = [SHORTER.get(word, word) for word in plain.split()
              if word.casefold().strip("()") not in FILLER and word not in ("%", "+", "-", "–")]
+    if NUMBER_WORD.match(text):
+        while len(words) > 1 and words[0] in LEADING:  # "+254 zur Betäubungsschwelle", "+12 gesamt zu Stärke"
+            words.pop(0)
     label = " ".join(words).rstrip(":") or text
     return label if len(label) <= limit else label[:limit - 1].rstrip() + "…"
+
+
+def whole_label(text):
+    """A modifier's whole name for a chip that goes on in the next line: only the number it begins with goes, and
+    the filler around it. A number within the sentence stays, "Gain Deflection Rating equal to 21% of Evasion
+    Rating" says nothing without it. The end stays, too ("… mit Angriffen"): only the "hinzu" of a "Fügt" that went
+    goes with it."""
+    words = re.sub(r"\(-?\d[\d.,]*--?\d[\d.,]*\)", "", text).split()
+    number = lambda word: word in ("%", "+", "-", "–") or NUMBER_WORD.fullmatch(word)
+    if len(words) > 1 and words[-2].endswith(":") and number(words[-1]):
+        words.pop()
+    start = next((index for index, word in enumerate(words)
+                  if not number(word) and word.casefold().strip("()") not in JOINING), 0)
+    # Without a number in front there is nothing to leave out: "Fügt einer Karte Abgründe hinzu" is the whole name.
+    if start and (not any(map(number, words[:start])) or words[start].casefold() in PART_OF | UNITS):
+        return " ".join(words)
+    if start and words[0] == "Fügt" and words[-1] == "hinzu":
+        words.pop()
+    words = words[start:]
+    # Only the words right behind the number read as in a heading, "Schaden von allen Quellen" keeps its case.
+    head = next((index for index, word in enumerate(words) if word not in SHORTER), len(words))
+    shown = [SHORTER[word] if index < head or word.startswith("maxim") and word in SHORTER else word
+             for index, word in enumerate(words)]
+    return " ".join(shown).rstrip(":") or text
 
 
 def unit_label(currency, language):
@@ -219,61 +252,3 @@ def summarize_prices(prices, rates=None):
         amount = min(value for value in values if value is not None)
     alike = sum(value is not None and value <= amount * (1 + ALIKE) for value in values)
     return PriceSummary(len(prices), amount, currency, alike, values)
-
-
-def _roll(row):
-    """A modifier's value as one number: the roll, or the middle of a damage range such as "Adds 4 to 7"."""
-    lower, upper = market_trade_bounds(row, 0)
-    if lower is None:
-        return upper
-    if upper is None or upper == lower:
-        return lower
-    return (lower + upper) / 2
-
-
-def _shown(row, value):
-    """The value as the line prints it: "4–7" for a damage range, the roll otherwise."""
-    numbers = NUMBER.findall(row.text)
-    if row.group not in ("weapon", "map") and 1 <= len(numbers) <= 2:
-        return "–".join(numbers)
-    return f"{value:g}"
-
-
-def _stat(ident):
-    """The stat of a filter id without its kind: "explicit.stat_1" and "fractured.stat_1" are the same stat."""
-    return ident.split(".", 1)[-1]
-
-
-def modifier_values(gear):
-    """{filter id: (number, text)} for each modifier, total and weapon value of an item, as the price check
-    reads its own item. Empty when the item text is not readable."""
-    listing = trade_item(gear) if gear else None
-    if listing is None:
-        return {}
-    rows = [*market_default_filters(listing), *market_map_filters(listing), *market_weapon_filters(listing),
-            *(total.row for total in market_pseudo_totals(listing))]
-    values = {}
-    for row in rows:
-        try:
-            value = _roll(row)
-        except ValueError:
-            continue
-        if value is not None:
-            values.setdefault(row.id, (value, _shown(row, value)))
-    return values
-
-
-def value_of(values, ident):
-    """The listing's value of a filter, also when the listing has the stat as another kind (fractured …)."""
-    if ident in values:
-        return values[ident]
-    stat = _stat(ident)
-    return next((found for key, found in values.items() if _stat(key) == stat and "." in key), None)
-
-
-def row_value(row):
-    """The item's own value of a filter row, None without a single number."""
-    try:
-        return _roll(row)
-    except ValueError:
-        return None

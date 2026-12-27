@@ -609,6 +609,7 @@
         "Djinn Barya"
       ],
       "routeAliases": [
+        "Djinn-Barya",
         "Dschinn-Barya"
       ]
     },
@@ -837,7 +838,8 @@
         "Life Flask",
         "Life Flasks",
         "Lebensflasche",
-        "Lebensflaschen"
+        "Lebensflaschen",
+        "Lebensfläschchen"
       ]
     },
     "flask.mana": {
@@ -846,7 +848,8 @@
         "Mana Flask",
         "Mana Flasks",
         "Manaflasche",
-        "Manaflaschen"
+        "Manaflaschen",
+        "Manafläschchen"
       ]
     },
     "flask.medium_life": {
@@ -854,11 +857,12 @@
       "aliases": [
         "Medium Life Flask",
         "Medium Life Flasks",
-        "mittlere Lebensflasche"
+        "mittlere Lebensflasche",
+        "mittleres Lebensfläschchen"
       ],
       "templateKey": "medium_life_flask",
       "labels": {
-        "de": "mittlere Lebensflasche",
+        "de": "mittleres Lebensfläschchen",
         "en": "Medium Life Flask",
         "hybrid": "Medium Life Flask"
       }
@@ -868,11 +872,12 @@
       "aliases": [
         "Medium Mana Flask",
         "Medium Mana Flasks",
-        "mittlere Manaflasche"
+        "mittlere Manaflasche",
+        "mittleres Manafläschchen"
       ],
       "templateKey": "medium_mana_flask",
       "labels": {
-        "de": "mittlere Manaflasche",
+        "de": "mittleres Manafläschchen",
         "en": "Medium Mana Flask",
         "hybrid": "Medium Mana Flask"
       }
@@ -1361,18 +1366,22 @@
       "role": "quest",
       "templateLabels": {
         "gembloom_skull": {
-          "de": "Blühender Gemmenschädel",
+          "de": "Gemmenüberwachsener Schädel",
           "en": "Gembloom Skull",
           "hybrid": "Gembloom Skull"
         },
         "gembloom_skull_accusative": {
-          "de": "Blühenden Gemmenschädel",
+          "de": "Gemmenüberwachsenen Schädel",
           "en": "Gembloom Skull",
           "hybrid": "Gembloom Skull"
         }
       },
       "aliases": [
         "Gembloom Skull",
+        "Gemmenüberwachsener Schädel",
+        "Gemmenüberwachsenen Schädel"
+      ],
+      "routeAliases": [
         "Blühender Gemmenschädel",
         "Blühenden Gemmenschädel"
       ]
@@ -2181,11 +2190,13 @@
       ],
       "templateKey": "artificer_orb",
       "labels": {
-        "de": "Sphäre des Kunsthandwerkers",
+        "de": "Handwerkersphäre",
         "en": "Artificer's Orb",
         "hybrid": "Artificer's Orb"
       },
-      "routeAliases": []
+      "routeAliases": [
+        "Sphäre des Kunsthandwerkers"
+      ]
     },
     "term.asinia": {
       "role": "gold",
@@ -2888,6 +2899,7 @@
     "term.tor_des_mahnmals": {
       "role": "info",
       "routeAliases": [
+        "Tor zum Mahnmal",
         "Tor des Mahnmals"
       ]
     },
@@ -2909,7 +2921,9 @@
         "Elemental Resistances"
       ],
       "routeAliases": [
-        "Elementarwiderständen"
+        "Elementarwiderständen",
+        "Elementarresistenz",
+        "Elementarresistenzen"
       ]
     },
     "term.umkampfter_schatz": {
@@ -3435,12 +3449,13 @@
     "act2.lim": {
       "role": "gold",
       "labels": {
-        "de": "L'im der Pfähler",
+        "de": "L'im, die Aufspießerin",
         "en": "L'im the Impaler",
         "hybrid": "L'im the Impaler"
       },
       "routeAliases": [
-        "L’im"
+        "L’im",
+        "L'im der Pfähler"
       ]
     },
     "act2.garukhan": {
@@ -3492,18 +3507,25 @@
     "act2.sun": {
       "role": "quest",
       "labels": {
-        "de": "Sonnenclan-Relikt",
+        "de": "Relikt des Sonnenclans",
         "en": "Sun Clan Relic",
         "hybrid": "Sun Clan Relic"
-      }
+      },
+      "routeAliases": [
+        "Sonnenclan-Relikt"
+      ]
     },
     "act2.kabrel": {
       "role": "quest",
       "labels": {
-        "de": "Kabala-Clan-Relikt",
+        "de": "Relikt des Kabala-Clans",
         "en": "Kabala Clan Relic",
         "hybrid": "Kabala Clan Relic"
-      }
+      },
+      "routeAliases": [
+        "Kabala-Clan-Relikt",
+        "Kabala-Klanrelikt"
+      ]
     },
     "act2.barya": {
       "role": "quest",
@@ -3516,10 +3538,13 @@
     "act2.vaultperk": {
       "role": "quest",
       "labels": {
-        "de": "Runeninschriften",
+        "de": "Runen-Inschriften",
         "en": "Runic Inscriptions",
         "hybrid": "Runic Inscriptions"
-      }
+      },
+      "routeAliases": [
+        "Runeninschriften"
+      ]
     },
     "act2.runestone": {
       "role": "info",
@@ -4081,12 +4106,15 @@
     "act3.skull": {
       "role": "quest",
       "labels": {
-        "de": "Verrottender Gemmenschädel",
+        "de": "Gemmenbefallener Schädel",
         "en": "Gemrot Skull",
         "hybrid": "Gemrot Skull"
       },
       "routeAliases": [
-        "Verrottenden Gemmenschädel"
+        "Gemmenbefallenen Schädel",
+        "Gemmenbefallene Schädel",
+        "Verrottenden Gemmenschädel",
+        "Verrottender Gemmenschädel"
       ]
     },
     "act3.spear": {
@@ -4097,6 +4125,7 @@
         "hybrid": "Ignagduk's Ghastly Spear"
       },
       "routeAliases": [
+        "Ignagduks Geisterspeer",
         "Ignagduks Speer",
         "Speer von Ignagduk"
       ]
@@ -4128,10 +4157,13 @@
     "act3.reforge": {
       "role": "info",
       "labels": {
-        "de": "Umschmiedewerkbank",
+        "de": "Schmiedemeister-Werkbank",
         "en": "Forgemaster's Bench",
         "hybrid": "Forgemaster's Bench"
-      }
+      },
+      "routeAliases": [
+        "Umschmiedewerkbank"
+      ]
     },
     "act3.paquate": {
       "role": "optional",
@@ -4144,10 +4176,14 @@
     "act4.shore": {
       "role": "blue",
       "labels": {
-        "de": "Küstenversteck",
+        "de": "Versteckte Küste",
         "en": "Shoreline Hideout",
         "hybrid": "Shoreline Hideout"
-      }
+      },
+      "routeAliases": [
+        "Versteckten Küste",
+        "Küstenversteck"
+      ]
     },
     "act4.kin": {
       "role": "blue",
@@ -4160,10 +4196,15 @@
     "act4.warrens": {
       "role": "blue",
       "labels": {
-        "de": "Vulkanische Baue",
+        "de": "Lavagrotten",
         "en": "Volcanic Warrens",
         "hybrid": "Volcanic Warrens"
-      }
+      },
+      "routeAliases": [
+        "Vulkanische Baue",
+        "Vulkanischen Baue",
+        "Vulkanischen Bauen"
+      ]
     },
     "act4.kedge": {
       "role": "blue",
@@ -4302,21 +4343,27 @@
     "act4.charter": {
       "role": "quest",
       "labels": {
-        "de": "Schiffspapiere",
+        "de": "Bootscharter",
         "en": "Boat Charter",
         "hybrid": "Boat Charter"
-      }
+      },
+      "routeAliases": [
+        "Schiffspapiere"
+      ]
     },
     "act4.fragment": {
       "role": "quest",
       "labels": {
-        "de": "Waffenfragment",
+        "de": "Waffenteil",
         "en": "Weapon Piece",
         "hybrid": "Weapon Piece"
       },
       "routeAliases": [
+        "Waffenteile",
+        "Waffenteilen",
         "Waffenfragmente",
-        "Weapon Pieces"
+        "Weapon Pieces",
+        "Waffenfragment"
       ]
     },
     "act4.pearl": {
@@ -4370,10 +4417,15 @@
     "act4.spikes": {
       "role": "quest",
       "labels": {
-        "de": "Verisium-Stacheln",
+        "de": "Verisium-Nägel",
         "en": "Verisium Spikes",
         "hybrid": "Verisium Spikes"
-      }
+      },
+      "routeAliases": [
+        "Verisium-Nägeln",
+        "Verisium-Stacheln",
+        "Verisiumstacheln"
+      ]
     },
     "act4.krutog": {
       "role": "gold",
@@ -4437,10 +4489,13 @@
     "act4.scourge": {
       "role": "gold",
       "labels": {
-        "de": "Geißel des Himmels",
+        "de": "Schrecken der Lüfte",
         "en": "Scourge of the Skies",
         "hybrid": "Scourge of the Skies"
-      }
+      },
+      "routeAliases": [
+        "Geißel des Himmels"
+      ]
     },
     "act4.yama": {
       "role": "gold",
@@ -4607,6 +4662,8 @@
         "hybrid": "Weapon Set Passive Skill Points"
       },
       "routeAliases": [
+        "Waffenset-Fertigkeitspunkte",
+        "+2 Waffenset-Fertigkeitspunkte",
         "Waffenset-Punkte",
         "Waffen-Set-Passivpunkte",
         "weapon set points",
@@ -4870,10 +4927,13 @@
     "boss.clawcrunch": {
       "role": "gold",
       "labels": {
-        "de": "Schreckenskrabbe",
+        "de": "Klauenknirscher",
         "en": "Clawcrunch",
         "hybrid": "Clawcrunch"
-      }
+      },
+      "routeAliases": [
+        "Schreckenskrabbe"
+      ]
     },
     "boss.forael": {
       "role": "gold",
@@ -4951,15 +5011,15 @@
     "quest_item.gemcrust_skull": {
       "role": "quest",
       "labels": {
-        "de": "Verkrustender Gemmenschädel",
+        "de": "Gemmenverkrusteter Schädel",
         "en": "Gemcrust Skull",
         "hybrid": "Gemcrust Skull"
       },
       "routeAliases": [
+        "Gemmenverkrusteten Schädel",
         "Verkrustenden Gemmenschädel",
         "Verkrustende Gemmenschädel",
-        "Gemmenverkrusteter Schädel",
-        "Gemmenverkrusteten Schädel"
+        "Verkrustender Gemmenschädel"
       ]
     },
     "quest_item.kaoms_lesson": {
@@ -4981,10 +5041,13 @@
     "equipment.pearlescent_amulet": {
       "role": "normal",
       "labels": {
-        "de": "Perlmuttamulett",
+        "de": "Perlmutt-Amulett",
         "en": "Pearlescent Amulet",
         "hybrid": "Pearlescent Amulet"
-      }
+      },
+      "routeAliases": [
+        "Perlmuttamulett"
+      ]
     },
     "modifier.ailment_threshold": {
       "role": "mod",
@@ -5273,6 +5336,7 @@
         "magic amulet",
         "magic amulets",
         "magisches Amulett",
+        "magisches Amulet",
         "magischen Amulett",
         "magische Amulette"
       ]
@@ -5348,7 +5412,9 @@
         "rare Pearlescent Amulet",
         "seltenes Perlmuttamulett",
         "seltenen Perlmuttamulett",
-        "seltenes Pearlescent Amulet"
+        "seltenes Pearlescent Amulet",
+        "seltenes Perlmutt-Amulett",
+        "seltenen Perlmutt-Amulett"
       ]
     },
     "act1.lost_catacombs": {
@@ -6507,18 +6573,24 @@
     "act1.crimson_copper": {
       "role": "currency",
       "labels": {
-        "de": "Blutkupfer",
-        "en": "Crimson Copper",
-        "hybrid": "Crimson Copper"
-      }
+        "de": "Sanguarharz",
+        "en": "Sanguar Resin",
+        "hybrid": "Sanguar Resin"
+      },
+      "routeAliases": [
+        "Blutkupfer"
+      ]
     },
     "act1.crimson_leather": {
       "role": "currency",
       "labels": {
-        "de": "Blutleder",
-        "en": "Crimson Leather",
-        "hybrid": "Crimson Leather"
-      }
+        "de": "Sanguarfaden",
+        "en": "Sanguar Thread",
+        "hybrid": "Sanguar Thread"
+      },
+      "routeAliases": [
+        "Blutleder"
+      ]
     }
   },
   "areaAliases": {

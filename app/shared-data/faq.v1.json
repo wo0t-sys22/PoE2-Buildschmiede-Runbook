@@ -12,7 +12,7 @@
         "hybrid": "Welche Stash Tabs lohnen sich zuerst?"
       },
       "answer": {
-        "de": "Spiele erst, bis du weißt, was deine Truhe füllt. Stapeln sich Währungen, hilft das Währungsfach. Im Atlas sortiert das Kartenfach deine Wegsteine. Für Tafeln, Splitter und Prüfungszugänge lohnt sich das Fragmentfach. Willst du Ausrüstung über Ange auch offline verkaufen, ist ein Händlerfach sinnvoll. In SSF entfällt dieser Kaufgrund. Ein Quad-Fach spart Sortierzeit, wenn du nach mehreren Karten gesammelt aufräumst.",
+        "de": "Spiele erst, bis du weißt, was deine Truhe füllt. Stapeln sich Währungen, hilft das Währungsfach. Im Atlas sortiert das Kartenfach deine Wegsteine. Für Tafeln, Splitter und Prüfungszugänge lohnt sich das Fragmentfach. Willst du Ausrüstung über Ange auch offline verkaufen, ist ein Händlerfach sinnvoll. In SSF entfällt dieser Kaufgrund. Ein Quad-Fach spart Sortierzeit, wenn du nach mehreren Maps gesammelt aufräumst.",
         "en": "Play until you can see what fills your stash. A Currency Tab helps with piles of currency. In the Atlas, a Map Tab sorts Waystones and a Fragment Tab holds Tablets, Splinters and trial access items. A Merchant’s Tab is useful if you want to sell gear through Ange while offline. In SSF you can skip that purchase. A Quad Tab saves sorting time if you empty your inventory after each map and sort several runs together.",
         "hybrid": "Schau zuerst, was deinen Stash füllt. Für Currency nimm einen Currency Tab, für Waystones im Atlas einen Map Tab. Tablets, Splinters und Zugänge zu Trials passen in einen Fragment Tab. Wenn du Gear über Ange auch offline verkaufen möchtest, hilft ein Merchant’s Tab. In SSF entfällt dieser Kaufgrund. Ein Quad Tab spart Zeit, wenn du erst nach mehreren Maps sortierst."
       },
@@ -53,12 +53,12 @@
       "question": {
         "de": "Wie weihe ich mein Amulett, wenn der Rechtsklick auf eine Emotion nicht mehr funktioniert?",
         "en": "How do I anoint an amulet now that right-clicking an emotion no longer works?",
-        "hybrid": "Wie kann ich mein Amulett wieder anointen?"
+        "hybrid": "Wie kann ich mein Amulet wieder anointen?"
       },
       "answer": {
-        "de": "Folge „Seltsame Reflexion“ zum Ältesten Madox an der Welken Weide. Nimm seine Delirium-Tafel, besiege fünf deliriöse Kartenbosse und kehre zu ihm zurück. An der Karaffe des Wahnsinns setzt du das Amulett und drei Flüssige Emotionen in der Reihenfolge des gewünschten Rezepts ein. Prüfe den angezeigten passiven Knoten und bestätige. Der Große Spiegel folgt erst danach in der Quest.",
+        "de": "Folge „Seltsame Reflexion“ zum Ältesten Madox an der Welken Weide. Nimm seine Delirium-Tafel, besiege fünf deliriöse Map-Bosse und kehre zu ihm zurück. An der Karaffe des Wahnsinns setzt du das Amulett und drei Flüssige Emotionen in der Reihenfolge des gewünschten Rezepts ein. Prüfe den angezeigten passiven Knoten und bestätige. Der Große Spiegel folgt erst danach in der Quest.",
         "en": "Follow Strange Reflection to Elder Madox at the Withered Willow. Take his Delirium Tablet, defeat five delirious map bosses and return to him. At the Decanter of Madness, insert the amulet and three Liquid Emotions in the order required by the recipe. Check the passive shown in the preview before confirming. The Grand Mirror comes later in the quest.",
-        "hybrid": "Folge Strange Reflection zu Elder Madox an der Withered Willow. Hol sein Delirium Tablet, besiege fünf delirious Map Bosses und geh zurück. Am Decanter of Madness legst du das Amulett und drei Liquid Emotions in Rezeptreihenfolge ein. Prüfe das Notable in der Vorschau und bestätige. Der Grand Mirror kommt erst später."
+        "hybrid": "Folge Strange Reflection zu Elder Madox an der Withered Willow. Hol sein Delirium Tablet, besiege fünf delirious Map Bosses und geh zurück. Am Decanter of Madness legst du das Amulet und drei Liquid Emotions in Rezeptreihenfolge ein. Prüfe das Notable in der Vorschau und bestätige. Der Grand Mirror kommt erst später."
       },
       "aliases": [
         "Amulett weihen",
@@ -96,17 +96,17 @@
     {
       "id": "construct-maps",
       "topic": "mechanics",
-      "patch": "0.5.5",
-      "patchStatus": "review",
+      "patch": "1.0",
+      "patchStatus": "verified",
       "question": {
         "de": "Wo suche ich nach Wirkungsvollem Flüssigem Groll?",
         "en": "Where should I look for Potent Liquid Contempt?",
         "hybrid": "Wo farme ich Potent Liquid Contempt?"
       },
       "answer": {
-        "de": "Aktiviere einen Großen Spiegel und wähle die Atlas-Passive „Du jagst mir keine Angst mehr ein!“. Stirbt ein einzigartiges Konstrukt im aktiven Delirium-Nebel, gibt ihm die Passive 5 % Chance auf Groll. Die Fundliste zeigt 15 gemeldete Karten und die zugehörigen Bosse. Bei Reservoir und Forge berichten Spieler auch von Melancholie. Prüfe den Einzelfall in der Tabelle, bevor du dich auf eine Karte festlegst.",
-        "en": "Activate a Grand Mirror and allocate “You can’t scare me anymore!” on the Atlas. The passive gives a unique Construct killed inside active Delirium fog a 5% chance to drop Contempt. The list pairs 15 reported maps with their bosses. Players reported Melancholy in Reservoir and Forge, so check each map’s evidence before committing to a route.",
-        "hybrid": "Aktiviere einen Grand Mirror und nimm die Atlas-Passive „You can’t scare me anymore!“. Sie gibt Unique Constructs beim Tod im aktiven Delirium Fog 5 % Chance auf Contempt. In der Fundliste siehst du 15 gemeldete Maps mit Boss und Beleglage. Für Reservoir und Forge gibt es auch Berichte über Melancholy."
+        "de": "Aktiviere einen Großen Spiegel und wähle im Delirium-Atlasbaum die Passive „Du jagst mir keine Angst mehr ein!“. Stirbt ein einzigartiges Konstrukt im Delirium-Nebel, lässt es mit 5 % Chance Wirkungsvollen Flüssigen Groll fallen. Die Fundliste zeigt 14 solcher Maps mit Boss, weitere gibt es zum Beispiel mit der Sinkenden Spitze und den Katakomben. Gewimmel gehört seit 1.0 nicht mehr dazu: Dort kämpfst du gegen Gorian, eine Bestie. In den Schwefelkavernen zählt nur der Knochenkoloss.",
+        "en": "Activate a Grand Mirror and allocate “You can’t scare me anymore!” in the Delirium tree. A unique Construct killed inside Delirium fog then has a 5% chance to drop Potent Liquid Contempt. The list shows 14 such maps with their bosses. There are more, for example Sinking Spire and Catacombs. Swarm is no longer one of them since 1.0: its boss Gorian is a Beast. In Sulphuric Caverns only The Bone Colossus counts.",
+        "hybrid": "Aktiviere einen Grand Mirror und nimm im Delirium Tree die Passive „You can’t scare me anymore!“. Stirbt ein Unique Construct im Delirium Fog, droppt es mit 5 % Chance Potent Liquid Contempt. Die Fundliste zeigt 14 solcher Maps mit Boss, weitere gibt es zum Beispiel mit Sinking Spire und Catacombs. Swarm gehört seit 1.0 nicht mehr dazu: Dort kämpfst du gegen Gorian, ein Beast. In Sulphuric Caverns zählt nur The Bone Colossus."
       },
       "aliases": [
         "Potent Liquid Contempt",
@@ -128,9 +128,9 @@
         38
       ],
       "sources": [
-        "https://poe2db.tw/Atlas_passive_skill",
+        "https://poe2db.tw/us/Atlas_passive_skill",
         "https://poe2db.tw/us/Monster_Category",
-        "https://www.reddit.com/r/PathOfExile2/comments/1u1cdvi/regex_for_liquid_contempt_farming/"
+        "https://poe2db.tw/us/Swarm"
       ]
     },
     {
@@ -144,9 +144,9 @@
         "hybrid": "Fund behalten, craften oder verkaufen?"
       },
       "answer": {
-        "de": "Vergleiche die Basis und die passenden Modifikatoren mit deinem nächsten Ausrüstungsziel. Im Crafting-Helfer siehst du, was bei der Gegenstandsstufe möglich ist. Prüfe, ob für den Zielwert noch ein Präfix oder Suffix frei ist. Ist der Fund nach einem Zwischenschritt schon tragbar oder gut verkäuflich, vergleiche den aktuellen Handelswert mit den Mehrkosten und dem Risiko für deinen Schlüsselwert.",
-        "en": "Compare the base and useful modifiers with the upgrade you need. The crafting helper shows what the Item Level permits. Check whether the target has a free Prefix or Suffix slot. If a step made the item wearable or easy to sell, compare its current trade value with the extra currency and the risk of losing your key modifier.",
-        "hybrid": "Vergleiche die Base und passenden Mods mit deinem nächsten Gear-Upgrade. Der Crafting-Helfer zeigt dir, was bei diesem Item Level rollen kann. Prüfe, ob für den Ziel-Mod noch ein Prefix oder Suffix frei ist. Ist der Drop nach einem Schritt schon tragbar oder gut verkäuflich, vergleiche den aktuellen Trade-Preis mit der zusätzlichen Currency und dem Risiko für deinen Key-Mod."
+        "de": "Vergleiche die Basis und die passenden Modifikatoren mit deinem nächsten Ausrüstungsziel. In der Crafting-Werkbank siehst du, was bei der Gegenstandsstufe möglich ist. Prüfe, ob für den Zielwert noch ein Präfix oder Suffix frei ist. Ist der Fund nach einem Zwischenschritt schon tragbar oder gut verkäuflich, vergleiche den aktuellen Handelswert mit den Mehrkosten und dem Risiko für deinen Schlüsselwert.",
+        "en": "Compare the base and useful modifiers with the upgrade you need. The crafting workbench shows what the Item Level permits. Check whether the target has a free Prefix or Suffix slot. If a step made the item wearable or easy to sell, compare its current trade value with the extra currency and the risk of losing your key modifier.",
+        "hybrid": "Vergleiche die Base und passenden Mods mit deinem nächsten Gear-Upgrade. Die Crafting-Werkbank zeigt dir, was bei diesem Item Level rollen kann. Prüfe, ob für den Ziel-Mod noch ein Prefix oder Suffix frei ist. Ist der Drop nach einem Schritt schon tragbar oder gut verkäuflich, vergleiche den aktuellen Trade-Preis mit der zusätzlichen Currency und dem Risiko für deinen Key-Mod."
       },
       "aliases": [
         "Lootbewertung",
@@ -215,7 +215,7 @@
       "id": "atlas-masters",
       "topic": "atlas",
       "patch": "1.0",
-      "patchStatus": "announced",
+      "patchStatus": "verified",
       "question": {
         "de": "Wie beginne ich die Aufträge von Doryani, Hilda und Jado?",
         "en": "How do I start Doryani’s, Hilda’s and Jado’s Atlas quests?",
@@ -247,23 +247,24 @@
       "sources": [
         "https://poe2db.tw/de/Doryanis_Science",
         "https://poe2db.tw/de/Hildas_Hunting",
-        "https://poe2db.tw/de/Jados_Spycraft"
+        "https://poe2db.tw/de/Jados_Spycraft",
+        "https://www.pathofexile.com/forum/view-thread/3932540"
       ]
     },
     {
       "id": "tablet-slots",
       "topic": "atlas",
-      "patch": "0.5.5f",
-      "patchStatus": "review",
+      "patch": "1.0",
+      "patchStatus": "verified",
       "question": {
-        "de": "Wie bekomme ich einen vierten Tafelplatz für eine Karte?",
+        "de": "Wie bekomme ich einen vierten Tafelplatz für eine Map?",
         "en": "How do I get a fourth tablet slot for a map?",
         "hybrid": "Wann kann ich vier Tablets auf einer Map nutzen?"
       },
       "answer": {
-        "de": "Die Wegstein-Modifikatoren bestimmen zuerst die gewöhnlichen Plätze. Für den zusätzlichen Platz brauchst du die Atlas-Passive „Industrielle Fortschritte“. Sie setzt den Abschluss des Brennenden Monolithen voraus und wirkt auf Stadtkarten ab Gebietsstufe 75. Sind drei reguläre Plätze verfügbar und die Bedingungen erfüllt, kannst du dort eine vierte Tafel einsetzen.",
-        "en": "Waystone modifiers determine the regular slots. For an additional slot you need the Industrial Improvements Atlas notable. It requires completing the Burning Monolith and applies to City maps of area level 75 or higher. If your Waystone already opens three slots, these conditions allow a fourth tablet.",
-        "hybrid": "Die Waystone Mods bestimmen deine normalen Slots. „Industrial Improvements“ gibt auf City Maps ab Area Level 75 einen zusätzlichen Slot, wenn du den Burning Monolith abgeschlossen hast. Mit drei regulären Slots kannst du dort also ein viertes Tablet einsetzen."
+        "de": "Wie viele der drei gewöhnlichen Plätze offen sind, bestimmen die Modifikatoren deines Wegsteins. Einen zusätzlichen Platz bekommst du auf Stadt-Maps ab Gebietsstufe 75: Wähle beim Atlasknoten „Geschichte der Wegbereiter“ die zusätzliche Tafel. Der Knoten setzt den Abschluss des Brennenden Monolithen voraus. Dafür wirken die expliziten Modifikatoren deiner Tafeln 25 % schwächer.",
+        "en": "Waystone modifiers determine how many of the three regular slots are open. For an additional slot, pick the extra Tablet at the Atlas node “History of the Precursors”. It works on City maps of area level 75 or higher and requires completing the Burning Monolith. In return, explicit modifiers on your Tablets have 25% reduced effect.",
+        "hybrid": "Die Waystone Mods bestimmen, wie viele der drei normalen Slots offen sind. Einen zusätzlichen Slot bekommst du auf City Maps ab Area Level 75: Wähle beim Atlas-Node „History of the Precursors“ das zusätzliche Tablet. Der Node setzt den Abschluss des Burning Monolith voraus. Dafür wirken die Explicit Modifiers deiner Tablets 25 % schwächer."
       },
       "aliases": [
         "Industrial Improvements",
@@ -275,7 +276,9 @@
         "vierter Slot",
         "Tablet Slots",
         "City Biome",
-        "Industrielle Fortschritte"
+        "Industrielle Fortschritte",
+        "History of the Precursors",
+        "Geschichte der Wegbereiter"
       ],
       "target": {
         "path": "/endgame-atlas/",
@@ -287,24 +290,23 @@
       ],
       "sources": [
         "https://poe2db.tw/Atlas_passive_skill",
-        "https://metabot.gg/en/path-of-exile-2/atlas-tree/atlas-industrial-improvements",
-        "https://raiddex.com/de/path-of-exile-2/passive/industrielle-fortschritte"
+        "https://pathofexile2.com/community/post/683"
       ]
     },
     {
       "id": "league-choice",
       "topic": "mechanics",
       "patch": "1.0",
-      "patchStatus": "announced",
+      "patchStatus": "verified",
       "question": {
         "de": "Welche Liga-Mechanik hilft mir bei meinem nächsten Ausrüstungsziel?",
         "en": "Which league mechanic fits my next upgrade?",
         "hybrid": "Welche League Mechanic soll ich für mein Gear spielen?"
       },
       "answer": {
-        "de": "Überlege zuerst, welcher Schritt fehlt. Für eine Amulett-Weihe liefert Delirium Flüssige Emotionen. Im Abgrund suchst du Knochen und bestimmte Omen für entweihte Modifikatoren. Im Riss kannst du mit dem Genesisbaum auf Schmuck und Katalysatoren hinarbeiten. Bei Ritualen entscheidest du mit Tribut, welches Angebot du nimmst oder zurückstellst. In SSF hilft dir das eigene Ziel bei der Wahl. Im Handel vergleichst du zusätzlich den aktuellen Wert der Belohnungen.",
+        "de": "Überlege zuerst, welcher Schritt fehlt. Willst du deinem Amulett eine Passive einflößen, liefert Delirium die Flüssigen Emotionen. Im Abgrund suchst du Knochen und bestimmte Omen für entweihte Modifikatoren. Im Riss kannst du mit dem Genesisbaum auf Schmuck und Katalysatoren hinarbeiten. Bei Ritualen entscheidest du mit Tribut, welches Angebot du nimmst oder aufbewahrst. In SSF hilft dir das eigene Ziel bei der Wahl. Im Handel vergleichst du zusätzlich den aktuellen Wert der Belohnungen.",
         "en": "Start with the upgrade you need. Delirium supplies Liquid Emotions for amulet instils. Abyss offers bones and specific omens for Desecrated modifiers. In Breach, the Genesis Tree lets you work towards jewellery and catalysts. Ritual lets you spend Tribute to choose or defer an offer. In SSF, pick the reward your build needs. In Trade, also check current prices before committing to a farm.",
-        "hybrid": "Geh vom gewünschten Upgrade aus. Für den Amulet-Anoint brauchst du Liquid Emotions aus Delirium. Abyss liefert Bones und bestimmte Omens für Desecrated Mods. Über Breach und den Genesis Tree kommst du an Jewellery und Catalysts. Bei Ritual entscheidest du mit Tribute, was du kaufst oder deferst. In SSF zählt dein nächster Fortschritt, in Trade zusätzlich der aktuelle Preis."
+        "hybrid": "Geh vom gewünschten Upgrade aus. Für den Instil auf deinem Amulet brauchst du Liquid Emotions aus Delirium. Abyss liefert Bones und bestimmte Omens für Desecrated Mods. Über Breach und den Genesis Tree kommst du an Jewellery und Catalysts. Bei Ritual entscheidest du mit Tribute, was du kaufst oder deferst. In SSF zählt dein nächster Fortschritt, in Trade zusätzlich der aktuelle Preis."
       },
       "aliases": [
         "Liga Mechanik",
@@ -330,7 +332,8 @@
       ],
       "sources": [
         "https://www.pathofexile.com/forum/view-thread/3932540",
-        "https://www.pathofexile.com/forum/view-thread/4000864"
+        "https://www.pathofexile.com/forum/view-thread/4000864",
+        "https://pathofexile2.com/community/post/683"
       ],
       "leagues": [
         "delirium",
@@ -421,7 +424,7 @@
       "id": "death-recap",
       "topic": "basics",
       "patch": "1.0",
-      "patchStatus": "announced",
+      "patchStatus": "verified",
       "question": {
         "de": "Wie finde ich heraus, woran mein Charakter gestorben ist?",
         "en": "How do I find out what killed my character?",
@@ -504,9 +507,9 @@
         "hybrid": "Wie ändere ich meine Questboni aus der Kampagne im Passive Tree?"
       },
       "answer": {
-        "de": "Ja. Seit 1.0 stehen deine Questboni aus der Kampagne im Passivbaum, als Ring um das Klassenbild in der Mitte. Dazu gehören zum Beispiel die Lektion von Kaom oder Rakiata, das Giftgemisch, die Tätowierungen und die Relikte der Clans. Direkt im Passivbaum kannst du sie nicht umstellen. Du setzt sie zurück wie einen normalen passiven Punkt, im Spiel heißt das „Punkte korrigieren“:\n\n1. Geh zum Verhüllten oder zu einem anderen NPC, bei dem du passive Punkte zurücksetzt.\n\n2. Klicke dort im Passivbaum den Bonus am Klassenbild an.\n\n3. Wähle den neuen Bonus.",
+        "de": "Ja. Seit 1.0 stehen deine Questboni aus der Kampagne im Passivbaum, im Kreis um das Klassenbild in der Mitte. Dazu gehören zum Beispiel die Lektion von Kaom oder Rakiata, das Giftgemisch, die Tätowierungen und die Relikte der Clans. Direkt im Passivbaum kannst du sie nicht umstellen. Du setzt sie zurück wie einen normalen passiven Punkt, im Spiel heißt das „Punkte korrigieren“:\n\n1. Geh zum Verhüllten oder zu einem anderen NPC, bei dem du passive Punkte zurücksetzt.\n\n2. Klicke dort im Passivbaum den Bonus am Klassenbild an.\n\n3. Wähle den neuen Bonus.",
         "en": "Yes. Since 1.0, your campaign quest bonuses sit in the passive tree, as a ring around the class portrait in the middle. They include Kaom's Lesson or Rakiata's Lesson, the Venom Draught, the Tattoos and the Clan Relics. You cannot switch them directly in the passive tree. You refund them like a normal passive point, the game calls this “Refund Passives”:\n\n1. Go to the Hooded One or another NPC where you refund passive points.\n\n2. In the passive tree there, click the bonus at the class portrait.\n\n3. Pick the new bonus.",
-        "hybrid": "Ja. Seit 1.0 stehen deine Questboni aus der Kampagne im Passive Tree, als Ring um das Klassenbild in der Mitte. Dazu gehören zum Beispiel Kaom's Lesson oder Rakiata's Lesson, der Venom Draught, die Tattoos und die Clan Relics. Direkt im Passive Tree kannst du sie nicht umstellen. Du refundest sie wie einen normalen Passive Point, im Spiel heißt das „Refund Passives“:\n\n1. Geh zum Hooded One oder zu einem anderen NPC, bei dem du Passive Points refundest.\n\n2. Klicke dort im Passive Tree den Bonus am Klassenbild an.\n\n3. Wähle den neuen Bonus."
+        "hybrid": "Ja. Seit 1.0 stehen deine Questboni aus der Kampagne im Passive Tree, im Kreis um das Klassenbild in der Mitte. Dazu gehören zum Beispiel Kaom's Lesson oder Rakiata's Lesson, der Venom Draught, die Tattoos und die Clan Relics. Direkt im Passive Tree kannst du sie nicht umstellen. Du refundest sie wie einen normalen Passive Point, im Spiel heißt das „Refund Passives“:\n\n1. Geh zum Hooded One oder zu einem anderen NPC, bei dem du Passive Points refundest.\n\n2. Klicke dort im Passive Tree den Bonus am Klassenbild an.\n\n3. Wähle den neuen Bonus."
       },
       "aliases": [
         "Questboni ändern",
@@ -561,7 +564,7 @@
         "hybrid": "Mir fehlen die 5 % Resistance aus Akt 4 oder ich habe den weißen Affen nie gesehen. Was habe ich verpasst?"
       },
       "answer": {
-        "de": "Wahrscheinlich hast du Matikis Käfig übersehen. In dieser Liga steht er in den Vulkanischen Bauen auf der Insel der Kin, im Thronsaal nach dem Kampf gegen Krutog, Herrscher der Kin. Ohne Matiki bleibt das Auge von Hinekora verschlossen. Damit fehlen dir 5 % erhöhtes maximales Mana, die Hallen der Toten mit Yama, dem Weißen und den Tätowierungen für +5 % Widerstand oder +5 auf ein Attribut sowie Hinekoras +2 Fertigkeitspunkte für Waffensets. Reise über den Wegpunkt zurück in die Vulkanischen Baue, öffne den Käfig und sprich mit Matiki. Danach segelst du von Königsmark zum Auge von Hinekora.",
+        "de": "Wahrscheinlich hast du Matikis Käfig übersehen. In dieser Liga steht er in den Lavagrotten auf der Insel der Kin, im Thronsaal nach dem Kampf gegen Krutog, Herrscher der Kin. Ohne Matiki bleibt das Auge von Hinekora verschlossen. Damit fehlen dir 5 % erhöhtes maximales Mana, die Hallen der Toten mit Yama, dem Weißen und den Tätowierungen für +5 % Widerstand oder +5 auf ein Attribut sowie Hinekoras +2 Fertigkeitspunkte für Waffensets. Reise über den Wegpunkt zurück in die Lavagrotten, öffne den Käfig und sprich mit Matiki. Danach segelst du von Königsmark zum Auge von Hinekora.",
         "en": "You most likely missed Matiki's cage. This league it stands in the Volcanic Warrens on the Isle of Kin, in the throne room after the fight against Krutog, Lord of Kin. Without Matiki the Eye of Hinekora stays locked. You then miss 5% increased maximum Mana, the Halls of the Dead with Yama the White and the tattoos for +5% resistance or +5 to an attribute, and Hinekora's +2 Weapon Set Passive Skill Points. Take the Waypoint back to the Volcanic Warrens, open the cage and speak to Matiki. Then sail from Kingsmarch to the Eye of Hinekora.",
         "hybrid": "Wahrscheinlich hast du Matikis Käfig übersehen. In dieser Liga steht er in den Volcanic Warrens auf der Isle of Kin, im Thronsaal nach dem Kampf gegen Krutog, Lord of Kin. Ohne Matiki bleibt das Eye of Hinekora verschlossen. Damit fehlen dir 5 % erhöhtes maximales Mana, die Halls of the Dead mit Yama the White und den Tattoos für +5 % Resistance oder +5 auf ein Attribut sowie Hinekoras +2 Weapon Set Passive Skill Points. Reise über den Waypoint zurück in die Volcanic Warrens, öffne den Käfig und sprich mit Matiki. Danach segelst du von Kingsmarch zum Eye of Hinekora."
       },
@@ -585,6 +588,7 @@
         "Widerstand",
         "Resistance",
         "Krutog",
+        "Lavagrotten",
         "Vulkanische Baue",
         "Volcanic Warrens",
         "Akt 4",
@@ -609,7 +613,7 @@
         "hybrid": "„Explore the Islands“ geht nicht weiter, obwohl alle Bosse in Akt 4 besiegt sind?"
       },
       "answer": {
-        "de": "Wahrscheinlich hast du bei einem Waffenteil-Boss den Verhüllten verpasst. Er erscheint nach dem Kill teils erst Sekunden später, und erst wenn du ihn ansprichst, zählt das Teil. Das Spiel zeigt danach nirgends an, wo eins fehlt. Wie viele du hast, steht im Text von „Die Suche“.\n\nSo holst du es nach: Halte Strg gedrückt und betritt die Bosszone als neue Instanz. Besiege den Boss erneut, warte in der Arena und sprich den Verhüllten an.\n\nIn 1.0 tragen Diamora (Singende Höhlen), die Geißel des Himmels (Würgerinsel) und der Gefangene (Ort der Abgeschiedenheit) die Teile, Krutog hat Matiki. Mit jeder neuen Liga wechselt die Verteilung. Ohne aktuelle Liste machst du im Zweifel alle vier Bosse neu.",
+        "de": "Wahrscheinlich hast du bei einem Waffenteil-Boss den Verhüllten verpasst. Er erscheint nach dem Kill teils erst Sekunden später, und erst wenn du ihn ansprichst, zählt das Teil. Das Spiel zeigt danach nirgends an, wo eins fehlt. Wie viele du hast, steht im Text von „Die Suche“.\n\nSo holst du es nach: Halte Strg gedrückt und betritt die Bosszone als neue Instanz. Besiege den Boss erneut, warte in der Arena und sprich den Verhüllten an.\n\nIn 1.0 tragen Diamora (Singende Höhlen), der Schrecken der Lüfte (Würgerinsel) und der Gefangene (Ort der Abgeschiedenheit) die Teile, Krutog hat Matiki. Mit jeder neuen Liga wechselt die Verteilung. Ohne aktuelle Liste machst du im Zweifel alle vier Bosse neu.",
         "en": "You most likely missed the Hooded One after a weapon piece boss. He sometimes appears seconds after the kill, and the piece only counts once you speak to him. The game never shows where one is missing. The text of \"The Search\" tells you how many you have.\n\nTo get it: hold Ctrl and enter the boss zone as a new instance. Kill the boss again, wait in the arena and speak to the Hooded One.\n\nIn 1.0 the pieces are with Diamora (Singing Caverns), the Scourge of the Skies (Shrike Island) and the Prisoner (Solitary Confinement); Krutog has Matiki. The distribution changes with every new league. Without a current list, redo all four bosses.",
         "hybrid": "Wahrscheinlich hast du bei einem Weapon-Piece-Boss den Hooded One verpasst. Er erscheint nach dem Kill teils erst Sekunden später, und erst wenn du ihn ansprichst, zählt das Piece. Das Spiel zeigt danach nirgends an, wo eins fehlt. Wie viele du hast, steht im Text von „The Search“.\n\nSo holst du es nach: Halte Strg gedrückt und betritt die Bosszone als neue Instanz. Besiege den Boss erneut, warte in der Arena und sprich den Hooded One an.\n\nIn 1.0 tragen Diamora (Singing Caverns), die Scourge of the Skies (Shrike Island) und The Prisoner (Solitary Confinement) die Pieces, Krutog hat Matiki. Mit jeder neuen Liga wechselt die Verteilung. Ohne aktuelle Liste machst du im Zweifel alle vier Bosse neu."
       },
@@ -627,6 +631,7 @@
         "Makoru",
         "Arastas",
         "Diamora",
+        "Schrecken der Lüfte",
         "Geißel des Himmels",
         "Scourge of the Skies",
         "Der Gefangene",

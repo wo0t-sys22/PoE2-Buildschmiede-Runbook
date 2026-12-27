@@ -42,9 +42,9 @@ _RUNBOOK_ART = "topics/runbook-brand.png"
 _TOOLS = {
     "basics": (_label("Erste Schritte im Spiel", "First steps in the game"), "quest", _START_ART, "/grundlagen/"),
     "builds": (_label("Build-Guides", "Build Guides"), "build", _BUILD_ART, "/build-klassen/"),
-    "planner": (("Build-Planer", "Build Planner", "Build Planner"), "build",
+    "planner": (("Web-Planer", "Web-Planer", "Web planner"), "build",
                 "topics/planner-passive.webp", "/buildplaner/"),
-    "ascent": (("Aufstiegspunkte", "Ascendancy-Punkte", "Ascendancy Points"), "build",
+    "ascent": (("Aszendenzpunkte", "Ascendancy-Punkte", "Ascendancy Points"), "build",
                _BUILD_ART, "/grundlagen/aufstiegspunkte/"),
     "lexicon": (_label("Lexikon", "Glossary"), "lookup", "topics/lexicon-passive.webp", "/lexikon/"),
     "affixes": (("Affix-Datenbank", "Affix Database", "Affix Database"), "modifier",
@@ -69,8 +69,9 @@ WAYFINDER_QUESTIONS = {
     "start": WayfinderQuestion(
         _label("Erste Schritte", "First steps"),
         _label("Ich spiele zum ersten Mal. Wo fange ich an?", "This is my first character. Where do I start?"),
-        _label("Mach dich mit der Steuerung vertraut, folge den Aufgaben in Akt 1 und probiere eine Fertigkeit aus.",
-               "Learn the controls, follow the quests in Act 1 and try a skill you enjoy."),
+        ("Mach dich mit der Steuerung vertraut, folge den Aufgaben in Akt 1 und probiere eine Fertigkeit aus.",
+         "Mach dich mit der Steuerung vertraut, folge den Aufgaben in Akt 1 und probiere einen Skill aus.",
+         "Learn the controls, follow the quests in Act 1 and try a skill you enjoy."),
         "quest", _START_ART,
         (
             _tool("basics", _label("Steuerung und Aufgaben in Akt 1 kennenlernen",
@@ -137,7 +138,7 @@ WAYFINDER_QUESTIONS = {
     "atlas": WayfinderQuestion(
         _label("Nach der Kampagne", "After the campaign"),
         _label("Was kommt nach der Kampagne?", "What comes after the campaign?"),
-        ("Orientiere dich zuerst im Atlas und öffne deine ersten Karten. Wähle dann eine Belohnung, die du farmen möchtest.",
+        ("Orientiere dich zuerst im Atlas und öffne deine ersten Maps. Wähle dann eine Belohnung, die du farmen möchtest.",
          "Orientiere dich zuerst im Atlas und öffne deine ersten Maps. Wähle dann eine Belohnung, die du farmen möchtest.",
          "Get your bearings in the Atlas and open your first maps. Then pick a reward to farm."),
         "atlas_progression", _ATLAS_ART,

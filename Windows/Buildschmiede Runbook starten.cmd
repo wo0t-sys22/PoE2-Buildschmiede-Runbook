@@ -1,7 +1,7 @@
 @echo off
 setlocal DisableDelayedExpansion
 cd /d "%~dp0"
-title Buildschmiede Runbook v.0.3.2
+title Buildschmiede Runbook
 
 rem Release: app\ next to this starter. Working copy: Produktiv\Windows\ next to Produktiv\app\.
 set "POE2_APP=%~dp0app"

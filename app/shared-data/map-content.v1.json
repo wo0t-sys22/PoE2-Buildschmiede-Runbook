@@ -2,9 +2,9 @@
  "schema": "buildschmiede.map-content.v1",
  "source": {
   "kind": "client",
-  "label": "Client 1.0.0c",
-  "patch": "1.0.0.5.3",
-  "checked": "1.0.0.5.2",
+  "label": "Client 1.0.1",
+  "patch": "1.0.1.1",
+  "checked": "1.0.1.1",
   "tables": [
    "EndgameMaps",
    "EndgameMapContentSet",
@@ -71,8 +71,12 @@
   "map.augury": "All",
   "map.azmerian-ranges": "All",
   "map.backwash": "All",
+  "map.barren-atoll": "IrradiatedOnly",
+  "map.barren-marsh": "DisallowAll",
   "map.bastille": "All",
   "map.bazaar": "All",
+  "map.besieged-village": "ConquerorMissions",
+  "map.bleached-shoals": "IrradiatedOnly",
   "map.bloodwood": "All",
   "map.blooming-field": "All",
   "map.bluff": "BasicContentOnly",
@@ -88,55 +92,85 @@
   "map.circuit": "All",
   "map.cliffside": "All",
   "map.cloister": "All",
+  "map.coastal-warcamp": "DisallowAll",
   "map.colony": "All",
+  "map.commune-of-the-lost": "BasicContentOnly",
   "map.confluence": "All",
+  "map.craggy-peninsula": "IrradiatedOnly",
   "map.creek": "All",
   "map.crimson-shores": "All",
   "map.crossing": "All",
   "map.crypt": "All",
   "map.decay": "All",
+  "map.defiled-village": "BasicContentOnly",
   "map.deforestation": "All",
   "map.derelict-mansion": "All",
+  "map.desert-forum": "DisallowAll",
   "map.deserted": "All",
   "map.digsite": "All",
   "map.docks": "All",
   "map.domes": "All",
   "map.domicile": "All",
+  "map.dried-cistern": "BasicContentOnly",
   "map.epitaph": "All",
+  "map.exhumed-ruins": "IrradiatedOnly",
   "map.flotsam": "All",
   "map.forge": "All",
+  "map.fortified-penitentiary": "BasicContentOnly",
   "map.fortress": "All",
+  "map.frenzied-village": "BasicContentOnly",
+  "map.frigid-bluffs": "IrradiatedOnly",
   "map.frozen-falls": "All",
+  "map.frozen-lake": "DisallowAll",
+  "map.gemling-sanctum": "BasicContentOnly",
   "map.ghetto": "All",
+  "map.grazed-prairie": "IrradiatedOnly",
   "map.greenhouse": "All",
   "map.grimhaven": "All",
+  "map.guarded-manse": "BasicContentOnly",
   "map.headland": "All",
   "map.hidden-grotto": "All",
   "map.hildas-campsite": "QuestAreaOnly",
   "map.hive": "All",
+  "map.hostage-encampment": "BasicContentOnly",
   "map.ice-cave": "All",
+  "map.impenetrable-fortress": "BasicContentOnly",
   "map.inferno": "All",
+  "map.lazarin-castle": "BasicContentOnly",
   "map.lofty-summit": "All",
   "map.lost-towers": "BasicContentOnly",
+  "map.lush-isle": "IrradiatedOnly",
   "map.marrow": "All",
   "map.mausoleum": "All",
+  "map.merciless-tribe": "BasicContentOnly",
   "map.mesa": "BasicContentOnly",
   "map.mezzanine": "All",
   "map.mineshaft": "All",
   "map.mire": "All",
   "map.molten-vault": "All",
+  "map.moor-of-fallen-skies": "IrradiatedOnly",
   "map.mortuary": "All",
+  "map.morukoa-castle": "BasicContentOnly",
+  "map.mournful-cliffside": "IrradiatedAndPowerfulBossOnly",
+  "map.necromancers-gathering": "BasicContentOnly",
   "map.necropolis": "All",
+  "map.neglected-lighthouse": "BasicContentOnly",
+  "map.noble-necropolis": "BasicContentOnly",
   "map.oasis": "All",
+  "map.obscure-island": "IrradiatedAndPowerfulBossOnly",
+  "map.ominous-altar": "BasicContentOnly",
   "map.orbalas-crossing": "All",
   "map.ornate-chambers": "All",
   "map.outlands": "All",
+  "map.outlaw-convoy": "BasicContentOnly",
   "map.overgrown": "All",
   "map.penitentiary": "All",
   "map.pit": "All",
   "map.plantation": "All",
   "map.plaza": "All",
   "map.port": "All",
+  "map.rathmire-castle": "BasicContentOnly",
+  "map.raucous-menagerie": "BasicContentOnly",
   "map.ravine": "All",
   "map.razed-fields": "All",
   "map.reservoir": "All",
@@ -150,17 +184,23 @@
   "map.sanctuary": "All",
   "map.sandspit": "All",
   "map.savannah": "All",
+  "map.scorched-cay": "IrradiatedOnly",
   "map.sealed-vault": "All",
+  "map.secluded-temple": "IrradiatedAndPowerfulBossOnly",
   "map.seepage": "All",
   "map.septic": "All",
+  "map.serpent-territory": "BasicContentOnly",
   "map.sinkhole": "All",
   "map.sinking-spire": "BasicContentOnly",
   "map.sinter-rift": "All",
   "map.slash": "All",
   "map.slick": "All",
+  "map.sloughed-gully": "IrradiatedOnly",
   "map.snowfall": "All",
   "map.spider-woods": "All",
+  "map.sprawling-jungle": "IrradiatedAndPowerfulBossOnly",
   "map.spring": "All",
+  "map.stagnant-basin": "IrradiatedOnly",
   "map.steaming-springs": "All",
   "map.steppe": "All",
   "map.stronghold": "All",
@@ -174,9 +214,11 @@
   "map.the-jade-isles": "All",
   "map.the-monument": "All",
   "map.the-stone-citadel": "All",
+  "map.treacherous-dig-site": "BasicContentOnly",
   "map.trenches": "All",
   "map.vaal-city": "All",
   "map.vaal-village": "All",
+  "map.vulnerable-colony": "DisallowAll",
   "map.wayward-isle": "All",
   "map.wetlands": "All",
   "map.wharf": "All",
@@ -645,6 +687,90 @@
    ],
    "weight": 2
   },
+  "EssenceTwinned": {
+   "name": {
+    "en": "Crystalised Twinning",
+    "de": "Kristallisierter Zwilling"
+   },
+   "text": {
+    "en": "Contains 3 additional Essence Packs / Essence Packs have an additional Rare Monster",
+    "de": "Enthält 3 zusätzliche Essenz-Gruppen / Essenz-Gruppen im Gebiet enthalten ein zusätzliches seltenes Monster"
+   },
+   "needs": [
+    "essences"
+   ],
+   "weight": 2
+  },
+  "ConquerorsAdditionalEssence": {
+   "name": {
+    "en": "Scattered Essences",
+    "de": "Verteilte Essenzen"
+   },
+   "text": {
+    "en": "Contains 2 additional Essence Packs",
+    "de": "Enthält 2 zusätzliche Essenz-Gruppen"
+   },
+   "needs": [
+    "essences"
+   ],
+   "weight": 2
+  },
+  "StrongboxOpenTwiceChance": {
+   "name": {
+    "en": "Twice-Locked Boxes",
+    "de": "Doppelt gesicherte Tresore"
+   },
+   "text": {
+    "en": "Contains 3 additional Strongboxes / Strongboxes are openable twice",
+    "de": "Enthält 3 zusätzliche Tresore / Tresore können zweimal geöffnet werden"
+   },
+   "needs": [
+    "strongboxes"
+   ],
+   "weight": 2
+  },
+  "ConquerorsAdditionalStrongbox": {
+   "name": {
+    "en": "Found Strongboxes",
+    "de": "Gefundene Tresore"
+   },
+   "text": {
+    "en": "Contains 3 additional Strongboxes",
+    "de": "Enthält 3 zusätzliche Tresore"
+   },
+   "needs": [
+    "strongboxes"
+   ],
+   "weight": 2
+  },
+  "RogueExileTwin": {
+   "name": {
+    "en": "Surprising Alliances",
+    "de": "Überraschende Allianzen"
+   },
+   "text": {
+    "en": "Contains 2 additional Rogue Exiles / Rogue Exiles appear in Pairs",
+    "de": "Enthält 2 zusätzliche Abtrünnige Verbannte / Abtrünnige Verbannte erscheinen paarweise"
+   },
+   "needs": [
+    "exiles"
+   ],
+   "weight": 2
+  },
+  "ConquerorsAdditionalExiles": {
+   "name": {
+    "en": "Poaching Rogues",
+    "de": "Umtriebige Verbannte"
+   },
+   "text": {
+    "en": "Contains 2 additional Rogue Exiles",
+    "de": "Enthält 2 zusätzliche Abtrünnige Verbannte"
+   },
+   "needs": [
+    "exiles"
+   ],
+   "weight": 2
+  },
   "Simulacrum": {
    "name": {
     "en": "Simulacrum",
@@ -729,6 +855,20 @@
    ],
    "weight": 3
   },
+  "ConquerorsGenericExperienceGain": {
+   "name": {
+    "en": "Envigorating Combat",
+    "de": "Belebender Kampf"
+   },
+   "text": {
+    "en": "Monsters grant 200% increased Experience",
+    "de": "Monster gewähren 200% erhöhte Erfahrung"
+   },
+   "goals": [
+    "levelling"
+   ],
+   "weight": 2
+  },
   "ExceptionalItemChance": {
    "name": {
     "en": "Exceptional Find",
@@ -761,6 +901,20 @@
    "name": {
     "en": "Prosperous Populous",
     "de": "Blühendes Volk"
+   },
+   "text": {
+    "en": "100% increased Rarity of items found in area",
+    "de": "100% erhöhte Seltenheit gefundener Gegenstände im Gebiet"
+   },
+   "goals": [
+    "currency"
+   ],
+   "weight": 1
+  },
+  "ConquerorsGenericItemRarity": {
+   "name": {
+    "en": "Well Provisioned Army",
+    "de": "Gut versorgte Armee"
    },
    "text": {
     "en": "100% increased Rarity of items found in area",

@@ -192,8 +192,8 @@ CROWBELL = step(
     check=CROWBELL_REWARD,
 )
 CROWBELL_BOOK = step(
-    "Benutze das Buch der Spezialisierung der Glockenkrähe für +2 passive Fertigkeitspunkte für Waffensets.",
-    "Benutze das Book of Specialisation der Crowbell für +2 Waffen-Set-Passivpunkte.",
+    "Benutze das Buch der Spezialisierung der Glockenkrähe für +2 Waffenset-Fertigkeitspunkte.",
+    "Benutze das Book of Specialisation der Crowbell für +2 Weapon Set Passive Skill Points.",
     "Use the Crowbell's Book of Specialisation for +2 Weapon Set Passive Skill Points.",
     check=CROWBELL_REWARD,
 )
@@ -203,7 +203,7 @@ HUNTING_LOCUSTS = (
     "After the ritual, purple locusts point the way to Freythorn.",
 )
 FREYTHORN_SKULL = step(
-    "Benutze den Blühenden Gemmenschädel für +30 Wille.",
+    "Benutze den Gemmenüberwachsenen Schädel für +30 Wille.",
     "Benutze den Gembloom Skull für +30 Spirit.",
     "Use the Gembloom Skull for +30 Spirit.", check=FREYTHORN_REWARD, blocks_exit=True,
 )
@@ -224,8 +224,8 @@ TAKE_LUTE_TO_TOWN = annotated(
     until="run:farmlands-crop-circle",
 )
 UNA_LUTE_BOOK = step(
-    "Gib Una ihre Laute und benutze das Buch der Spezialisierung für +2 passive Fertigkeitspunkte für Waffensets.",
-    "Bring Una ihre Lute und benutze das Book of Specialisation für +2 Waffen-Set-Passivpunkte.",
+    "Gib Una ihre Laute und benutze das Buch der Spezialisierung für +2 Waffenset-Fertigkeitspunkte.",
+    "Bring Una ihre Lute und benutze das Book of Specialisation für +2 Weapon Set Passive Skill Points.",
     "Give Una her lute and use the Book of Specialisation for +2 Weapon Set Passive Skill Points.",
     check=UNA_LUTE_REWARD, blocks_exit=True,
 )
@@ -269,7 +269,7 @@ TOWN_RETURNS = (
     (("ogham village",), ("run:hud-7eb3dfb550b89bec8b0fe243",),
      resume_in("im Dorf Ogham", "in Ogham Village", "Ogham Village", "Ogham Village")),
     (("ogham farmlands",), (UNA_LUTE_FOUND, UNA_LUTE_REWARD, FARROW_TOME, FARROW_ANVIL, "run:farmlands-waypoint"),
-     resume_in("im Ackerland von Ogham", "in den Ogham Farmlands", "Ogham Farmlands", "Ogham Farmlands")),
+     resume_in("in den Ackerlanden von Ogham", "in den Ogham Farmlands", "Ogham Farmlands", "Ogham Farmlands")),
     (("hunting grounds", "freythorn"),
      (HUNTING_RITUAL, HUNTING_EXIT, HUNTING_EXIT_LAYOUT, CROWBELL_REWARD, FREYTHORN_REWARD, FINN_CHARM),
      resume_in("in den Jagdgründen", "in den Hunting Grounds", "the Hunting Grounds", "Hunting Grounds")),
@@ -311,10 +311,10 @@ RED_VALE_COLLECT_BOTH = step(
     "Hol die Runen von den ersten beiden Obelisks of Rust.",
     "Collect the runes from the first two Obelisks of Rust.", check=FIRST_TWO_RUNES,
 )
-RED_VALE_FINISH = annotated(
+RED_VALE_SECOND = annotated(
     step("Such den zweiten und dritten Obelisken. Nimm die Rune am zweiten mit.",
          "Such den zweiten und dritten Obelisken. Nimm die Rune am zweiten mit.",
-         "Find the second and third obelisks. Take the rune from the second.", check=THIRD_RUNE),
+         "Find the second and third obelisks. Take the rune from the second.", check=FIRST_TWO_RUNES),
     "hint",
     "Die drei Obelisken können ungefähr wie ein Dreieck stehen.",
     "Die drei Obelisken können ungefähr wie ein Dreieck stehen.",
@@ -408,7 +408,7 @@ AREA_STEPS = {
                  "Besiege The Executioner und benutze den Hebel, um Leitis zu befreien.",
                  "Defeat the Executioner and pull the lever to free Leitis.", check=EXECUTIONER),
             "optional",
-            "Öffne bei den Schmiedewerkzeugen die Schmiedetruhe für eine Sphäre des Kunsthandwerkers.",
+            "Öffne bei den Schmiedewerkzeugen die Schmiedetruhe für eine Handwerkersphäre.",
             "Öffne bei den Smithing Tools die Blacksmith's Chest für einen Artificer's Orb.",
             "Open the Blacksmith's Chest by the Smithing Tools for an Artificer's Orb.",
             until="run:ogham-blacksmith-chest",
@@ -593,10 +593,12 @@ def red_vale_runes_complete(checked):
 def _red_vale_steps(checked):
     if checked.get(RENLY_SPIKES):
         return RENLY, RETURN_TO_GRELWOOD
-    # Older checklists can already contain either of the original rune tasks.
-    if checked.get(FIRST_TWO_RUNES) or (checked.get(THIRD_RUNE) and not checked.get(FIRST_RUNE)):
+    # Older checklists can already contain either of the original rune tasks, or the king without the second rune.
+    if red_vale_runes_complete(checked):
+        return RED_VALE_KING, RETURN_TO_CAMP
+    if checked.get(THIRD_RUNE) or (checked.get(FIRST_TWO_RUNES) and not checked.get(FIRST_RUNE)):
         return RED_VALE_COLLECT_BOTH, RED_VALE_KING, RETURN_TO_CAMP
-    return RED_VALE_FIRST, RED_VALE_FINISH, RETURN_TO_CAMP
+    return RED_VALE_FIRST, RED_VALE_SECOND, RED_VALE_KING, RETURN_TO_CAMP
 
 
 def _hunting_steps(checked, recent):
@@ -737,7 +739,7 @@ def focus_view(zone, checked, language, visited=(), *, alternate=None):
     following = None
     if key == "riverbank" and current.check == "boss:miller":
         following = pending[1]
-    elif current is RED_VALE_FINISH:
+    elif current is RED_VALE_SECOND:
         following = RED_VALE_KING
     note = current if isinstance(current, AnnotatedStep) and not checked.get(current.note_check) else None
     past = (_previous_act_one_check(key, steps, current, checked, recent) if act_one_focus_area(key) else None)

@@ -2,14 +2,16 @@
 
 from functools import lru_cache
 import tkinter as tk
+from tkinter import font as tkfont
 from urllib.parse import urlsplit
 import webbrowser
 
 from poe2_hud_icons import hud_icon
-from poe2_overlay_controls import GuideSearchEntry, patch_badge, set_command
+from poe2_overlay_controls import GuideSearchEntry, patch_badge, round_off, set_command
 from poe2_overlay_lookup import FAQ_TOPICS, QUERY_LIMIT, editorial_entries, search_text
 from poe2_overlay_theme_art import mix_color
 from poe2_r18_features import BASE_DIR, read_json
+from poe2_round_art import arrow_disc, fold_disc
 
 
 @lru_cache(maxsize=1)
@@ -33,9 +35,8 @@ def render_settings_panel(parent, language, theme, px, ui_font, *, window=None, 
     surface = window.hud_bg if window else parent.cget("bg")
     line = theme.edge if window else mix_color(surface, theme.text, .12)
     muted = mix_color(theme.text, surface, .32)
-    # Colour direction B (Fabi, 18.12.2026): signs and headings white, a focused field in the theme's blue.
+    # Colour direction B (Fabi, 18.12.2026): signs and headings white.
     ink = theme.text
-    focus = getattr(theme, "signal_color", "") or ink
     panel = tk.Frame(parent, bg=surface)
     panel.pack(fill="x")
     expanded = window.game_settings_expanded if window else set()
@@ -44,7 +45,7 @@ def render_settings_panel(parent, language, theme, px, ui_font, *, window=None, 
 
     def label(container, text, *, color=theme.text, points=10, font=None, bottom=0):
         control = tk.Label(container, text=text, width=1, anchor="w", justify="left", bd=0,
-                           bg=surface, fg=color, padx=0, pady=0, font=font or ui_font(points))
+                           bg=container.cget("bg"), fg=color, padx=0, pady=0, font=font or ui_font(points))
         control.pack(fill="x", pady=(0, px(bottom)))
 
         def wrap(event):
@@ -64,12 +65,22 @@ def render_settings_panel(parent, language, theme, px, ui_font, *, window=None, 
     else:
         title = label(panel, entry.title if entry else "", color=ink, font=ui_font(11, "bold"), bottom=3)
         title.pack_forget()
-    intro = label(panel, intro_text, color=muted, points=9, bottom=4 if guide.get("patch") else 8)
+    # In the HUD what the values are for and their patch share one round card (Fabi, 22.12.2026: no loose lines).
+    card = window.card_shell(panel, radius=px(12), inset=px(5)) if window else None
+    if card:
+        card.pack(fill="x", pady=(0, px(6)))
+    intro = label(card.body if card else panel, intro_text, color=theme.text if card else muted,
+                  points=10 if card else 9, bottom=0 if card else 4 if guide.get("patch") else 8)
+    if card:
+        intro.pack_configure(side="left", expand=True, padx=(px(5), 0), pady=px(2))
     version = None
     if patch := guide.get("patch"):
-        version = patch_badge(panel, patch, language, base=theme.control, text=theme.text,
-                              font=ui_font(8, "bold"), px=px, status=guide.get("patchStatus"))
-        version.pack(anchor="w", pady=(0, px(8)))
+        version = patch_badge(card.body if card else panel, patch, language, base=theme.control, text=theme.text,
+                              font=ui_font(9 if card else 8, "bold"), px=px, status=guide.get("patchStatus"))
+        if card:
+            version.pack(side="right", padx=(px(6), px(3)), before=intro)
+        else:
+            version.pack(anchor="w", pady=(0, px(8)))
     if not categories:
         intro.configure(text="The guide is currently unavailable." if english else
                         "Der Guide ist gerade nicht verfügbar.")
@@ -77,10 +88,27 @@ def render_settings_panel(parent, language, theme, px, ui_font, *, window=None, 
 
     results = tk.Frame(panel, bg=surface)
 
+    def sign(mark, text):
+        """The way on (›) or a fold (+, -) at the end of a row: in the HUD a drawn arrow in a disc, else the text."""
+        mark.configure(text=text, fg=ink)
+        if not window:
+            return
+        ground, size = mark.cget("bg"), max(14, ui_font(10).metrics("linespace"))
+        lit = mix_color(theme.control, ink, .16)
+        mark.sign_image = arrow_disc(mark, size, 1, lit, lit, ink, horizontal=True) if text == "›" \
+            else fold_disc(mark, size, text == "-", theme.control, ink)
+        mark.configure(image=mark.sign_image, compound="none")
+
     def row(container, text, command, *, marker="", icon="settings", value=""):
         if window:
-            item, badge = window.lookup_row(container, text, command, icon, ink, badge=value or marker)
-            return item, None if value else badge
+            item, _ = window.lookup_row(container, text, command, icon, ink, badge=value)
+            if value or not marker:
+                return item, None
+            badge = tk.Label(item, bg=item.cget("bg"), bd=0, cursor="hand2")
+            sign(badge, marker)
+            badge.grid(row=0, column=1, sticky="e", padx=(px(4), px(5)))
+            badge.bind("<ButtonRelease-1>", lambda _: command())
+            return item, badge
 
         item = tk.Frame(container, bg=surface)
         item.pack(fill="x")
@@ -103,6 +131,7 @@ def render_settings_panel(parent, language, theme, px, ui_font, *, window=None, 
                                      cursor="hand2", relief="flat", bd=0, highlightthickness=0, takefocus=False,
                                      padx=px(6), pady=px(3))
             value_button.grid(row=0, column=1, sticky="ew", padx=(px(4), px(2)))
+            round_off(value_button, px(8))
         elif marker:
             indicator = tk.Label(item, text=marker, bg=surface, fg=ink, font=ui_font(12), bd=0,
                                  padx=px(6), cursor="hand2")
@@ -112,20 +141,23 @@ def render_settings_panel(parent, language, theme, px, ui_font, *, window=None, 
         return item, indicator
 
     def disclosure(key, text, render, *, value="", icon="settings"):
-        body = tk.Frame(results, bg=surface, padx=px(8), pady=px(6))
+        # In the HUD what unfolds stands on a card like the row above it.
+        shell = window.card_shell(results, radius=px(12), inset=px(6)) if window else None
+        body = shell.body if shell else tk.Frame(results, bg=surface, padx=px(8), pady=px(6))
+        place = shell or body
 
         def show():
             if not body.winfo_children():
                 render(body)
-            body.pack(fill="x", after=item)
+            place.pack(fill="x", after=item.lookup_card if shell else item, pady=(0, px(4 if shell else 0)))
             if indicator is not None:
-                indicator.configure(text="-", fg=ink)
+                sign(indicator, "-")
 
         def toggle():
-            if body.winfo_manager():
-                body.pack_forget()
+            if place.winfo_manager():
+                place.pack_forget()
                 if indicator is not None:
-                    indicator.configure(text="+", fg=ink)
+                    sign(indicator, "+")
                 expanded.discard(key)
             else:
                 expanded.add(key)
@@ -161,31 +193,38 @@ def render_settings_panel(parent, language, theme, px, ui_font, *, window=None, 
 
     category_id, query = window.game_settings_filter if window else ("", "")
     search_value = tk.StringVar(panel, query)
-    search_box = tk.Frame(panel, bg=theme.field_color, highlightthickness=1, highlightbackground=line)
+    # Without an outline, also in the focus: the caret shows it, as in the search bar (Fabi, 22.12.2026).
+    points = window.search_points if window else 10
+    high = window.search_height() if window else 2 * ((
+        tkfont.Font(root=panel, font=ui_font(points)).metrics("linespace") + px(12) + 1) // 2)
+    search_box = tk.Frame(panel, bg=theme.field_color, highlightthickness=0, height=high)
     search_box.pack(fill="x", pady=(0, px(8)))
+    search_box.grid_propagate(False)
     search_box.columnconfigure(1, weight=1)
+    search_box.rowconfigure(0, weight=1)
+    round_off(search_box, high // 2)
     field = GuideSearchEntry(search_box, width=1, textvariable=search_value,
                              bg=theme.field_color, fg=theme.text, insertbackground=theme.text,
                              selectbackground=theme.selection_color, selectforeground=theme.selection_text,
-                             font=ui_font(10), bd=0, highlightthickness=0)
-    field.grid(row=0, column=1, sticky="nsew", ipady=px(4))
+                             font=ui_font(points), bd=0, highlightthickness=0)
+    field.grid(row=0, column=1, sticky="nsew")
 
     def search_focus():
         field.focus_force()
 
     search_icon = tk.Button(search_box, command=search_focus, bg=theme.field_color, activebackground=theme.field_color,
-                            cursor="hand2", bd=0, highlightthickness=0, takefocus=False, padx=px(6))
-    search_icon.image = hud_icon(search_icon, "lookup", px(14), muted)
+                            cursor="hand2", bd=0, highlightthickness=0, takefocus=False, padx=0, pady=0)
+    search_icon.image = hud_icon(search_icon, "lookup", window._icon_pixels(15) if window else px(15), theme.text)
     search_icon.configure(image=search_icon.image)
-    search_icon.grid(row=0, column=0, sticky="ns")
+    search_icon.grid(row=0, column=0, padx=(high // 2, px(8)))  # clear of the round end
     prompt = tk.Button(search_box, text="Search settings" if english else "Einstellungen suchen",
-                       command=search_focus, font=ui_font(10), anchor="w", cursor="hand2",
+                       command=search_focus, font=ui_font(points), anchor="w", cursor="hand2",
                        bg=theme.field_color, fg=muted, activebackground=theme.field_color, activeforeground=muted,
                        bd=0, relief="flat", highlightthickness=0, takefocus=False, padx=0, pady=0)
     clear = tk.Button(search_box, text="×", command=lambda: search_value.set(""),
                       bg=theme.field_color, fg=muted, activebackground=theme.field_color, activeforeground=theme.text,
                       font=ui_font(12), cursor="hand2", bd=0, highlightthickness=0, padx=px(7), pady=0)
-    clear.grid(row=0, column=2, sticky="ns")
+    clear.grid(row=0, column=2, sticky="ns", padx=(0, px(6)))
     results.pack(fill="x")
 
     def sync_search(_event=None):
@@ -200,15 +239,14 @@ def render_settings_panel(parent, language, theme, px, ui_font, *, window=None, 
             clear.grid()
         else:
             clear.grid_remove()
-        search_box.configure(highlightbackground=focus if focused else line)
         if window:
             window._schedule_targets()
 
     def faq_steps(body, item):
         for index, step in enumerate(item["steps"][prose_lang], 1):
-            step_row = tk.Frame(body, bg=surface)
+            step_row = tk.Frame(body, bg=body.cget("bg"))
             step_row.pack(fill="x", pady=(0, px(5)))
-            tk.Label(step_row, text=f"{index}.", bg=surface, fg=ink, font=ui_font(10, "bold"),
+            tk.Label(step_row, text=f"{index}.", bg=body.cget("bg"), fg=ink, font=ui_font(10, "bold"),
                      bd=0, padx=0, pady=0).pack(side="left", anchor="n", padx=(0, px(6)))
             label(step_row, step)
 
@@ -227,7 +265,10 @@ def render_settings_panel(parent, language, theme, px, ui_font, *, window=None, 
             return False
         if terms:
             label(results, faq["label"][prose_lang], color=ink, font=ui_font(12, "bold"), bottom=4)
-        label(results, faq["intro"][prose_lang], bottom=8)
+        if window:
+            window.notice_card(results, faq["intro"][prose_lang])
+        else:
+            label(results, faq["intro"][prose_lang], bottom=8)
         for _, item in sorted(ranked, key=lambda match: -match[0]):
             disclosure(("faq", item["id"]), item["label"][prose_lang],
                        lambda body, item=item: faq_steps(body, item), icon="faq")
@@ -280,7 +321,12 @@ def render_settings_panel(parent, language, theme, px, ui_font, *, window=None, 
         else:
             previous.pack_forget()
             title.pack_forget()
-        if in_faq:
+        if card:
+            if in_faq:
+                card.pack_forget()
+            elif not card.winfo_manager():
+                card.pack(before=search_box, fill="x", pady=(0, px(6)))
+        elif in_faq:
             intro.pack_forget()
             if version:
                 version.pack_forget()

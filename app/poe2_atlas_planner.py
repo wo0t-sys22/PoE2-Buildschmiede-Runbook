@@ -1,98 +1,44 @@
-"""The Atlas planner: its own window with every setting and detail of the Atlas skill tree (layout B, Fabi's choice of
-20.12.2026 on the draft page Doku/Entwurf-Atlas-Planer-Layout).
+"""The Atlas planner: its own window for a farm goal, from the first point of the Atlas tree to the open map.
 
-On top the sub-trees as round tabs, below them the goals of the shown sub-tree and beside them the farming strategies
-of the goal as cards (poe2_atlas_strategy_ui), with where the goal goes on in the Runbook and its suggestion's
-actions. Below three columns in the order one sets a farm up:
+Fabi, 22.12.2026, on the three tabs before: "alle Reiter in eine Seite", "Reiter Trees: ganz weg". One page
+(poe2_atlas_page) shows everything for the farm goal chosen last: what one farms, both trees with signs on their
+nodes, the master, Waystone, Tablets and maps, each with its step to tick off.
 
-  1 Verstehen   what the strategy farms, Atlas tree | league tree, the tree's verdict as one row of chips (verdict,
-                fit, choices), the tree to zoom and pan with its points and tools, the Atlas master's grid as in the
-                game with the chosen choices. Fabi, 21.12.2026: no points, stacks, all values, "Tree leeren", master
-                points or status in this column; the tree takes the room.
-  2 Besorgen    the strategy's Waystone and Tablets with Trade and the stash search; without a strategy the Map
-                Device's suggestion for the goal (poe2_device_strip).
-  3 Loslegen    the maps that suit the strategy and what to set before one opens the map, with "Übernehmen".
-
-The pop-ups of the strategy and the Atlas masters are gone: all of it stands in the page. Looking at a strategy is
-not taking it; "Übernehmen" fills the planner's pillars (AtlasTreeState.choose_strategy). The planner shares its
-state with the Endgame reader's Atlas page: every change is stored with the own tree at once and the page follows it,
-and the other way round.
+Looking at a strategy is not taking it: the page shows its trees and its master as "Übernehmen" would set them, and
+only that fills the planner's pillars (AtlasTreeState.choose_strategy). The planner shares its state with the Endgame
+reader's Atlas page: every change is stored with the own tree at once and the page follows it, and the other way
+round. This window keeps what the page shows: the farm goal and its steps, the strategy looked at, its prices of
+today, the master looked at, trade and stash searches.
 """
 
 from __future__ import annotations
 
 import tkinter as tk
-import tkinter.font as tkfont
+from types import SimpleNamespace
 
-from poe2_atlas_looks import LEVEL_COLORS, MECHANIC_COLORS, TREE_ART, GoalGrid, LeagueBar, LinkChips, PillButton, \
-    PointsRow, SlimScroll
-from poe2_atlas_strategy_ui import (Checklist, Chip, ChoiceCard, ColumnHead, MapList, MasterGrid, MasterHead,
-                                   Segments, StatLine, StrategyBook, StrategyStrip, TabletBoard, TargetsLine,
-                                   WaystoneCard, location_view, strip_card, tablet_view, targets_view,
-                                   text as strategy_text, waystone_view)
-from poe2_atlas_tree import GOAL_BY_KEY, MAIN_TREE, TREE_ORDER
-from poe2_atlas_tree_ui import (MASTER_POINTS, TREE_TONE, goal_items, link_chips, mastery_picks, strategy_placed,
-                                strategy_suggestions, text as page_text)
-from poe2_atlas_tree_view import AtlasTreeView, CardTip, points_label
-from poe2_build_import_interface_controls import DANGER, Notice, PlanLooks
+from poe2_atlas_looks import LEVEL_COLORS, MECHANIC_COLORS, SAND, SAND_TEXT, STATUS_COLORS
+from poe2_atlas_page import AtlasPage
+from poe2_atlas_pieces import text
+from poe2_atlas_strategy_ui import StrategyBook, level_trade, tablet_view, text as strategy_text
+from poe2_atlas_tree import GOAL_BY_KEY, MAIN_TREE, TREE_ORDER, advise, summarize
+from poe2_atlas_tree_ui import (FREE_FARM, MASTER_POINTS, STEPS, STRATEGY_FARM, TREE_STEPS, AtlasTreeState,
+                                strategy_suggestions)
+from poe2_atlas_tree_view import CardTip, points_label
+from poe2_build_import_interface_controls import Notice, PlanLooks
 from poe2_build_import_interface_workspace import chrome_family, plan_palette, schmiedeplan_theme
-from poe2_device_strip import DeviceActions, DeviceStrip, device_view, trade_league, text as device_text
-from poe2_farming_strategies import (game_language, location_maps, status as farming_status, tablet_costs,
-                                     tablet_search, tablet_trade, text as data_text, waystone_search,
-                                     waystone_trade)
+from poe2_device_strip import DeviceActions, device_view, trade_league, text as device_text
+from poe2_farming_strategies import chosen_level, tablet_search, waystone_search, waystone_trade
+from poe2_goal_tips import waystone_part, waystone_reason
 from poe2_language import display_label
-from poe2_tablets import price_label
-from poe2_overlay_controls import BrandTitle, brand_sand, brand_title, title_close
+from poe2_overlay_controls import bind_own, brand_title
+from poe2_overlay_layout import text_share
+from poe2_overlay_theme_art import mix_color
+from poe2_sheet import HeadBar, RoundHint
+from poe2_tablet_market import use_league
+from poe2_tool_dock import tool_window
 
-# The three columns: their least widths and how they share what the window has beyond them (the draft at 1600 px:
-# about 560, 500 and 480).
-COLUMNS = ((420, 8), (340, 10), (300, 12))
-GOALS_WIDTH = (460, 680)  # the goal icons beside the strategies, about 42 % of the bar
-MASTER_ICON = 32  # the master's grid below the tree, small enough to leave the tree its room
-MASTER_SMALL = 24  # its icons in a short window, without the master's picture
-TREE_LEAST = 220  # the tree's least height; below it the first column scrolls (Fabi, 21.12.2026: the tree taller)
-
-TEXT = {
-    "title": ("Atlas-Planer", "Atlas-Planer", "Atlas planner"),
-    "overview": ("Übersicht", "Übersicht", "Overview"),
-    "zoom_hint": ("Mausrad zoomt · Ziehen verschiebt · Klick wählt", "Mausrad zoomt · Ziehen verschiebt · Klick wählt",
-                  "Wheel zooms · drag pans · click picks"),
-    "nodes": ("{count} Knoten", "{count} Nodes", "{count} nodes"),
-    "needs": ("Voraussetzungen", "Voraussetzungen", "Requirements"),
-    "taken": ("{count} Empfehlungen übernommen.", "{count} Empfehlungen übernommen.", "{count} picks applied."),
-    "adopted": ("Der Vorschlag ist jetzt dein eigener Baum.", "Der Vorschlag ist jetzt dein eigener Tree.",
-                "The suggestion is now your own tree."),
-    "budget_set": ("Vorschläge für {points} neu geplant.", "Vorschläge für {points} neu geplant.",
-                   "Suggestions planned again for {points}."),
-    "fits": ("{score} · passt zu {goal}", "{score} · passt zu {goal}", "{score} · fits {goal}"),
-    "picks": ("{ok}/{total} Wahlen ✓", "{ok}/{total} Choices ✓", "{ok}/{total} choices ✓"),
-    "picks_open": ("{ok}/{total} Wahlen · {open} offen", "{ok}/{total} Choices · {open} offen",
-                   "{ok}/{total} choices · {open} open"),
-    "no_goal_nodes": ("kein Atlas-Ziel · nur Strategie-Knoten", "kein Atlas-Ziel · nur Strategie-Nodes",
-                      "no Atlas goal · only the strategy's nodes"),
-    "generic": ("generisch · Vorschlag: {goal}", "generisch · Vorschlag: {goal}", "generic · suggestion: {goal}"),
-    "take_suggestion": ("Vorschlag übernehmen", "Vorschlag übernehmen", "Take suggestion"),
-    "strategies_all": ("Farming-Strategien", "Farming-Strategien", "Farming strategies"),
-    "no_plan": ("Wähle oben ein Ziel oder eine Strategie: dann steht hier, was du für die Karte besorgst.",
-                "Wähle oben ein Ziel oder eine Strategie: dann steht hier, was du für die Map besorgst.",
-                "Pick a goal or a strategy above: then this says what to get for the map."),
-    "plain_note": ("Eine Farming-Strategie füllt Wegstein, Tafeln und Ort; oben eine Karte wählen.",
-                   "Eine Farming-Strategie füllt Waystone, Tablets und Location; oben eine Karte wählen.",
-                   "A farming strategy fills Waystone, Tablets and location; pick a card above."),
-    "check_device": ("Tafeln in den Kartenapparat", "Tablets ins Map Device", "Tablets into the Map Device"),
-    "master_any": ("Atlas-Meister: {count} Wahlen", "Atlas Master: {count} Choices", "Atlas master: {count} choices"),
-}
-
-
-def text(key, language, **values):
-    if key not in TEXT:
-        return page_text(key, language, **values)
-    return display_label(TEXT[key], language).format(**values)
-
-
-# League bar and goals about 1.4 times their old size, as the HUD boosts its icons (Fabi, 18.12.2026: "etwas größer
-# ... ähnlich wie schon im HUD, nicht übertrieben groß"); the goals a little smaller beside the strategies (B).
-PLANNER_ICONS = (40, 48, 56)
+# Where the HUD's Farm opens the planner for a pillar of the strategy: its step on the page.
+PILLAR_STEPS = {"atlas_tree": "atlas", "league_tree": "league", "location": "map"}
 
 
 class AtlasPlannerWindow:
@@ -105,32 +51,57 @@ class AtlasPlannerWindow:
         self.language = app.language
         self.theme = schmiedeplan_theme(app.theme)
         self.palette = plan_palette(app.theme)
-        self.window = tk.Toplevel(app.root)
+        self.window = tool_window(app)
         self.window.title(brand_title(text("title", self.language)))
         scale = max(1.0, self.window.winfo_fpixels("1i") / 96)
         self.looks = PlanLooks.of(self.window, self.palette, chrome_family(app), scale,
-                                  heading_family=chrome_family(app, heading=True), native=getattr(app, "native", None))
+                                  heading_family=chrome_family(app, heading=True), native=getattr(app, "native", None),
+                                  zoom=text_share(app))
+        # A window opened before in the same colours lends its palette; the planner's own tones have to go into it.
+        self.palette = self.looks.palette
         self.px = self.looks.px
         self.family = chrome_family(app)
-        width = min(self.window.winfo_screenwidth() - 40, self.px(1600))
-        height = min(self.window.winfo_screenheight() - 80, self.px(1000))
+        # The whole page at a glance where the screen has the room (Fabi plays on 4K at 200 %: 1920 × 1080).
+        width = min(self.window.winfo_screenwidth() - 40, self.px(1920))
+        height = min(self.window.winfo_screenheight() - 80, self.px(1080))
         x = (self.window.winfo_screenwidth() - width) // 2
         y = max(0, (self.window.winfo_screenheight() - height - 34) // 2)
         self.window.geometry(f"{width}x{height}+{x}+{y}")
-        self.window.minsize(min(width, self.px(1100)), min(height, self.px(640)))
+        self.window.minsize(min(width, self.px(980)), min(height, self.px(640)))
         self.window.configure(bg=self.palette.shell)
         self.window.protocol("WM_DELETE_WINDOW", self.close)
-        self.summary = None
-        self.links = None
+        self.window.bind("<Escape>", self._escape)
         self._book = None  # the strategies and masters, read on first use
-        # The strategy the page shows: the one taken, or one looked at; "Übernehmen" takes it.
-        self.shown = state.strategy
-        self.master_shown = None  # the master below the tree, chosen by its face; else the strategy's
-        self.master_hovered = None
-        self.ticked = set()  # steps in the game one ticked off in "Vor dem Öffnen", for this session
-        self.goals_width = self.px(GOALS_WIDTH[0])
+        self._summaries = {}  # the rating of a sub-tree, worked out once per change
+        self._previews = {}  # strategy id -> the planner's state as "Übernehmen" would leave it
+        # The item check's league: the tablets' prices of today are that league's (poe2_tablet_market).
+        self.league = trade_league(app)
+        use_league(self.league)
+        self.market_job = None
+        self.market_shown = None  # the strategy whose prices of today were asked for last
+        # The strategy the window shows: the one of the farm goal chosen last, or one looked at. Without a farm goal
+        # and without a tree of one's own the first strategy, only to look at; in SSF mode the goals and the own trees.
+        self.shown = self.strategy_of(state.current_farm())
+        fresh = not state.current_farm() and state.farm != FREE_FARM and not state.mine.nodes
+        if fresh and self.trade_open and self.book.strategies:
+            self.shown = self.book.strategies[0]["id"]
+        self.master_shown = None  # the master chosen by its face; else the strategy's
+        self.master_edited = set()  # strategies only looked at whose master one changed: the own choices show
+        self.own_ways = set()  # trees of a taken strategy one plans anew here: they show, also while still empty
+        self.other_league = ""  # a league tree looked at instead of the farm goal's
+        self.step = None  # the step one came for (open_strategies); None: the first open one
+        self.hint = RoundHint(self)
+        self.tip = CardTip(self.window, self.px, self.family)
+        links = {"highlight": self.show_synergy}
+        if resolve and (found := resolve("device", "")):
+            links["device"] = found[2]
+        self.device_actions = DeviceActions(state, self.window, app=app, changed=self.changed, redraw=self.refresh,
+                                            links=links)
         self.build()
         self.refresh()
+        if fresh and not self.trade_open:
+            self.page.show_goals()
+        bind_own(self.window, "<Destroy>", self.stop)  # also when it goes without close()
         state.watch("planner", self._external_change)
         self.window.lift()
         self.looks.dress(self.window, caption=self.palette.bar)
@@ -138,465 +109,424 @@ class AtlasPlannerWindow:
     # ------------------------------------------------------------------ helpers
 
     def font(self, size=10, weight="normal"):
-        return (self.family, size, weight)
+        return (self.family, self.looks.pt(size), weight)
+
+    def stop(self):
+        """The pending redraws and readings end with the window; each cancelled by the widget that set it."""
+        self.page.close()
+        for job in (self.market_job, self.device_actions.copy_job):
+            if job:
+                try:
+                    self.window.after_cancel(job)
+                except tk.TclError:
+                    pass
+        self.market_job = self.device_actions.copy_job = None
+        self.hide_tips()
 
     def close(self):
         self.state.forget("planner")
-        # The tree's pending redraws and the column's fit die with the window; each cancelled by the widget that
-        # set it, which also forgets its callback.
-        for widget, job in ((self.canvas, getattr(self.view, "settle_job", None)),
-                            (self.canvas, getattr(self.view, "redraw_job", None)), (self.window, self.fit_job)):
-            if job:
-                try:
-                    widget.after_cancel(job)
-                except tk.TclError:
-                    pass
-        self.fit_job = None
-        self.tip.hide()
+        self.state.device_farm = ""
+        self.stop()
         self.notice.hide()
         self.window.destroy()
 
+    def _escape(self, _event=None):
+        """Escape closes what is open over the page: a card, then the goals."""
+        if not self.page.close_card() and self.page.goals_open:
+            self.page.show_goals(False)
+
+    def hide_tips(self):
+        self.tip.hide()
+        self.hint.hide()
+
     def notify(self, message):
-        self.notice.show(message, seconds=4)
-
-    def pill(self, parent, label, command, *, primary=False, ground=None):
-        colors = self.palette
-        ground = ground or parent["bg"]
-        return PillButton(parent, label, command, ground=ground, fill=colors.field, line=colors.line, text=colors.text,
-                          px=self.px, font=self.font, primary=primary)
-
-    def panel(self, kind, parent, ground=None, **values):
-        colors = self.palette
-        return kind(parent, ground=ground or colors.shell, card=colors.card, text=colors.text, muted=colors.muted,
-                    px=self.px, font=self.font, on_action=self.act, **values)
-
-    def label(self, parent, value, *, fg=None, size=9, weight="normal", **pack):
-        widget = tk.Label(parent, text=value, bg=parent["bg"], fg=fg or self.palette.text, font=self.font(size, weight),
-                          anchor="w", justify="left", wraplength=self.px(300))
-        widget.pack(fill="x", **pack)
-        # Wraps at the width the column gives it, whatever the window's size.
-        widget.bind("<Configure>", lambda event: widget.configure(wraplength=max(1, event.width - 2)))
-        return widget
+        self.notice.show_beside(self.brand, message, right=self.px(64), seconds=4)
 
     @property
     def book(self):
         if self._book is None:
             self._book = StrategyBook(self.tree)
+        # The tablets' prices of today, the one source of the HUD's Farm card and the Map Device too
+        # (poe2_tablet_market.tablets_today: read again once the day's reading changed them).
+        from poe2_tablet_market import tablets_today
+        self._book.tablets = tablets_today(self.league)
         return self._book
 
+    def summary(self, key):
+        """The rating of a sub-tree as the page shows it."""
+        state = self.shown_state()
+        found = self._summaries.get((id(state), key))
+        if found is None:
+            found = self._summaries[id(state), key] = summarize(
+                state.allocation_of(key), self.language, state.goals.get(key), hint_limit=99,
+                budget=state.budgets[key], subtree=key)
+        return found
+
+    # Prices of today --------------------------------------------------------------------------------------------
+    def refresh_market(self):
+        """The prices of today of the shown strategy's tablets: read in the background once a day per league
+        (poe2_tablet_market), only while the Runbook may go online; the page shows them once they are there."""
+        entry = self.entry()
+        if entry is None or self.market_job or not getattr(self.app, "website_enabled", False):
+            return
+        from poe2_tablet_market import cache_path, refresh
+        from poe2_tablets import load_tablets
+        try:
+            outcome = refresh([entry], load_tablets(), self.league, getattr(self.app, "market", None), cache_path())
+        except Exception:  # noqa: BLE001 - the shipped prices stay
+            return
+        if outcome is not None:
+            self.market_job = self.window.after(2000, self._market_done, outcome)
+
+    def _market_done(self, reading):
+        """The day's reading, the Farm page's too where it started it: the prices show once it is done."""
+        self.market_job = None
+        if not self.window.winfo_exists():
+            return
+        if not reading.done():
+            self.market_job = self.window.after(2000, self._market_done, reading)
+            return
+        if reading.cache:
+            self.refresh()
+        # Another strategy's reading: the shown one's own comes now, if it still needs one.
+        self.refresh_market()
+
+    def crafting(self):
+        """The action that opens the Farm tab's tablet crafting in the HUD (EndgamePanel.atlas_link), else None."""
+        found = self.resolve("craft", "") if self.resolve else None
+        return found[2] if found else None
+
+    def price_level(self, entry):
+        """The price level of the strategy's tablets: the player's (AtlasTreeState.price_levels, the same on the HUD's
+        Farm card), else the strategy's own."""
+        return chosen_level(entry, self.state.price_levels.get(entry["id"]), self.book.tablets)
+
+    def tablets(self, entry=None):
+        """What there is to say about the shown strategy's tablets (poe2_atlas_strategy_ui.tablet_view)."""
+        entry = entry or self.entry()
+        return tablet_view(self.book, entry, self.language, self.price_level(entry),
+                           craftable=self.crafting() is not None)
+
+    def set_level(self, level):
+        entry = self.entry()
+        if entry is not None and self.state.set_price_level(entry["id"], level):
+            self.changed("price")
+
+    # The farm goal ------------------------------------------------------------------------------------------------
     def entry(self):
-        """The strategy the page shows, or None."""
+        """The strategy the window shows, or None."""
         return self.book.entry(self.shown) if self.shown else None
+
+    def strategy_of(self, farm):
+        """The strategy of a farm goal: its own, or the one that serves the goal (taken, else the first); "" without."""
+        if farm.startswith(STRATEGY_FARM):
+            return farm.removeprefix(STRATEGY_FARM)
+        fitting = [entry["id"] for entry in self.book.strategies
+                   if farm and entry.get("goal", {}).get("atlas_goal") == farm]
+        return self.state.strategy if self.state.strategy in fitting else fitting[0] if fitting else ""
+
+    def farm(self):
+        """The key of the farm goal shown: "strategy:<id>", a goal's key, or FREE_FARM while one plans freely."""
+        if self.shown:
+            return STRATEGY_FARM + self.shown
+        farm = self.state.current_farm()
+        return farm if farm in GOAL_BY_KEY else FREE_FARM
+
+    def farm_goal(self):
+        """The goal of a farm goal without a strategy, or None."""
+        return GOAL_BY_KEY.get(self.farm())
+
+    def farm_name(self):
+        entry, goal = self.entry(), self.farm_goal()
+        if entry is not None:
+            return self.book.title(entry, self.language)
+        return display_label(goal.labels, self.language) if goal is not None else text("free_plan", self.language)
+
+    def applied(self, entry):
+        """Taken while the planner still has its trees: with another goal or an emptied tree (also from a state of
+        2.2.1, Review 22.12.2026) "Übernehmen" sets them again."""
+        state = self.state
+        return state.strategy == entry["id"] and all(state.follows(key, goal)
+                                                     for key, goal in state.strategy_goals.items())
+
+    def pending(self):
+        """True while the shown strategy is only looked at: "Übernehmen" is then the window's main button. A taken one
+        whose tree the player changed (another goal, his own tree) shows that tree and lets him go on;
+        "Übernehmen" then brings the strategy's back. One with an empty tree, as a state of 2.2.1 left it, still
+        waits for "Übernehmen", unless he emptied it here."""
+        entry, state = self.entry(), self.state
+        if entry is None or self.applied(entry):
+            return False
+        return state.strategy != entry["id"] or not all(
+            key in self.own_ways or state.allocation_of(key).spent(key) for key in state.strategy_goals)
+
+    def goal_applied(self):
+        """True while the farm goal's suggestion is the own tree."""
+        goal = self.farm_goal()
+        return goal is not None and self.state.goals.get(goal.tree) == goal.key and self.state.is_own(goal.tree)
+
+    def shown_state(self):
+        """What the trees show: the planner's state, or while a strategy is only looked at the one "Übernehmen" would
+        make of it."""
+        if not self.pending():
+            return self.state
+        if self.shown not in self._previews:
+            state = self._previews[self.shown] = AtlasTreeState(self.tree, saved=self.state.to_dict())
+            state.choose_strategy(self.entry())
+        return self._previews[self.shown]
+
+    def may_change(self):
+        """A tree only looked at takes no clicks; the notice says what to do first."""
+        if self.pending():
+            self.notify(text("need_apply", self.language))
+            return False
+        return True
+
+    def league_key(self):
+        """The league tree of the farm goal, "" without one."""
+        entry, goal = self.entry(), self.farm_goal()
+        key = entry["pillars"]["league_tree"].get("tree") if entry is not None else \
+            goal.tree if goal is not None else ""
+        return key if key in self.tree.trees and key != MAIN_TREE else ""
+
+    def league_shown(self):
+        """The league tree the page shows: the farm goal's, else the one looked at last, else the first with points."""
+        found = self.other_league or self.league_key()
+        if not found:
+            state = self.state
+            found = state.subtree if state.subtree != MAIN_TREE else next(
+                (key for key in TREE_ORDER[1:] if state.allocation_of(key).spent(key)), TREE_ORDER[1])
+            self.other_league = found
+        return found
+
+    def show_league(self, key):
+        """Another league tree than the farm goal's, or the farm goal's again."""
+        self.other_league = "" if key == self.league_key() else key
+        if not self.pending():
+            self.use_tree(key)
+        self.refresh()
+
+    # Its steps ----------------------------------------------------------------------------------------------------
+    def steps(self):
+        """What to get ready for the farm goal, in its order (AtlasTreeState STEPS). Without a strategy nothing is
+        known about the Waystone, and the Tablets are the Map Device's suggestion for the goal."""
+        known = {"atlas", "master", "map"}
+        if self.league_key() or self.entry() is None and self.state.allocation_of(self.league_shown()).spent(
+                self.league_shown()):
+            known.add("league")
+        if self.entry() is not None:
+            known |= {"waystone", "tablets"}
+        elif self.device_plan() is not None:
+            known.add("tablets")
+        return tuple(step for step in STEPS if step in known)
+
+    def tree_key(self, step):
+        return MAIN_TREE if step == "atlas" else self.league_key() or self.league_shown()
+
+    def held(self, step):
+        """True while the planner has what the step sets in the game: a tree with points (the strategy's or the
+        player's), a choice of the master."""
+        if step in TREE_STEPS:
+            key = self.tree_key(step)
+            return not self.pending() and self.state.allocation_of(key).spent(key) > 0
+        if step == "master":
+            return not self.pending() and bool(self.state.master_choices(self.master_id()))
+        return True
+
+    def is_done(self, step):
+        """A step is done once the player set it in the game (AtlasTreeState.step_done, as on the HUD's Farm)."""
+        return self.held(step) and self.state.step_done(step, self.farm(), self.step_tree(step))
+
+    def step_tree(self, step):
+        return self.tree_key(step) if step in TREE_STEPS else ""
+
+    def current_step(self, besides=None):
+        """The step one came for, else the first open one; None when all are done. A tree without a plan and a master
+        without a choice wait until the rest is done, except in a strategy that brings them. besides: a step taken as
+        done."""
+        opened = [step for step in self.steps() if step != besides and not self.is_done(step)]
+        if self.step in opened:
+            return self.step
+        ready = opened if self.pending() else [step for step in opened if self.held(step)]
+        return next(iter(ready or opened), None)
+
+    def round_done(self):
+        """True once every step is done that the planner has something for: a goal without a strategy may leave the
+        Atlas tree or the master open."""
+        if self.pending():
+            return False
+        done = [self.is_done(step) for step in self.steps() if self.held(step)]
+        return bool(done) and all(done)
+
+    def go_to(self, step):
+        """A click on a step's name: its block, the next one while it is open."""
+        self.step = step
+        self.refresh()
+        self.page.scroll_to(step)
+
+    def toggle_step(self, step):
+        """The tick of a step: done in the game, or open again with the points set before. What the planner does not
+        have yet cannot be done."""
+        done = self.is_done(step)
+        if not done and not self.held(step):
+            self.notify(text("need_apply" if self.pending() else "empty_master" if step == "master" else "empty_tree",
+                             self.language))
+            return
+        self.state.set_step(step, not done, self.farm(), self.step_tree(step))
+        self.step = None
+        self.changed("tick")
+
+    def next_round(self):
+        """Another round with the same trees: Waystone, Tablets and map are to get again."""
+        for step in ("waystone", "tablets", "map"):
+            self.state.tick(step, False, self.farm())
+        self.step = None
+        self.changed("tick")
 
     # ------------------------------------------------------------------ layout
 
     def build(self):
         colors, px, language = self.palette, self.px, self.language
-        content = tk.Frame(self.window, bg=colors.shell)
+        lift = mix_color(colors.shell, colors.text, .09)
+        colors.tones["quiet"] = (lift, lift, colors.text, mix_color(colors.shell, colors.text, .16))
+        colors.tones["main"] = (SAND, SAND, SAND_TEXT, mix_color(SAND, "#ffffff", .16))
+        content = self.content = tk.Frame(self.window, bg=colors.shell)
         content.pack(fill="both", expand=True)
         self.notice = Notice(content, self.looks)
-        bar = tk.Frame(content, bg=colors.bar, padx=px(12), pady=px(6))
-        bar.pack(fill="x")
-        # The brand over the sub-trees: what the stream shows of the window names the tool (Fabi, 20.12.2026).
-        head = tk.Frame(bar, bg=colors.bar)
-        head.pack(fill="x", padx=(px(4), 0), pady=(px(4), px(6)))
-        self.brand = BrandTitle(head, text("title", language), px=px, family=self.family,
-                                heading_family=chrome_family(self.app, heading=True), text=colors.text,
-                                sand=brand_sand(self.app.theme))
-        self.brand.pack(side="left")
-        # Windows: the brand line is the title bar, with its X (poe2_overlay_controls.title_close).
-        self.close_mark = title_close(self.window, head, bar, self.brand, looks=self.looks)
-        if self.close_mark is not None:
-            self.close_mark.pack(side="right")
-        self.league_bar = LeagueBar(bar, ground=colors.bar, surface=colors.card, line=colors.line, text=colors.text,
-                                    muted=colors.muted, px=px, font=self.font, on_pick=self.choose_subtree,
-                                    names=True, icon=PLANNER_ICONS[0])
-        self.league_bar.pack(fill="x")
-        # The goals on the left, the strategies of the goal and where it goes on beside them (B).
-        top = self.top = tk.Frame(bar, bg=colors.bar)
-        top.pack(fill="x", pady=(px(6), px(2)))
-        top.columnconfigure(0, minsize=self.goals_width)
-        top.columnconfigure(1, weight=1)
-        top.bind("<Configure>", self.fit_goals)
-        self.goal_grid = GoalGrid(top, ground=colors.bar, text=colors.text, muted=colors.muted, px=px,
-                                  font=self.font, on_pick=self.choose_goal, size=PLANNER_ICONS[1], widest=110)
-        self.goal_grid.grid(row=0, column=0, sticky="new")
-        strip_box = tk.Frame(top, bg=colors.bar)
-        strip_box.grid(row=0, column=1, sticky="new", padx=(px(16), 0), pady=(px(2), 0))
-        self.strip = self.panel(StrategyStrip, strip_box, ground=colors.bar, height=70)
-        self.strip.pack(fill="x")
-        self.goal_row = tk.Frame(strip_box, bg=colors.bar)
-        tk.Frame(content, bg=colors.line, height=1).pack(fill="x")
+        # What the stream shows of the window names the tool (Fabi, 20.12.2026).
+        bar = HeadBar(content, self, text("title", language), alone=True)
+        self.brand, self.close_mark = bar.brand, bar.close_mark
+        self.page = AtlasPage(self, content)
+        self.page.frame.pack(fill="both", expand=True)
 
-        body = self.body = tk.Frame(content, bg=colors.shell, padx=px(14), pady=px(10))
-        body.pack(fill="both", expand=True)
-        for column, (least, weight) in enumerate(COLUMNS):
-            body.columnconfigure(column, minsize=px(least), weight=weight)
-        body.rowconfigure(0, weight=1)
-        columns = []
-        for column in range(3):
-            # The columns share the width by their weights alone, whatever their content asks for.
-            frame = tk.Frame(body, bg=colors.shell, width=1, height=1)
-            frame.pack_propagate(False)
-            frame.grid(row=0, column=column, sticky="nsew",
-                       padx=(0 if column == 0 else px(8), 0 if column == 2 else px(8)))
-            columns.append(frame)
-        self.build_understand(columns[0])
-        self.build_obtain(columns[1])
-        self.build_start(columns[2])
-        self.tip = CardTip(self.window, px, self.family)
-
-    def build_understand(self, one):
-        colors, px, language = self.palette, self.px, self.language
-        self.head_one = self.panel(ColumnHead, one)
-        self.head_one.pack(fill="x")
-        self.head_one.show({"number": 1, "title": strategy_text("understand", language),
-                            "sub": strategy_text("understand_sub", language)})
-        # The column scrolls only in a short window: fit_column gives the tree what the window has beyond the rest,
-        # at least TREE_LEAST, and makes the master smaller first.
-        self.one = SlimScroll(one, colors.shell, px)
-        self.one.frame.pack(fill="both", expand=True, pady=(px(4), 0))
-        self.one.canvas.bind("<Configure>", lambda _event: self.schedule_fit(), add="+")
-        one = self.one.body
-        self.targets = self.panel(TargetsLine, one)
-        self.segments = self.panel(Segments, one)
-        self.stats = self.panel(StatLine, one)
-        self.stats.pack(fill="x", pady=(px(4), px(6)))
-        self.master_compact = False
-        self.master_full = None  # (width, height) of the big master as last seen, while it is small
-        self.fit_job = None
-        # The tree with its points and tools under it.
-        self.tree_box = tk.Frame(one, bg=colors.shell)
-        self.tree_box.pack(fill="x")
-        self.tree_box.rowconfigure(0, weight=1)
-        self.tree_box.columnconfigure(0, weight=1)
-        self.view = AtlasTreeView(self.tree_box, self.state, mode="planner", px=px, language=language,
-                                  tone=TREE_TONE, danger=DANGER, font=self.font, on_change=self.view_changed,
-                                  hide_tips=lambda: self.tip.hide(), edge=colors.line)
-        self.canvas = self.view.canvas
-        self.canvas.configure(height=px(TREE_LEAST))
-        self.canvas.grid(row=0, column=0, sticky="nsew")
-        self.canvas.bind("<Motion>", self.hover, add="+")
-        self.canvas.bind("<Leave>", lambda _event: self.tip.hide(), add="+")
-        # The Atlas master below the tree: faces to switch, the grid as in the game, the chosen choices.
-        self.master_box = tk.Frame(one, bg=colors.shell)
-        self.master_box.pack(fill="x")
-        self.master_head = self.panel(MasterHead, self.master_box)
-        self.master_head.pack(fill="x", pady=(px(10), px(6)))
-        holder = tk.Frame(self.master_box, bg=colors.shell)
-        holder.pack(fill="x")
-        self.master_grid = MasterGrid(holder, ground=colors.shell, px=px, font=self.font, on_hover=self.master_hover,
-                                      on_toggle=self.toggle_master, icon=MASTER_ICON, gap=6, art=True)
-        self.master_grid.pack(side="left", anchor="n")
-        self.master_detail = ChoiceCard(holder, ground=colors.shell, card=colors.shell, text=colors.text,
-                                        muted=colors.muted, px=px, font=self.font)
-        self.master_detail.pack(side="left", fill="x", expand=True, anchor="n", padx=(px(4), 0))
-        # The chosen names may wrap beside the grid: the tree gives way once the master has its height.
-        self.master_box.bind("<Configure>", lambda _event: self.schedule_fit(), add="+")
-        tools = self.tools = tk.Frame(self.tree_box, bg=colors.shell)
-        tools.grid(row=1, column=0, sticky="ew", pady=(px(6), 0))
-        # The buttons first: a narrow column cuts the hint, not them.
-        pills = []
-        for label, command in (("+", lambda: self.view.scale_by(1.5)), ("−", lambda: self.view.scale_by(1 / 1.5)),
-                               (text("overview", language), lambda: self.view.overview())):
-            pills.append(self.pill(tools, label, command))
-            pills[-1].pack(side="right", padx=(px(4), 0))
-        self.points = PointsRow(tools, ground=colors.shell, control=colors.field, line=colors.line, text=colors.text,
-                                muted=colors.muted, px=px, font=self.font,
-                                on_step=lambda step: self.set_budget(self.state.budget + step),
-                                on_all=lambda: self.set_budget(self.tree.size(self.state.subtree)), label="",
-                                all_label=text("every", language))
-        hint_text = text("zoom_hint", language)
-        self.hint = tk.Label(tools, text=hint_text, bg=colors.shell, fg=colors.muted, font=self.font(9), anchor="w")
-        needed = tkfont.Font(root=self.window, font=self.hint.cget("font")).measure(hint_text) + px(8)
-
-        def fit_hint(event):
-            # The hint whole or not at all.
-            room = event.width - sum(pill.winfo_reqwidth() + px(4) for pill in pills)
-            wanted = hint_text if room >= needed else ""
-            if self.hint.cget("text") != wanted:
-                self.hint.configure(text=wanted)
-        tools.bind("<Configure>", fit_hint, add="+")
-
-    def build_obtain(self, two):
-        colors, px, language = self.palette, self.px, self.language
-        self.head_two = self.panel(ColumnHead, two)
-        self.head_two.pack(fill="x")
-        self.head_two.show({"number": 2, "title": strategy_text("obtain", language),
-                            "sub": strategy_text("obtain_sub", language)})
-        self.two = SlimScroll(two, colors.shell, px)
-        self.two.frame.pack(fill="both", expand=True, pady=(px(8), 0))
-        body = self.two.body
-        self.waystone = self.panel(WaystoneCard, body)
-        self.tablets = self.panel(TabletBoard, body)
-        # Without a strategy: the Map Device's suggestion for the goal (design D's strip, stacked in the column).
-        self.device_box = tk.Frame(body, bg=colors.shell)
-        links = {"highlight": self.show_synergy}
-        if self.resolve and (found := self.resolve("device", "")):
-            links["device"] = found[2]
-        self.device_actions = DeviceActions(self.state, self.window, app=self.app, changed=self.changed,
-                                            redraw=self.fill_device, links=links)
-        self.device_strip = DeviceStrip(self.device_box, ground=colors.shell, text=colors.text, muted=colors.muted,
-                                        px=px, font=self.font, on_slot=self.device_actions.slot,
-                                        on_city=self.device_actions.city, on_chip=self.device_actions.chip,
-                                        size=PLANNER_ICONS[2])
-        self.device_strip.pack(fill="x")
-        self.two_hint = tk.Label(body, text=text("no_plan", language), bg=colors.shell, fg=colors.muted,
-                                 font=self.font(10), anchor="w", justify="left", wraplength=px(320))
-        self.two_hint.bind("<Configure>", lambda event: self.two_hint.configure(wraplength=max(1, event.width - 2)))
-
-    def build_start(self, three):
-        colors, px, language = self.palette, self.px, self.language
-        self.head_three = self.panel(ColumnHead, three)
-        self.head_three.pack(fill="x")
-        self.head_three.show({"number": 3, "title": strategy_text("start", language),
-                              "sub": strategy_text("start_sub", language)})
-        self.three = SlimScroll(three, colors.shell, px)
-        self.three.frame.pack(fill="both", expand=True, pady=(px(8), 0))
-        self.maps = self.panel(MapList, self.three.body)
-        self.checklist = self.panel(Checklist, self.three.body)
-        self.checklist.pack(fill="x")
-
-    def fit_goals(self, event):
-        """The goal icons take about 42 % of the bar, within their limits; the strategies the rest."""
-        px = self.px
-        wanted = max(px(GOALS_WIDTH[0]), min(px(GOALS_WIDTH[1]), int(event.width * .42)))
-        if wanted != self.goals_width:
-            self.goals_width = wanted
-            self.top.columnconfigure(0, minsize=wanted)
-
-    # ------------------------------------------------------------------ filling
+    def set_language(self, language, resolve=None):
+        """The open window in another language; its farm goal, its trees and what is ticked off stay."""
+        self.hide_tips()
+        self.notice.hide()
+        self.language = language
+        self.resolve = resolve or self.resolve
+        self._summaries.clear()
+        name = text("title", language)
+        self.window.title(brand_title(name))
+        for label in (self.brand.name, self.brand.low_name):
+            label.configure(text=name)
+        open_goals = self.page.goals_open
+        self.page.close()
+        self.page.frame.destroy()
+        self.page = AtlasPage(self, self.content)
+        self.page.goals_open = open_goals
+        self.page.frame.pack(fill="both", expand=True)
 
     def refresh(self):
-        """Everything from the state: tabs, goals, strategies, the columns and the tree."""
-        state, language = self.state, self.language
-        self.summary = state.summary(language, hint_limit=99)
-        goal = state.advice_goal(self.summary)
-        self.view.goal = goal
-        spent = state.spent_by_tree()
-        sizes = {key: self.tree.size(key) for key in TREE_ORDER}
-        names = {key: self.tree.tree_name(key, language) for key in TREE_ORDER}
-        self.league_bar.show(TREE_ORDER, state.subtree, spent, sizes, names)
-        self.fill_goals()
-        self.fill_strip()
-        self.fill_understand(goal)
-        self.fill_points(names)
-        self.view.draw()
-        self.fill_master()
-        self.fill_obtain()
-        self.fill_start()
-        for scroll in (self.two, self.three):
-            scroll.bind_wheel(scroll.body)
-        # The wheel scrolls the first column everywhere but over the tree, where it zooms.
-        for child in self.one.body.winfo_children():
-            if child is not self.tree_box:
-                self.one.bind_wheel(child)
-        self.one.bind_wheel(self.tools)
-        self.schedule_fit()
-
-    # The goals and the strategies on top --------------------------------------------------------------------------
-    def strategy_tiles(self):
-        """Strategies without an Atlas goal of the shown league as goal tiles of their own (Heart of the Well)."""
-        language, tiles = self.language, []
-        for entry in self.book.strategies:
-            if entry.get("goal", {}).get("atlas_goal") or entry.get("league") != self.state.subtree:
-                continue
-            targets = entry["goal"].get("targets", ())
-            art = targets[0].get("art") if targets else None
-            tiles.append((f"strategy:{entry['id']}", self.target_name(entry), art or TREE_ART.get(entry["league"]),
-                          MECHANIC_COLORS.get(entry["league"], MECHANIC_COLORS[MAIN_TREE])))
-        return tiles
-
-    def fill_goals(self):
-        state, entry = self.state, self.entry()
-        selected = state.goal
-        if entry is not None and not entry.get("goal", {}).get("atlas_goal") and entry.get("league") == state.subtree:
-            selected = f"strategy:{entry['id']}"
-        self.goal_grid.show(goal_items(state, self.language) + self.strategy_tiles(), selected)
-
-    def strip_entries(self):
-        """The strategies the strip shows: those of the chosen goal, else those of the shown league, on the bare Atlas
-        tree all of them; the shown one always."""
-        state, book = self.state, self.book
-        if state.goal:
-            found = [entry for entry in book.strategies if entry.get("goal", {}).get("atlas_goal") == state.goal]
-        elif state.subtree == MAIN_TREE:
-            found = list(book.strategies)
-        else:
-            found = [entry for entry in book.strategies if entry.get("league") == state.subtree]
-        shown = self.entry()
-        if shown is not None and shown not in found:
-            found.insert(0, shown)
-        return found
-
-    def fill_strip(self):
-        """The strategy cards and, below them, where the goal goes on and its suggestion's actions."""
-        state, language, colors, px, book = self.state, self.language, self.palette, self.px, self.book
-        entries = self.strip_entries()
-        goal = GOAL_BY_KEY.get(state.goal)
-        shown = self.entry()
-        if shown is not None and not shown.get("goal", {}).get("atlas_goal") and (goal is None or shown in entries):
-            label = self.target_name(shown)
-        elif goal is not None:
-            label = display_label(goal.labels, language)
-        else:
-            label = text("strategies_all", language)
-        count = len(entries)
-        sub = strategy_text("one_strategy", language) if count == 1 else \
-            strategy_text("many_strategies", language, count=count) if count else strategy_text("no_strategy", language)
-        self.strip.show({"label": label, "sub": sub, "cards": [strip_card(book, entry, language) for entry in entries],
-                         "selected": self.shown})
-        # Where the goal goes on, and its suggestion's actions (the goal card of before).
-        row = self.goal_row
-        for child in row.winfo_children():
-            child.destroy()
-        self.links = None
-        chips = link_chips(state, language, self.resolve, on_goal=self.choose_goal, on_synergy=self.show_synergy)
-        if not chips and goal is None:
-            row.pack_forget()
-            return
-        row.pack(fill="x", pady=(px(8), 0))
-        actions = tk.Frame(row, bg=colors.bar)
-        actions.pack(side="right", anchor="n", padx=(px(10), 0))
-        if goal is not None:
-            if state.is_own():
-                # Taken over: the goal stays, the suggestion is the own tree (Fabi, 18.12.2026).
-                tk.Label(actions, text="✓ " + text("adopted", language), bg=colors.bar, fg=colors.muted,
-                         font=self.font(9)).pack(side="left")
-            else:
-                # Sand only for the page's one main button: "Übernehmen" of a shown strategy comes first.
-                self.pill(actions, text("adopt", language), self.adopt, primary=shown is None).pack(side="left")
-            self.pill(actions, text("reset", language), self.reset_suggestion).pack(side="left", padx=(px(6), 0))
-        if chips:
-            self.links = LinkChips(row, ground=colors.bar, text=colors.text, px=px, font=self.font)
-            self.links.pack(side="left", fill="x", expand=True)
-            self.links.show(chips)
-
-    def target_name(self, entry):
-        """A strategy without an Atlas goal is named by its first target, as the game names it."""
-        targets = entry.get("goal", {}).get("targets", ())
-        if not targets:
-            return self.book.title(entry, self.language)
-        return data_text(targets[0], game_language(self.language))
-
-    # 1 Verstehen ----------------------------------------------------------------------------------------------------
-    def fill_understand(self, goal):
-        state, language, px = self.state, self.language, self.px
+        """The whole page from the state."""
+        self._summaries.clear()
+        # Without a strategy the Map Device follows the farm goal, whichever tree shows.
+        self.state.device_farm = self.farm() if self.farm_goal() is not None else ""
+        self.hint.hide()
+        self.page.refresh()
         entry = self.entry()
+        ident = entry["id"] if entry is not None else ""
+        if ident != self.market_shown:
+            self.market_shown = ident
+            self.refresh_market()
+
+    # ------------------------------------------------------------------ another farm goal
+
+    def look_at(self, ident):
+        """A farm goal's strategy, "" without one; what belonged to the one before is forgotten."""
+        self.shown, self.master_shown, self.step, self.other_league = ident, None, None, ""
+        self.own_ways.clear()
+        self.page.goals_open = False
+        self.page.top()
+        self.page.whole("atlas")
+        self.page.whole("league")
+
+    def show_strategy(self, ident):
+        """A strategy in the window, without taking it."""
+        if self.book.entry(ident) is None:
+            return
+        self.look_at(ident)
+        if not self.pending():
+            # Taken before: it is the farm goal again.
+            self.state.farm = STRATEGY_FARM + ident
+            self.changed("farm")
+            return
+        self.refresh()
+
+    def open_strategies(self, ident=None, pillar=None):
+        """The way in from the HUD's Farm (poe2_farm_page.choose_strategy): a strategy in the window, without taking
+        it, at its pillar. Without a strategy the one shown, else the goals."""
+        entry = self.book.entry(ident or self.shown or "")
+        if entry is None:
+            self.page.show_goals()
+            return
+        self.look_at(entry["id"])
+        self.step = PILLAR_STEPS.get(pillar, pillar)
+        self.refresh()
+        if self.step:
+            self.page.scroll_to(self.step)
+
+    def plan_freely(self, key=None):
+        """The own tree without a farm goal, key: only this sub-tree's own tree shows, the others keep their goal."""
+        state = self.state
+        league = self.league_shown()
+        if state.strategy:
+            state.leave_strategy()
+        self.look_at("")
+        if key != MAIN_TREE:
+            self.other_league = league = key or league
+        for each in (key,) if key else (league, MAIN_TREE):
+            state.choose_subtree(each)
+            state.choose_goal("")
+        state.farm = FREE_FARM
+        self.changed("goal")
+
+    def choose_goal(self, key):
+        """A goal as the farm goal, with its suggestion and the strategy that serves it (taken, else the first)."""
+        state, shown = self.state, self.strategy_of(key)
+        if state.strategy and state.strategy != shown:
+            state.leave_strategy()
+        state.farm = key
+        state.choose_goal(key)
+        self.look_at(shown)
+        self.changed("goal")
+
+    def apply_shown(self):
+        """"Übernehmen": the strategy fills every pillar of the planner (AtlasTreeState.choose_strategy), a goal's
+        suggestion becomes the own tree."""
+        entry, goal, state = self.entry(), self.farm_goal(), self.state
         if entry is not None:
-            self.targets.show(targets_view(self.book, entry, language))
-            if not self.targets.winfo_manager():
-                self.targets.pack(fill="x", pady=(px(8), px(4)), before=self.stats)
-            league = entry.get("league")
-            items = []
-            if league in self.tree.trees:
-                name = self.tree.tree_name(league, language)
-                items.append((league, strategy_text("league_tree", language, tree=name), TREE_ART.get(league),
-                              farming_status(entry, "league_tree")))
-            items.append((MAIN_TREE, strategy_text("atlas_tree", language), TREE_ART[MAIN_TREE],
-                          farming_status(entry, "atlas_tree")))
-            self.segments.show({"items": items, "selected": state.subtree})
-            if not self.segments.winfo_manager():
-                self.segments.pack(fill="x", pady=(px(4), 0), before=self.stats)
-        else:
-            self.targets.pack_forget()
-            self.segments.pack_forget()
-        self.stats.show({"chips": self.stat_chips(goal), "points": 9})
+            state.choose_strategy(entry)
+            self.look_at(entry["id"])
+            self.master_edited.discard(entry["id"])
+            if (league := self.league_key()):
+                state.choose_subtree(league)
+            self.changed("strategy")
+            self.notify(strategy_text("applied_note", self.language, name=self.book.title(entry, self.language)))
+        elif goal is not None:
+            if state.goals.get(goal.tree) != goal.key:
+                state.choose_goal(goal.key)
+            self.adopt(goal.tree)
 
-    def stat_chips(self, goal):
-        """What the shown tree does, in one row of chips (B): its verdict and fit and the choices; a strategy's generic
-        suggestion as a chip one can take. The points stand under the tree; what it stacks and all its values are
-        gone (Fabi, 21.12.2026)."""
-        state, language, summary = self.state, self.language, self.summary
-        subtree = state.subtree
-        spent = state.allocation.spent(subtree)
-        chips = []
-        entry = self.entry()
-        suggestion = strategy_suggestions(entry).get(subtree) if entry is not None else None
-        if suggestion and state.goal != suggestion:
-            name = display_label(GOAL_BY_KEY[suggestion].labels, language)
-            chips.append(Chip(text("generic", language, goal=name), art=GOAL_BY_KEY[suggestion].icon, circle=True,
-                              key="suggest"))
-            chips.append(Chip(text("take_suggestion", language), bold=True, key="suggest"))
-        if not state.goal and subtree in state.strategy_set:
-            chips.append(Chip(text("no_goal_nodes", language), muted=True))
-        elif spent or goal is not None:
-            if summary.level is not None:
-                chips.append(Chip(summary.title, color=LEVEL_COLORS[summary.level], bold=True))
-            if summary.score is not None and summary.goal in GOAL_BY_KEY:
-                chips.append(Chip(text("fits", language, score=summary.score,
-                                       goal=display_label(GOAL_BY_KEY[summary.goal].labels, language))))
-            items = mastery_picks(state, goal)
-            if items:
-                done = sum(1 for item in items if item.status == "ok")
-                waiting = sum(1 for item in items if item.status in ("open", "change"))
-                chips.append(Chip(text("picks_open" if waiting else "picks", language, ok=done, total=len(items),
-                                       open=waiting), key="picks"))
-        return chips
+    # The Map Device's suggestion ----------------------------------------------------------------------------------
+    def device_plan(self):
+        """The Map Device's suggestion for the goal (poe2_device_strip.device_view); None while there is no plan."""
+        extra = (("device", device_text("device", self.language), MECHANIC_COLORS[MAIN_TREE]),) \
+            if "device" in self.device_actions.links else ()
+        return device_view(self.state, self.language, extra=extra, copied=self.device_actions.copied)
 
-    def fill_points(self, names):
-        """The points under the tree while a goal plans its suggestion; else the zoom hint."""
-        state, px = self.state, self.px
-        if state.goal:
-            self.hint.pack_forget()
-            self.points.show(state.budget, self.tree.size(state.subtree),
-                             label=text("budget", self.language, tree=names[state.subtree]))
-            if not self.points.winfo_manager():
-                self.points.pack(side="left", fill="x", expand=True, padx=(0, px(8)))
-        else:
-            self.points.pack_forget()
-            if not self.hint.winfo_manager():
-                self.hint.pack(side="left", fill="x", expand=True)
+    def device_slot(self, plan):
+        """The slot of the suggestion the page tells about: the chosen one, else the first."""
+        active = [number for number, _art, _selected, _own, on in plan.slots if on]
+        return self.state.device_slot if self.state.device_slot in active else active[0]
 
-    def schedule_fit(self):
-        """fit_master once the column has its new content."""
-        if self.fit_job is None:
-            self.fit_job = self.window.after_idle(self._fit_now)
+    def show_slot(self, number):
+        """Another slot of the suggestion; a click on the open one leaves it open."""
+        if self.state.device_slot != number:
+            self.device_actions.slot(number)
 
-    def _fit_now(self):
-        self.fit_job = None
-        if self.window.winfo_exists():
-            self.fit_column()
-
-    def fit_column(self):
-        """The tree as tall as the first column allows beside the rest, at least TREE_LEAST; the master's picture and
-        big icons while they fit with that, else the grid alone with small icons; below that the column scrolls.
-
-        A hovered choice's card is taller than the list of the chosen ones: while a choice is hovered the column
-        stays as it is and scrolls if need be. The big master's height is kept while it is small, so the choice
-        between big and small rests on what was measured, not on a guess (Fabi, 21.12.2026: hovering Doryani's
-        choices made the column jump; the grid moved from under the pointer and back, and the switch between big
-        and small never settled)."""
-        px = self.px
-        visible = self.one.canvas.winfo_height()
-        if visible <= 1 or self.master_hovered is not None:
-            return
-        self.one.body.update_idletasks()
-        head = self.master_head.winfo_reqheight() + px(16)
-        sizes = {False: px(4 * MASTER_ICON + 3 * 6 + 12) + head, True: px(4 * MASTER_SMALL + 3 * 4 + 12) + head}
-        rest = self.one.body.winfo_reqheight() - self.tree_box.winfo_reqheight() - self.master_box.winfo_reqheight()
-        # Around the tree's canvas: its tools, their gap and the canvas' own border.
-        tools = self.tree_box.winfo_reqheight() - int(float(self.canvas.cget("height")))
-        # The full master as it stands (the chosen names may wrap beside the grid), else as it stood last at this
-        # width, else as it would.
-        width = self.master_box.winfo_width()
-        if not self.master_compact:
-            self.master_full = (width, self.master_box.winfo_reqheight())
-        known = self.master_full[1] if self.master_full and self.master_full[0] == width else 0
-        full = max(sizes[False], known)
-        compact = rest + full + tools + px(TREE_LEAST) > visible
-        if compact != self.master_compact:
-            self.master_compact = compact
-            grid = self.master_grid
-            grid.icon, grid.gap, grid.art = (MASTER_SMALL, 4, False) if compact else (MASTER_ICON, 6, True)
-            grid.configure(height=px(4 * grid.icon + 3 * grid.gap + 12))
-            self.fill_master()
-        master = max(sizes[compact], self.master_box.winfo_reqheight())
-        tree = max(px(TREE_LEAST), visible - rest - master - tools)
-        if int(float(self.canvas.cget("height"))) != tree:
-            self.canvas.configure(height=tree)
-
-    def master_ids(self):
+    # The Atlas master -------------------------------------------------------------------------------------------
+    def master_id(self):
         entry = self.entry()
         if self.master_shown:
             return self.master_shown
@@ -604,269 +534,41 @@ class AtlasPlannerWindow:
             return entry["pillars"]["master"]["master"]
         return self.state.master or self.book.master_ids()[0]
 
-    def fill_master(self):
-        """The Atlas master below the tree: the strategy's, or the one chosen by its face."""
-        book, language, state = self.book, self.language, self.state
-        master = self.master_ids()
-        chosen = state.master_choices(master)
-        statuses = {key: book.status_label(key, language) for key in book.data["status"]}
-        # Without the master's points and the pillar's status (Fabi, 21.12.2026).
-        self.master_head.show({"masters": [(ident, book.master_name(ident, language), ident == master)
-                                           for ident in book.master_ids()],
-                               "points": "", "status": None, "statuses": statuses})
-        self.master_grid.show(master, book.rows(master), chosen, book.color(master))
-        self.master_grid.configure(width=self.master_grid.wanted_width())
-        self.show_master_detail()
+    def master_preview(self, master):
+        """The shown strategy's choices of its master while one only looks at it (Fabi, 22.12.2026: marked as soon
+        as it opens, not only after "Übernehmen"); None where the planner's own choices show."""
+        entry = self.entry()
+        if entry is None or self.state.strategy == entry["id"] or entry["id"] in self.master_edited:
+            return None
+        part = entry["pillars"]["master"]
+        if master != part["master"]:
+            return None
+        return list(part.get("options", ()))[:MASTER_POINTS]
 
-    def show_master_detail(self):
-        book, language = self.book, self.language
-        master = self.master_ids()
-        chosen = self.state.master_choices(master)
-        color = book.color(master)
-        ident = self.master_hovered
-        if ident is None or ident not in book.options:
-            self.master_detail.show({"list": [(option, book.option_name(option, language), (), color)
-                                              for option in chosen],
-                                     "empty": strategy_text("none_chosen", language)})
-            return
-        row, column = book.position(ident)
-        # The strategies that take the choice, with the status of their master's choices.
-        chips = []
-        for entry in book.strategies_with(ident):
-            if entry["pillars"]["master"]["master"] == master:
-                key = farming_status(entry, "master", "options")
-                chips.append((book.status_label(key, language), key))
-                chips.append((strategy_text("in", language, name=book.title(entry, language)), None))
-        flavour = book.option(ident).get("flavour", {}).get(game_language(language), "")
-        self.master_detail.show({"one": (ident, book.option_name(ident, language),
-                                         strategy_text("place", language, row=row, column=column),
-                                         book.option_lines(ident, language), flavour, chips, ident in chosen,
-                                         color)})
+    def shown_choices(self, master):
+        preview = self.master_preview(master)
+        return preview if preview is not None else self.state.master_choices(master)
 
-    # 2 Besorgen -----------------------------------------------------------------------------------------------------
-    def fill_obtain(self):
-        entry, px = self.entry(), self.px
-        for part in (self.waystone, self.tablets, self.device_box, self.two_hint):
-            part.pack_forget()
-        if entry is not None:
-            self.waystone.show(waystone_view(self.book, entry, self.language))
-            self.waystone.pack(fill="x")
-            self.tablets.show(tablet_view(self.book, entry, self.language))
-            self.tablets.pack(fill="x", pady=(px(10), 0))
-            return
-        if self.fill_device():
-            self.device_box.pack(fill="x")
-        else:
-            self.two_hint.pack(fill="x")
-
-    def fill_device(self):
-        """The Map Device's suggestion for the goal while no strategy is shown; False while there is no plan."""
-        extra = (("device", device_text("device", self.language), MECHANIC_COLORS[MAIN_TREE]),) \
-            if "device" in self.device_actions.links else ()
-        view = device_view(self.state, self.language, extra=extra, copied=self.device_actions.copied)
-        if view is None:
-            return False
-        self.device_strip.show(view)
-        return True
-
-    # 3 Loslegen -----------------------------------------------------------------------------------------------------
-    def fill_start(self):
-        entry, px = self.entry(), self.px
-        if entry is not None:
-            self.maps.show(location_view(self.book, entry, self.language, clickable=self.resolve is not None))
-            if not self.maps.winfo_manager():
-                self.maps.pack(fill="x", before=self.checklist)
-            self.checklist.pack_configure(pady=(px(10), 0))
-            self.checklist.show(self.strategy_checklist(entry))
-        else:
-            self.maps.pack_forget()
-            self.checklist.pack_configure(pady=(0, 0))
-            self.checklist.show(self.plain_checklist())
-
-    def tree_row(self, entry, pillar, key):
-        """A tree's step of the checklist: (label, done, detail)."""
-        state, language, tree = self.state, self.language, self.tree
-        part = entry["pillars"][pillar]
-        name = strategy_text("atlas_tree", language) if key == MAIN_TREE else \
-            strategy_text("league_tree", language, tree=tree.tree_name(key, language))
-        spent, size = state.allocation_of(key).spent(key), tree.size(key)
-        detail = f"{spent}/{size}"
-        placed = strategy_placed(entry, tree).get(key)
-        if placed is not None:
-            nodes = set(placed[0]) | set(placed[1])
-            return (strategy_text("check_nodes", language, tree=name, count=len(nodes)), nodes <= state.mine.nodes,
-                    detail)
-        goal = state.strategy_goals.get(key) if state.strategy == entry["id"] else None
-        if pillar == "league_tree" and part.get("all"):
-            return strategy_text("check_all", language, tree=name), state.strategy == entry["id"] and spent >= size, \
-                detail
-        if goal:
-            return (strategy_text("check_goal", language, tree=name,
-                                  goal=display_label(GOAL_BY_KEY[goal].labels, language)), True, detail)
-        suggestion = strategy_suggestions(entry).get(key)
-        if suggestion:
-            return (strategy_text("check_suggestion", language, tree=name,
-                                  goal=display_label(GOAL_BY_KEY[suggestion].labels, language)), spent > 0, detail)
-        return strategy_text("check_own", language, tree=name), spent > 0, detail
-
-    def strategy_checklist(self, entry):
-        """Before one opens the map: the trees and the master as the planner has them, the rest to tick in game."""
-        state, language, book = self.state, self.language, self.book
-        rows = []
-        league = entry["pillars"]["league_tree"].get("tree")
-        rows.append(("atlas", *self.tree_row(entry, "atlas_tree", MAIN_TREE), False))
-        if league in self.tree.trees:
-            rows.append(("league", *self.tree_row(entry, "league_tree", league), False))
-        master = entry["pillars"]["master"]
-        wanted = list(master.get("options", ()))
-        have = [option for option in wanted if option in state.master_choices(master["master"])]
-        rows.append(("master", strategy_text("check_master", language, master=master["master"], count=len(wanted)),
-                     len(have) == len(wanted), f"{len(have)}/{len(wanted)}", False))
-        part = entry["pillars"]["tablets"]
-        slots = part.get("slots", ())
-        count = sum(slot.get("count", 1) for slot in slots)
-        if len(slots) == 1:
-            tablets = f"{count}× {tablet_view(book, entry, language)['groups'][0]['name'].split('× ')[-1]}"
-        else:
-            tablets = strategy_text("tablet_count", language, count=count)
-        costs = tablet_costs(part, book.tablets)
-        known = [value * slot_count for _base, slot_count, value in costs if value is not None]
-        uniques = sum(1 for _base, _count, value in costs if value is None)
-        detail = f"≈ {price_label(sum(known), book.tablets)}" if known else ""
-        if uniques:
-            detail = " + ".join(filter(None, [detail, strategy_text("unique_count", language)]))
-        rows.append(("tablets", strategy_text("check_tablets", language, tablets=tablets), "tablets" in self.ticked,
-                     detail, True))
-        way = entry["pillars"]["waystone"]
-        label = strategy_text("check_waystone", language, tier=way["tier"])
-        if way.get("irradiated") in ("preferred", "required"):
-            label += ", " + strategy_text("irradiated_chip", language)
-        rows.append(("waystone", label, "waystone" in self.ticked, "", True))
-        maps, _source = location_maps(entry, limit=1)
-        first = self.maps.view["rows"][0]["name"] + " …" if self.maps.view and self.maps.view["rows"] and maps \
-            else ""
-        kind = entry["pillars"]["location"].get("kind")
-        rows.append(("map", strategy_text("check_city" if kind == "city" else "check_map", language),
-                     "map" in self.ticked, first, True))
-        applied = state.strategy == entry["id"]
-        actions = [(strategy_text("applied", language), "", False) if applied else
-                   (strategy_text("apply", language), "apply", True),
-                   (strategy_text("all_trade", language), "trade:all", False)]
-        return {"title": strategy_text("before", language), "rows": rows, "buttons": actions}
-
-    def plain_checklist(self):
-        """Without a strategy: the trees and the master as they are, the Map Device and the map to tick."""
-        state, language, tree = self.state, self.language, self.tree
-        rows = []
-        for key in dict.fromkeys((MAIN_TREE, state.subtree)):
-            name = strategy_text("atlas_tree", language) if key == MAIN_TREE else \
-                strategy_text("league_tree", language, tree=tree.tree_name(key, language))
-            spent = state.allocation_of(key).spent(key)
-            goal = GOAL_BY_KEY.get(state.goals.get(key, ""))
-            label = strategy_text("check_goal", language, tree=name, goal=display_label(goal.labels, language)) \
-                if goal else strategy_text("check_own", language, tree=name)
-            rows.append((f"tree:{key}", label, spent > 0, f"{spent}/{tree.size(key)}", False))
-        master = state.master
-        chosen = state.master_choices(master) if master else []
-        label = strategy_text("check_master", language, master=master, count=MASTER_POINTS) if master else \
-            text("master_any", language, count=MASTER_POINTS)
-        rows.append(("master", label, len(chosen) == MASTER_POINTS, f"{len(chosen)}/{MASTER_POINTS}", False))
-        rows.append(("tablets", text("check_device", language), "tablets" in self.ticked, "", True))
-        rows.append(("map", strategy_text("check_map", language), "map" in self.ticked, "", True))
-        return {"title": strategy_text("before", language), "rows": rows, "note": text("plain_note", language)}
-
-    # ------------------------------------------------------------------ actions of the panels
-
-    def act(self, key):
-        """A click on a chip or button of the panels (poe2_atlas_strategy_ui.Panel)."""
-        kind, _, rest = key.partition(":")
-        if kind == "card":
-            self.show_strategy(rest)
-        elif kind == "seg":
-            self.choose_subtree(rest)
-        elif key == "suggest":
-            entry = self.entry()
-            suggestion = strategy_suggestions(entry).get(self.state.subtree) if entry is not None else None
-            if suggestion:
-                self.choose_goal(suggestion)
-        elif key == "picks":
-            self.show_pick()
-        elif kind == "master":
-            self.master_shown, self.master_hovered = rest, None
-            self.fill_master()
-        elif key == "waystone:trade":
-            self.open_trade(waystone_trade(self.entry()["pillars"]["waystone"]))
-        elif key == "waystone:copy":
-            self.copy(waystone_search(self.entry()["pillars"]["waystone"], self.language, self.book.rules))
-        elif kind == "tablet":
-            action, _, index = rest.partition(":")
-            part = self.entry()["pillars"]["tablets"]
-            if action == "trade":
-                self.open_trade(tablet_trade(part, int(index), self.book.tablets))
-            else:
-                self.copy(tablet_search(part, int(index), self.language, self.book.tablets))
-        elif kind == "map" and self.resolve is not None:
-            found = self.resolve("map", rest)
-            if found:
-                found[2]()
-        elif key == "maps:tips":
-            rows = (self.maps.view or {}).get("rows", ())
-            if rows:
-                self.act(f"map:{rows[0]['key']}")
-        elif kind == "tick":
-            self.ticked ^= {rest}
-            self.fill_start()
-        elif key == "apply":
-            entry = self.entry()
-            if entry is not None:
-                self.apply_strategy(entry)
-        elif key == "trade:all":
-            self.trade_all()
-
-    def show_strategy(self, ident):
-        """A strategy in the page, without taking it; its master below the tree."""
-        if self.book.entry(ident) is None:
-            return
-        self.shown, self.master_shown, self.master_hovered = ident, None, None
+    def show_master(self, master):
+        self.master_shown = master
         self.refresh()
 
-    def open_strategies(self, ident=None, pillar=None):
-        """The way in from the HUD's Farm (poe2_farm_page.choose_strategy): a strategy in the page, without taking
-        it, at its pillar: the tree of a tree pillar, the column of the Waystone, the Tablets or the maps. Without a
-        strategy the one shown, else the first."""
-        strategies = self.book.strategies
-        entry = self.book.entry(ident or self.shown or (strategies[0]["id"] if strategies else ""))
-        if entry is None:
+    def toggle_master(self, option):
+        master = self.master_id()
+        preview = self.master_preview(master)
+        if preview is not None and option not in preview and len(preview) >= MASTER_POINTS:
+            self.notify(strategy_text("full", self.language, total=MASTER_POINTS))
             return
-        self.shown, self.master_shown, self.master_hovered = entry["id"], None, None
-        tree = {"atlas_tree": MAIN_TREE, "league_tree": entry["pillars"]["league_tree"].get("tree")}.get(
-            pillar or "league_tree")
-        if tree in TREE_ORDER and self.state.choose_subtree(tree):
-            self.view.popup = None
-            self.view.zoom, self.view.center = 1.0, None
-            self.changed("subtree")
-        else:
-            self.refresh()
-        scroll, part = {"waystone": (self.two, self.waystone), "tablets": (self.two, self.tablets),
-                        "location": (self.three, self.maps)}.get(pillar, (None, None))
-        if scroll is not None:
-            self.window.update_idletasks()
-            scroll.canvas.yview_moveto(part.winfo_y() / max(1, scroll.body.winfo_height()))
+        if preview is not None:
+            # A click in a strategy only looked at starts from what it shows: its choices become the planner's.
+            self.state.set_master_choices(master, preview)
+            self.master_edited.add(self.entry()["id"])
+        if not self.state.toggle_master_choice(master, option):
+            self.notify(strategy_text("full", self.language, total=MASTER_POINTS))
+            return
+        self.changed("master")
 
-    def apply_strategy(self, entry):
-        """A strategy fills every pillar of the planner (AtlasTreeState.choose_strategy); the page shows its league
-        tree."""
-        state = self.state
-        state.choose_strategy(entry)
-        self.shown, self.master_shown, self.master_hovered = entry["id"], None, None
-        league = entry["pillars"]["league_tree"].get("tree")
-        if league in self.tree.trees:
-            state.choose_subtree(league)
-        self.view.popup = None
-        self.view.zoom, self.view.center = 1.0, None
-        self.changed("strategy")
-        self.notify(strategy_text("applied_note", self.language, name=self.book.title(entry, self.language)))
-
+    # Trade, stash and maps --------------------------------------------------------------------------------------
     def open_url(self, url):
         import webbrowser
         webbrowser.open(url)
@@ -878,15 +580,68 @@ class AtlasPlannerWindow:
         from poe2_trade_site import trade_site_url
         self.open_url(trade_site_url(market_trade_url(trade_league(self.app), payload), self.app))
 
+    @property
+    def trade_open(self):
+        """False in SSF mode: no Trade button, no price (Fabi, 23.12.2026)."""
+        from poe2_item_actions import trade_closed
+        return not trade_closed()
+
+    def waystone_entry(self):
+        """What the Waystone should have: the shown strategy, else the goal's tip in its shape (poe2_goal_tips), None
+        without a goal."""
+        if (entry := self.entry()) is not None:
+            return entry
+        goal = self.state.device_goal()
+        part = waystone_part(goal.key if goal is not None else "")
+        return {"pillars": {"waystone": part}} if part is not None else None
+
+    def waystone_reason(self):
+        goal = self.state.device_goal()
+        return waystone_reason(goal.key if goal is not None else "", self.language)
+
+    def trade_waystone(self):
+        self.open_trade(waystone_trade(self.waystone_entry()["pillars"]["waystone"], self.book.rules))
+
+    def copy_waystone(self):
+        self.copy(waystone_search(self.waystone_entry()["pillars"]["waystone"], self.language, self.book.rules))
+
+    def trade_tablet(self, index):
+        entry = self.entry()
+        self.open_trade(level_trade(entry["pillars"]["tablets"], index, self.price_level(entry), self.book.tablets))
+
+    def copy_tablet(self, index):
+        self.copy(tablet_search(self.entry()["pillars"]["tablets"], index, self.language, self.book.tablets))
+
+    def craft_tablet(self):
+        if (found := self.crafting()) is not None:
+            found()
+
     def trade_all(self):
-        """The Waystone's and every tablet's trade search, each in a tab of its own."""
+        """The Waystone's and every tablet's trade search, each in a tab of its own; without a strategy the Map
+        Device's."""
         entry = self.entry()
         if entry is None:
+            if self.waystone_entry() is not None:
+                self.trade_waystone()
+            if self.device_plan() is not None:
+                self.device_actions.chip("trade")
             return
-        self.open_trade(waystone_trade(entry["pillars"]["waystone"]))
-        part = entry["pillars"]["tablets"]
-        for index in range(len(part.get("slots", ()))):
-            self.open_trade(tablet_trade(part, index, self.book.tablets))
+        self.trade_waystone()
+        for index in range(len(entry["pillars"]["tablets"].get("slots", ()))):
+            self.trade_tablet(index)
+
+    def map_tips(self, key):
+        """A map in the Runbook's lexicon."""
+        found = self.resolve("map", key) if self.resolve is not None else None
+        if found:
+            found[2]()
+
+    def link_state(self):
+        """What the links to other places follow (poe2_atlas_tree_ui.link_chips): the farm goal, else the league
+        tree's goal, else the league."""
+        goal, league = self.farm_goal(), self.league_shown()
+        key = goal.key if goal is not None else self.state.goals.get(league, "")
+        return SimpleNamespace(goal=key, subtree=goal.tree if goal is not None else league, tree=self.tree)
 
     def copy(self, query):
         if not query:
@@ -898,30 +653,153 @@ class AtlasPlannerWindow:
             return
         self.notify(strategy_text("copied", self.language))
 
+    # ------------------------------------------------------------------ a tree
+
+    def use_tree(self, key):
+        """The tree one works on is the one the Endgame page shows too."""
+        if self.state.choose_subtree(key):
+            self.store("subtree")
+
+    def advice_goal(self, key):
+        """The goal the advice of a tree follows: the chosen one, else the one its nodes serve best; none where the
+        strategy set its nodes without a goal (AtlasTreeState.advice_goal)."""
+        state = self.shown_state()
+        if state.goals.get(key):
+            return GOAL_BY_KEY[state.goals[key]]
+        if key in state.strategy_set or not state.allocation_of(key).spent(key):
+            return None
+        return GOAL_BY_KEY.get(self.summary(key).goal)
+
+    def verdict(self, key):
+        """What a tree does (Fabi, 22.12.2026): its verdict in its colour and its fit; [(label, colour)]."""
+        state, language = self.shown_state(), self.language
+        if key in state.strategy_set and not state.goals.get(key):
+            return [(text("no_goal_nodes", language), "")]
+        if not state.allocation_of(key).spent(key):
+            return []
+        summary, found = self.summary(key), []
+        if summary.level is not None:
+            found.append((summary.title, LEVEL_COLORS[summary.level]))
+        if summary.score is not None and summary.goal in GOAL_BY_KEY:
+            found.append((text("fits", language, score=summary.score,
+                               goal=display_label(GOAL_BY_KEY[summary.goal].labels, language)), ""))
+        return found
+
+    def picks_link(self, key):
+        """The recommended choices of a tree: (label, colour, the node to open next), None without any."""
+        state, goal = self.shown_state(), self.advice_goal(key)
+        if goal is None or not state.allocation_of(key).spent(key):
+            return None
+        items = [item for item in advise(state.allocation_of(key), goal)
+                 if item.option is not None and self.tree.tree_of(item.node) == key]
+        if not items:
+            return None
+        waiting = [item for item in items if item.status in ("open", "change")]
+        done = sum(1 for item in items if item.status == "ok")
+        return (text("picks_open" if waiting else "picks", self.language, ok=done, total=len(items),
+                     open=len(waiting)), STATUS_COLORS["change"] if waiting else "", (waiting or items)[0].node)
+
+    def suggestion(self, key):
+        """The generic goal a strategy suggests for a tree it plans nothing for, while the tree has another; or None."""
+        entry = self.entry()
+        found = strategy_suggestions(entry).get(key) if entry is not None else None
+        return GOAL_BY_KEY[found] if found and self.state.goals.get(key) != found else None
+
+    def place_next(self, key):
+        """"Gesetzt, weiter": the next point of the plan is set in the game."""
+        self.state.place_nodes(key, self.state.next_nodes(key)[:1])
+        self.changed("tick")
+
+    def place_all(self, key):
+        self.state.place_nodes(key, self.state.planned_nodes(key))
+        self.changed("tick")
+
+    def take_back(self, key):
+        """The point set last is open again."""
+        self.state.take_back(key)
+        self.changed("tick")
+
+    def start_over(self, key):
+        """Every point of a tree is open again."""
+        self.state.take_back(key, everything=True)
+        self.changed("tick")
+
+    def set_budget(self, key, value):
+        """The points one has in a tree; its suggestion is planned again for them."""
+        self.use_tree(key)
+        if self.state.set_budget(value):
+            self.changed("budget")
+            self.notify(text("budget_set", self.language, points=points_label(self.state.budgets[key], self.language)))
+
+    def plan_goal(self, key, goal):
+        """A goal of one tree; the farm goal stays. "" plans the own tree there."""
+        self.use_tree(key)
+        self.own_ways.add(key)
+        self.state.choose_goal(goal)
+        self.page.whole("atlas" if key == MAIN_TREE else "league")
+        self.changed("goal")
+
+    def show_synergy(self, nodes):
+        """Atlas nodes that work with the league goal, ringed in the Atlas tree; a second time takes the rings away."""
+        self.page.whole("atlas")
+        if self.state.highlight == frozenset(nodes):
+            self.state.highlight = frozenset()
+        else:
+            self.state.choose_subtree(MAIN_TREE, highlight=nodes)
+        self.changed("subtree")
+
+    def adopt(self, key=None):
+        """The suggestion of a tree becomes the own tree there, without one every suggestion does."""
+        self.state.adopt(key)
+        self.changed("adopt")
+        self.notify(text("adopted", self.language))
+
+    def reset_suggestion(self, key):
+        self.use_tree(key)
+        self.state.reset_suggestion()
+        self.changed("reset")
+
+    def clear(self, key):
+        self.use_tree(key)
+        self.own_ways.add(key)
+        self.state.allocation_of(key).clear(key)
+        self.changed("clear")
+
+    def choose_option(self, key, ident, option):
+        """A choice node's option."""
+        self.state.pick(self.state.allocation_of(key), ident, option)
+        self.page.close_card()
+        self.changed("option")
+
+    def drop_node(self, key, ident):
+        self.own_ways.add(key)
+        self.state.allocation_of(key).deallocate(ident)
+        self.page.close_card()
+        self.changed("node")
+
     # ------------------------------------------------------------------ changes
+
+    def store(self, kind):
+        """A change is kept with the own tree and told to the reader."""
+        self._previews.clear()
+        if self.save:
+            self.save(self.state)
+        self.state.notify("planner", kind)
 
     def changed(self, kind):
         """After every change: store it, tell the reader, show it."""
-        if self.save:
-            self.save(self.state)
         self.tip.hide()
-        self.state.notify("planner", kind)
-        if kind == "master":
-            self.fill_master()
-            self.fill_start()
-            return
-        if kind == "device":
-            if self.entry() is None:
-                self.fill_device()
-            return
+        self.store(kind)
         self.refresh()
 
-    def view_changed(self, kind):
+    def view_changed(self, kind, slot):
+        """A tree changed the allocation or the selection."""
         if kind == "select":
-            self.tip.hide()
+            self.hide_tips()
             self.state.notify("planner", kind)
-            self.view.draw()
+            self.page.draw_trees()
             return
+        self.own_ways.add(self.page.tree_key(slot))
         self.changed(kind)
 
     def _external_change(self, kind):
@@ -929,111 +807,14 @@ class AtlasPlannerWindow:
         if not self.window.winfo_exists():
             self.state.forget("planner")
             return
-        if kind == "device":
-            if self.entry() is None:
-                self.fill_device()
-            return
+        self._previews.clear()
         if kind == "strategy":
-            self.shown = self.state.strategy or self.shown
-        if kind in ("goal", "subtree", "budget", "adopt", "reset", "clear", "strategy"):
-            self.view.popup = None
-            if kind not in ("budget", "clear"):
-                self.view.zoom, self.view.center = 1.0, None
+            self.shown, self.other_league = self.state.strategy or self.shown, ""
+        elif kind == "goal" and not self.shown:
+            self.shown = self.strategy_of(self.state.current_farm())
+        if kind == "subtree" and not self.league_key() and self.state.subtree != MAIN_TREE:
+            self.other_league = self.state.subtree
+        if kind in ("goal", "subtree", "adopt", "reset", "strategy"):
+            self.page.whole("atlas")
+            self.page.whole("league")
         self.refresh()
-
-    def set_budget(self, value):
-        if self.state.set_budget(value):
-            self.view.popup = None
-            self.changed("budget")
-            self.notify(text("budget_set", self.language, points=points_label(self.state.budget, self.language)))
-
-    def choose_goal(self, key):
-        """A goal tile: the goal with its suggestion and the strategy that serves it (taken, else the first); a
-        strategy's own tile (no Atlas goal) shows the own tree with that strategy."""
-        state = self.state
-        if key.startswith("strategy:"):
-            state.choose_goal("")
-            self.shown, self.master_shown, self.master_hovered = key.partition(":")[2], None, None
-        else:
-            state.choose_goal(key)
-            fitting = [entry["id"] for entry in self.book.strategies
-                       if key and entry.get("goal", {}).get("atlas_goal") == key]
-            self.shown = state.strategy if state.strategy in fitting else (fitting[0] if fitting else "")
-            self.master_shown = self.master_hovered = None
-        self.view.popup = None
-        self.view.zoom, self.view.center = 1.0, None
-        self.changed("goal")
-
-    def choose_subtree(self, key):
-        if self.state.choose_subtree(key):
-            self.view.popup = None
-            self.view.zoom, self.view.center = 1.0, None
-            self.changed("subtree")
-
-    def show_synergy(self, nodes):
-        """Atlas nodes that work with the league goal: the Atlas tree with them ringed."""
-        if self.state.choose_subtree("atlas", highlight=nodes):
-            self.view.popup = None
-            self.view.zoom, self.view.center = 1.0, None
-            self.changed("subtree")
-
-    def adopt(self):
-        self.state.adopt()
-        self.changed("adopt")
-        self.notify(text("adopted", self.language))
-
-    def reset_suggestion(self):
-        self.state.reset_suggestion()
-        self.view.popup = None
-        self.changed("reset")
-
-    def clear(self):
-        self.state.allocation.clear(self.state.subtree)
-        self.view.popup = None
-        self.changed("clear")
-
-    def toggle_master(self, option):
-        master = self.master_ids()
-        self.master_hovered = option
-        if not self.state.toggle_master_choice(master, option):
-            self.notify(strategy_text("full", self.language, total=MASTER_POINTS))
-            return
-        self.changed("master")
-
-    def master_hover(self, option):
-        self.master_hovered = option
-        self.show_master_detail()
-
-    def show_pick(self):
-        """The next choice to set (else the most important one) opened at its node."""
-        picks = mastery_picks(self.state, self.view.goal)
-        if picks:
-            pending = next((item for item in picks if item.status in ("open", "change")), picks[0])
-            self.show_node(pending.node)
-
-    def show_node(self, ident):
-        """A node: its sub-tree, centred, with its options open when it has any."""
-        state, view = self.state, self.view
-        subtree = self.tree.tree_of(ident)
-        if subtree != state.subtree:
-            state.choose_subtree(subtree)
-            view.zoom, view.center = 1.0, None
-            self.changed("subtree")
-        node = self.tree.nodes[ident]
-        if view.zoom < 1.6:
-            view.zoom = 1.6
-        view.center = node["x"], node["y"]
-        view.open_popup(ident)
-        state.notify("planner", "select")
-
-    def hover(self, event):
-        view = self.view
-        x, y = event.x, event.y
-        if view.gesture is not None or view.in_popup(x, y):
-            self.tip.hide()
-            return
-        ident = view.nearest(x, y)
-        if not ident:
-            self.tip.hide()
-            return
-        self.tip.show(ident, view.card(ident), event.x_root, event.y_root)

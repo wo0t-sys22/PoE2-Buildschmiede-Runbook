@@ -228,7 +228,7 @@
     {
      "items": 3,
      "en": "Opening Blows Crush targets",
-     "de": "Erstschläge zermalmen Ziele"
+     "de": "Eröffnungsschläge zermalmen Ziele"
     }
    ]
   },
@@ -1643,7 +1643,7 @@
     {
      "items": 1,
      "en": "Opening Blows have 15% increased Critical Damage Bonus",
-     "de": "Erstschläge haben 15% erhöhten Bonus für kritische Treffer"
+     "de": "Eröffnungsschläge haben 15% erhöhten Bonus für kritische Treffer"
     },
     {
      "items": 2,
@@ -1653,7 +1653,7 @@
     {
      "items": 3,
      "en": "Opening Blows have 12% increased Critical Hit Chance",
-     "de": "Erstschläge haben 12% erhöhte kritische Trefferchance"
+     "de": "Eröffnungsschläge haben 12% erhöhte kritische Trefferchance"
     },
     {
      "items": 4,
@@ -1663,7 +1663,7 @@
     {
      "items": 5,
      "en": "Opening Blows have +2% to Critical Hit Chance",
-     "de": "Erstschläge haben +2% zu kritischer Trefferchance"
+     "de": "Eröffnungsschläge haben +2% zu kritischer Trefferchance"
     }
    ]
   },
@@ -3443,7 +3443,7 @@
     {
      "items": 5,
      "en": "33% increased Magnitude of Damaging Ailments you inflict with Opening Blows",
-     "de": "33% erhöhte Magnitude von schädigenden Beeinträchtigungen, die Ihr mit Erstschlägen verursacht"
+     "de": "33% erhöhte Magnitude von schädigenden Beeinträchtigungen, die Ihr mit Eröffnungsschlägen verursacht"
     },
     {
      "items": 6,

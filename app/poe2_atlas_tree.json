@@ -5,9 +5,9 @@
   "url": "https://poe2db.tw/us/atlas-skill-tree/",
   "conditions": "https://poe2db.tw/us/Atlas_passive_skill",
   "version": "1.0",
-  "client": "1.0.0.5.2",
-  "patch": "1.0.0c",
-  "revision": "2026-12-17",
+  "client": "1.0.1.1",
+  "patch": "1.0.1",
+  "revision": "2026-12-25",
   "files": {
    "data_us.json": "80a89a94cd236dfca8f177d0e1bc0498ed7cc7b6e891dc71755541603178eade",
    "data_de.json": "fa70b3fa965a4ca50cc7924d27b612d7afb5b70afb155fbcbba97ec89323abc5",
@@ -1053,7 +1053,7 @@
      "5% increased Quantity of Expedition Logbooks dropped by Runic Monsters"
     ],
     "de": [
-     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern in Euren Karten"
+     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern"
     ]
    },
    "icon": 30
@@ -1171,10 +1171,10 @@
    },
    "stats": {
     "en": [
-     "Abysses contain 1 additional Pits"
+     "Abysses contain an additional Pit"
     ],
     "de": [
-     "Abgründe enthalten 1 zusätzliche Gruben"
+     "Abgründe enthalten eine zusätzliche Grube"
     ]
    },
    "icon": 33
@@ -1298,12 +1298,10 @@
    },
    "stats": {
     "en": [
-     "Allows Blacksmith's, Armourer's and Basic Strongboxes to roll Prefix Modifiers that cause dropped items to require particular Attributes",
-     "20% increased Quantity of Items contained in Blacksmith's, Armourer's and Basic Strongboxes"
+     "20% increased Quantity of Items contained in Blacksmith's, Armourer's and Basic Strongboxes and enables Prefix Modifiers that cause dropped items to require particular Attributes"
     ],
     "de": [
-     "Erlaubt Schmied-, Rüstungsschmied- und Basistresoren das Würfeln von Präfixmodifikatoren, die dazu führen, dass für fallengelassene Gegenstände bestimmte Attribute erforderlich sind",
-     "20% erhöhte Menge enthaltener Gegenstände in Schmied-, Rüstungsschmied- und Basistresoren"
+     "20% erhöhte Menge enthaltener Gegenstände in Schmied-, Rüstungsschmied- und Basistresoren und erlaubt das Würfeln von Präfix-Modifikatoren, die dazu führen, dass fallen gelassene Gegenstände bestimmte Attribute erfordern"
     ]
    },
    "icon": 35,
@@ -1371,11 +1369,11 @@
    "stats": {
     "en": [
      "300% increased chance of Strongboxes",
-     "Strongboxes are guarded by 1 additional monster packs"
+     "Strongboxes are guarded by an additional monster pack"
     ],
     "de": [
      "300% erhöhte Chance auf Tresore",
-     "Tresore werden von 1 zusätzlichen Monstergruppen bewacht"
+     "Tresore werden von einer zusätzlichen Monstergruppe bewacht"
     ]
    },
    "icon": 36
@@ -1399,7 +1397,7 @@
      "5% increased Quantity of Expedition Logbooks dropped by Runic Monsters"
     ],
     "de": [
-     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern in Euren Karten"
+     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern"
     ]
    },
    "icon": 30
@@ -1423,7 +1421,7 @@
      "5% increased Quantity of Expedition Logbooks dropped by Runic Monsters"
     ],
     "de": [
-     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern in Euren Karten"
+     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern"
     ]
    },
    "icon": 30
@@ -1704,7 +1702,7 @@
      "Runic Monsters have 50% increased chance to drop Expedition Logbooks per Runic Modifier"
     ],
     "de": [
-     "Runenmonster haben pro Runen-Modifikator 50% erhöhte Chance, Logbücher fallen zu lassen"
+     "Runenmonster haben pro Runen-Modifikator 50% erhöhte Chance, Expedition-Logbücher fallen zu lassen"
     ]
    },
    "icon": 44
@@ -2101,7 +2099,7 @@
     "de": [
      "100% erhöhte Chance auf Abtrünnige Verbannte in Wald-Gebieten",
      "10% Chance, dass Wald-Gebiete ein Jagdgrund Abtrünniger Verbannter sind",
-     "Besessene Bestien in Waldgebieten haben pro Verstärkung 0.1% Chance, bei Tod Geister zu entfesseln",
+     "Besessene Bestien in Waldgebieten haben pro Verstärkung 0,1% Chance, bei Tod Geister zu entfesseln",
      "30% erhöhte Anzahl seltener Monster in Wald-Gebieten"
     ]
    },
@@ -2299,7 +2297,7 @@
      "Activating Vaal Beacons Corrupts a Rare or Unique Monster in the Area"
     ],
     "de": [
-     "Ein seltenes oder einzigartiges Monster im Gebiet wird verderbt, wenn Vaal-Leuchtfeuer aktiviert werden"
+     "Beim Aktivieren eines Vaal-Leuchtfeuers wird ein seltenes oder einzigartiges Monster im Gebiet verderbt"
     ]
    },
    "icon": 51
@@ -2473,13 +2471,13 @@
      "100% increased chance of Shrines in Water Areas",
      "Magic Monster Packs in Water Areas have a 25% chance to have an additional Modifier",
      "20% increased Magic Monsters in Water Areas",
-     "Shrines in Water Areas are Worshipped by 1 additional Packs of Monsters"
+     "Shrines in Water Areas are Worshipped by an additional Pack of Monsters"
     ],
     "de": [
      "100% erhöhte Chance auf Schreine in Wasser-Gebieten",
      "Magische Monstergruppen in Wasser-Gebieten haben 25% Chance auf einen zusätzlichen Modifikator",
      "20% erhöhte Anzahl magischer Monster in Wasser-Gebieten",
-     "Schreine in Wasser-Gebieten werden von 1 zusätzlichen Monstergruppen verehrt"
+     "Schreine in Wasser-Gebieten werden von einer zusätzlichen Monstergruppe verehrt"
     ]
    },
    "icon": 53
@@ -2524,18 +2522,18 @@
    },
    "stats": {
     "en": [
-     "Vaal Cities contain 1 additional Essences",
+     "Vaal Cities contain an additional Essence",
      "37% chance when Corrupting Essences to Corrupt them an additional time",
      "Essence Monsters have 10% Surpassing chance to have an",
      "additional Essence per Explicit Modifier on the Map",
      "Possessed Essence Monsters have 0.5% chance per empowerment to Release Spirits on death"
     ],
     "de": [
-     "Vaal-Städte enthalten 1 zusätzliche Essenzen",
+     "Vaal-Städte enthalten eine zusätzliche Essenz",
      "37% Chance, dass Essenzen beim Verderben ein zusätzliches Mal verderbt werden",
      "Essenz-Monster haben 10% übertreffende Chance, pro explizitem",
      "Modifikator auf der Karte eine zusätzliche Essenz zu haben",
-     "Besessene Essenz-Monster haben pro Verstärkung 0.5% Chance, bei Tod Geister zu entfesseln"
+     "Besessene Essenz-Monster haben pro Verstärkung 0,5% Chance, bei Tod Geister zu entfesseln"
     ]
    },
    "icon": 41,
@@ -2672,7 +2670,7 @@
      "5% increased Quantity of Expedition Logbooks dropped by Runic Monsters"
     ],
     "de": [
-     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern in Euren Karten"
+     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern"
     ]
    },
    "icon": 30
@@ -2720,7 +2718,7 @@
      "5% increased Quantity of Expedition Logbooks dropped by Runic Monsters"
     ],
     "de": [
-     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern in Euren Karten"
+     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern"
     ]
    },
    "icon": 30
@@ -2792,7 +2790,7 @@
      "5% increased Quantity of Expedition Logbooks dropped by Runic Monsters"
     ],
     "de": [
-     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern in Euren Karten"
+     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern"
     ]
    },
    "icon": 30
@@ -2849,12 +2847,12 @@
    },
    "stats": {
     "en": [
-     "Faridun Cities contain 1 additional Shrines",
+     "Faridun Cities contain an additional Shrine",
      "Shrines have 10% chance to be be Worshipped by a Rogue Exile",
      "Shrines are Worshipped by at least one Rare Monster Pack"
     ],
     "de": [
-     "Ezomyten-Städte enthalten 1 zusätzliche Schreine",
+     "Faridun-Städte enthalten einen zusätzlichen Schrein",
      "Schreine haben 10% Chance, von einem Abtrünnigen Verbannten verehrt zu werden",
      "Schreine werden von mindestens einer seltenen Monstergruppe verehrt"
     ]
@@ -2932,8 +2930,8 @@
        "Ritual Altars offer 10% increased number of Favours"
       ],
       "de": [
-       "Ritual-Altäre bieten eine um 10% erhöhte Anzahl von Gaben an",
-       "Fertigkeiten von Ritual-Altären verursachen 50% erhöhten Schaden"
+       "Fertigkeiten von Ritual-Altären verursachen 50% erhöhten Schaden",
+       "Ritual-Altäre bieten eine um 10% erhöhte Anzahl von Gaben an"
       ]
      }
     },
@@ -2946,7 +2944,7 @@
        "Revived monsters from Rituals have 50% reduced penalty to Tribute granted"
       ],
       "de": [
-       "Wiederbelebte Monster von Ritualen haben 20% erhöhte Widerstandsfähigkeit",
+       "Wiederbelebte Monster von Ritualen haben 20% erhöhte Hartnäckigkeit",
        "und 10% erhöhten Schaden für jedes Mal, das sie wiederbelebt wurden",
        "Wiederbelebte Monster von Ritualen haben 50% verringerten Malus auf den gewährten Tribut"
       ]
@@ -2975,13 +2973,11 @@
    "stats": {
     "en": [
      "Ezomyte Cities contain a Summoning Circle",
-     "Ezomyte Cities contain Reactivation Runes",
      "City Areas have 100% increased chance to contain Summoning Circles",
      "Summoning Circles in City Areas have 5% chance to instead summon a random Citadel Boss"
     ],
     "de": [
      "Ezomyten-Städte enthalten einen Beschwörungskreis",
-     "Ezomyten-Städte enthalten Reaktivierungsrunen",
      "Stadt-Gebiete haben 100% erhöhte Chance, Beschwörungskreise zu enthalten",
      "Beschwörungskreise in Stadt-Gebieten haben 5% Chance, stattdessen einen zufälligen Zitadellen-Boss zu beschwören"
     ]
@@ -3257,7 +3253,7 @@
      "5% increased Quantity of Expedition Logbooks dropped by Runic Monsters"
     ],
     "de": [
-     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern in Euren Karten"
+     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern"
     ]
    },
    "icon": 30
@@ -4469,10 +4465,12 @@
    },
    "stats": {
     "en": [
-     "Adds Terraforming Research Restricted Rooms which add Biome Bonuses to the Temple"
+     "Adds Terraforming Research Restricted Rooms which add Biome Bonuses to the Temple",
+     "Each Terraforming Research Room from defeating the Architect allows placement of an additional Restricted Room"
     ],
     "de": [
-     "Fügt eingeschränkte Räume für Terraforming-Forschung hinzu, die Biom-Boni zum Tempel hinzufügen"
+     "Fügt eingeschränkte Räume für Terraforming-Forschung hinzu, die Biom-Boni zum Tempel hinzufügen",
+     "Jeder Raum für Weltenformungsforschung vom Besiegen des Architekten erlaubt die Platzierung eines zusätzlichen eingeschränkten Raumes"
     ]
    },
    "icon": 21,
@@ -4523,12 +4521,10 @@
      "id": "2830",
      "stats": {
       "en": [
-       "A Summoning Circle",
-       "Reactivation Runes"
+       "A Summoning Circle"
       ],
       "de": [
-       "Ein Beschwörungskreis",
-       "Reaktivierungsrunen"
+       "Ein Beschwörungskreis"
       ]
      }
     },
@@ -4644,7 +4640,7 @@
      "Azmeri Spirits prefer to materialise within Ritual Circles"
     ],
     "de": [
-     "25% erhöhter Tribut von Geistberührten oder besessenen Monstern, die bei Ritual-Altären geopfert werden",
+     "25% erhöhter Tribut von geistberührten oder besessenen Monstern, die bei Ritual-Altären geopfert werden",
      "Azmeri-Geister materialisieren sich bevorzugterweise in Ritualkreisen"
     ]
    },
@@ -5155,7 +5151,7 @@
      "5% increased Quantity of Expedition Logbooks dropped by Runic Monsters"
     ],
     "de": [
-     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern in Euren Karten"
+     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern"
     ]
    },
    "icon": 30
@@ -5207,7 +5203,7 @@
     ],
     "de": [
      "Besessene Monster haben 50% erhöhte Chance, Götzen und Riten der Passage fallen zu lassen",
-     "Besessene Monster haben pro Verstärkung 0.1% Chance, bei Tod Geister zu entfesseln",
+     "Besessene Monster haben pro Verstärkung 0,1% Chance, bei Tod Geister zu entfesseln",
      "+50% zu minimaler Verstärkung von Azmeri-Geistern"
     ]
    },
@@ -5643,12 +5639,12 @@
    "stats": {
     "en": [
      "Shrines have a 10% chance to manifest an Azmeri Spirit, the Shrine Buff is reapplied when it Possesses a monster",
-     "Shrines are Worshipped by 1 additional Packs of Monsters",
+     "Shrines are Worshipped by an additional Pack of Monsters",
      "25% chance for Shrines to have an additional Effect"
     ],
     "de": [
      "Schreine haben 10% Chance, einen Azmeri-Geist zu manifestieren; die Schrein-Stärkung wird erneut angewendet, wenn er ein Monster besitzt",
-     "Schreine werden von 1 zusätzlichen Monstergruppen verehrt",
+     "Schreine werden von einer zusätzlichen Monstergruppe verehrt",
      "25% Chance, dass Schreine einen zusätzlichen Effekt haben"
     ]
    },
@@ -6046,7 +6042,7 @@
      "5% increased Quantity of Expedition Logbooks dropped by Runic Monsters"
     ],
     "de": [
-     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern in Euren Karten"
+     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern"
     ]
    },
    "icon": 30
@@ -6066,10 +6062,10 @@
    },
    "stats": {
     "en": [
-     "Select between faster or stable Azmeri Spirits"
+     "Adjust how Azmeri Spirits behave"
     ],
     "de": [
-     "Wählt zwischen schnelleren oder beständigeren Azmeri-Geistern"
+     "Bestimmt das Verhalten von Azmeri-Geistern"
     ]
    },
    "icon": 74,
@@ -6093,6 +6089,17 @@
       ],
       "de": [
        "Azmeri-Geister lösen sich nicht mehr auf, wenn sich keine Spieler im Umkreis befinden"
+      ]
+     }
+    },
+    {
+     "id": "9478",
+     "stats": {
+      "en": [
+       "Natural Azmeri Spirits are trapped in brambles and cannot Influence monsters until they are released"
+      ],
+      "de": [
+       "Natürliche Azmeri-Geister sind in Dornen gefangen und können Monster nicht beeinflussen, bis sie befreit werden"
       ]
      }
     }
@@ -6242,14 +6249,14 @@
    },
    "stats": {
     "en": [
-     "1 Rare Monsters per Area are Duplicated",
+     "1 Rare Monster per Area is Duplicated",
      "10% increased Quantity of Waystones dropped by Map Bosses",
      "Tablets also provide 10% increased Rarity of Items Dropped by",
      "Monsters from their mechanic",
      "75% increased Rare Monsters"
     ],
     "de": [
-     "1 seltene Monster pro Gebiet werden dupliziert",
+     "1 seltenes Monster pro Gebiet wird dupliziert",
      "10% erhöhte Menge fallen gelassener Wegsteine von Kartenbossen",
      "Tafeln gewähren auch 10% erhöhte Seltenheit fallen gelassener Gegenstände der Monster von der Mechanik",
      "75% erhöhte seltene Monster"
@@ -7022,12 +7029,12 @@
     "en": [
      "Essence Monster Packs have a 50% increased chance to have an Additional Rare Monster",
      "Rare Essence Monsters have a 40% increased chance of Monster Modifiers",
-     "Exalted Orbs may be used to add Essences to Essence Monsters, up to 1 additional Essences"
+     "Exalted Orbs may be used to add an additional Essence to Essence Monsters"
     ],
     "de": [
      "Essenz-Monstergruppen haben 50% erhöhte Chance auf ein zusätzliches seltenes Monster",
      "Seltene Essenz-Monster haben 40% erhöhte Chance auf Monster-Modifikatoren",
-     "Erhabene Sphären können benutzt werden, Essenz-Monstern zusätzliche Essenzen hinzuzufügen, bis zu 1 zusätzliche Essenzen"
+     "Erhabene Sphären können benutzt werden, Essenz-Monstern eine zusätzliche Essenz hinzuzufügen"
     ]
    },
    "icon": 41
@@ -7051,7 +7058,7 @@
      "5% increased Quantity of Expedition Logbooks dropped by Runic Monsters"
     ],
     "de": [
-     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern in Euren Karten"
+     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern"
     ]
    },
    "icon": 30
@@ -7183,14 +7190,14 @@
     "en": [
      "100% increased chance of Essences in Desert Areas",
      "Essences found in Desert Areas have 30% increased chance to be Perfect Essences",
-     "20% increased Toughness of Monsters in Desert Areas",
-     "Rare Monsters in Desert Areas have doubled Effectiveness"
+     "Rare Monsters in Desert Areas have a 20% increased chance of Monster Modifiers",
+     "Rare Monster Packs in Desert Areas have a 15% increased chance to have an Additional Rare Monster"
     ],
     "de": [
      "100% erhöhte Chance auf Essenzen in Wüsten-Gebieten",
      "Gefundene Essenzen in Wüsten-Gebieten haben 30% erhöhte Chance, perfekte Essenzen zu sein",
-     "20% erhöhte Hartnäckigkeit von Monstern in Wüsten-Gebieten",
-     "Seltene Monster in Wüsten-Gebieten haben doppelte Schlagkraft"
+     "Seltene Monster in Wüsten-Gebieten haben 20% erhöhte Chance auf Monster-Modifikatoren",
+     "Seltene Monstergruppen in Wüsten-Gebieten haben 15% erhöhte Chance, ein zusätzliches seltenes Monster zu haben"
     ]
    },
    "icon": 105
@@ -7901,10 +7908,10 @@
    },
    "stats": {
     "en": [
-     "Rituals contain 1 additional packs of Wildwood Monsters"
+     "Rituals contain an additional pack of Wildwood Monsters"
     ],
     "de": [
-     "Rituale enthalten 1 zusätzliche Gruppen Finsterwald-Monster"
+     "Rituale enthalten eine zusätzliche Gruppe Finsterwald-Monster"
     ]
    },
    "icon": 112
@@ -8202,7 +8209,7 @@
   "59874": {
    "gameId": "AtlasAbyssNotable17",
    "tree": "abyss",
-   "kind": "notable",
+   "kind": "choice",
    "x": 3608,
    "y": -6322,
    "links": [
@@ -8214,17 +8221,52 @@
    },
    "stats": {
     "en": [
-     "Tier 5 Rare Equipment dropped by Abyssal monsters have a Desecrated Modifier"
+     "Upgrade Tier 5 Rare Equipment dropped by Abyssal monsters"
     ],
     "de": [
-     "Seltene Ausrüstung des Levels 5, die von Abgrund-Monstern fallen gelassen wird, hat einen entweihten Modifikator"
+     "Wertet seltene Ausrüstung des Levels 5 auf, die von Abgrund-Monstern fallen gelassen wird"
     ]
    },
    "icon": 25,
    "requires": {
     "en": "Requires closing the Northern Abyssal Wounds",
     "de": "Erfordert das Schließen der Wunden des Nördlichen Abgrunds"
-   }
+   },
+   "choices": [
+    {
+     "id": "4446",
+     "stats": {
+      "en": [
+       "Add a Desecrated Modifier"
+      ],
+      "de": [
+       "Fügt einen entweihten Modifikator hinzu"
+      ]
+     }
+    },
+    {
+     "id": "32147",
+     "stats": {
+      "en": [
+       "10% chance to add 2 Desecrated Modifiers"
+      ],
+      "de": [
+       "10% Chance, 2 entweihte Modifikatoren hinzuzufügen"
+      ]
+     }
+    },
+    {
+     "id": "59975",
+     "stats": {
+      "en": [
+       "Guarantee maximum Sockets"
+      ],
+      "de": [
+       "Garantiert maximale Fassungen"
+      ]
+     }
+    }
+   ]
   },
   "60870": {
    "gameId": "AtlasRitualNotable15",
@@ -8421,7 +8463,7 @@
      "5% increased Quantity of Expedition Logbooks dropped by Runic Monsters"
     ],
     "de": [
-     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern in Euren Karten"
+     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern"
     ]
    },
    "icon": 30
@@ -8469,10 +8511,10 @@
    },
    "stats": {
     "en": [
-     "Ritual Altars allow rerolling Favours 1 additional times"
+     "Ritual Altars allow rerolling Favours an additional time"
     ],
     "de": [
-     "Gaben von Ritual-Altären können 1 zusätzliche Male gewürfelt werden"
+     "Gaben von Ritual-Altären können ein zusätzliches Mal gewürfelt werden"
     ]
    },
    "icon": 99
@@ -8675,10 +8717,10 @@
    },
    "stats": {
     "en": [
-     "The Rite of the Nameless lasts 1 additional maps"
+     "The Rite of the Nameless lasts 1 additional map"
     ],
     "de": [
-     "Der Ritus des Namenlosen hält 1 zusätzliche Karten an"
+     "Der Ritus des Namenlosen hält 1 zusätzliche Karte an"
     ]
    },
    "icon": 119,
@@ -8732,7 +8774,7 @@
      "5% increased Quantity of Expedition Logbooks dropped by Runic Monsters"
     ],
     "de": [
-     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern in Euren Karten"
+     "5% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern"
     ]
    },
    "icon": 30
@@ -8790,10 +8832,10 @@
    },
    "stats": {
     "en": [
-     "Breach Hives have 1 additional waves of Hiveborn Monsters"
+     "Breach Hives have an additional wave of Hiveborn Monsters"
     ],
     "de": [
-     "Riss-Schwärme haben 1 zusätzliche Wellen von Schwarmgeborenen Monstern"
+     "Riss-Schwärme haben eine zusätzliche Welle von Schwarmgeborenen Monstern"
     ]
    },
    "icon": 120,
@@ -9224,13 +9266,11 @@
    "stats": {
     "en": [
      "25% chance for Abyssal Depths in Level 78+ Areas to contain a Boss",
-     "25% chance for an Ulaman pit near the Map Boss to have the Incubator Queen",
-     "map abyss spawn near boss chance + 20"
+     "25% chance for an Ulaman pit near the Map Boss to have the Incubator Queen"
     ],
     "de": [
      "25% Chance, dass Abgründige Tiefen in Gebieten mit Stufe 78+ einen Boss enthalten",
-     "25% Chance, dass eine Ulaman-Grube im Umkreis des Kartenbosses die Inkubatorkönigin enthält",
-     "map abyss spawn near boss chance + 20"
+     "25% Chance, dass eine Ulaman-Grube im Umkreis des Kartenbosses die Inkubatorkönigin enthält"
     ]
    },
    "icon": 123

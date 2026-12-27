@@ -1,12 +1,15 @@
 """Compact, independently positioned speedrun timer for the in-game HUD."""
 
 import logging
+from pathlib import Path
 import time
 import tkinter as tk
 
-from poe2_overlay_controls import ClickTargets, InputRegion
-from poe2_overlay_theme_art import status_color
+from poe2_atlas_looks import smooth_edges
+from poe2_overlay_controls import ClickTargets, InputRegion, RoundButton, round_off
+from poe2_overlay_theme_art import mix_color, status_color
 from poe2_overlay_version import APP_NAME
+from poe2_round_art import disc_icon, photo_disc
 
 
 SEGMENT_LABELS = {
@@ -17,6 +20,10 @@ SEGMENT_LABELS = {
     "act5": ("Akt 5", "Act 5"),
     "act6": ("Akt 6", "Act 6"),
 }
+# A loading screen of the game from each act (Fabi, 25.12.2026: the timer was a bare table).
+ACT_ART = {"act1": "forestcamploadingscreen", "act2": "caravanlandscape", "act3": "act3forestexpedition",
+           "act4": "act4trade", "act5": "plaza", "act6": "cocoon"}
+PICTURE, SIGN = 26, 24
 STATUS_LABELS = {
     "ready": ("Bereit", "Ready"),
     "running": ("Läuft", "Running"),
@@ -105,30 +112,43 @@ class SpeedrunHUD:
         self.window.attributes("-topmost", True)
         self.window.protocol("WM_DELETE_WINDOW", lambda: app.set_speedrun_details(False))
         self.window.bind("<Escape>", lambda _: app.set_speedrun_details(False))
-        self.shell = tk.Frame(self.window, padx=9, pady=6, highlightthickness=1)
+        self.shell = round_off(tk.Frame(self.window, padx=14, pady=12, highlightthickness=0), 16)
         self.shell.pack(fill="both", expand=True)
         self.header = tk.Frame(self.shell)
         self.header.pack(fill="x")
         self.title = tk.Label(self.header, text="Speedrun Timer", anchor="w")
         self.title.pack(side="left", fill="x", expand=True)
-        self.close_button = tk.Button(self.header, text="×", width=2, command=lambda: app.set_speedrun_details(False))
+        self.close_button = tk.Button(self.header, command=lambda: app.set_speedrun_details(False))
         self.close_button.pack(side="right")
-        self.help_button = tk.Button(self.header, text="?", width=2, command=self._show_help)
-        self.help_button.pack(side="right", padx=(0, 3))
-        self.time = tk.Label(self.shell, anchor="w", width=12)
+        self.help_button = tk.Button(self.header, command=self._show_help)
+        self.help_button.pack(side="right", padx=(0, 6))
+        self.time = tk.Label(self.shell, anchor="w", width=10, padx=0, pady=0)
         self.time.pack(fill="x")
         self.status = tk.Label(self.shell, anchor="w")
-        self.status.pack(fill="x", pady=(0, 4))
-        self.table = tk.Frame(self.shell, padx=5, pady=3)
+        self.status.pack(fill="x", pady=(0, 8))
+        self.table = round_off(tk.Frame(self.shell, padx=5, pady=6), 12)
         self.table.pack(fill="x")
+        self.lines = [tk.Frame(self.table, padx=11, pady=2 if row else 0) for row in range(len(SEGMENT_LABELS) + 1)]
+        self.pictures = {}
+        for row, line in enumerate(self.lines):
+            line.pack(fill="x")
+            if row:
+                round_off(line, 10)
+            # The heading has the pictures' room empty.
+            picture = tk.Label(line, bd=0, padx=0, pady=0, image="")
+            picture.pack(side="left", padx=(0, 8))
+            self.pictures[row] = picture
         header_names = (("Abschnitt", "Segment"), ("Zeit", "Time"), ("Δ PB", "Δ PB"), ("Best", "Best"))
         self.columns = tuple((self._cell(0, column), names) for column, names in enumerate(header_names))
         self.rows = {
             ident: tuple(self._cell(row, column) for column in range(len(header_names)))
             for row, ident in enumerate(SEGMENT_LABELS, 1)
         }
-        self.summary = tk.Label(self.shell, anchor="w")
-        self.summary.pack(fill="x", pady=(4, 2))
+        self.sums = tk.Frame(self.shell)
+        self.sums.pack(fill="x", pady=(8, 10))
+        self.record, self.summary = (round_off(tk.Label(self.sums, padx=10, pady=4), 13) for _ in range(2))
+        self.record.pack(side="left", padx=(0, 6))
+        self.summary.pack(side="left")
         self.actions = tk.Frame(self.shell)
         self.actions.pack(fill="x")
         self.toggle_button = self._button("toggle", 0)
@@ -150,14 +170,13 @@ class SpeedrunHUD:
             widget.bind("<ButtonRelease-1>", lambda _: self.layout.finish())
 
     def _cell(self, row, column):
-        width = (14, 7, 7, 7)[column]
-        label = tk.Label(self.table, anchor="w" if column == 0 else "e", width=width, padx=3)
-        label.grid(row=row, column=column, sticky="ew")
+        label = tk.Label(self.lines[row], anchor="w" if column == 0 else "e", width=(9, 7, 7, 7)[column], padx=3, pady=0)
+        label.pack(side="left", fill="x", expand=column == 0)
         return label
 
     def _button(self, action, column):
-        button = tk.Button(self.actions, command=lambda: self.app.control_timer(action))
-        button.grid(row=0, column=column, sticky="ew", padx=2)
+        button = RoundButton(self.actions, radius=15, command=lambda: self.app.control_timer(action))
+        button.grid(row=0, column=column, sticky="ew", padx=(0 if column == 0 else 3, 0 if column == 2 else 3))
         self.actions.columnconfigure(column, weight=1, uniform="timer")
         return button
 
@@ -260,29 +279,51 @@ class SpeedrunHUD:
 
     def _style(self):
         theme = self.app.theme
-        family = self.app.theme_font(fallback=self.app.ui_family)
+        family = self.app.theme_font()
         state = (theme, family)
         if state == self.theme_state:
             return
         self.theme_state = state
         background = theme.panel
-        self.shell.configure(bg=background, highlightbackground=theme.edge, highlightcolor=theme.edge)
-        for frame in (self.header, self.actions):
+        self.shell.configure(bg=background)
+        for frame in (self.header, self.actions, self.sums):
             frame.configure(bg=background)
         self.table.configure(bg=theme.control)
-        self.title.configure(bg=background, fg=theme.accent, font=(family, 10, "bold"))
-        self.time.configure(bg=background, fg=theme.text, font=("Consolas", 23, "bold"))
-        for label in (self.status, self.summary):
-            label.configure(bg=background, fg=theme.text, font=(family, 8))
+        self.table.round_again()
+        self.shell.round_again()
+        self.title.configure(bg=background, fg=theme.accent, font=(family, 11, "bold"))
+        self.time.configure(bg=background, fg=theme.text, font=("Consolas", 32, "bold"))
+        self.status.configure(bg=background, fg=mix_color(theme.text, background, .2), font=(family, 10))
+        for label in (self.record, self.summary):
+            label.configure(bg=theme.control, fg=theme.text, font=(family, 9))
+            label.round_again()
+        with smooth_edges():  # on the solid panel, never on the colour key
+            for button, sign in ((self.close_button, "close"), (self.help_button, "faq")):
+                button.image = disc_icon(button, SIGN, glyph=sign, color=theme.text, ground=theme.button_color,
+                                         fill_share=.8)
+                button.configure(image=button.image, bg=background, activebackground=background, bd=0, padx=0, pady=0,
+                                 highlightthickness=0, relief="flat", overrelief="flat", cursor="hand2")
+            for row, picture in self.pictures.items():
+                art = ACT_ART[f"act{row}"] if row else ""
+                path = Path(__file__).with_name("images") / "campaign" / f"laden-{art}.png"
+                picture.image = (photo_disc(picture, path, PICTURE) if art else None) or \
+                    tk.PhotoImage(master=picture, width=PICTURE, height=PICTURE if art else 1)
+                picture.configure(image=picture.image, bg=theme.control)
+        self.lines[0].configure(bg=theme.control)
         for label, _ in self.columns:
-            label.configure(bg=theme.control, fg=theme.accent, font=(family, 8, "bold"))
+            label.configure(bg=theme.control, fg=mix_color(theme.text, theme.control, .3), font=(family, 9, "bold"))
         for segment in self.rows.values():
             for label in segment:
-                label.configure(bg=theme.control, fg=theme.text, font=(family, 8))
-        for button in (self.close_button, self.help_button, self.toggle_button, self.finish_button, self.reset_button):
-            button.configure(bg=theme.control, fg=theme.text, disabledforeground=theme.edge,
-                             activebackground=theme.active, activeforeground=theme.text,
-                             bd=0, pady=1, cursor="hand2", font=(family, 9))
+                label.configure(bg=theme.control, fg=theme.text, font=(family, 9))
+        # Start is the one main button in the theme's sand, the others grey (Fabi, 22.12.2026).
+        for button in (self.toggle_button, self.finish_button, self.reset_button):
+            main = button is self.toggle_button
+            fill = theme.primary_color if main else theme.button_color
+            ink = mix_color(fill, "#000000", .8) if main else theme.text
+            button.configure(bg=fill, fg=ink, disabledforeground=mix_color(fill, ink, .4),
+                             activebackground=mix_color(fill, "#ffffff" if main else theme.text, .12), activeforeground=ink,
+                             bd=0, highlightthickness=0, pady=6, relief="flat", overrelief="flat", cursor="hand2",
+                             font=(family, 9, "bold"))
 
     def refresh(self, sample):
         self.sample = sample
@@ -316,8 +357,14 @@ class SpeedrunHUD:
             diff_color = status_color(theme, "#a0ee7d" if diff < 0 else "#ffbdb0") if diff else color
             delta.configure(text=diff_text, fg=diff_color, bg=background)
             best.configure(text=duration(row["best"]), fg=color, bg=background)
+            line = segment.master
+            if line.cget("bg") != background:
+                line.configure(bg=background)
+                self.pictures[self.lines.index(line)].configure(bg=background)
+                line.round_again()
         totals = "Best segments" if english else "Beste Abschnitte"
-        self.summary.configure(text=f"PB {duration(sample['personalBest'])}   ·   {totals} {duration(sample['sumOfBest'])}")
+        self.record.configure(text=f"PB {duration(sample['personalBest'])}")
+        self.summary.configure(text=f"{totals} {duration(sample['sumOfBest'])}")
         control_state = english, status, sample["canFinish"]
         if control_state != self.control_state:
             self.control_state = control_state

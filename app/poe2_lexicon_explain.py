@@ -14,7 +14,11 @@ LANGUAGES = ("de", "hybrid", "en")
 
 # Whole phrases only: translate game vocabulary while leaving the German sentence intact.
 HYBRID_TERMS = {
-    "Sphäre der Umwandlung": "Orb of Transmutation", "Sphäre der Verstärkung": "Orb of Augmentation",
+    "Sphäre der Umwandlung": "Orb of Transmutation", "Umwandlungssphäre": "Orb of Transmutation",
+    "Aufwertungssphäre": "Orb of Augmentation", "Vaalsphäre": "Vaal Orb", "Hoheitliche Sphäre": "Regal Orb",
+    "Hinekoras Locke": "Hinekora's Lock", "Verderbte Essenz": "Corrupted Essence",
+    "Legierung, Perfekte oder Verderbte Essenz": "Alloy, Perfect oder Corrupted Essence",
+    "Sphäre der Verstärkung": "Orb of Augmentation",
     "Sphäre der Möglichkeiten": "Orb of Chance", "Sphäre der Extraktion": "Orb of Extraction",
     "Sphäre der Auslöschung": "Orb of Annulment", "Vaal-Sphäre": "Vaal Orb",
     "Königliche Sphäre": "Regal Orb", "Göttliche Sphäre": "Divine Orb", "Erhabene Sphäre": "Exalted Orb",
@@ -99,6 +103,23 @@ def localized_copy(values, language):
     return value
 
 
+_RANK = re.compile(r" (?:I{1,3}|IV|V)$")
+
+
+def own_name(text, german, english, source, language):
+    """A gem's description in Hybrid with the gem's own name as in its title: "unter dem Einfluss von Contagion"
+    below "Contagion", not "Verseuchung". Only where source, the English description, has the name too: elsewhere the
+    German word is an ordinary one, "eine blutige Sense" for Reap's "a bloody scythe"."""
+    german, english = _RANK.sub("", german or ""), _RANK.sub("", english or "")
+    if language != "hybrid" or not german or not english:
+        return text
+    # The client writes "Skeletal Warriors" only in the plural, whose German is that of one of them.
+    named = re.findall(rf"(?<!\w){re.escape(english)}s?(?!\w)", source or "")
+    if not named:
+        return text
+    return re.sub(rf"(?<!\w){re.escape(german)}(?!\w)", lambda _match: min(named, key=len), text)
+
+
 def line(de, en, language):
     return localized_copy({"de": de, "en": en}, language)
 
@@ -131,7 +152,7 @@ GUARANTEED_GROUPS = ("Essence Prefix", "Essence Suffix", "Perfect Essence / Allo
 MARTIAL_WEAPONS = ("Martial Weapons", "Kampfwaffen")
 # Claws are in the game data but not in the game: they would keep the group from ever being complete.
 MARTIAL_CLASSES = frozenset(("Bows", "Crossbows", "Daggers", "Flails", "One Hand Axes", "One Hand Maces",
-                             "One Hand Swords", "Quarterstaves", "Spears", "Talismans", "Two Hand Axes",
+                             "One Hand Swords", "Quarterstaves", "Spears", "Talismans", "Traps", "Two Hand Axes",
                              "Two Hand Maces", "Two Hand Swords"))
 
 
@@ -295,9 +316,9 @@ def currency_template(row):
     if effect.startswith("desecrates a rare"):
         return ("Der Knochen fügt einem seltenen Gegenstand einen verhüllten entweihten Modifikator hinzu. Sind alle Modifikatorplätze belegt, wird dafür ein zufälliger Modifikator entfernt. Am Brunnen der Seelen deckst du ihn auf und wählst aus mehreren Optionen.",
                 "The bone adds an unrevealed desecrated modifier to a rare item. If all modifier slots are taken, a random modifier is removed for it. At the Well of Souls you reveal it and choose from several options.")
-    if "resistance modifiers on an item to equivalent" in effect:
-        return ("Nutze das Flussmittel, wenn deine Widerstände schief verteilt sind, zum Beispiel zu viel Kälte und zu wenig Feuer. Es wandelt die genannten Widerstandsmodifikatoren eines Gegenstands in die Art aus der Wirkung um. Die übrigen Modifikatoren bleiben unverändert.",
-                "Use the flux when your resistances are unbalanced, for example too much cold and too little fire. It converts the listed resistance modifiers on an item into the type under Effect. All other modifiers stay unchanged.")
+    if "resistance modifier on an item to an equivalent" in effect:
+        return ("Nutze das Flussmittel, wenn deine Widerstände schief verteilt sind, zum Beispiel zu viel Kälte und zu wenig Feuer. Es wandelt einen der genannten Widerstandsmodifikatoren in die Art aus der Wirkung um. Hat der Gegenstand mehrere davon, ist zufällig, welcher. Die übrigen Modifikatoren bleiben unverändert.",
+                "Use the flux when your resistances are unbalanced, for example too much cold and too little fire. It converts one of the listed resistance modifiers into the type under Effect. If the item has several of them, which one is random. All other modifiers stay unchanged.")
     if "exceeding maximum quality" in effect:
         return ("Der Verstärker wirkt nur auf Gegenstände, die schon die maximale Qualität haben. Nutze ihn erst, wenn du am Gegenstand nichts mehr verändern willst: Wird der Gegenstand dabei verderbt, lässt er sich danach kaum noch verändern.",
                 "The infuser only works on items that already have maximum quality. Only use it once you do not want to change the item any more: if it corrupts the item, the item can hardly be changed afterwards.")
@@ -408,18 +429,19 @@ def node_copy(row, facet, ident, language):
     """Effect and practice of a skill, support or passive. The effect is the game text, an Ascendancy node without
     one names its class. The stats card below shows what a passive does, so practice only comes from a hand
     text or a status, never from advice that would fit any node."""
-    description = localized_copy(row.get("description"), language)
+    description = own_name(localized_copy(row.get("description"), language), row.get("de"), row.get("name"),
+                           (row.get("description") or {}).get("en"), language)
     if not description and row.get("preview"):
         # Until the game client brings German texts, a preview entry shows its English game text.
         description = (row.get("description") or {}).get("en", "")
     owner = row.get("class") if facet in ("small", "notable") else ""
     if owner and not description:
         name = owner_name(owner, language)
-        description = line(*((f"Startpunkt der Aufstiegsklasse {name}.", f"The starting point of the {name} Ascendancy.")
+        description = line(*((f"Startpunkt der Aszendenzklasse {name}.", f"The starting point of the {name} Ascendancy.")
                              if root_ascendancy(ident) == owner else
-                             (f"Bedeutender Knoten der Aufstiegsklasse {name}.", f"A notable of the {name} Ascendancy.")
+                             (f"Bedeutender Knoten der Aszendenzklasse {name}.", f"A notable of the {name} Ascendancy.")
                              if facet == "notable" else
-                             (f"Kleiner Knoten der Aufstiegsklasse {name}.", f"A small node of the {name} Ascendancy.")),
+                             (f"Kleiner Knoten der Aszendenzklasse {name}.", f"A small node of the {name} Ascendancy.")),
                            language)
     note = lexicon_practice()["nodes"].get(ident, {})
     paragraphs = tuple(filter(None, (localized_copy(p, language) for p in note.get("article", ()))))

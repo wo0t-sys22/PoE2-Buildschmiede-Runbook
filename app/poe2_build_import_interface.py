@@ -6,9 +6,10 @@ import logging
 from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
+from urllib.parse import unquote
 from uuid import uuid4
 
-from poe2_ascendancies import CLASS_DE
+from poe2_ascendancies import CLASS_DE, CLASS_LABELS_DE  # noqa: F401 (for the builders)
 from poe2_build_editorial import WEBSITE_FIELDS, plain_guide_text, read_website_export, website_export
 from poe2_files import replace_file
 from poe2_website_content import (ContentError, EDITOR_FORMAT, EDITOR_PATHS, LEGACY_BUILD_CLASSES, LIMITS, PACKAGES,
@@ -118,22 +119,105 @@ def bundled_plans(directory=None, stamps=None):
     return plans
 
 
-def import_code(text):
+def import_code(text, *, page=None):
     """A Blueprint code (BSBP1. or BSBP2.) or short link from the website's Schmiedeplan as one editable plan."""
     from poe2_blueprint import read
 
-    return [read_website_export(validate_editor_export(read(text)), LIMITS["lines"], LIMITS["line"])]
+    document = read(text, page=page) if page else read(text)
+    return [read_website_export(validate_editor_export(document), LIMITS["lines"], LIMITS["line"])]
 
 
-def import_text(text):
-    """Plans from a pasted Blueprint code, a buildschmiede.de/b/… short link or a Path of Building 2 export code."""
+def import_text(text, *, page=None):
+    """Plans from a pasted Blueprint code, a buildschmiede.de/b/… short link or a Path of Building 2 export code.
+    `page`: the short link's page asked for beforehand (poe2_blueprint.fetch_short_link)."""
     from poe2_blueprint import is_code, short_link_key
     from poe2_build_interchange import pob_code, pob_plan
 
     text = (text or "").strip()
     if is_code(text) or short_link_key(text):
-        return import_code(text)
+        return import_code(text, page=page)
     return [validate_editor_export(editor_file(pob_plan(pob_code(text), "Path of Building 2")))]
+
+
+def guide_address(text):
+    """The address of a guide page on buildschmiede.de in a pasted text, or ""; a copy without https counts too."""
+    text = (text or "").strip()
+    if not text or len(text) > 500 or any(char.isspace() for char in text):
+        return ""
+    text = re.sub(r"^(?:https?://)?(?:www\.)?", "https://", text, flags=re.I)
+    return build_guide_url({"websiteGuide": text}) or ""
+
+
+def known_guide(text, builds):
+    """The id of the build in the Runbook whose guide page a pasted address opens, or None."""
+    wanted = guide_address(text)
+    if not wanted:
+        return None
+    return next((build["id"] for build in builds
+                 if unquote(build_guide_url(build) or "").casefold() == unquote(wanted).casefold()), None)
+
+
+PAGE_LINK = re.compile(r"(?:https?://|www\.)\S+|[\w-]+(?:\.[\w-]+)+/\S*", re.I)
+
+
+def copied_code(text):
+    """A copied Path of Building code without the line breaks some pages and mails put into it, or ""."""
+    lines = (text or "").split()
+    code = "".join(lines)
+    if not re.fullmatch(r"[A-Za-z0-9_+/=-]{120,}", code):
+        return ""
+    # Several lines count only with the start every packed code has: a text of plain words is none.
+    return code if len(lines) == 1 or re.match(r"e[AFJN]", code) else ""
+
+
+# What an import knows about its failure (ContentError.reason), in plain words.
+IMPORT_REASONS = {
+    "busy": ("Die Website antwortet gerade nicht. Versuch es gleich noch einmal.",
+             "The website is not answering right now. Try again in a moment."),
+    "gone": ("Hinter diesem Link steht kein Build mehr. Lass dir einen neuen Link geben.",
+             "There is no build behind this link any more. Ask for a new link."),
+    "newer": ("Dieser Code braucht ein neueres Runbook. Das Update steht unter „Start & Updates“.",
+              "This code needs a newer Runbook. You find the update under “Startup & updates”."),
+    "poe1": ("Das ist ein Build für PoE 1. Das Runbook liest nur Builds für PoE 2.",
+             "This is a build for PoE 1. Runbook only reads builds for PoE 2."),
+    "save": ("Der Build ließ sich nicht speichern. Ist die Festplatte voll?",
+             "The build could not be saved. Is the disk full?"),
+}
+
+
+def import_problem(kind, value, error=None):
+    """What to do after an import that brought no build, in plain words: (German, English). The reader's own message
+    (`error`) names the technical reason; the options keep it behind the i."""
+    from poe2_blueprint import is_code, short_link_key
+
+    if told := IMPORT_REASONS.get(getattr(error, "reason", "")):
+        return told
+    if kind == "file":
+        if isinstance(error, OSError):
+            return ("Die Datei lässt sich nicht öffnen.", "This file cannot be opened.")
+        return ("In dieser Datei steckt kein Build. Nimm die Build-Datei selbst, etwa .build, .zip, .json oder .xml.",
+                "There is no build in this file. Pick the build file itself, such as .build, .zip, .json or .xml.")
+    value = (value or "").strip()
+    if not value:
+        return ("Kopiere zuerst den Link oder Code deines Builds und klicke dann noch einmal.",
+                "Copy the link or code of your build first, then click again.")
+    if short_link_key(value):
+        return ("Den Build hinter diesem Link kann das Runbook nicht lesen. Lass dir einen neuen Link geben.",
+                "Runbook cannot read the build behind this link. Ask for a new link.")
+    if guide_address(value):
+        return ("Diesen Build kennt dein Runbook noch nicht. Unter „Build auswählen“ stehen alle, die es kennt.",
+                "Your Runbook does not know this build yet. “Choose build” lists all it knows.")
+    if PAGE_LINK.match(value):
+        return ("Diese Seite kann das Runbook nicht lesen. Kopiere dort den Export-Code oder lade die Build-Datei.",
+                "Runbook cannot read this page. Copy the export code there or download the build file.")
+    if is_code(value) or re.fullmatch(r"[A-Za-z0-9_+/=\s-]{40,}", value):
+        if error is None or getattr(error, "reason", "") == "cut":
+            return ("Der Code ist nicht vollständig. Kopiere ihn noch einmal ganz.",
+                    "The code is not complete. Copy all of it again.")
+        return ("In diesem Code steckt kein Build, den das Runbook lesen kann.",
+                "There is no build in this code that Runbook can read.")
+    return ("Das ist kein Build-Link und kein Build-Code. Kopiere ihn dort, wo du den Build gefunden hast.",
+            "This is neither a build link nor a build code. Copy it where you found the build.")
 
 
 def import_plans(path):
@@ -425,6 +509,20 @@ def _gem_references(phase):
     return result
 
 
+def phase_level(phase):
+    """The level a phase starts at: its own field, else what its range says; None where neither names one."""
+    phase_range = _string(phase.get("range"))
+    match = LEVEL.search(phase_range)
+    if match and LEVEL_UPPER_BOUND.search(phase_range[:match.start()]):
+        match = None
+    level = phase.get("min_level")
+    if type(level) is not int:
+        if match is None:
+            return None
+        level = int(next(value for value in match.groups() if value))
+    return level if 1 <= level <= 100 else None
+
+
 def guide_build(key, build):
     stages = []
     website_guide = build.get("isGuide") is True or bool(_ref(build.get("officialGuide")))
@@ -434,18 +532,11 @@ def guide_build(key, build):
         for field in ("skills", "craft", "passives", "sources", "nextSteps", "playstyle", "why", "quests"):
             if isinstance(original.get(field), list):
                 stage[field] = [value for value in original[field] if isinstance(value, str)]
-        phase_range = _string(phase.get("range"))
-        match = LEVEL.search(phase_range)
-        if match and LEVEL_UPPER_BOUND.search(phase_range[:match.start()]):
-            match = None
-        minimum = phase.get("min_level")
-        has_level = type(minimum) is int or match is not None
-        if type(minimum) is not int:
-            minimum = int(next(value for value in match.groups() if value)) if match else (
-                1 if index == 0 and not phase_range else 101)
+        phase_range, minimum = _string(phase.get("range")), phase_level(phase)
+        # Without a level a phase is picked by hand; only the first one still holds from the start.
+        start = 1 if index == 0 and not phase_range and type(phase.get("min_level")) is not int else 101
         stage.update(id=phase["id"], label=" · ".join(filter(None, (phase["name"], phase_range))),
-                     min_level=minimum if 1 <= minimum <= 100 else 101,
-                     manual_phase=not (has_level and 1 <= minimum <= 100),
+                     min_level=minimum or start, manual_phase=minimum is None,
                      loadout=_loadout(phase["setup"], _ref(original.get("loadout"))))
         if phase.get("guideSection") in ("act1", "act2", "act3", "act4", "act5", "act6"):
             stage["guide_section"] = phase["guideSection"]

@@ -25,7 +25,6 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 import gzip
 import json
-import os
 from pathlib import Path
 import re
 import sys
@@ -266,13 +265,16 @@ def parse_filter(text, path=None):
                           Path(path) if path else None, final_newline, bom)
 
 
-def read_filter(path):
-    raw = Path(path).read_bytes()
+def decode_filter(raw):
+    """The text of a filter file; a byte order mark stays, `parse_filter` keeps it."""
     try:
-        text = raw.decode("utf-8-sig")
+        return raw.decode("utf-8")
     except UnicodeDecodeError:
-        text = raw.decode("cp1252", errors="replace")
-    return parse_filter(text, path)
+        return raw.decode("cp1252", errors="replace")
+
+
+def read_filter(path):
+    return parse_filter(decode_filter(Path(path).read_bytes()), path)
 
 
 # ---------------------------------------------------------------------------------------------- base data
@@ -739,6 +741,26 @@ class FilterSource:
     @property
     def key(self):
         return ("online:" if self.online else "local:") + (self.path.name if self.online else self.path.stem)
+
+
+def copy_source(path):
+    """What a filter the Runbook wrote beside another one says it was made from: its path as written there, "" for one
+    that stands on its own (a plan's) and for any other file."""
+    head = _head(path, 4096)
+    if not head.startswith(RUNBOOK_MARK) or head.startswith(RUNBOOK_MARK + " ["):
+        return ""
+    found = re.search(r"^# Quelle: (.+?)\r?$", head, re.M)
+    return found[1].strip() if found else ""
+
+
+def is_runbook_file(path):
+    """Whether the Runbook wrote this filter, as a file of its own."""
+    return RUNBOOK_MARK in _head(path, 400)
+
+
+def is_plan_file(path):
+    """Whether a filter is one the player built in the Runbook ("Selber bauen"), not a copy of another."""
+    return _head(path, 200).startswith(RUNBOOK_MARK + " [")
 
 
 ONLINE_HEADER = re.compile(r"^#(name|version|lastUpdate|filterVersion):(.*)$", re.M)

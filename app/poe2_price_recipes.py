@@ -51,8 +51,8 @@ class Recipe:
 
 
 RECIPES = (
-    # Foci: minion levels come only from the desecration (Amanamu's suffix), spell levels from the ordinary prefix
-    # pool, which the Well of Souls draws from as well (client 1.0.0.5.2).
+    # Foci: minion levels come only from the desecration (Amanamu's prefix since 1.0, a suffix before), spell levels
+    # from the ordinary prefix pool, which the Well of Souls draws from as well (client 1.0.1.1).
     Recipe("light-focus", "light", ("armour.focus",), (
         Target("+# to Level of all Minion Skills", ("Kreaturen-Stufe", "Minion-Level", "minion level")),
         Target("+# to Level of all Spell Skills", ("Zauber-Stufe", "Spell-Level", "spell level")))),

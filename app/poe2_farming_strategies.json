@@ -22,10 +22,11 @@
    "id": "abyss-depths-low",
    "title": {"de": "Abgründige Tiefen", "hybrid": "Abyss Depths Farm", "en": "Abyss Depths farm"},
    "summary": {
-    "de": "Günstiger Einstieg ins Endgame: drei Abgrund-Tafeln mit Tiefen-Chance, beliebige Karten, ein Wegstein der Stufe 16, bestrahlt über Doryani.",
-    "hybrid": "Günstiger Einstieg ins Endgame: drei Abyss Tablets mit Depths-Chance, beliebige Maps, ein T16 Waystone, Irradiated über Doryani.",
-    "en": "A cheap start into the endgame: three Abyss Tablets with Depths chance, any maps and a tier 16 Waystone, irradiated by Doryani."
+    "de": "Günstiger Einstieg ins Endgame: drei Abgrund-Tafeln mit Tiefen-Chance und beliebige Maps.",
+    "hybrid": "Günstiger Einstieg ins Endgame: drei Abyss Tablets mit Depths-Chance und beliebige Maps.",
+    "en": "A cheap start into the endgame: three Abyss Tablets with Depths chance and any maps."
    },
+   "headline": {"de": "Günstiger Einstieg ins Endgame", "hybrid": "Günstiger Einstieg ins Endgame", "en": "A cheap start into the endgame"},
    "league": "abyss",
    "budget": "low",
    "beginner": true,
@@ -42,15 +43,24 @@
      {"de": "Omen der abgründigen Echos", "en": "Omen of Abyssal Echoes", "art": "currency/89fe8efe73c24b422265d1ce30e279002d067ef2288980ad194b234951e9f396.webp"},
      {"de": "Uralter Kieferknochen", "en": "Ancient Jawbone", "art": "currency/9db0c9ac1ba6036e504c6113f51fb778c62910e07fbae25ffaf3083fb02739ad.webp"}
     ],
-    "note": {"de": "Abyss ist laut Fabi die Empfehlung Nummer eins für Einsteiger im Endgame.", "en": "Per Fabi, Abyss is the number one recommendation for endgame beginners."}
+    "note": {"de": "Abgrund ist laut Fabi die Empfehlung Nummer eins für Einsteiger im Endgame.", "en": "Per Fabi, Abyss is the number one recommendation for endgame beginners."}
    },
    "pillars": {
     "atlas_tree": {
      "status": "generisch",
      "goal": "waystones",
      "nodes": [],
-     "choices": {},
-     "note": {"de": "Steve nennt keinen Atlasbaum. Bis Fabi einen nennt, schlägt der Planer den Baum für Wegstein-Nachschub vor (zufällige Karten beim Durchlaufen).", "en": "Steve names no Atlas tree. Until Fabi names one, the planner suggests the Waystone sustain tree (random maps while pathing)."}
+     "choices": {"16758": "31961", "64838": "41828"},
+     "labels": {
+      "31961": {"de": "+25 % Schlagkraft", "hybrid": "+25 % Effectiveness", "en": "+25% Effectiveness"},
+      "41828": {"de": "+25 % Schlagkraft seltener Monster", "hybrid": "+25 % Effectiveness der Rares", "en": "+25% Effectiveness of rares"}
+     },
+     "node_notes": {
+      "16758": {"de": "Schlagkraft statt Gruppengröße oder Seltenheit: Laut Community wirkt sie auch in den Tiefen. Bestätigt ist das noch nicht.", "hybrid": "Effectiveness statt Pack Size oder Rarity: Laut Community wirkt sie auch in den Depths. Bestätigt ist das noch nicht.", "en": "Effectiveness rather than Pack Size or Rarity: according to the community it works in the Depths as well. This is not confirmed yet."},
+      "64838": {"de": "Schlagkraft der seltenen Monster: Sie lassen mehr fallen. Ob das auch in den Tiefen gilt, ist noch nicht bestätigt.", "hybrid": "Effectiveness der Rare Monsters: Sie droppen mehr. Ob das auch in den Depths gilt, ist noch nicht bestätigt.", "en": "Effectiveness of Rare Monsters: they drop more. Whether this holds in the Depths is not confirmed yet."}
+     },
+     "note": {"de": "Steve nennt keinen Atlasbaum. Fabi, 22.12.: Der Baum baut auf Monster-Schlagkraft. Der Planer plant Wegstein-Nachschub (zufällige Maps beim Durchlaufen) und nimmt die beiden Schlagkraft-Wahlen des Atlasbaums dazu: Die bevorstehende Reise (25 % in Maps) und Aufstieg der Nemesis (25 % bei seltenen Monstern). Die Biom-Meisterschaften mit Schlagkraft wirken nur in ihrem Biom und bleiben draußen.", "en": "Steve names no Atlas tree. Fabi, 22.12.: the tree builds on Monster Effectiveness. The planner plans Waystone sustain (random maps while pathing) and adds the Atlas tree's two Effectiveness choices: The Journey Ahead (25% in maps) and Nemesis Rising (25% on rare monsters). The biome masteries with Effectiveness only work in their biome and stay out."},
+     "field_status": {"choices": "fabi-erklaert"}
     },
     "league_tree": {
      "status": "community",
@@ -78,9 +88,9 @@
      "tier_min": 15,
      "irradiated": "preferred",
      "irradiated_by": "DoryaniKeystone5",
-     "hint": {"de": "lieber Stufe 16 als Stufe 15 mit 8 Mods", "hybrid": "lieber T16 als T15 mit 8 Mods", "en": "tier 16 rather than tier 15 with 8 mods"},
-     "mods": {"want": ["effectiveness", "item_rarity", "monster_rarity", "rare_monsters", "waystone_chance"], "avoid": ["pack_size"]},
-     "note": {"de": "Gebietsstufe so hoch wie möglich: lieber Stufe 16 als Stufe 15 mit 8 Mods, am besten bestrahlt oder mit Doryani. Eine gute Mischung aus Schlagkraft, Seltenheit und Monsterseltenheit; Gruppengröße bringt hier wenig.", "en": "Area level as high as possible: tier 16 rather than tier 15 with 8 mods, ideally irradiated or with Doryani. A good mix of Effectiveness, Rarity and Monster Rarity; Pack Size does little here."},
+     "hint": {"de": "lieber T16 als T15 mit 8 Mods", "hybrid": "lieber T16 als T15 mit 8 Mods", "en": "tier 16 rather than tier 15 with 8 mods"},
+     "mods": {"want": ["effectiveness", "item_rarity", "monster_rarity"], "first": "effectiveness", "avoid": ["pack_size"]},
+     "note": {"de": "Gebietsstufe so hoch wie möglich: lieber T16 als T15 mit 8 Mods, am besten bestrahlt oder mit Doryani. Steve: eine gute Mischung aus Schlagkraft, Gegenstandsseltenheit und Monsterseltenheit; Gruppengröße bringt hier wenig. Das sind keine Mods, sondern die Werte oben auf dem Wegstein: Jeder Präfix und Suffix (Client 1.0.0.5.2) gibt Wegstein-Dropchance und genau einen davon (Schlagkraft 13–16 %, Gegenstandsseltenheit 10–16 %, Monsterseltenheit 18–25 % oder Gruppengröße 6–10 %).", "en": "Area level as high as possible: tier 16 rather than tier 15 with 8 mods, ideally irradiated or with Doryani. Steve: a good mix of Effectiveness, Item Rarity and Monster Rarity; Pack Size does little here. These are not mods but the values on top of the Waystone: every prefix and suffix (client 1.0.0.5.2) grants Waystone drop chance and exactly one of them (Effectiveness 13-16%, Item Rarity 10-16%, Monster Rarity 18-25% or Pack Size 6-10%)."},
      "field_status": {"tier_min": "community"}
     },
     "tablets": {
@@ -93,25 +103,26 @@
      "labels": {"TowerAbyssDepthsChance": {"de": "Tiefen-Chance", "hybrid": "Depths-Chance", "en": "Depths chance"}},
      "extra": ["TowerMonsterEffectiveness1", "TowerDroppedItemRarityIncrease1", "TowerMonsterRarityIncrease1", "TowerRarePackIncrease1"],
      "facts": {
-      "lead": {"de": "In den Tiefen mit Nah an der Oberfläche:", "hybrid": "In den Tiefen mit Close to the Surface:", "en": "In the Depths with Close to the Surface:"},
+      "node": "3570",
+      "lead": {"de": "Jede Abgrund-Tafel gibt den Abgründigen Tiefen dazu:", "hybrid": "Jedes Abyss Tablet gibt den Abyssal Depths dazu:", "en": "Every Abyss Tablet also grants the Abyssal Depths:"},
       "chips": [
-       {"de": "25 % Abgrund-Modifikatoren", "hybrid": "25 % Abyssal Mods", "en": "25% Abyssal mods", "mechanic": "abyss", "art": "atlas/tree/25"},
-       {"de": "25 % Lichgeborenen-Modifikatoren", "hybrid": "25 % Lichborn Mods", "en": "25% Lichborn mods", "mechanic": "abyss"},
-       {"de": "4 % Gruppengröße", "hybrid": "4 % Pack Size", "en": "4% Pack Size", "mechanic": "abyss"}
+       {"de": "+25 % Chance auf Abgrund-Modifikatoren", "hybrid": "+25 % Chance auf Abyssal Mods", "en": "+25% chance of Abyssal mods", "mechanic": "abyss"},
+       {"de": "+25 % Chance auf Lichgeborene Modifikatoren", "hybrid": "+25 % Chance auf Lichborn Mods", "en": "+25% chance of Lichborn mods", "mechanic": "abyss"},
+       {"de": "+4 % Gruppengröße", "hybrid": "+4 % Pack Size", "en": "+4% Pack Size", "mechanic": "abyss"}
       ]
      },
-     "note": {"de": "Drei Abgrund-Tafeln mit „Abgründe in der Karte haben (10–20) % erhöhte Chance, in Abgründige Tiefen zu führen“, je 1–4 Chaos. Weitere Werte wirken auf der Karte; stapeln nach Fabi, außer Gruppengröße. In die Tiefen nehmen Abgrund-Tafeln mit „Nah an der Oberfläche“ nur feste Werte mit (25 % Abgrund-, 25 % Lichgeborenen-Modifikatoren, 4 % Gruppengröße): Das sind Fabis „25 % der Tafelwerte“.", "en": "Three Abyss Tablets with Abysses in Map have (10-20)% increased chance to lead to an Abyssal Depths, 1-4 Chaos each. Further stats work on the map; stack them per Fabi, except Pack Size. Into the Depths Abyss Tablets carry only fixed values with Close to the Surface (25% Abyssal, 25% Lichborn modifiers, 4% Pack Size): this is Fabi's 25% of the Tablet values."},
+     "note": {"de": "Drei Abgrund-Tafeln mit „Abgründe in der Karte haben (10–20) % erhöhte Chance, in Abgründige Tiefen zu führen“. Weitere Werte wirken auf der Map; stapeln nach Fabi, außer Gruppengröße. In die Tiefen nehmen Abgrund-Tafeln mit „Nah an der Oberfläche“ nur feste Werte mit (25 % Abgrund-, 25 % Lichgeborenen-Modifikatoren, 4 % Gruppengröße): Das sind Fabis „25 % der Tafelwerte“.", "en": "Three Abyss Tablets with Abysses in Map have (10-20)% increased chance to lead to an Abyssal Depths. Further stats work on the map; stack them per Fabi, except Pack Size. Into the Depths Abyss Tablets carry only fixed values with Close to the Surface (25% Abyssal, 25% Lichborn modifiers, 4% Pack Size): this is Fabi's 25% of the Tablet values."},
      "field_status": {"extra": "fabi-erklaert"}
     },
     "location": {
      "status": "community",
      "kind": "any",
-     "note": {"de": "Zufällige Karten beim Durchlaufen des Atlas.", "en": "Random maps while pathing across the Atlas."}
+     "note": {"de": "Zufällige Maps beim Durchlaufen des Atlas.", "en": "Random maps while pathing across the Atlas."}
     }
    },
    "rules": ["abyss_depths_waystone", "abyss_depths_tablets", "abyss_depths_chance", "abyss_omens", "abyss_depths_all_omens", "abyss_faction", "effectiveness", "item_rarity", "rarity_upgrade", "monster_rarity", "pack_size", "waystone_chance", "waystone_chance_omens", "waystone_chance_lineage", "area_level", "irradiated", "masters"],
    "open": [
-    {"de": "Atlasbaum für diese Strategie fehlt (Steve nennt keinen).", "en": "Atlas tree for this strategy is missing (Steve names none)."},
+    {"de": "Atlasbaum: Der Planer plant Wegsteine mit den zwei Schlagkraft-Wahlen; Fabis Update zur Schlagkraft ist online noch nicht belegt, der übrige Pfad nicht geprüft.", "en": "Atlas tree: the planner plans Waystones with the two Effectiveness choices; Fabi's update on Effectiveness is not yet confirmed online, the rest of the path is unchecked."},
     {"de": "Ist im Abgrund-Baum wirklich alles belegt, oder reichen die Punkte nicht?", "en": "Is the whole Abyss tree allocated, or are points short?"}
    ]
   },
@@ -119,10 +130,11 @@
    "id": "heart-of-the-well-high",
    "title": {"de": "Herz des Abgrunds", "hybrid": "Heart of the Well Diamond Farm", "en": "Heart of the Well Diamond farm"},
    "summary": {
-    "de": "Teure Variante: Stadtkarten mit vier Tafeln, jede mit einem zusätzlichen Abtrünnigen Verbannten, alle Verbannten-Knoten und Hilda. Ziel ist ein lichgeborener Verbannter, der das Herz des Abgrunds fallen lässt.",
-    "hybrid": "Teure Variante: City Maps mit vier Tablets, jedes mit einem zusätzlichen Rogue Exile, alle Exile-Nodes und Hilda. Ziel ist ein Lichborn Exile, der das Heart of the Well droppt.",
-    "en": "The expensive version: city maps with four Tablets, each with one additional Rogue Exile, every exile node and Hilda. The aim is a Lichborn exile that drops the Heart of the Well."
+    "de": "Teure Variante: Stadt-Maps mit vier Tafeln (eine einzigartig, drei mit je einem zusätzlichen Abtrünnigen Verbannten), alle Verbannten-Knoten und Hilda. Ziel ist ein lichgeborener Verbannter, der das Herz des Abgrunds fallen lässt.",
+    "hybrid": "Teure Variante: City Maps mit vier Tablets (eines Unique, drei mit je einem zusätzlichen Rogue Exile), alle Exile-Nodes und Hilda. Ziel ist ein Lichborn Exile, der das Heart of the Well droppt.",
+    "en": "The expensive version: city maps with four Tablets (one unique, three with one additional Rogue Exile each), every exile node and Hilda. The aim is a Lichborn exile that drops the Heart of the Well."
    },
+   "headline": {"de": "Teure Variante", "hybrid": "Teure Variante", "en": "The expensive version"},
    "league": "abyss",
    "budget": "high",
    "beginner": false,
@@ -168,10 +180,11 @@
     "waystone": {
      "status": "generisch",
      "tier": 16,
-     "tier_min": 16,
+     "tier_min": 15,
      "irradiated": "tablet",
-     "mods": {"want": ["effectiveness", "item_rarity", "monster_rarity", "rare_monsters"], "avoid": []},
-     "note": {"de": "Steve nennt keinen Wegstein. Bestrahlt wird die Karte über die Bestrahlte Tafel.", "en": "Steve names no Waystone. The Irradiated Tablet makes the map irradiated."}
+     "mods": {"want": ["effectiveness", "item_rarity", "monster_rarity"], "avoid": []},
+     "note": {"de": "Steve nennt keinen Wegstein. Bestrahlt wird die Map über die Bestrahlte Tafel.", "en": "Steve names no Waystone. The Irradiated Tablet makes the map irradiated."},
+     "field_status": {"tier_min": "fabi-erklaert"}
     },
     "tablets": {
      "status": "community",
@@ -187,22 +200,764 @@
      "extra": ["TowerMapAdditionalModifier", "TowerMonsterEffectiveness1", "TowerDroppedItemRarityIncrease1", "TowerRarePackIncrease1", "TowerMonsterRarityIncrease1"],
      "facts": {
       "chips": [
-       {"de": "4 Tafeln nur in Stadtkarten", "hybrid": "4 Tablets nur in City Maps", "en": "4 Tablets only in city maps", "mechanic": "city", "art": "topics/precursor-fortress.webp"}
+       {"de": "4 Tafeln nur in Stadt-Maps", "hybrid": "4 Tablets nur in City Maps", "en": "4 Tablets only in city maps", "mechanic": "city", "art": "topics/precursor-fortress.webp"}
       ]
      },
-     "note": {"de": "1× einzigartige Abgrund-Tafel, die „Overrun“-Tafel „Unvorhergesehene Konsequenzen“ (14–18 zusätzliche Abgründe, die Karte ist von den Abgründigen überrannt; Fabi, 20.12.), 1× Bestrahlt, 1× Delirium und eine beliebige. Jede normale Tafel mit „1 zusätzlicher Abtrünniger Verbannter“, dazu eine Mischung aus zufälligem Kartenmodifikator, Schlagkraft, Seltenheit, seltenen Monstern und Monsterseltenheit. Vier Tafeln gehen nur in Stadtkarten.", "en": "1 unique Abyss Tablet, the Overrun Tablet Unforeseen Consequences ((14-18) additional Abysses, the map is overrun by the Abyssal; Fabi, 20.12.), 1 Irradiated, 1 Delirium and one of any kind. Every normal Tablet with Map is inhabited by 1 additional Rogue Exile, plus a mix of random map modifier, Effectiveness, Rarity, Rare Monsters and Monster Rarity. Four Tablets only fit in city maps."}
+     "note": {"de": "1× einzigartige Abgrund-Tafel, die „Overrun“-Tafel „Unvorhergesehene Konsequenzen“ (14–18 zusätzliche Abgründe, die Map ist von den Abgründigen überrannt; Fabi, 20.12.), 1× Bestrahlt, 1× Delirium und eine beliebige. Jede normale Tafel mit „1 zusätzlicher Abtrünniger Verbannter“, dazu eine Mischung aus zufälligem Kartenmodifikator, Schlagkraft, Seltenheit, seltenen Monstern und Monsterseltenheit. Vier Tafeln gehen nur in Stadt-Maps.", "en": "1 unique Abyss Tablet, the Overrun Tablet Unforeseen Consequences ((14-18) additional Abysses, the map is overrun by the Abyssal; Fabi, 20.12.), 1 Irradiated, 1 Delirium and one of any kind. Every normal Tablet with Map is inhabited by 1 additional Rogue Exile, plus a mix of random map modifier, Effectiveness, Rarity, Rare Monsters and Monster Rarity. Four Tablets only fit in city maps."}
     },
     "location": {
      "status": "community",
      "kind": "city",
      "value": null,
-     "note": {"de": "Stadtkarten (Faridun, Ezomyten oder Vaal).", "en": "City maps (Faridun, Ezomyte or Vaal)."}
+     "note": {"de": "Stadt-Maps (Faridun, Ezomyten oder Vaal).", "en": "City maps (Faridun, Ezomyte or Vaal)."}
     }
    },
    "rules": ["rogue_exile_lich", "city_fourth_tablet", "effectiveness", "item_rarity", "rarity_upgrade", "monster_rarity", "monster_modifiers", "irradiated", "masters"],
    "open": [
     {"de": "Welche vier Hilda-Wahlen?", "en": "Which four Hilda choices?"},
     {"de": "Liga-Baum und Wegstein für diese Strategie.", "en": "League tree and Waystone for this strategy."}
+   ]
+  },
+  {
+   "id": "atziri-rush",
+   "title": {"de": "Atziri-Rush", "hybrid": "Atziri Rush", "en": "Atziri Rush"},
+   "summary": {
+    "de": "Eine gerade Straße hoch zu Atziri, dann zwei Läufe je Kill: erst der Architekt, dann sie. Läuft gut neben einer anderen Farm her. Atlasbaum und Meister sind hier fast egal.",
+    "hybrid": "Eine gerade Straße hoch zu Atziri, dann zwei Runs je Kill: erst der Architect, dann sie. Läuft gut neben einer anderen Farm her. Atlas Tree und Master sind hier fast egal.",
+    "en": "A straight road up to Atziri, then two runs per kill: first the Architect, then her. Goes well beside another farm. The Atlas tree and the master hardly matter here."
+   },
+   "headline": {
+    "de": "Atziri so oft wie möglich töten",
+    "hybrid": "Atziri so oft wie möglich killen",
+    "en": "Kill Atziri as often as you can"
+   },
+   "league": "temple",
+   "budget": "low",
+   "beginner": true,
+   "status": "community",
+   "sources": [
+    {
+     "kind": "community",
+     "label": "Master T, „How Any Noob Can Get RICH Farming ATZIRI In the Vaal Temple 1.0“, Dezember 2026",
+     "url": "https://www.youtube.com/watch?v=XrggPPkeynk"
+    },
+    {
+     "kind": "community",
+     "label": "Asperin, „Farming Atziri in PoE 2 1.0“, 21.12.2026",
+     "url": "https://www.youtube.com/watch?v=hUk842U84K8"
+    },
+    {
+     "kind": "community",
+     "label": "Exiles Base, „PoE 2 Atziri's Temple farm 1.0: Atziri and snake“, 25.12.2026, von dort: ab Stufe 11",
+     "url": "https://exilesbase.com/blog/poe2-atziri-temple-farm-1-0"
+    },
+    {
+     "kind": "fabi",
+     "label": "Fabi, 27.12.2026: Im Tempel gibt es nur zwei wirkliche Strategien, Atziri-Rush und Schlange"
+    },
+    {"kind": "client", "label": "Client 1.0.1.1: Tempelräume, Medaillons, Knoten des Tempelbaums"}
+   ],
+   "goal": {
+    "atlas_goal": "temple-rush",
+    "targets": [
+     {
+      "de": "Tempelwährung",
+      "en": "Temple Currency",
+      "art": "currency/93f18bd54180487fae6e6ec71d8b5ea9c5e6d9d8687feac4186498d6f27fd2cb.webp"
+     },
+     {
+      "de": "Atziris Gewölbe",
+      "en": "Atziri's Vault",
+      "art": "currency/4bf2ab85a0d103a53e0e7e0bb50fc469a353b33abde9af60e2a79f82e3a9a3f2.webp"
+     }
+    ],
+    "note": {
+     "de": "Tempelwährung, Währung und Atziris einzigartige Gegenstände aus ihrem Gewölbe.",
+     "en": "Temple Currency, currency and Atziri's uniques from her Vault."
+    }
+   },
+   "pillars": {
+    "atlas_tree": {
+     "status": "generisch",
+     "goal": "tablets",
+     "nodes": [],
+     "choices": {},
+     "note": {
+      "de": "Der Atlasbaum ist für den Tempel fast egal (Master T). Vorschlag: mehr Tafeln. Geschichte der Wegbereiter gibt in Städten den vierten Tafelplatz.",
+      "hybrid": "Der Atlas Tree ist für den Temple fast egal (Master T). Vorschlag: mehr Tablets. History of the Precursors gibt in Cities den vierten Tablet Slot.",
+      "en": "The Atlas tree hardly matters for the Temple (Master T). Suggestion: more Tablets. History of the Precursors gives the fourth Tablet slot in cities."
+     }
+    },
+    "league_tree": {
+     "status": "community",
+     "tree": "temple",
+     "all": false,
+     "enough": 8,
+     "nodes": ["13222", "63159", "50623"],
+     "choices": {"6151": "18647"},
+     "labels": {"18647": {"de": "Tempelwährung", "hybrid": "Temple Currency", "en": "Temple Currency"}},
+     "node_notes": {
+      "6151": {
+       "de": "Pflicht: Im Gewölbe liegt dann zusätzlich Tempelwährung. Geht erst nach dem ersten Sieg über Atziri auf.",
+       "hybrid": "Pflicht: Im Vault liegt dann zusätzlich Temple Currency. Geht erst nach dem ersten Kill von Atziri auf.",
+       "en": "Required: the Vault then holds extra Temple Currency. It opens after your first victory over Atziri."
+      },
+      "13222": {
+       "de": "Pflicht: 15 % Chance auf doppelte Tempelwährung.",
+       "hybrid": "Pflicht: 15 % Chance auf doppelte Temple Currency.",
+       "en": "Required: a 15% chance of double Temple Currency."
+      },
+      "63159": {
+       "de": "Zuerst: Der Tempel wird eine Stufe höher. Unter Stufe 75 gibt es kein Königliches Vorzimmer.",
+       "hybrid": "Zuerst: Der Temple wird ein Level höher. Unter Level 75 gibt es keine Royal Access Chamber.",
+       "en": "First: the Temple gets one level higher. Below level 75 there is no Royal Access Chamber."
+      },
+      "50623": {
+       "de": "Danach: mehr Medaillons, um fehlende Wege nachzulegen.",
+       "hybrid": "Danach: mehr Medallions, um fehlende Paths nachzulegen.",
+       "en": "Afterwards: more Medallions, to fill in missing paths."
+      }
+     },
+     "note": {
+      "de": "Acht Punkte reichen: Training und Vorbereitung, Blutritual-Gewänder, Atziris Besitztümer (Tempelwährung), Reichtümer des Königreichs. „Der verschollene Architekt“ bleibt weg, er mischt Zantipis Medaillons unter die anderen.",
+      "hybrid": "Acht Points reichen: Training and Preparation, Bloodrite Vestments, Atziri's Assets (Temple Currency), Riches of the Empire. „The Lost Architect“ bleibt weg, er mischt Zantipi's Medallions unter die anderen.",
+      "en": "Eight points are enough: Training and Preparation, Bloodrite Vestments, Atziri's Assets (Temple Currency), Riches of the Empire. The Lost Architect stays out, it mixes Zantipi's Medallions in with the others."
+     }
+    },
+    "master": {
+     "status": "generisch",
+     "master": "Jado",
+     "options": ["JadoKeystone11"],
+     "note": {
+      "de": "Der Meister ist egal (Master T). Vorschlag: Jado mit Ungeschriebene Geschichten, 35 % mehr Chance auf Abstammungs-Unterstützungsgemmen. Ob das in Atziris Gewölbe wirkt, ist nicht geklärt.",
+      "hybrid": "Der Master ist egal (Master T). Vorschlag: Jado mit Untold Histories, 35 % mehr Chance auf Lineage Support Gems. Ob das in Atziri's Vault wirkt, ist nicht geklärt.",
+      "en": "The master does not matter (Master T). Suggestion: Jado with Untold Histories, a 35% increased chance to find Lineage Support Gems. Whether it works in Atziri's Vault is not known."
+     }
+    },
+    "waystone": {
+     "status": "community",
+     "tier": 11,
+     "title": {
+      "de": "Ab Stufe 11, Tempo zählt",
+      "hybrid": "Ab T11, Tempo zählt",
+      "en": "T11 or higher, speed counts"
+     },
+     "irradiated": "no",
+     "mods": {"want": [], "avoid": []},
+     "hint": {
+      "de": "Es zählen nur die Leuchtfeuer, nicht die Beute der Map",
+      "hybrid": "Es zählen nur die Beacons, nicht der Loot der Map",
+      "en": "Only the Beacons count, not the loot of the map"
+     },
+     "note": {
+      "de": "Tempo vor Stufe. Der Tempel muss Stufe 75 haben, sonst gibt es kein Königliches Vorzimmer.",
+      "hybrid": "Tempo vor Tier. Der Temple muss Level 75 haben, sonst gibt es keine Royal Access Chamber.",
+      "en": "Speed before tier. The Temple needs level 75, or there is no Royal Access Chamber."
+     }
+    },
+    "tablets": {
+     "status": "community",
+     "slots": [{"base": "temple", "count": 3}],
+     "mods": [],
+     "note": {
+      "de": "Drei einfache Tempel-Tafeln, die Mods sind egal. Schön, wenn günstig: 5–10 % Chance auf einen zusätzlichen Kristall je Vaal-Leuchtfeuer. Den Aufpreis ist er laut RsFearless nicht wert.",
+      "hybrid": "Drei einfache Temple Tablets, die Mods sind egal. Schön, wenn günstig: 5–10 % Chance auf einen zusätzlichen Crystal je Vaal Beacon. Den Aufpreis ist er laut RsFearless nicht wert.",
+      "en": "Three plain Temple Tablets, their modifiers do not matter. Nice if cheap: a 5-10% chance of an additional Crystal from Vaal Beacons. RsFearless says it is not worth paying more for."
+     }
+    },
+    "location": {
+     "status": "community",
+     "kind": "biome",
+     "value": "Vaal City",
+     "note": {
+      "de": "Maps in der Vaal-Stadt Lira Vaal haben immer Vaal-Leuchtfeuer und geben Punkte für den Tempelbaum. Mit Tempel-Tafeln geht sonst jede Map.",
+      "hybrid": "Maps in der Vaal City Lira Vaal haben immer Vaal Beacons und geben Punkte für den Temple Tree. Mit Temple Tablets geht sonst jede Map.",
+      "en": "Maps in the Vaal city Lira Vaal always have Vaal Beacons and give points for the Temple tree. With Temple Tablets any other map will do."
+     }
+    }
+   },
+   "play": {
+    "id": "place.atziris-temple",
+    "label": {"de": "Tempel", "hybrid": "Temple", "en": "Temple"},
+    "art": "atlas/atziris-temple.webp",
+    "notes": [
+     {
+      "label": {"de": "Meist kleine Beute", "hybrid": "Meist kleiner Loot", "en": "Mostly small loot"},
+      "text": {
+       "de": "Selten liegt Atziris Verbundenheit im Gewölbe, eine teure Abstammungs-Unterstützungsgemme. Die gibt es nur bei ihr.",
+       "hybrid": "Selten liegt Atziri's Communion im Vault, ein teures Lineage Support Gem. Das gibt es nur bei ihr.",
+       "en": "Now and then the Vault holds Atziri's Communion, an expensive Lineage Support Gem. Only she drops it."
+      }
+     }
+    ],
+    "steps": [
+     {
+      "title": {"de": "Kristalle holen", "hybrid": "Crystals holen", "en": "Get Crystals"},
+      "text": {
+       "de": "In jeder Map schnell zu den Vaal-Leuchtfeuern, die Monster dort töten, weiter. Ein Lauf durch den Tempel kostet 6 Kristalle, höchstens 60 passen in den Vorrat.",
+       "hybrid": "In jeder Map schnell zu den Vaal Beacons, die Monster dort killen, weiter. Ein Temple Run kostet 6 Crystals, höchstens 60 passen in den Vorrat.",
+       "en": "In every map rush to the Vaal Beacons, kill the monsters there, move on. A Temple run costs 6 Crystals, and you can hold up to 60."
+      }
+     },
+     {
+      "title": {
+       "de": "Gerade Straße zu Atziri legen",
+       "hybrid": "Gerade Straße zu Atziri legen",
+       "en": "Lay a straight road to Atziri"
+      },
+      "text": {
+       "de": "Vom Eingang in der Mitte bis hoch zu ihrer Kammer, nur Wege. Im Spiel läuft sie schräg von links unten nach rechts oben. Nie einen Raum auf die Straße. Passt keine Karte, würfelt Puhuartes Medaillon neue. Oder du öffnest den Tempel kurz und schließt ihn wieder.",
+       "hybrid": "Vom Eingang in der Mitte bis hoch zu ihrer Chamber, nur Paths. Im Spiel läuft sie schräg von links unten nach rechts oben. Nie einen Room auf die Straße. Passt keine Karte, würfelt Puhuarte's Medallion neue. Oder du öffnest den Temple kurz und schließt ihn wieder.",
+       "en": "From the entrance in the middle up to her chamber, paths only. In the game it runs at a slant from the lower left to the upper right. Never put a room on the road. If no card fits, Puhuarte's Medallion rerolls them. Or open the Temple briefly and close it again."
+      },
+      "rooms": "WQ"
+     },
+     {
+      "title": {
+       "de": "Oben 1 bis 2 Räume an die Seite",
+       "hybrid": "Oben 1 bis 2 Rooms an die Seite",
+       "en": "1 or 2 rooms beside the top end"
+      },
+      "text": {
+       "de": "Beim Schließen verschwinden Räume am Ende eines Strangs. Hängen dort Räume neben der Straße, trifft es zuerst sie.",
+       "hybrid": "Beim Schließen verschwinden Rooms am Ende eines Strangs. Hängen dort Rooms neben der Straße, trifft es zuerst sie.",
+       "en": "When the Temple closes, rooms at the end of a line disappear. With rooms beside the road, those go first."
+      },
+      "rooms": "R"
+     },
+     {
+      "title": {"de": "Lauf 1: Architekten töten", "hybrid": "Run 1: Architect killen", "en": "Run 1: kill the Architect"},
+      "text": {
+       "de": "Verbinde ihn mit der Straße. Schließ Räume ab, bis seine Tür aufgeht: Wie viele es braucht, steht an der Tür. Den Rest auslassen. Der Tempel muss Stufe 75 haben.",
+       "hybrid": "Verbinde ihn mit der Straße. Schließ Rooms ab, bis seine Tür aufgeht: Wie viele es braucht, steht an der Tür. Den Rest auslassen. Der Temple muss Level 75 haben.",
+       "en": "Connect him to the road. Complete rooms until his door opens: the door says how many it takes. Skip the rest. The Temple needs level 75."
+      },
+      "rooms": "Z"
+     },
+     {
+      "title": {
+       "de": "Vorzimmer 1 Feld neben die Straße",
+       "hybrid": "Access Chamber 1 Feld neben die Straße",
+       "en": "Access Chamber 1 tile off the road"
+      },
+      "text": {
+       "de": "Das Königliche Vorzimmer legst du an Xipocados Konsole. Die anderen Eingeschränkten Räume, die du nicht brauchst, kommen in die Ecken. So bleibt neben der Straße Platz für das nächste Vorzimmer.",
+       "hybrid": "Die Royal Access Chamber legst du an Xipocado's Console. Die anderen Restricted Rooms, die du nicht brauchst, kommen in die Ecken. So bleibt neben der Straße Platz für die nächste Access Chamber.",
+       "en": "You place the Royal Access Chamber at Xipocado's Console. Other Restricted Rooms you do not need go into the corners. That keeps the spot beside the road free for the next Access Chamber."
+      },
+      "rooms": "VU"
+     },
+     {
+      "title": {
+       "de": "Lauf 2: Vorzimmer, dann Atziri",
+       "hybrid": "Run 2: Access Chamber, dann Atziri",
+       "en": "Run 2: Access Chamber, then Atziri"
+      },
+      "text": {
+       "de": "Straße flicken, dann rein. Schließ wie beim Architekten genug Räume ab, geh ins Vorzimmer und wart das Gespräch ab: Erst mit beidem geht Atziris Tür auf. Sie kämpft in zwei Phasen. Feuerwiderstand vorher ans Maximum bringen.",
+       "hybrid": "Straße flicken, dann rein. Schließ wie beim Architect genug Rooms ab, geh in die Access Chamber und wart das Gespräch ab: Erst mit beidem geht Atziris Tür auf. Sie kämpft in zwei Phasen. Fire Resistance vorher ans Maximum bringen.",
+       "en": "Mend the road, then go in. Complete enough rooms as with the Architect, visit the Access Chamber and wait for the talk: Atziri's door needs both. She fights in two phases. Bring your Fire Resistance to the maximum first."
+      },
+      "rooms": "VQ"
+     },
+     {
+      "title": {
+       "de": "Medaillon aufheben, Gewölbe öffnen",
+       "hybrid": "Medallion aufheben, Vault öffnen",
+       "en": "Take the Medallion, open the Vault"
+      },
+      "text": {
+       "de": "Atziris Medaillon liegt nach dem Kampf am Boden. Wer vorher das Portal nimmt, verliert die Beute im Gewölbe.",
+       "hybrid": "Atziri's Medallion liegt nach dem Kampf am Boden. Wer vorher das Portal nimmt, verliert den Loot im Vault.",
+       "en": "Atziri's Medallion lies on the ground after the fight. Take the portal before that and the loot in the Vault is gone."
+      }
+     },
+     {
+      "title": {
+       "de": "Straße flicken und von vorn",
+       "hybrid": "Straße flicken und von vorn",
+       "en": "Mend the road, start over"
+      },
+      "text": {
+       "de": "Zwei Läufe und 12 Kristalle je Atziri. Töte den Architekten und Atziri nicht im selben Lauf, sonst verschwindet deutlich mehr vom Tempel.",
+       "hybrid": "Zwei Runs und 12 Crystals je Atziri. Kill den Architect und Atziri nicht im selben Run, sonst verschwindet deutlich mehr vom Temple.",
+       "en": "Two runs and 12 Crystals per Atziri. Do not kill the Architect and Atziri in the same run, or far more of the Temple disappears."
+      }
+     }
+    ],
+    "grid": {
+     "rows": [
+      "U . . . W . . . U",
+      "U . . R W R . . U",
+      "U . . V W . . . U",
+      "U . . . W . . . U",
+      ". . . . W . . . .",
+      ". . . . W . . . .",
+      ". . . . W . . . .",
+      ". . . . W . . . .",
+      ". . . . E . . . ."
+     ],
+     "top": "Q",
+     "chain": [],
+     "note": {
+      "de": "So ungefähr: Die Straße ist fest, die anderen Felder sind Beispiele. Der Architekt steht jedes Mal woanders in der oberen Hälfte.\nIm Spiel steht das Raster auf der Spitze: Der Eingang ist dort links unten, Atziri rechts oben.",
+      "hybrid": "So ungefähr: Die Straße ist fest, die anderen Felder sind Beispiele. Der Architect steht jedes Mal woanders in der oberen Hälfte.\nIm Spiel steht das Raster auf der Spitze: Der Eingang ist dort links unten, Atziri rechts oben.",
+      "en": "Roughly like this: the road is fixed, the other tiles are examples. The Architect stands somewhere else in the upper half each time.\nIn the game the grid stands on its tip: the entrance is at the lower left there, Atziri at the upper right."
+     }
+    }
+   },
+   "rules": [],
+   "open": [
+    {
+     "de": "Wirken Meister und Atlasbaum auf Atziris Gewölbe?",
+     "en": "Do the master and the Atlas tree work on Atziri's Vault?"
+    }
+   ]
+  },
+  {
+   "id": "temple-snake",
+   "title": {"de": "Schlange", "hybrid": "Snake", "en": "Snake"},
+   "summary": {
+    "de": "Rund 50 Räume hängen in einer einzigen Kette am Architekten, jeder macht den Tempel stärker. Steht sie, läufst du nur noch durch. Der Bau dauert 20 bis 30 Stunden. GGG hat die Schlange mehrfach abgeschwächt, zuletzt am 24.12., und kann sie jederzeit wieder ändern.",
+    "hybrid": "Rund 50 Rooms hängen in einer einzigen Kette am Architect, jeder macht den Temple stärker. Steht sie, läufst du nur noch durch. Der Bau dauert 20 bis 30 Stunden. GGG hat die Snake mehrfach generft, zuletzt am 24.12., und kann sie jederzeit wieder ändern.",
+    "en": "About 50 rooms hang on the Architect in one single chain, each makes the Temple stronger. Once it stands you only run through it. Building takes 20 to 30 hours. GGG has nerfed the snake several times, last on 24 December, and can change it again at any time."
+   },
+   "headline": {"de": "Ein Tempel, der stehen bleibt", "hybrid": "Ein Temple, der stehen bleibt", "en": "A Temple that stays"},
+   "league": "temple",
+   "budget": "low",
+   "beginner": false,
+   "status": "community",
+   "sources": [
+    {
+     "kind": "community",
+     "label": "Fubgun, Stream „The snake temple is back“, 24.12.2026, ab 2:18:27",
+     "url": "https://www.youtube.com/watch?v=F2WnkH4MHoE&t=8307s"
+    },
+    {
+     "kind": "community",
+     "label": "Fubgun, „The Snake Temple is back, Full Guide“, 25.12.2026",
+     "url": "https://www.youtube.com/watch?v=8alzbHmejF0"
+    },
+    {
+     "kind": "community",
+     "label": "Fubgun, Anleitung „The snake“ zum Lesen, Dezember 2026, von ihm stammt das Raster nach Schritt 7",
+     "url": "https://docs.google.com/document/d/e/2PACX-1vTYeJK9R82UbHkMOjNj_J5xdP4KfgzohI6MuC17fPCozKKtuyn4h8_uGTCot9XhCgxoQ6qQV9I3tSg6/pub"
+    },
+    {
+     "kind": "community",
+     "label": "RsFearless, „New updated temple guide for beginners“, Dezember 2026, von ihm stammt das Raster",
+     "url": "https://www.youtube.com/watch?v=z35SgFw7_-8"
+    },
+    {
+     "kind": "community",
+     "label": "Exiles Base, „PoE 2 Atziri's Temple farm 1.0: Atziri and snake“, 25.12.2026, von dort: Doryani als Meister",
+     "url": "https://exilesbase.com/blog/poe2-atziri-temple-farm-1-0"
+    },
+    {"kind": "fabi", "label": "Fabi, 27.12.2026: Snaking wurde mehrfach generft"},
+    {"kind": "client", "label": "Client 1.0.1.1: Tempelräume, Medaillons, Knoten des Tempelbaums"}
+   ],
+   "goal": {
+    "atlas_goal": "temple-snake",
+    "targets": [
+     {"de": "Währung", "en": "Currency", "art": "currency/currency-1f071f03b48ff6c2.webp"},
+     {"de": "Ausgebauter Tempel", "en": "Full Temple", "art": "topics/temple/golemworks.png"}
+    ],
+    "note": {
+     "de": "Beute der seltenen Monster und Truhen im ausgebauten Tempel.",
+     "en": "Loot of the rare monsters and chests in the full Temple."
+    }
+   },
+   "pillars": {
+    "atlas_tree": {
+     "status": "generisch",
+     "goal": "tablets",
+     "nodes": [],
+     "choices": {},
+     "note": {
+      "de": "Der Atlasbaum ist für den Tempel fast egal (Master T). Vorschlag: mehr Tafeln. Geschichte der Wegbereiter gibt in Städten den vierten Tafelplatz.",
+      "hybrid": "Der Atlas Tree ist für den Temple fast egal (Master T). Vorschlag: mehr Tablets. History of the Precursors gibt in Cities den vierten Tablet Slot.",
+      "en": "The Atlas tree hardly matters for the Temple (Master T). Suggestion: more Tablets. History of the Precursors gives the fourth Tablet slot in cities."
+     }
+    },
+    "league_tree": {
+     "status": "community",
+     "tree": "temple",
+     "all": true,
+     "nodes": ["9471", "62606", "2270", "14731", "1126"],
+     "choices": {},
+     "node_notes": {
+      "9471": {
+       "de": "Räume gehen damit bis Level 4.",
+       "hybrid": "Rooms gehen damit bis Tier 4.",
+       "en": "Lets rooms reach tier 4."
+      },
+      "62606": {
+       "de": "Einige Räume der Schlange haben 4 Nachbarn.",
+       "hybrid": "Einige Rooms der Snake haben 4 Nachbarn.",
+       "en": "Some rooms of the snake have 4 neighbours."
+      },
+      "2270": {
+       "de": "Zählt jede Raumart, die im Tempel liegt.",
+       "hybrid": "Zählt jede Raumart, die im Temple liegt.",
+       "en": "Counts every kind of room in the Temple."
+      },
+      "14731": {
+       "de": "Stärkt alle Räume auf einmal.",
+       "hybrid": "Stärkt alle Rooms auf einmal.",
+       "en": "Strengthens every room at once."
+      },
+      "1126": {
+       "de": "Zuletzt, wenn der Tempel steht: Beim Bauen nehmen Zantipis Medaillons den anderen den Platz weg.",
+       "hybrid": "Zuletzt, wenn der Temple steht: Beim Bauen nehmen Zantipi's Medallions den anderen den Platz weg.",
+       "en": "Last, once the Temple stands: while building, Zantipi's Medallions take up the slots of the others."
+      }
+     },
+     "note": {
+      "de": "Alle 36 Punkte, dafür muss Atziri einmal tot sein. „Der verschollene Architekt“ zuletzt (Fubgun). RsFearless nimmt ihn von Anfang an.",
+      "hybrid": "Alle 36 Points, dafür muss Atziri einmal tot sein. „The Lost Architect“ zuletzt (Fubgun). RsFearless nimmt ihn von Anfang an.",
+      "en": "All 36 points, which takes one victory over Atziri. The Lost Architect last (Fubgun). RsFearless takes it from the start."
+     }
+    },
+    "master": {
+     "status": "community",
+     "master": "Jado",
+     "options": ["JadoKeystone10"],
+     "note": {
+      "de": "RsFearless: Jado mit Scharfsinnige Einschätzung, 50 % mehr außergewöhnliche Gegenstände. Andere nehmen Hilda oder Doryani, eine klare Wahl gibt es nicht.",
+      "hybrid": "RsFearless: Jado mit Keen Appraisal, 50 % mehr Exceptional Items. Andere nehmen Hilda oder Doryani, eine klare Wahl gibt es nicht.",
+      "en": "RsFearless: Jado with Keen Appraisal, 50% increased quantity of exceptional items found. Others take Hilda or Doryani, there is no clear pick."
+     }
+    },
+    "waystone": {
+     "status": "community",
+     "tier": 15,
+     "title": {
+      "de": "Stufe 15, später 16",
+      "hybrid": "T15, später T16",
+      "en": "T15, later T16"
+     },
+     "irradiated": "no",
+     "mods": {"want": [], "avoid": []},
+     "hint": {
+      "de": "Beim Bauen reicht Stufe 15",
+      "hybrid": "Beim Bauen reicht T15",
+      "en": "T15 is enough while building"
+     },
+     "note": {
+      "de": "Beim fertigen Tempel lohnt sich Stufe 16: Er erreicht dann Stufe 81, und seltene Monster geben Basen der Stufe 82.",
+      "hybrid": "Beim fertigen Temple lohnt sich T16: Er erreicht dann Level 81, und Rares droppen Bases mit Item Level 82.",
+      "en": "With the Temple done T16 is worth it: it then reaches level 81, and rare monsters drop item level 82 bases."
+     }
+    },
+    "tablets": {
+     "status": "community",
+     "slots": [{"base": "temple", "count": 3}],
+     "mods": [],
+     "note": {
+      "de": "Drei einfache Tempel-Tafeln, die Mods sind egal. Schön, wenn günstig: 5–10 % Chance auf einen zusätzlichen Kristall je Vaal-Leuchtfeuer. Den Aufpreis ist er laut RsFearless nicht wert.",
+      "hybrid": "Drei einfache Temple Tablets, die Mods sind egal. Schön, wenn günstig: 5–10 % Chance auf einen zusätzlichen Crystal je Vaal Beacon. Den Aufpreis ist er laut RsFearless nicht wert.",
+      "en": "Three plain Temple Tablets, their modifiers do not matter. Nice if cheap: a 5-10% chance of an additional Crystal from Vaal Beacons. RsFearless says it is not worth paying more for."
+     }
+    },
+    "location": {
+     "status": "community",
+     "kind": "biome",
+     "value": "Vaal City",
+     "note": {
+      "de": "Maps in der Vaal-Stadt Lira Vaal haben immer Vaal-Leuchtfeuer und geben Punkte für den Tempelbaum. Mit Tempel-Tafeln geht sonst jede Map.",
+      "hybrid": "Maps in der Vaal City Lira Vaal haben immer Vaal Beacons und geben Punkte für den Temple Tree. Mit Temple Tablets geht sonst jede Map.",
+      "en": "Maps in the Vaal city Lira Vaal always have Vaal Beacons and give points for the Temple tree. With Temple Tablets any other map will do."
+     }
+    }
+   },
+   "play": {
+    "id": "place.atziris-temple",
+    "label": {"de": "Tempel", "hybrid": "Temple", "en": "Temple"},
+    "art": "atlas/atziris-temple.webp",
+    "notes": [
+     {
+      "label": {"de": "Mehrfach abgeschwächt", "hybrid": "Mehrfach generft", "en": "Nerfed several times"},
+      "text": {
+       "de": "Zuletzt am 24.12., ohne Ankündigung: Gleiche Räume zählen etwa ab dem vierten nur noch halb so viel. Die Schlange bringt seitdem deutlich weniger, und GGG kann sie jederzeit wieder ändern.",
+       "hybrid": "Zuletzt am 24.12., ohne Patch Note: Gleiche Rooms zählen etwa ab dem vierten nur noch halb so viel. Die Snake bringt seitdem deutlich weniger, und GGG kann sie jederzeit wieder ändern.",
+       "en": "Last on 24 December, without a patch note: from about the fourth on, rooms of the same kind count only half as much. The snake has paid far less since, and GGG can change it again at any time."
+      }
+     },
+     {
+      "label": {"de": "20–30 h Bau", "hybrid": "20–30 h Bau", "en": "20–30 h to build"},
+      "text": {
+       "de": "So lange dauert es bis zum fertigen Tempel, vorher gibt es kaum Beute. Lohnt sich nur, wenn dir das Bauen Spaß macht, oder für eine Gruppe.",
+       "hybrid": "So lange dauert es bis zum fertigen Temple, vorher gibt es kaum Loot. Lohnt sich nur, wenn dir das Bauen Spaß macht, oder für eine Party.",
+       "en": "That is how long the full Temple takes, with hardly any loot before. Only worth it if you enjoy building, or for a party."
+      }
+     }
+    ],
+    "steps": [
+     {
+      "title": {"de": "Vorher: Atziri einmal töten", "hybrid": "Vorher: Atziri einmal killen", "en": "First: kill Atziri once"},
+      "text": {
+       "de": "Damit gehen alle Punkte im Tempelbaum auf. Der Atziri-Rush ist der schnellste Weg dahin.\nDanach müssen die Eingeschränkten Räume weg: Schließ jeden einmal ab, dann verschwindet er. Setz keine neuen.",
+       "hybrid": "Damit gehen alle Punkte im Temple Tree auf. Der Atziri Rush ist der schnellste Weg dahin.\nDanach müssen die Restricted Rooms weg: Schließ jeden einmal ab, dann verschwindet er. Setz keine neuen.",
+       "en": "This opens every point of the Temple tree. The Atziri Rush is the fastest way there.\nThen the Restricted Rooms have to go: complete each one once and it disappears. Do not place new ones."
+      },
+      "rooms": "Q"
+     },
+     {
+      "title": {
+       "de": "Architekten auf sein Feld bringen",
+       "hybrid": "Architect auf sein Feld bringen",
+       "en": "Get the Architect onto his tile"
+      },
+      "text": {
+       "de": "Im Spiel steht das Raster auf der Spitze: Links oben ist dort ganz oben, rechts unten ganz unten, der Eingang links unten.\nIm Raster siehst du das Feld des Architekten. Nach jedem Tod zieht er auf ein freies Feld ohne Nachbarn in der oberen Hälfte.\nLeg Wege als offenen Ring ein Feld neben dem Rand: vom Eingang nach rechts, rechts hoch und oben nach links. Führ vom oberen Weg zwei Stränge mit je drei Wegen nach unten, in der 2. und 4. Spalte von links.\nDann töte den Architekten, bis er auf seinem Feld steht. Danach nie wieder.\nBeide Stränge müssen wieder weg, bevor du weiterbaust: Schließ den Tempel so oft, bis nur noch der Ring liegt.",
+       "hybrid": "Im Spiel steht das Raster auf der Spitze: Links oben ist dort ganz oben, rechts unten ganz unten, der Eingang links unten.\nIm Raster siehst du das Feld des Architect. Nach jedem Kill zieht er auf ein freies Feld ohne Nachbarn in der oberen Hälfte.\nLeg Paths als offenen Ring ein Feld neben dem Rand: vom Eingang nach rechts, rechts hoch und oben nach links. Führ vom oberen Path zwei Stränge mit je drei Paths nach unten, in der 2. und 4. Spalte von links.\nDann kill den Architect, bis er auf seinem Feld steht. Danach nie wieder.\nBeide Stränge müssen wieder weg, bevor du weiterbaust: Schließ den Temple so oft, bis nur noch der Ring liegt.",
+       "en": "In the game the grid stands on its tip: the top left is at the very top there, the bottom right at the very bottom, the entrance at the lower left.\nThe grid shows the Architect's tile. After each death he moves to a free tile without neighbours in the upper half.\nLay paths as an open ring one tile inside the edge: from the entrance to the right, up the right side and left along the top. From the top path run two lines of three paths each downwards, in the 2nd and 4th column from the left.\nThen kill the Architect until he stands on his tile. After that never again.\nBoth lines have to go again before you build on: close the Temple until only the ring is left."
+      },
+      "rooms": "ZW"
+     },
+     {
+      "title": {
+       "de": "Immer: Köder links, 6 Medaillons",
+       "hybrid": "Immer: Köder links, 6 Medallions",
+       "en": "Always: bait left, 6 Medallions"
+      },
+      "text": {
+       "de": "Bei jedem Schließen verschwinden rund 13 % der Räume. Links vom Eingang hängen Räume, die verschwinden dürfen, egal welche. Kein Köderraum darf sich mit der Schlange verbinden, sonst ist es eine Schleife. Halt diese Seite immer voll, sonst reißt es die Schlange auf.\nLauf jeden Tempel, bis du 6 Medaillons hast, dann raus. Schmieden und Golemwerkstätten geben am häufigsten welche. Die Beute lohnt sich beim Bauen nicht.",
+       "hybrid": "Bei jedem Schließen verschwinden rund 13 % der Rooms. Links vom Eingang hängen Rooms, die verschwinden dürfen, egal welche. Kein Köder-Room darf sich mit der Snake verbinden, sonst ist es eine Schleife. Halt diese Seite immer voll, sonst reißt es die Snake auf.\nLauf jeden Temple, bis du 6 Medallions hast, dann raus. Smithies und Golem Works geben am häufigsten welche. Der Loot lohnt sich beim Bauen nicht.",
+       "en": "Each time the Temple closes, about 13% of the rooms disappear. Left of the entrance hang rooms that may go, any kind. No bait room may connect to the snake, or it is a loop. Keep this side full at all times, or the snake gets torn open.\nRun every Temple until you hold 6 Medallions, then leave. Smithies and Golem Works give them most often. The loot is not worth it while you build."
+      },
+      "rooms": "SG"
+     },
+     {
+      "title": {
+       "de": "Rand: Golem und Schmiede im Wechsel",
+       "hybrid": "Rand: Golem und Smithy im Wechsel",
+       "en": "Edge: Golem and Smithy in turns"
+      },
+      "text": {
+       "de": "Fang links oben neben der Ecke an: oben nach rechts, dann die rechte Kante hinunter bis zum Eingang. Setz die Räume neben die Wege des Rings, er verschwindet nur von links oben her. Geht der Weg, sitzt der Raum fest. Geht der Raum, setz ihn neu. Nur der erste Golem kommt ohne Weg nicht wieder: Schütz ihn gleich mit Schritt 5.\nDie Ecke rechts oben braucht drei Räume auf einmal (Schmiede, Golemwerkstatt, Schmiede) und klappt nur in 1 von 4 Fällen. Sicher wird sie mit dem Dolch einer frühen Opferkammer: Sind die Wege davor weg, entfernt er den an der Ecke im selben Zug. Diese Kammer darf danach wieder verschwinden.\nRechts unten folgen auf die letzte Schmiede Waffenkammer, Alchemielabor und noch eine Waffenkammer bis an den Eingang. Auch diese Ecke klappt nur in 1 von 4 Fällen, und auch hier hilft der Dolch.",
+       "hybrid": "Fang links oben neben der Ecke an: oben nach rechts, dann die rechte Kante hinunter bis zum Eingang. Setz die Rooms neben die Paths des Rings, er verschwindet nur von links oben her. Geht der Path, sitzt der Room fest. Geht der Room, setz ihn neu. Nur der erste Golem kommt ohne Path nicht wieder: Schütz ihn gleich mit Schritt 5.\nDie Ecke rechts oben braucht drei Rooms auf einmal (Smithy, Golem Works, Smithy) und klappt nur in 1 von 4 Fällen. Sicher wird sie mit dem Dagger einer frühen Sacrificial Chamber: Sind die Paths davor weg, entfernt er den an der Ecke im selben Zug. Diese Chamber darf danach wieder verschwinden.\nRechts unten folgen auf die letzte Smithy Armoury, Alchemy Lab und noch eine Armoury bis an den Eingang. Auch diese Ecke klappt nur in 1 von 4 Fällen, und auch hier hilft der Dagger.",
+       "en": "Start at the top left beside the corner: right along the top, then down the right edge to the entrance. Place the rooms beside the paths of the ring, which disappears only from its top left end. If the path goes, the room is set. If the room goes, place it again. Only the first Golem cannot come back without its path: protect it at once with step 5.\nThe top right corner takes three rooms at once (Smithy, Golem Works, Smithy) and works out only 1 time in 4. The dagger of an early Sacrificial Chamber makes it certain: once the paths before it are gone, it removes the one at the corner in the same turn. That chamber may disappear afterwards.\nAt the bottom right the last Smithy is followed by Armoury, Alchemy Lab and another Armoury up to the entrance. This corner too works out only 1 time in 4, and the dagger helps here as well."
+      },
+      "rooms": "GSO"
+     },
+     {
+      "title": {
+       "de": "Dazu links den zweiten Strang",
+       "hybrid": "Dazu links den zweiten Strang",
+       "en": "Meanwhile the second line on the left"
+      },
+      "text": {
+       "de": "Fang unter dem ersten Golem an, eine Spalte neben dem linken Rand: Schmiede, Waffenkammer, Garnison, Spionagemeister, Garnison, dann bis zum Thaumaturgen. Die Felder zeigt das Raster „Nach Schritt 7“. Neben dem Spionagemeister wird aus einer Garnison eine Legionskaserne, die mehr seltene Monster bringt. Leg nur einen Spionagemeister, von zweien bleibt nur einer.\nHalt beim Thaumaturgen an, bis der Rand fertig ist, sonst wird es später eine Schleife. Schütz ihn so lange: Häng über ihn Wegwerfräume, etwa Alchemielabor, Waffenkammer und Garnison, die sonst nichts berühren. Dann trifft es beim Schließen zuerst die. Das Feld rechts von ihm bleibt frei für die Opferkammer.",
+       "hybrid": "Fang unter dem ersten Golem an, eine Spalte neben dem linken Rand: Smithy, Armoury, Garrison, Spymaster, Garrison, dann bis zum Thaumaturge. Die Felder zeigt das Raster „Nach Schritt 7“. Neben dem Spymaster wird aus einer Garrison eine Legion Barracks, die mehr Rares bringt. Leg nur einen Spymaster, von zweien bleibt nur einer.\nHalt beim Thaumaturge an, bis der Rand fertig ist, sonst wird es später eine Schleife. Schütz ihn so lange: Häng über ihn Wegwerf-Rooms, etwa Alchemy Lab, Armoury und Garrison, die sonst nichts berühren. Dann trifft es beim Schließen zuerst die. Das Feld rechts von ihm bleibt frei für die Sacrificial Chamber.",
+       "en": "Start below the first Golem, one column in from the left edge: Smithy, Armoury, Garrison, Spymaster, Garrison, then on to the Thaumaturge. The grid “After step 7” shows the tiles. Beside the Spymaster a Garrison turns into Legion Barracks, which bring more rare monsters. Place only one Spymaster, of two only one survives.\nStop at the Thaumaturge until the edge is done, or it becomes a loop later on. Protect it until then: hang throwaway rooms above it, such as Alchemy Lab, Armoury and Garrison, that touch nothing else. When the Temple closes, those go first. The tile to its right stays free for the Sacrificial Chamber."
+      },
+      "rooms": "SABPXT"
+     },
+     {
+      "title": {
+       "de": "Mitte: Opferkammer in einem Zug",
+       "hybrid": "Mitte: Sacrificial Chamber in einem Zug",
+       "en": "Middle: Sacrificial Chamber in one go"
+      },
+      "text": {
+       "de": "Erst wenn der Rand bis zum Eingang steht und die Wege des Rings weg sind. Dann Opferkammer, Verderbungskammer und Thaumaturge in einem Zug, am besten gleich mit Alchemielabor dahinter. Die Opferkammer ist der seltenste Raum, ein Medaillon gibt es für sie nicht. Halt Verderbungskammer und Thaumaturge als Medaillon bereit. Diese Kammer gibt höchstens zwei Dolche: Heb einen für den Umbau in Schritt 8 auf.",
+       "hybrid": "Erst wenn der Rand bis zum Eingang steht und die Paths des Rings weg sind. Dann Sacrificial Chamber, Corruption Chamber und Thaumaturge in einem Zug, am besten gleich mit Alchemy Lab dahinter. Die Sacrificial Chamber ist der seltenste Room, ein Medallion gibt es für sie nicht. Halt Corruption Chamber und Thaumaturge als Medallion bereit. Diese Chamber gibt höchstens zwei Daggers: Heb einen für den Umbau in Schritt 8 auf.",
+       "en": "Only once the edge stands down to the entrance and the paths of the ring are gone. Then Sacrificial Chamber, Corruption Chamber and Thaumaturge in one turn, best with an Alchemy Lab right behind. The Sacrificial Chamber is the rarest room, and no Medallion gives it. Keep Corruption Chamber and Thaumaturge ready as Medallions. This chamber gives two daggers at most: save one for the rebuild in step 8."
+      },
+      "rooms": "OKTL"
+     },
+     {
+      "title": {
+       "de": "Von oben am Architekten festmachen",
+       "hybrid": "Von oben am Architect festmachen",
+       "en": "Tie it to the Architect from above"
+      },
+      "text": {
+       "de": "So schnell wie möglich: Waffenkammer, dann Garnison und Kommandant im Wechsel, bis eine Garnison direkt über dem Architekten liegt. Hängt das Ende dort, ist die Schlange sicher, solange genug Köderräume da sind. Das haben Spieler herausgefunden, im Spiel steht es nirgends.",
+       "hybrid": "So schnell wie möglich: Armoury, dann Garrison und Commander im Wechsel, bis eine Garrison direkt über dem Architect liegt. Hängt das Ende dort, ist die Snake sicher, solange genug Köder-Rooms da sind. Das haben Spieler herausgefunden, im Spiel steht es nirgends.",
+       "en": "As fast as you can: Armoury, then Garrison and Commander in turns until a Garrison lies right above the Architect. With its end there the snake is safe as long as there are enough bait rooms. Players found this out, the game says it nowhere."
+      },
+      "rooms": "ABCZ"
+     },
+     {
+      "title": {
+       "de": "Anschluss umbauen mit dem Dolch",
+       "hybrid": "Anschluss umbauen mit dem Dagger",
+       "en": "Move the link with the dagger"
+      },
+      "text": {
+       "de": "Fang links neben dem Kommandanten über der alten Garnison an und bau gerade nach unten: Garnison, Waffenkammer, Alchemielabor. Das Labor liegt dann links am Architekten. Im selben Zug opferst du mit dem Dolch die alte Garnison über ihm, anders wirst du sie nicht los. Die Wegwerfräume aus Schritt 5 dürfen dabei nichts berühren.\nDer Dolch liegt nicht jedes Mal bei deinen Karten. Halt deshalb zwei der drei Räume als Medaillon bereit.",
+       "hybrid": "Fang links neben dem Commander über der alten Garrison an und bau gerade nach unten: Garrison, Armoury, Alchemy Lab. Das Lab liegt dann links am Architect. Im selben Zug opferst du mit dem Dagger die alte Garrison über ihm, anders wirst du sie nicht los. Die Wegwerf-Rooms aus Schritt 5 dürfen dabei nichts berühren.\nDer Dagger liegt nicht jedes Mal bei deinen Karten. Halt deshalb zwei der drei Rooms als Medallion bereit.",
+       "en": "Start left of the Commander above the old Garrison and build straight down: Garrison, Armoury, Alchemy Lab. The lab then lies at the left side of the Architect. In the same turn sacrifice the old Garrison above him with the dagger, there is no other way to get rid of it. The throwaway rooms from step 5 must not touch any of this.\nThe dagger is not among your cards every time. So keep two of the three rooms ready as Medallions."
+      },
+      "rooms": "BALO"
+     },
+     {
+      "title": {
+       "de": "Kette links verlängern",
+       "hybrid": "Kette links verlängern",
+       "en": "Extend the chain on the left"
+      },
+      "text": {
+       "de": "Häng jeweils die neuen Räume an, bis der alte wegfällt. Das klappt in 1 von 4 Fällen, sonst setz nach. Das Ziel zeigt das Raster „Fertig“.\nEtappe 1, sobald die Wegwerfräume aus Schritt 5 dort weg sind: links neben die drei Räume aus Schritt 8, von oben nach unten: Kommandant, Garnison, Waffenkammer. Die alte Waffenkammer muss weg.\nEtappe 2: noch eine Spalte weiter links, von oben nach unten: Garnison, Kommandant, Garnison. Die Garnison aus Etappe 1 muss weg.\nLinks oben: Schmiede in die Ecke, darunter Waffenkammer und Alchemielabor. Die alte Schmiede daneben muss weg. Die alte Waffenkammer darf bleiben oder an den Rand rücken.",
+       "hybrid": "Häng jeweils die neuen Rooms an, bis der alte wegfällt. Das klappt in 1 von 4 Fällen, sonst setz nach. Das Ziel zeigt das Raster „Fertig“.\nEtappe 1, sobald die Wegwerf-Rooms aus Schritt 5 dort weg sind: links neben die drei Rooms aus Schritt 8, von oben nach unten: Commander, Garrison, Armoury. Die alte Armoury muss weg.\nEtappe 2: noch eine Spalte weiter links, von oben nach unten: Garrison, Commander, Garrison. Die Garrison aus Etappe 1 muss weg.\nLinks oben: Smithy in die Ecke, darunter Armoury und Alchemy Lab. Die alte Smithy daneben muss weg. Die alte Armoury darf bleiben oder an den Rand rücken.",
+       "en": "Each time add the new rooms until the old one goes. It works out 1 time in 4, otherwise fill the gap and go again. The grid “Finished” shows the goal.\nStage 1, once the throwaway rooms from step 5 are gone there: left of the three rooms from step 8, from top to bottom: Commander, Garrison, Armoury. The old Armoury has to go.\nStage 2: one more column to the left, from top to bottom: Garrison, Commander, Garrison. The Garrison from stage 1 has to go.\nTop left: Smithy into the corner, below it Armoury and Alchemy Lab. The old Smithy next to it has to go. The old Armoury may stay or move to the edge."
+      },
+      "rooms": "BCASL"
+     },
+     {
+      "title": {
+       "de": "Schluss am Architekten",
+       "hybrid": "Schluss am Architect",
+       "en": "Finish at the Architect"
+      },
+      "text": {
+       "de": "Bring das Alchemielabor links vom Architekten mit Quipolatls Medaillon auf Level 2.\nDann in einem Zug: darüber ein Thaumaturge, links daneben ein Alchemielabor, rechts daneben die Verderbungskammer. Erst wenn alle drei liegen, nimm im alten Labor (jetzt Level 3) die Währung, bevor du den Tempel schließt: Dann verschwindet es. Der zweite Dolch geht auch.\nRechts: Waffenkammer, Garnison und Kommandant wie im Raster „Fertig“. Die alte Waffenkammer über dem Alchemielabor muss weg. Das klappt wieder in 1 von 4 Fällen.\nEingang: Generator und Thaumaturge. Die Waffenkammer am Eingang muss weg.\nDanach Räume mit Quipolatls Medaillon aufwerten, nur kein Alchemielabor neben einem Thaumaturgen. Übrige Garnisonen kommen auf die zwei freien Felder neben dem Spionagemeister. Die kleinen Ringe dort schaden nicht, nur ein Köderraum darf sie nicht berühren. Steht der Tempel, läufst du ihn ganz.",
+       "hybrid": "Bring das Alchemy Lab links vom Architect mit Quipolatl's Medallion auf Tier 2.\nDann in einem Zug: darüber ein Thaumaturge, links daneben ein Alchemy Lab, rechts daneben die Corruption Chamber. Erst wenn alle drei liegen, nimm im alten Lab (jetzt Tier 3) die Currency, bevor du den Temple schließt: Dann verschwindet es. Der zweite Dagger geht auch.\nRechts: Armoury, Garrison und Commander wie im Raster „Fertig“. Die alte Armoury über dem Alchemy Lab muss weg. Das klappt wieder in 1 von 4 Fällen.\nEingang: Generator und Thaumaturge. Die Armoury am Eingang muss weg.\nDanach Rooms mit Quipolatl's Medallion aufwerten, nur kein Alchemy Lab neben einem Thaumaturge. Übrige Garrisons kommen auf die zwei freien Felder neben dem Spymaster. Die kleinen Ringe dort schaden nicht, nur ein Köder-Room darf sie nicht berühren. Steht der Temple, läufst du ihn ganz.",
+       "en": "Bring the Alchemy Lab left of the Architect to tier 2 with Quipolatl's Medallion.\nThen in one turn: a Thaumaturge above it, an Alchemy Lab to the left of that, the Corruption Chamber to the right. Only once all three lie, take the currency in the old lab (now tier 3) before you close the Temple: then it disappears. The second dagger works too.\nRight: Armoury, Garrison and Commander as in the grid “Finished”. The old Armoury above the Alchemy Lab has to go. Again it works out 1 time in 4.\nEntrance: Generator and Thaumaturge. The Armoury at the entrance has to go.\nAfter that upgrade rooms with Quipolatl's Medallion, but no Alchemy Lab beside a Thaumaturge. Spare Garrisons go onto the two free tiles beside the Spymaster. The small rings there do no harm, only bait rooms must not touch them. Once the Temple stands, clear all of it."
+      },
+      "rooms": "LTKABCN"
+     }
+    ],
+    "avoid": {
+     "title": {
+      "de": "Nie: Schleife, Belohnungen, Boss-Kills",
+      "hybrid": "Nie: Schleife, Rewards, Boss-Kills",
+      "en": "Never: loops, rewards, boss kills"
+     },
+     "lines": [
+      {
+       "de": "Keine Schleife: Verbindet sich die Schlange mit sich selbst, dem Eingang oder einem Köderraum, zerfällt sie. Ausnahme: die kurzen Ringe in Schritt 9 und 10, bis der alte Raum wegfällt.",
+       "hybrid": "Keine Schleife: Verbindet sich die Snake mit sich selbst, dem Eingang oder einem Köder-Room, zerfällt sie. Ausnahme: die kurzen Ringe in Schritt 9 und 10, bis der alte Room wegfällt.",
+       "en": "No loop: if the snake connects to itself, the entrance or a bait room, it falls apart. Exception: the short rings in steps 9 and 10, until the old room goes."
+      },
+      {
+       "de": "Nimm nichts aus Alchemielabor, Thaumaturge, Verderbungskammer und Opferkammer, sonst verschwindet der Raum. Schmieden sind in Ordnung. Ausnahme: das alte Labor in Schritt 10.",
+       "hybrid": "Nimm nichts aus Alchemy Lab, Thaumaturge, Corruption Chamber und Sacrificial Chamber, sonst verschwindet der Room. Smithies sind in Ordnung. Ausnahme: das alte Lab in Schritt 10.",
+       "en": "Take nothing from Alchemy Lab, Thaumaturge, Corruption Chamber and Sacrificial Chamber, or the room disappears. Smithies are fine. Exception: the old lab in step 10."
+      },
+      {
+       "de": "Kein Alchemielabor auf Level 3 in der Schlange: nie zwischen zwei Thaumaturgen. Werte auch keins mit Quipolatls Medaillon auf, wenn daneben ein Thaumaturge liegt oder später einer hinkommt, wie beim Labor am Eingang. Einzige Ausnahme ist das alte Labor in Schritt 10.",
+       "hybrid": "Kein Alchemy Lab auf Tier 3 in der Snake: nie zwischen zwei Thaumaturges. Werte auch keins mit Quipolatl's Medallion auf, wenn daneben ein Thaumaturge liegt oder später einer hinkommt, wie beim Lab am Eingang. Einzige Ausnahme ist das alte Lab in Schritt 10.",
+       "en": "No tier 3 Alchemy Lab in the snake: never between two Thaumaturges. Never use Quipolatl's Medallion on one that has a Thaumaturge beside it or gets one later, like the lab at the entrance. The only exception is the old lab in step 10."
+      },
+      {
+       "de": "Architekt und Atziri leben lassen, sobald der Architekt richtig steht.",
+       "hybrid": "Architect und Atziri leben lassen, sobald der Architect richtig steht.",
+       "en": "Leave the Architect and Atziri alive once the Architect stands right."
+       },
+       {
+        "de": "Häng sonst nichts an den Architekten: nur die Garnison in Schritt 7 und die Räume beim Umbau in Schritt 8 und 10.",
+        "hybrid": "Häng sonst nichts an den Architect: nur die Garrison in Schritt 7 und die Rooms beim Umbau in Schritt 8 und 10.",
+        "en": "Connect nothing else to the Architect: only the Garrison in step 7 and the rooms of the rebuild in steps 8 and 10."
+      }
+     ]
+    },
+    "before": {
+     "label": {"de": "Nach Schritt 7", "hybrid": "Nach Schritt 7", "en": "After step 7"},
+     "rows": [
+      ". G1 S2 G1 S2 G1 S2 G1 S2",
+      ". S2 . . . C2 B2 C2 G1",
+      ". A2 . . . B2 . B2 S2",
+      ". X3 . . . Z . C2 G1",
+      ". P1 X3 T2 O1 . A2 B3 S2",
+      ". . A2 L2 K3 T1 L2 . G1",
+      "H . . . . . . . S2",
+      "W W W W W . . . G1",
+      "H H H H E A2 L1 A3 S2"
+     ],
+     "top": "",
+     "chain": ["58", "68", "78", "88", "87", "86", "85", "84", "83", "82", "81", "80", "70", "60", "50", "40", "30", "20", "10", "11", "12", "13", "14", "24", "25", "35", "34", "44", "45", "55", "65", "64", "74", "73", "72", "71", "61", "51", "52", "53"],
+     "note": {
+      "de": "Im Spiel steht das Raster auf der Spitze: Links oben ist dort ganz oben, der Eingang links unten.\nZwischenstand nach Fubgun, die Waffenkammer am Eingang nach RsFearless. Das Ende hängt über dem Architekten. Schritt 8 bis 10 machen daraus das fertige Raster. Zeig auf ein Feld für Raum und Level.",
+      "hybrid": "Im Spiel steht das Raster auf der Spitze: Links oben ist dort ganz oben, der Eingang links unten.\nZwischenstand nach Fubgun, die Armoury am Eingang nach RsFearless. Das Ende hängt über dem Architect. Schritt 8 bis 10 machen daraus das fertige Raster. Zeig auf ein Feld für Room und Tier.",
+      "en": "In the game the grid stands on its tip: the top left is at the very top there, the entrance at the lower left.\nThe state in between by Fubgun, the Armoury at the entrance by RsFearless. The end hangs above the Architect. Steps 8 to 10 turn it into the finished grid. Point at a tile for its room and tier."
+     }
+    },
+    "grid": {
+     "label": {"de": "Fertig", "hybrid": "Fertig", "en": "Finished"},
+     "rows": [
+      "S2 G2+ S3+ G2+ S3+ G2+ S3+ G2+ S3+",
+      "A3 . B3+ C3+ B3+ C3+ B3+ C3+ G2+",
+      "L1 . C2 L2 T1 K2 . B3+ S3+",
+      "A2 X3 B3 A2 . Z . C3+ G2+",
+      ". P1 X3 T2 O2 . . B3+ S3+",
+      ". . A2 L2 K3 T1 L2 C2 G1",
+      "H . . . . . A2 B3 S2",
+      "W W W W W N2 T1 . G1",
+      "H H H H E . L2 A3+ S3"
+     ],
+     "top": "",
+     "chain": [
+      "57",
+      "67",
+      "68",
+      "78",
+      "88",
+      "87",
+      "86",
+      "85",
+      "84",
+      "83",
+      "82",
+      "81",
+      "80",
+      "70",
+      "60",
+      "50",
+      "40",
+      "30",
+      "20",
+      "10",
+      "00",
+      "01",
+      "02",
+      "03",
+      "13",
+      "14",
+      "24",
+      "25",
+      "35",
+      "34",
+      "44",
+      "45",
+      "55",
+      "65",
+      "66",
+      "76",
+      "75",
+      "74",
+      "73",
+      "72",
+      "71",
+      "61",
+      "51",
+      "41",
+      "31",
+      "21",
+      "22",
+      "23",
+      "33",
+      "32",
+      "42",
+      "52",
+      "53"
+     ],
+     "note": {
+      "de": "Im Spiel steht das Raster auf der Spitze: Links oben ist dort ganz oben, der Eingang links unten.\nZiel nach RsFearless. Die helle Linie ist die Schlange vom Eingang bis zum Architekten. Zeig auf ein Feld für Raum und Level.",
+      "hybrid": "Im Spiel steht das Raster auf der Spitze: Links oben ist dort ganz oben, der Eingang links unten.\nZiel nach RsFearless. Die helle Linie ist die Snake vom Eingang bis zum Architect. Zeig auf ein Feld für Room und Tier.",
+      "en": "In the game the grid stands on its tip: the top left is at the very top there, the entrance at the lower left.\nThe goal by RsFearless. The bright line is the snake from the entrance to the Architect. Point at a tile for its room and tier."
+     }
+    }
+   },
+   "rules": [],
+   "open": [
+    {
+     "de": "Was bringt die fertige Schlange seit dem 24.12.? Es gibt noch keinen gemessenen Ertrag.",
+     "en": "What does the full snake yield since 24 December? Nobody has measured it yet."
+    },
+    {"de": "Welcher Meister ist der beste?", "en": "Which master is best?"}
    ]
   }
  ]

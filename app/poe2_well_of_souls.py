@@ -83,13 +83,48 @@ def _german_lines(profile):
             for _, variants in families for variant in variants if variant[5]}
 
 
+@lru_cache(maxsize=32)
+def _tier_groups(profile):
+    """{(side, stat templates of all lines of a tier): modifier groups} for the base, English and German."""
+    db = engine.bench()
+    german = _german_lines(profile)
+    index = defaultdict(set)
+    for ident in db.profiles.get(profile, ()):
+        family = db.family(ident)
+        for tier in family["tiers"]:
+            for lines in (tier["lines"], german.get(str(tier["id"]))):
+                if lines:
+                    index[family["side"], tuple(sorted(map(_stat_template, lines)))].add(family["group"])
+    return index
+
+
+def _headed_groups(item, profile):
+    """({group: side}, their lines) of the modifiers the headers of advanced text hold together: "% Evasion Rating" alone
+    is another modifier than the same line beside "Life", and only the whole modifier tells them apart (Fabi's gloves,
+    26.12.2026)."""
+    affixes = defaultdict(list)
+    for kind, side, name, corrupted, line in item.headers:
+        if kind == "explicit" and side and name and not corrupted and not veiled_side(line):
+            affixes[side.casefold(), name].append(line)
+    rows, named, open_lines = {}, set(), set()
+    for (side, _), lines in affixes.items():
+        found = _tier_groups(profile).get((side, tuple(sorted(map(_affix_template, lines)))), ())
+        if len(found) == 1:
+            rows[next(iter(found))] = side
+            named.update(lines)
+        else:
+            open_lines.update(lines)
+    return rows, named - open_lines
+
+
 def _occupied(item, profile):
-    """(side, group) for each other explicit modifier whose text names exactly one group of the base."""
+    """{group: side} of the item's other explicit modifiers: by their headers where these name one group of the base,
+    else each line whose text names exactly one."""
     groups = _line_groups(profile)
     sides = {(side.casefold(), line) for _, side, _, _, line in item.headers if side}
-    rows = {}
+    rows, named = _headed_groups(item, profile)
     for kind, line in item.market_modifiers or ():
-        if kind not in ("explicit", "desecrated", "crafted", "fractured") or veiled_side(line):
+        if kind not in ("explicit", "desecrated", "crafted", "fractured") or veiled_side(line) or line in named:
             continue
         found = groups.get(_affix_template(line), set())
         if len(found) != 1:
@@ -400,16 +435,16 @@ def tier_table(entry, *, every=False):
 
 
 # The sections "show all" lists the pool in (Fabi, 18.12.2026: 27 modifiers in one list were hard to look through):
-# (key, German, English), shown in this order unless a likelier one comes first.
+# (key, German, Hybrid, English), shown in this order unless a likelier one comes first.
 POOL_SECTIONS = (
-    ("resistances", "Widerstände", "Resistances"),
-    ("attributes", "Attribute", "Attributes"),
-    ("life", "Leben und Mana", "Life and mana"),
-    ("defences", "Verteidigung", "Defences"),
-    ("damage", "Schaden und Skills", "Damage and skills"),
-    ("ailments", "Zustände und Debuffs", "Ailments and debuffs"),
-    ("movement", "Bewegung", "Movement"),
-    ("other", "Sonstiges", "Other"),
+    ("resistances", "Widerstände", "Resistances", "Resistances"),
+    ("attributes", "Attribute", "Attributes", "Attributes"),
+    ("life", "Leben und Mana", "Life und Mana", "Life and mana"),
+    ("defences", "Verteidigung", "Defences", "Defences"),
+    ("damage", "Schaden und Fertigkeiten", "Damage und Skills", "Damage and skills"),
+    ("ailments", "Zustände und Debuffs", "Ailments und Debuffs", "Ailments and debuffs"),
+    ("movement", "Bewegung", "Movement", "Movement"),
+    ("other", "Sonstiges", "Sonstiges", "Other"),
 )
 # (section, words of GGG's English wording): a modifier stands in the section of the first rule whose words its
 # wording holds, else in "other". Life and mana come once before damage ("Leech … Damage as Life") and once after
@@ -443,6 +478,20 @@ def tier_summary(entry):
     """(best tier "T2", its value, number of tiers, the weakest value) for the folded line."""
     tiers = entry["tiers"]
     return (f"T{tiers[0]['t']}", tier_values(tiers[0]["lines"]), len(tiers), tier_values(tiers[-1]["lines"]))
+
+
+def tier_low(entry):
+    """The least a pool entry can roll; of a line with two numbers the middle of their lowest values, as the Trade counts
+    them. A group can hold tiers of another stat: only those worded like the best one, which names the filter, count."""
+    def lines(tier):
+        return tier.get("english") or tier["lines"]
+
+    def wording(tier):
+        return [_stat_template(line) for line in lines(tier)]
+
+    lows = [[low for low, _ in _slots(lines(tier))] for tier in entry["tiers"]
+            if wording(tier) == wording(entry["tiers"][0])]
+    return min((sum(row) / len(row) for row in lows if row), default=0)
 
 
 # ---- the three offers (the Well of Souls helper)

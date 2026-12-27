@@ -1,4 +1,4 @@
-"""Read image headings using the Windows OCR engine in a reusable worker."""
+"""Read the text of a picture using the Windows OCR engine in a reusable worker."""
 
 import base64
 import json
@@ -35,100 +35,39 @@ function Receive($operation, $type) {
     $task = $asTask.MakeGenericMethod($type).Invoke($null, @($operation))
     $task.GetAwaiter().GetResult()
 }
-$previousStashBounds = @()
-function Read-PanelText($result, $width, $headingHeight, $region) {
-    $stashBounds = [Collections.Generic.List[object]]::new()
-    foreach ($line in $result.Lines) {
-        $group = [Collections.Generic.List[string]]::new()
-        $previous = $null
-        foreach ($word in $line.Words) {
-            $box = $word.BoundingRect
-            $centerY = $box.Y + $box.Height / 2
-            if (($centerY -ge $headingHeight) -ne ($region -eq 'footer')) { continue }
-            if ($region -eq 'controller' -and
-                    ($box.X -lt $width * .29 -or $box.Right -gt $width * .71 -or
-                     $centerY -lt $headingHeight * .36 -or $centerY -gt $headingHeight * .68)) { continue }
-            if ($region -eq 'heading' -and $word.Text -match '^(stash|truhe|lagertruhe|gildentruhe)$') {
-                # Minimap labels can sit below the title bar. Labels in the world
-                # can pass through the title bar while the player is moving.
-                if ($box.Y -gt $headingHeight * 0.535) { continue }
-                $stashBounds.Add($box)
-                if ($script:previousStashBounds.Count) {
-                    $stable = $false
-                    foreach ($last in $script:previousStashBounds) {
-                        $tolerance = 0.5 * [Math]::Max($box.Height, $last.Height)
-                        $edgeDistance = [Math]::Min([Math]::Abs($box.X - $last.X), [Math]::Abs($box.Right - $last.Right))
-                        if ($edgeDistance -le $tolerance -and [Math]::Abs($box.Y - $last.Y) -le $tolerance) {
-                            $stable = $true
-                            break
-                        }
-                    }
-                    if (!$stable) { continue }
-                }
-            }
-            if ($previous -and $box.X - $previous.Right -gt 1.5 * [Math]::Max($box.Height, $previous.Height)) {
-                $group -join ' '
-                $group.Clear()
-            }
-            $group.Add($word.Text)
-            $previous = $box
-        }
-        if ($group.Count) { $group -join ' ' }
-    }
-    if ($region -eq 'heading') { $script:previousStashBounds = $stashBounds }
-}
 while ($line = [Console]::ReadLine()) {
     $stream = $null
     $randomAccess = $null
     $image = $null
     try {
-        $headingHeight, $encoded = $line.Split(':', 2)
-        $stream = [IO.MemoryStream]::new([Convert]::FromBase64String($encoded))
+        $stream = [IO.MemoryStream]::new([Convert]::FromBase64String($line))
         $randomAccess = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream($stream)
         $decoder = Receive ($decoderType::CreateAsync($randomAccess)) $decoderType
         $image = Receive ($decoder.GetSoftwareBitmapAsync(
             [Windows.Graphics.Imaging.BitmapPixelFormat]::Bgra8,
             [Windows.Graphics.Imaging.BitmapAlphaMode]::Ignore)) $imageType
         $result = Receive ($engine.RecognizeAsync($image)) $resultType
-        if ([int]$headingHeight -lt 0) {
-            # Every line with its box: text, left, top, width, height in image pixels, and its words' boxes. The
-            # boxes stand in the picture as the engine turned it by TextAngle (upright_lines turns them back).
-            $rows = [Collections.Generic.List[object]]::new()
-            foreach ($found in $result.Lines) {
-                $left = $top = [double]::MaxValue
-                $right = $bottom = 0
-                $words = [Collections.Generic.List[object]]::new()
-                foreach ($word in $found.Words) {
-                    $box = $word.BoundingRect
-                    $left = [Math]::Min($left, $box.X)
-                    $top = [Math]::Min($top, $box.Y)
-                    $right = [Math]::Max($right, $box.Right)
-                    $bottom = [Math]::Max($bottom, $box.Bottom)
-                    $words.Add(@([int]$box.X, [int]$box.Y, [int]$box.Width, [int]$box.Height))
-                }
-                if ($right -gt $left) {
-                    $high = [int]($bottom - $top)
-                    $rows.Add(@($found.Text, [int]$left, [int]$top, [int]($right - $left), $high, $words))
-                }
+        # Every line with its box: text, left, top, width, height in image pixels, and its words' boxes. The
+        # boxes stand in the picture as the engine turned it by TextAngle (upright_lines turns them back).
+        $rows = [Collections.Generic.List[object]]::new()
+        foreach ($found in $result.Lines) {
+            $left = $top = [double]::MaxValue
+            $right = $bottom = 0
+            $words = [Collections.Generic.List[object]]::new()
+            foreach ($word in $found.Words) {
+                $box = $word.BoundingRect
+                $left = [Math]::Min($left, $box.X)
+                $top = [Math]::Min($top, $box.Y)
+                $right = [Math]::Max($right, $box.Right)
+                $bottom = [Math]::Max($bottom, $box.Bottom)
+                $words.Add(@([int]$box.X, [int]$box.Y, [int]$box.Width, [int]$box.Height))
             }
-            $output = @{lines = $rows; angle = $result.TextAngle; size = @($image.PixelWidth, $image.PixelHeight)}
-        } elseif ([int]$headingHeight -eq 0) {
-            $centered = foreach ($title in $result.Lines) {
-                $words = @(foreach ($word in $title.Words) { $word })
-                if (!$words.Count) { continue }
-                $first = $words[0].BoundingRect
-                $last = $words[-1].BoundingRect
-                $center = ($first.X + $last.Right) / 2
-                if ($center -ge $image.PixelWidth * .38 -and $center -le $image.PixelWidth * .62 -and
-                        $first.Y + $first.Height / 2 -le $image.PixelHeight * .8) { $title.Text }
+            if ($right -gt $left) {
+                $high = [int]($bottom - $top)
+                $rows.Add(@($found.Text, [int]$left, [int]$top, [int]($right - $left), $high, $words))
             }
-            $output = @{text = $centered -join [char]10}
-        } else {
-            $headings = (Read-PanelText $result $image.PixelWidth ([int]$headingHeight) 'heading') -join [char]10
-            $footer = (Read-PanelText $result $image.PixelWidth ([int]$headingHeight) 'footer') -join [char]10
-            $menu = (Read-PanelText $result $image.PixelWidth ([int]$headingHeight) 'controller') -join [char]10
-            $output = @{text = $headings + [char]12 + $footer + [char]12 + $menu}
         }
+        $output = @{lines = $rows; angle = $result.TextAngle; size = @($image.PixelWidth, $image.PixelHeight)}
     } catch {
         $output = @{error = $_.Exception.Message}
     } finally {
@@ -196,23 +135,20 @@ class WindowsPanelOCR:
         # One request at a time: each answer is the line the worker writes after its request.
         self.exchange = Lock()
 
-    def read(self, bitmap, heading_height):
-        return self._request(bitmap, heading_height)["text"]
-
     def read_lines(self, bitmap):
         """Every line of text in the image with its box: ((text, left, top, width, height), ...) in pixels, upright
         in the image whatever angle the engine read the text at (upright_lines)."""
-        result = self._request(bitmap, -1)
+        result = self._request(bitmap)
         return upright_lines(result.get("lines") or (), result.get("angle"), result.get("size"))
 
-    def _request(self, bitmap, heading_height):
+    def _request(self, bitmap):
         with self.exchange:
-            return self._exchange(bitmap, heading_height)
+            return self._exchange(bitmap)
 
-    def _exchange(self, bitmap, heading_height):
+    def _exchange(self, bitmap):
         with self.lock:
             if self.closed:
-                return {"text": "", "lines": []}
+                return {"lines": []}
             if self.process is None or self.process.poll() is not None:
                 if self.process is not None:
                     self.process.stdin.close()
@@ -231,7 +167,7 @@ class WindowsPanelOCR:
         timeout.start()
         try:
             encoded = base64.b64encode(bitmap).decode("ascii")
-            process.stdin.write(f"{heading_height}:{encoded}\n")
+            process.stdin.write(f"{encoded}\n")
             process.stdin.flush()
             line = process.stdout.readline()
         except (BrokenPipeError, ValueError) as error:
@@ -251,3 +187,7 @@ class WindowsPanelOCR:
             self.closed = True
             if self.process is not None and self.process.poll() is None:
                 self.process.terminate()
+        # A thread still waiting for its answer gets none now. Python crashed while closing when that thread held the
+        # pipe (Fabi's Runbook, 26.12.2026, 15:02).
+        if self.exchange.acquire(timeout=2):
+            self.exchange.release()

@@ -33,20 +33,142 @@
         "patchStatus": "legacy"
       },
       "source": "League Mechanics · Ritual"
+    },
+    {
+      "currencyId": "currency.bat-idol",
+      "set": {
+        "description": {
+          "en": "Place into an empty Augment Socket in Boots or a Sceptre to apply its effect to that item. Once socketed it cannot be retrieved but can be replaced by other Augment items.",
+          "de": "Platziere dies in eine leere Augmentationsfassung in einem Paar Stiefel oder Zepter, um den Effekt auf den Gegenstand anzuwenden. Kann nach dem Einfassen nicht mehr entfernt werden, aber durch andere Augmentationsgegenstände ersetzt werden.",
+          "hybrid": "Platziere dies in eine leere Augmentationsfassung in einem Paar Stiefel oder Zepter, um den Effekt auf den Gegenstand anzuwenden. Kann nach dem Einfassen nicht mehr entfernt werden, aber durch andere Augmentationsgegenstände ersetzt werden."
+        }
+      },
+      "source": "Der Client 1.0.1 hat für den neuen Götzen keine Beschreibung; Wortlaut wie bei den anderen Götzen für Stiefel und Zepter."
     }
   ],
   "typos": [
     {
+      "from": "random modifer",
+      "to": "random modifier",
+      "languages": [
+        "en"
+      ],
+      "source": "Tippfehler im englischen Spieltext von GGG (Client 1.0.1.1)"
+    },
+    {
+      "from": "für die Sphäre des Kunsthandwerkers",
+      "to": "für die Handwerkersphäre",
+      "languages": [
+        "de"
+      ],
+      "source": "Name im Client 1.0: Handwerkersphäre"
+    },
+    {
+      "from": "für die Sphäre des Kunsthandwerkers",
+      "to": "für den Artificer's Orb",
+      "languages": [
+        "hybrid"
+      ],
+      "source": "Englischer Name statt des alten deutschen"
+    },
+    {
       "from": "zuälligen",
       "to": "zufälligen",
-      "languages": ["de", "hybrid"],
+      "languages": [
+        "de",
+        "hybrid"
+      ],
       "source": "Tippfehler im deutschen Spieltext von GGG (Fabi, 09.12.2026)"
     },
     {
       "from": "Modifiziert einen Seelenkernen",
       "to": "Modifiziert einen Seelenkern",
-      "languages": ["de", "hybrid"],
+      "languages": [
+        "de",
+        "hybrid"
+      ],
       "source": "Tippfehler im deutschen Spieltext von GGG (Fabi, 09.12.2026)"
+    },
+    {
+      "from": "fügt ein garantierten",
+      "to": "fügt einen garantierten",
+      "languages": [
+        "de",
+        "hybrid"
+      ],
+      "source": "Tippfehler im deutschen Spieltext von GGG (Client 1.0.1.1)"
+    },
+    {
+      "from": "einen entsprechende Feuer",
+      "to": "einen entsprechenden Feuer",
+      "languages": [
+        "de",
+        "hybrid"
+      ],
+      "source": "Tippfehler im deutschen Spieltext von GGG (Client 1.0.1.1)"
+    },
+    {
+      "from": "einesr Falle",
+      "to": "einer Falle",
+      "languages": [
+        "de",
+        "hybrid"
+      ],
+      "source": "Tippfehler im deutschen Spieltext von GGG (Client 1.0.1.1)"
+    },
+    {
+      "from": "eines Gegenstand auf Stufe",
+      "to": "eines Gegenstands auf Stufe",
+      "languages": [
+        "de",
+        "hybrid"
+      ],
+      "source": "Tippfehler im deutschen Spieltext von GGG (Client 1.0.1.1)"
+    },
+    {
+      "from": "Fertigkeitgemme",
+      "to": "Fertigkeitengemme",
+      "languages": [
+        "de",
+        "hybrid"
+      ],
+      "source": "Tippfehler im deutschen Spieltext von GGG (Client 1.0.1.1)"
+    },
+    {
+      "from": "Umschiedewerkbank",
+      "to": "Umschmiedewerkbank",
+      "languages": [
+        "de",
+        "hybrid"
+      ],
+      "source": "Tippfehler im deutschen Spieltext von GGG (Client 1.0.1.1)"
+    },
+    {
+      "from": "das du tötest\nalle",
+      "to": "das du tötest,\nalle",
+      "languages": [
+        "de",
+        "hybrid"
+      ],
+      "source": "Tippfehler im deutschen Spieltext von GGG (Client 1.0.1.1)"
+    },
+    {
+      "from": "ergänzt ein seltenes Basis-Juwel mit\neinem neuen garantierten angefertigten brüchigen",
+      "to": "stattet ein seltenes Basis-Juwel mit\neinem neuen garantierten angefertigten brüchigen",
+      "languages": [
+        "de",
+        "hybrid"
+      ],
+      "source": "Tippfehler im deutschen Spieltext von GGG (Client 1.0.1.1)"
+    },
+    {
+      "from": "ergänzt ein seltenes Zeitverlorenes Juwel mit\neinem neuen garantierten angefertigten brüchigen",
+      "to": "stattet ein seltenes Zeitverlorenes Juwel mit\neinem neuen garantierten angefertigten brüchigen",
+      "languages": [
+        "de",
+        "hybrid"
+      ],
+      "source": "Tippfehler im deutschen Spieltext von GGG (Client 1.0.1.1)"
     }
   ]
 }

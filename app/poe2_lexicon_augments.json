@@ -2,26 +2,36 @@
   "currency.adept-rune": {
     "armour": {
       "de": [
-        "+9 zu Geschick"
+        "+9 zu Geschick",
+        "Verbunden: +20 zu maximalem Leben",
+        "Verbunden: +20 zu maximalem Mana"
       ],
       "en": [
-        "+9 to Dexterity"
+        "+9 to Dexterity",
+        "Bonded: +20 to maximum Life",
+        "Bonded: +20 to maximum Mana"
       ]
     },
     "caster": {
       "de": [
-        "+9 zu Geschick"
+        "+9 zu Geschick",
+        "Verbunden: +80 zu Ausweichwert"
       ],
       "en": [
-        "+9 to Dexterity"
+        "+9 to Dexterity",
+        "Bonded: +80 to Evasion Rating"
       ]
     },
     "weapon": {
       "de": [
-        "+9 zu Geschick"
+        "+9 zu Geschick",
+        "Verbunden: Fügt Angriffen 6 bis 10 physischen Schaden hinzu",
+        "Verbunden: Fügt Angriffen 1 bis 16 Blitzschaden hinzu"
       ],
       "en": [
-        "+9 to Dexterity"
+        "+9 to Dexterity",
+        "Bonded: Adds 6 to 10 Physical Damage to Attacks",
+        "Bonded: Adds 1 to 16 Lightning damage to Attacks"
       ]
     }
   },
@@ -110,7 +120,7 @@
         "Verbunden: 30% erhöhter Schaden gegen immobilisierte Gegner"
       ],
       "en": [
-        "50% increased Immobilisation buildup",
+        "50% increased Immobilisation Buildup",
         "Bonded: 30% increased Damage against Immobilised Enemies"
       ]
     }
@@ -119,11 +129,11 @@
     "wand": {
       "de": [
         "25% erhöhte Magnitude von Verkümmerung",
-        "Verbunden: 15% Chance, dass Ihr einen ähnlichen Betrag von Instabilität wiedererhaltet, wenn Instabilität auf Euch detoniert"
+        "Verbunden: 15% erhöhter verursachter Verfall"
       ],
       "en": [
         "25% increased Withered Magnitude",
-        "Bonded: 15% chance that when Volatility on you explodes, you regain an equivalent amount of Volatility"
+        "Bonded: 15% increased Decay inflicted"
       ]
     }
   },
@@ -135,7 +145,7 @@
       ],
       "en": [
         "Grenades have 10% chance to activate a second time",
-        "Bonded: 40% increased Crossbow Reload Speed"
+        "Bonded: 40% increased Crossbow Reload speed"
       ]
     }
   },
@@ -226,11 +236,11 @@
   "currency.ancient-rune-of-splinters": {
     "bow": {
       "de": [
-        "+50% übertreffende Chance, einen zusätzlichen Pfeil zu feuern",
+        "Angriffe mit Bögen haben +50% übertreffende Chance, ein zusätzliches Projektil zu feuern",
         "Verbunden: 30% erhöhte Projektilgeschwindigkeit"
       ],
       "en": [
-        "+50% Surpassing chance to fire an additional Arrow",
+        "Bow Attacks have +50% Surpassing chance to fire an additional Projectile",
         "Bonded: 30% increased Projectile Speed"
       ]
     }
@@ -250,11 +260,11 @@
   "currency.ancient-rune-of-the-titan": {
     "two hand mace": {
       "de": [
-        "10% Chance, dass Hieb-Fertigkeiten, die Ihr selbst benutzt, ein zusätzliches Nachbeben verursachen",
+        "10% übertreffende Chance, dass Hieb-Fertigkeiten, die Ihr selbst benutzt, ein Nachbeben verursachen",
         "Verbunden: 15% vergrößerter Wirkungsbereich von Angriffen"
       ],
       "en": [
-        "10% chance for Slam Skills you use yourself to cause an additional Aftershock",
+        "10% Surpassing chance for Slam Skills you use yourself to cause an Aftershock",
         "Bonded: 15% increased Area of Effect for Attacks"
       ]
     }
@@ -300,22 +310,18 @@
   "currency.atmohuas-soul-core-of-retreat": {
     "body armour": {
       "de": [
-        "Erhaltet zusätzliche Schwelle für Beeinträchtigungen in Höhe von 15% des maximalen Energieschilds",
-        "Erhaltet zusätzliche Betäubungsschwelle in Höhe von 15% des maximalen Energieschilds"
+        "40% erhöhter Energieschild von ausgerüstetem Fokus"
       ],
       "en": [
-        "Gain additional Ailment Threshold equal to 15% of maximum Energy Shield",
-        "Gain additional Stun Threshold equal to 15% of maximum Energy Shield"
+        "40% increased Energy Shield from Equipped Focus"
       ]
     },
     "focus": {
       "de": [
-        "Erhaltet zusätzliche Schwelle für Beeinträchtigungen in Höhe von 15% des maximalen Energieschilds",
-        "Erhaltet zusätzliche Betäubungsschwelle in Höhe von 15% des maximalen Energieschilds"
+        "30% erhöhter Energieschild von ausgerüsteter Körperrüstung"
       ],
       "en": [
-        "Gain additional Ailment Threshold equal to 15% of maximum Energy Shield",
-        "Gain additional Stun Threshold equal to 15% of maximum Energy Shield"
+        "30% increased Energy Shield from Equipped Body Armour"
       ]
     }
   },
@@ -368,6 +374,28 @@
       "en": [
         "1% increased Maximum Life for each Corrupted Item Equipped",
         "Corrupting will always result in change"
+      ]
+    }
+  },
+  "currency.bat-idol": {
+    "boots": {
+      "de": [
+        "Hinterlasst blutigen Boden während in Bewegung, der 25% Eures maximalen Lebens pro Sekunde als physischen Schaden verursacht",
+        "Verbunden: Regeneriert 2% des maximalen Lebens pro Sekunde während des Sprintens"
+      ],
+      "en": [
+        "Drop Blood Ground while moving, dealing 25% of your maximum Life per second as Physical Damage",
+        "Bonded: Regenerate 2% of maximum Life per second while Sprinting"
+      ]
+    },
+    "sceptre": {
+      "de": [
+        "Kreaturen rauben 8% des physischen Angriffsschadens als Leben",
+        "Verbunden: Wenn Kreaturen durch ihre Treffer Leben rauben, raubt Ihr auch 25% dieser Menge an Leben"
+      ],
+      "en": [
+        "Minions Leech 8% of Physical Attack Damage as Life",
+        "Bonded: Minions Leeching Life from their Hits also causes you to Leech 25% of that much Life"
       ]
     }
   },
@@ -595,11 +623,11 @@
     },
     "gloves": {
       "de": [
-        "+5% zu maximaler Blockchance, wenn Ihr mit einem gehobenen Schild kürzlich geblockt habt",
+        "+5% zu maximaler Blockchance, wenn Ihr kürzlich einen Treffer mit einer blockenden Fertigkeit geblockt habt",
         "Verbunden: 20% erhöhte Blockchance"
       ],
       "en": [
-        "+5% to maximum Block chance if you've Blocked with a raised Shield Recently",
+        "+5% to maximum Block chance if you've Blocked a Hit with a Blocking Skill Recently",
         "Bonded: 20% increased Block chance"
       ]
     },
@@ -621,7 +649,7 @@
         "Verbunden: 8% erhöhte Bewegungsgeschwindigkeit während des Sprintens"
       ],
       "en": [
-        "Your speed is Unaffected by Slows while Sprinting",
+        "Your speed is unaffected by Slows while Sprinting",
         "Bonded: 8% increased Movement Speed while Sprinting"
       ]
     },
@@ -683,10 +711,10 @@
   "currency.cholotls-soul-core-of-war": {
     "bow": {
       "de": [
-        "20% erhöhte Projektilgeschwindigkeit"
+        "Projektile haben 20% Chance, sich vom Gelände aus ein zusätzliches Mal zu verketten"
       ],
       "en": [
-        "20% increased Projectile Speed"
+        "Projectiles have 20% chance to Chain an additional time from terrain"
       ]
     }
   },
@@ -754,13 +782,13 @@
     "body armour": {
       "de": [
         "30% erhöhte Energieschild-Wiederaufladungsrate",
-        "Verbunden: Erhaltet zusätzliche Schwelle für Beeinträchtigungen in Höhe von 50% des maximalen Energieschilds",
-        "Verbunden: Erhaltet zusätzliche Betäubungsschwelle in Höhe von 50% des maximalen Energieschilds"
+        "Verbunden: Fügt 50% des maximalen Energieschilds zu Eurer Betäubungsschwelle hinzu",
+        "Verbunden: Fügt 50% des maximalen Energieschilds zu Eurer Schwelle für Beeinträchtigungen hinzu"
       ],
       "en": [
         "30% increased Energy Shield Recharge Rate",
-        "Bonded: Gain additional Ailment Threshold equal to 50% of maximum Energy Shield",
-        "Bonded: Gain additional Stun Threshold equal to 50% of maximum Energy Shield"
+        "Bonded: Add 50% of maximum Energy Shield to your Stun Threshold",
+        "Bonded: Add 50% of maximum Energy Shield to your Ailment Threshold"
       ]
     }
   },
@@ -848,18 +876,18 @@
       ],
       "en": [
         "Targets that are Blinded, Maimed, and Bleeding cannot Evade your Hits",
-        "Bonded: 30% increased Immobilisation buildup"
+        "Bonded: 30% increased Immobilisation Buildup"
       ]
     }
   },
   "currency.emergent-possibility": {
     "body armour": {
       "de": [
-        "15 % des Chaosschadens von Treffern werden als Schaden eines zufälligen Elements erlitten.",
+        "Erleidet 15% des Chaosschadens von Treffern als Schaden eines zufälligen Elements",
         "Verbunden: +13% zu Chaoswiderstand"
       ],
       "en": [
-        "15% of Chaos Damage from Hits taken as a Damage of a random Element",
+        "15% of Chaos Damage from Hits taken as Damage of a random Element",
         "Bonded: +13% to Chaos Resistance"
       ]
     },
@@ -951,18 +979,18 @@
   "currency.estazuntis-soul-core-of-convalescence": {
     "boots": {
       "de": [
-        "12% erhöhte Geschwindigkeit von Wiedergewinnungs-Effekten"
+        "15% erhöhte Geschwindigkeit von Wiedergewinnungs-Effekten"
       ],
       "en": [
-        "12% increased speed of Recoup Effects"
+        "15% increased speed of Recoup Effects"
       ]
     },
     "helmet": {
       "de": [
-        "8% des erlittenen Schadens werden als Leben wiedergewonnen"
+        "10% des erlittenen Schadens werden als Leben wiedergewonnen"
       ],
       "en": [
-        "8% of Damage taken Recouped as Life"
+        "10% of Damage taken Recouped as Life"
       ]
     }
   },
@@ -1127,26 +1155,36 @@
   "currency.greater-adept-rune": {
     "armour": {
       "de": [
-        "+12 zu Geschick"
+        "+12 zu Geschick",
+        "Verbunden: +20 zu maximalem Leben",
+        "Verbunden: +20 zu maximalem Mana"
       ],
       "en": [
-        "+12 to Dexterity"
+        "+12 to Dexterity",
+        "Bonded: +20 to maximum Life",
+        "Bonded: +20 to maximum Mana"
       ]
     },
     "caster": {
       "de": [
-        "+12 zu Geschick"
+        "+12 zu Geschick",
+        "Verbunden: +80 zu Ausweichwert"
       ],
       "en": [
-        "+12 to Dexterity"
+        "+12 to Dexterity",
+        "Bonded: +80 to Evasion Rating"
       ]
     },
     "weapon": {
       "de": [
-        "+12 zu Geschick"
+        "+12 zu Geschick",
+        "Verbunden: Fügt Angriffen 6 bis 10 physischen Schaden hinzu",
+        "Verbunden: Fügt Angriffen 1 bis 16 Blitzschaden hinzu"
       ],
       "en": [
-        "+12 to Dexterity"
+        "+12 to Dexterity",
+        "Bonded: Adds 6 to 10 Physical Damage to Attacks",
+        "Bonded: Adds 1 to 16 Lightning damage to Attacks"
       ]
     }
   },
@@ -1358,7 +1396,7 @@
       ],
       "en": [
         "50% increased Spell Damage",
-        "Bonded: 15% increased Immobilisation buildup"
+        "Bonded: 15% increased Immobilisation Buildup"
       ]
     },
     "wand": {
@@ -1368,7 +1406,7 @@
       ],
       "en": [
         "50% increased Spell Damage",
-        "Bonded: 15% increased Immobilisation buildup"
+        "Bonded: 15% increased Immobilisation Buildup"
       ]
     },
     "weapon": {
@@ -1473,52 +1511,72 @@
   "currency.greater-resolve-rune": {
     "armour": {
       "de": [
-        "+12 zu Intelligenz"
+        "+12 zu Intelligenz",
+        "Verbunden: +20 zu maximalem Leben",
+        "Verbunden: +20 zu maximalem Mana"
       ],
       "en": [
-        "+12 to Intelligence"
+        "+12 to Intelligence",
+        "Bonded: +20 to maximum Life",
+        "Bonded: +20 to maximum Mana"
       ]
     },
     "caster": {
       "de": [
-        "+12 zu Intelligenz"
+        "+12 zu Intelligenz",
+        "Verbunden: +50 zu maximalem Energieschild"
       ],
       "en": [
-        "+12 to Intelligence"
+        "+12 to Intelligence",
+        "Bonded: +50 to maximum Energy Shield"
       ]
     },
     "weapon": {
       "de": [
-        "+12 zu Intelligenz"
+        "+12 zu Intelligenz",
+        "Verbunden: Fügt Angriffen 6 bis 10 physischen Schaden hinzu",
+        "Verbunden: Fügt Angriffen 5 bis 8 Kälteschaden hinzu"
       ],
       "en": [
-        "+12 to Intelligence"
+        "+12 to Intelligence",
+        "Bonded: Adds 6 to 10 Physical Damage to Attacks",
+        "Bonded: Adds 5 to 8 Cold damage to Attacks"
       ]
     }
   },
   "currency.greater-robust-rune": {
     "armour": {
       "de": [
-        "+12 zu Stärke"
+        "+12 zu Stärke",
+        "Verbunden: +20 zu maximalem Leben",
+        "Verbunden: +20 zu maximalem Mana"
       ],
       "en": [
-        "+12 to Strength"
+        "+12 to Strength",
+        "Bonded: +20 to maximum Life",
+        "Bonded: +20 to maximum Mana"
       ]
     },
     "caster": {
       "de": [
-        "+12 zu Stärke"
+        "+12 zu Stärke",
+        "Verbunden: +100 zu Rüstung"
       ],
       "en": [
-        "+12 to Strength"
+        "+12 to Strength",
+        "Bonded: +100 to Armour"
       ]
     },
     "weapon": {
       "de": [
-        "+12 zu Stärke"
+        "+12 zu Stärke",
+        "Verbunden: Fügt Angriffen 6 bis 10 physischen Schaden hinzu",
+        "Verbunden: Fügt Angriffen 6 bis 10 Feuerschaden hinzu"
       ],
       "en": [
-        "+12 to Strength"
+        "+12 to Strength",
+        "Bonded: Adds 6 to 10 Physical Damage to Attacks",
+        "Bonded: Adds 6 to 10 Fire damage to Attacks"
       ]
     }
   },
@@ -1561,7 +1619,7 @@
         "Verbunden: Kreaturen verursachen 20% erhöhten Schaden"
       ],
       "en": [
-        "Minions gain 10% of their Physical Damage as Extra Lightning Damage",
+        "Minions Gain 10% of their Physical Damage as Extra Lightning Damage",
         "Bonded: Minions deal 20% increased Damage"
       ]
     }
@@ -1625,22 +1683,22 @@
     },
     "staff": {
       "de": [
-        "Erhaltet zusätzliche Betäubungsschwelle in Höhe von 14% des maximalen Energieschilds",
+        "Fügt 14% des maximalen Energieschilds zu Eurer Betäubungsschwelle hinzu",
         "Verbunden: 30% erhöhter Immobilisierungsaufbau"
       ],
       "en": [
-        "Gain additional Stun Threshold equal to 14% of maximum Energy Shield",
-        "Bonded: 30% increased Immobilisation buildup"
+        "Add 14% of maximum Energy Shield to your Stun Threshold",
+        "Bonded: 30% increased Immobilisation Buildup"
       ]
     },
     "wand": {
       "de": [
-        "Erhaltet zusätzliche Betäubungsschwelle in Höhe von 14% des maximalen Energieschilds",
+        "Fügt 14% des maximalen Energieschilds zu Eurer Betäubungsschwelle hinzu",
         "Verbunden: 30% erhöhter Immobilisierungsaufbau"
       ],
       "en": [
-        "Gain additional Stun Threshold equal to 14% of maximum Energy Shield",
-        "Bonded: 30% increased Immobilisation buildup"
+        "Add 14% of maximum Energy Shield to your Stun Threshold",
+        "Bonded: 30% increased Immobilisation Buildup"
       ]
     },
     "weapon": {
@@ -1695,6 +1753,24 @@
       "en": [
         "Adds 1 to 30 Lightning Damage",
         "Bonded: 30% increased Magnitude of Shock you inflict"
+      ]
+    }
+  },
+  "currency.greater-tempered-rune": {
+    "armour": {
+      "de": [
+        "31 bis 52 physischer Dornenschaden"
+      ],
+      "en": [
+        "31 to 52 Physical Thorns damage"
+      ]
+    },
+    "weapon": {
+      "de": [
+        "Fügt 9 bis 12 physischen Schaden hinzu"
+      ],
+      "en": [
+        "Adds 9 to 12 Physical Damage"
       ]
     }
   },
@@ -2039,11 +2115,11 @@
     },
     "sceptre": {
       "de": [
-        "Fläschchen erhalten 0.2 Füllungen pro Sekunde",
+        "Fläschchen erhalten 0,3 Füllungen pro Sekunde",
         "Verbunden: 20% erhöhte Lebens- und Manawiederherstellung von Fläschchen"
       ],
       "en": [
-        "Flasks gain 0.2 charges per Second",
+        "Flasks gain 0.3 charges per Second",
         "Bonded: 20% increased Life and Mana Recovery from Flasks"
       ]
     }
@@ -2247,12 +2323,12 @@
     },
     "weapon": {
       "de": [
-        "25% verkürzte Giftdauer",
+        "Von Euch verursachte Vergiftungen verursachen den Schaden 10% langsamer",
         "Ziele können von +1 Eurer Gifte gleichzeitig betroffen sein",
         "Verbunden: Verursacht 13% des physischen Schadens als extra Chaosschaden"
       ],
       "en": [
-        "25% reduced Poison Duration",
+        "Poisons you inflict deal Damage 10% slower",
         "Targets can be affected by +1 of your Poisons at the same time",
         "Bonded: Gain 13% of Physical Damage as extra Chaos Damage"
       ]
@@ -2265,7 +2341,7 @@
         "Verbunden: Pflanzen haben 25% Chance, sofort zu überwachsen, wenn sich zum ersten Mal in Eurer Präsenz befinden"
       ],
       "en": [
-        "30% increased Skill Effect Duration with Plant Skills",
+        "30% increased Skill Effect Duration for Plant Skills",
         "Bonded: Plants have a 25% chance to immediately Overgrow when they enter your Presence for the first time"
       ]
     },
@@ -2276,7 +2352,7 @@
       ],
       "en": [
         "Plants have a 25% chance to immediately Overgrow when they enter your Presence for the first time",
-        "Bonded: 30% increased Skill Effect Duration with Plant Skills"
+        "Bonded: 30% increased Skill Effect Duration for Plant Skills"
       ]
     }
   },
@@ -2368,7 +2444,7 @@
       ],
       "en": [
         "40% increased Spell Damage",
-        "Bonded: 15% increased Immobilisation buildup"
+        "Bonded: 15% increased Immobilisation Buildup"
       ]
     },
     "wand": {
@@ -2378,7 +2454,7 @@
       ],
       "en": [
         "40% increased Spell Damage",
-        "Bonded: 15% increased Immobilisation buildup"
+        "Bonded: 15% increased Immobilisation Buildup"
       ]
     },
     "weapon": {
@@ -2541,10 +2617,10 @@
     },
     "helmet": {
       "de": [
-        "+1 zu maximalem Mana pro 2 Energieschild auf dem ausgerüsteten Helm."
+        "+1 zu maximalem Mana pro 3 Gegenstand-Rüstung auf dem ausgerüsteten Helm"
       ],
       "en": [
-        "+1 to maximum Mana per 2 Item Energy Shield on Equipped Helmet"
+        "+1 to maximum Mana per 3 Item Armour on Equipped Helmet"
       ]
     }
   },
@@ -3613,26 +3689,36 @@
   "currency.lesser-adept-rune": {
     "armour": {
       "de": [
-        "+6 zu Geschick"
+        "+6 zu Geschick",
+        "Verbunden: +20 zu maximalem Leben",
+        "Verbunden: +20 zu maximalem Mana"
       ],
       "en": [
-        "+6 to Dexterity"
+        "+6 to Dexterity",
+        "Bonded: +20 to maximum Life",
+        "Bonded: +20 to maximum Mana"
       ]
     },
     "caster": {
       "de": [
-        "+6 zu Geschick"
+        "+6 zu Geschick",
+        "Verbunden: +80 zu Ausweichwert"
       ],
       "en": [
-        "+6 to Dexterity"
+        "+6 to Dexterity",
+        "Bonded: +80 to Evasion Rating"
       ]
     },
     "weapon": {
       "de": [
-        "+6 zu Geschick"
+        "+6 zu Geschick",
+        "Verbunden: Fügt Angriffen 6 bis 10 physischen Schaden hinzu",
+        "Verbunden: Fügt Angriffen 1 bis 16 Blitzschaden hinzu"
       ],
       "en": [
-        "+6 to Dexterity"
+        "+6 to Dexterity",
+        "Bonded: Adds 6 to 10 Physical Damage to Attacks",
+        "Bonded: Adds 1 to 16 Lightning damage to Attacks"
       ]
     }
   },
@@ -3844,7 +3930,7 @@
       ],
       "en": [
         "25% increased Spell Damage",
-        "Bonded: 15% increased Immobilisation buildup"
+        "Bonded: 15% increased Immobilisation Buildup"
       ]
     },
     "wand": {
@@ -3854,7 +3940,7 @@
       ],
       "en": [
         "25% increased Spell Damage",
-        "Bonded: 15% increased Immobilisation buildup"
+        "Bonded: 15% increased Immobilisation Buildup"
       ]
     },
     "weapon": {
@@ -3959,52 +4045,72 @@
   "currency.lesser-resolve-rune": {
     "armour": {
       "de": [
-        "+6 zu Intelligenz"
+        "+6 zu Intelligenz",
+        "Verbunden: +20 zu maximalem Leben",
+        "Verbunden: +20 zu maximalem Mana"
       ],
       "en": [
-        "+6 to Intelligence"
+        "+6 to Intelligence",
+        "Bonded: +20 to maximum Life",
+        "Bonded: +20 to maximum Mana"
       ]
     },
     "caster": {
       "de": [
-        "+6 zu Intelligenz"
+        "+6 zu Intelligenz",
+        "Verbunden: +50 zu maximalem Energieschild"
       ],
       "en": [
-        "+6 to Intelligence"
+        "+6 to Intelligence",
+        "Bonded: +50 to maximum Energy Shield"
       ]
     },
     "weapon": {
       "de": [
-        "+6 zu Intelligenz"
+        "+6 zu Intelligenz",
+        "Verbunden: Fügt Angriffen 6 bis 10 physischen Schaden hinzu",
+        "Verbunden: Fügt Angriffen 5 bis 8 Kälteschaden hinzu"
       ],
       "en": [
-        "+6 to Intelligence"
+        "+6 to Intelligence",
+        "Bonded: Adds 6 to 10 Physical Damage to Attacks",
+        "Bonded: Adds 5 to 8 Cold damage to Attacks"
       ]
     }
   },
   "currency.lesser-robust-rune": {
     "armour": {
       "de": [
-        "+6 zu Stärke"
+        "+6 zu Stärke",
+        "Verbunden: +20 zu maximalem Leben",
+        "Verbunden: +20 zu maximalem Mana"
       ],
       "en": [
-        "+6 to Strength"
+        "+6 to Strength",
+        "Bonded: +20 to maximum Life",
+        "Bonded: +20 to maximum Mana"
       ]
     },
     "caster": {
       "de": [
-        "+6 zu Stärke"
+        "+6 zu Stärke",
+        "Verbunden: +100 zu Rüstung"
       ],
       "en": [
-        "+6 to Strength"
+        "+6 to Strength",
+        "Bonded: +100 to Armour"
       ]
     },
     "weapon": {
       "de": [
-        "+6 zu Stärke"
+        "+6 zu Stärke",
+        "Verbunden: Fügt Angriffen 6 bis 10 physischen Schaden hinzu",
+        "Verbunden: Fügt Angriffen 6 bis 10 Feuerschaden hinzu"
       ],
       "en": [
-        "+6 to Strength"
+        "+6 to Strength",
+        "Bonded: Adds 6 to 10 Physical Damage to Attacks",
+        "Bonded: Adds 6 to 10 Fire damage to Attacks"
       ]
     }
   },
@@ -4023,22 +4129,22 @@
     },
     "staff": {
       "de": [
-        "Erhaltet zusätzliche Betäubungsschwelle in Höhe von 10% des maximalen Energieschilds",
+        "Fügt 10% des maximalen Energieschilds zu Eurer Betäubungsschwelle hinzu",
         "Verbunden: 30% erhöhter Immobilisierungsaufbau"
       ],
       "en": [
-        "Gain additional Stun Threshold equal to 10% of maximum Energy Shield",
-        "Bonded: 30% increased Immobilisation buildup"
+        "Add 10% of maximum Energy Shield to your Stun Threshold",
+        "Bonded: 30% increased Immobilisation Buildup"
       ]
     },
     "wand": {
       "de": [
-        "Erhaltet zusätzliche Betäubungsschwelle in Höhe von 10% des maximalen Energieschilds",
+        "Fügt 10% des maximalen Energieschilds zu Eurer Betäubungsschwelle hinzu",
         "Verbunden: 30% erhöhter Immobilisierungsaufbau"
       ],
       "en": [
-        "Gain additional Stun Threshold equal to 10% of maximum Energy Shield",
-        "Bonded: 30% increased Immobilisation buildup"
+        "Add 10% of maximum Energy Shield to your Stun Threshold",
+        "Bonded: 30% increased Immobilisation Buildup"
       ]
     },
     "weapon": {
@@ -4093,6 +4199,24 @@
       "en": [
         "Adds 1 to 10 Lightning Damage",
         "Bonded: 30% increased Magnitude of Shock you inflict"
+      ]
+    }
+  },
+  "currency.lesser-tempered-rune": {
+    "armour": {
+      "de": [
+        "6 bis 9 physischer Dornenschaden"
+      ],
+      "en": [
+        "6 to 9 Physical Thorns damage"
+      ]
+    },
+    "weapon": {
+      "de": [
+        "Fügt 3 bis 4 physischen Schaden hinzu"
+      ],
+      "en": [
+        "Adds 3 to 4 Physical Damage"
       ]
     }
   },
@@ -4366,26 +4490,36 @@
   "currency.perfect-adept-rune": {
     "armour": {
       "de": [
-        "+15 zu Geschick"
+        "+15 zu Geschick",
+        "Verbunden: +20 zu maximalem Leben",
+        "Verbunden: +20 zu maximalem Mana"
       ],
       "en": [
-        "+15 to Dexterity"
+        "+15 to Dexterity",
+        "Bonded: +20 to maximum Life",
+        "Bonded: +20 to maximum Mana"
       ]
     },
     "caster": {
       "de": [
-        "+15 zu Geschick"
+        "+15 zu Geschick",
+        "Verbunden: +80 zu Ausweichwert"
       ],
       "en": [
-        "+15 to Dexterity"
+        "+15 to Dexterity",
+        "Bonded: +80 to Evasion Rating"
       ]
     },
     "weapon": {
       "de": [
-        "+15 zu Geschick"
+        "+15 zu Geschick",
+        "Verbunden: Fügt Angriffen 6 bis 10 physischen Schaden hinzu",
+        "Verbunden: Fügt Angriffen 1 bis 16 Blitzschaden hinzu"
       ],
       "en": [
-        "+15 to Dexterity"
+        "+15 to Dexterity",
+        "Bonded: Adds 6 to 10 Physical Damage to Attacks",
+        "Bonded: Adds 1 to 16 Lightning damage to Attacks"
       ]
     }
   },
@@ -4597,7 +4731,7 @@
       ],
       "en": [
         "60% increased Spell Damage",
-        "Bonded: 15% increased Immobilisation buildup"
+        "Bonded: 15% increased Immobilisation Buildup"
       ]
     },
     "wand": {
@@ -4607,7 +4741,7 @@
       ],
       "en": [
         "60% increased Spell Damage",
-        "Bonded: 15% increased Immobilisation buildup"
+        "Bonded: 15% increased Immobilisation Buildup"
       ]
     },
     "weapon": {
@@ -4712,52 +4846,72 @@
   "currency.perfect-resolve-rune": {
     "armour": {
       "de": [
-        "+15 zu Intelligenz"
+        "+15 zu Intelligenz",
+        "Verbunden: +20 zu maximalem Leben",
+        "Verbunden: +20 zu maximalem Mana"
       ],
       "en": [
-        "+15 to Intelligence"
+        "+15 to Intelligence",
+        "Bonded: +20 to maximum Life",
+        "Bonded: +20 to maximum Mana"
       ]
     },
     "caster": {
       "de": [
-        "+15 zu Intelligenz"
+        "+15 zu Intelligenz",
+        "Verbunden: +50 zu maximalem Energieschild"
       ],
       "en": [
-        "+15 to Intelligence"
+        "+15 to Intelligence",
+        "Bonded: +50 to maximum Energy Shield"
       ]
     },
     "weapon": {
       "de": [
-        "+15 zu Intelligenz"
+        "+15 zu Intelligenz",
+        "Verbunden: Fügt Angriffen 6 bis 10 physischen Schaden hinzu",
+        "Verbunden: Fügt Angriffen 5 bis 8 Kälteschaden hinzu"
       ],
       "en": [
-        "+15 to Intelligence"
+        "+15 to Intelligence",
+        "Bonded: Adds 6 to 10 Physical Damage to Attacks",
+        "Bonded: Adds 5 to 8 Cold damage to Attacks"
       ]
     }
   },
   "currency.perfect-robust-rune": {
     "armour": {
       "de": [
-        "+15 zu Stärke"
+        "+15 zu Stärke",
+        "Verbunden: +20 zu maximalem Leben",
+        "Verbunden: +20 zu maximalem Mana"
       ],
       "en": [
-        "+15 to Strength"
+        "+15 to Strength",
+        "Bonded: +20 to maximum Life",
+        "Bonded: +20 to maximum Mana"
       ]
     },
     "caster": {
       "de": [
-        "+15 zu Stärke"
+        "+15 zu Stärke",
+        "Verbunden: +100 zu Rüstung"
       ],
       "en": [
-        "+15 to Strength"
+        "+15 to Strength",
+        "Bonded: +100 to Armour"
       ]
     },
     "weapon": {
       "de": [
-        "+15 zu Stärke"
+        "+15 zu Stärke",
+        "Verbunden: Fügt Angriffen 6 bis 10 physischen Schaden hinzu",
+        "Verbunden: Fügt Angriffen 6 bis 10 Feuerschaden hinzu"
       ],
       "en": [
-        "+15 to Strength"
+        "+15 to Strength",
+        "Bonded: Adds 6 to 10 Physical Damage to Attacks",
+        "Bonded: Adds 6 to 10 Fire damage to Attacks"
       ]
     }
   },
@@ -4776,22 +4930,22 @@
     },
     "staff": {
       "de": [
-        "Erhaltet zusätzliche Betäubungsschwelle in Höhe von 16% des maximalen Energieschilds",
+        "Fügt 16% des maximalen Energieschilds zu Eurer Betäubungsschwelle hinzu",
         "Verbunden: 30% erhöhter Immobilisierungsaufbau"
       ],
       "en": [
-        "Gain additional Stun Threshold equal to 16% of maximum Energy Shield",
-        "Bonded: 30% increased Immobilisation buildup"
+        "Add 16% of maximum Energy Shield to your Stun Threshold",
+        "Bonded: 30% increased Immobilisation Buildup"
       ]
     },
     "wand": {
       "de": [
-        "Erhaltet zusätzliche Betäubungsschwelle in Höhe von 16% des maximalen Energieschilds",
+        "Fügt 16% des maximalen Energieschilds zu Eurer Betäubungsschwelle hinzu",
         "Verbunden: 30% erhöhter Immobilisierungsaufbau"
       ],
       "en": [
-        "Gain additional Stun Threshold equal to 16% of maximum Energy Shield",
-        "Bonded: 30% increased Immobilisation buildup"
+        "Add 16% of maximum Energy Shield to your Stun Threshold",
+        "Bonded: 30% increased Immobilisation Buildup"
       ]
     },
     "weapon": {
@@ -4950,10 +5104,10 @@
     },
     "gloves": {
       "de": [
-        "Eure Energieschild-Wideraufladung beginnt, wenn Eure Kreaturen erneuert werden"
+        "Eure Energieschild-Wideraufladung beginnt, wenn Eure Kreaturen durch den Timer wiederbelebt werden"
       ],
       "en": [
-        "Your Energy Shield Recharge starts when your Minions are Reformed"
+        "Your Energy Shield Recharge starts when your Minions are Revived by the timer"
       ]
     },
     "helmet": {
@@ -5045,52 +5199,72 @@
   "currency.resolve-rune": {
     "armour": {
       "de": [
-        "+9 zu Intelligenz"
+        "+9 zu Intelligenz",
+        "Verbunden: +20 zu maximalem Leben",
+        "Verbunden: +20 zu maximalem Mana"
       ],
       "en": [
-        "+9 to Intelligence"
+        "+9 to Intelligence",
+        "Bonded: +20 to maximum Life",
+        "Bonded: +20 to maximum Mana"
       ]
     },
     "caster": {
       "de": [
-        "+9 zu Intelligenz"
+        "+9 zu Intelligenz",
+        "Verbunden: +50 zu maximalem Energieschild"
       ],
       "en": [
-        "+9 to Intelligence"
+        "+9 to Intelligence",
+        "Bonded: +50 to maximum Energy Shield"
       ]
     },
     "weapon": {
       "de": [
-        "+9 zu Intelligenz"
+        "+9 zu Intelligenz",
+        "Verbunden: Fügt Angriffen 6 bis 10 physischen Schaden hinzu",
+        "Verbunden: Fügt Angriffen 5 bis 8 Kälteschaden hinzu"
       ],
       "en": [
-        "+9 to Intelligence"
+        "+9 to Intelligence",
+        "Bonded: Adds 6 to 10 Physical Damage to Attacks",
+        "Bonded: Adds 5 to 8 Cold damage to Attacks"
       ]
     }
   },
   "currency.robust-rune": {
     "armour": {
       "de": [
-        "+9 zu Stärke"
+        "+9 zu Stärke",
+        "Verbunden: +20 zu maximalem Leben",
+        "Verbunden: +20 zu maximalem Mana"
       ],
       "en": [
-        "+9 to Strength"
+        "+9 to Strength",
+        "Bonded: +20 to maximum Life",
+        "Bonded: +20 to maximum Mana"
       ]
     },
     "caster": {
       "de": [
-        "+9 zu Stärke"
+        "+9 zu Stärke",
+        "Verbunden: +100 zu Rüstung"
       ],
       "en": [
-        "+9 to Strength"
+        "+9 to Strength",
+        "Bonded: +100 to Armour"
       ]
     },
     "weapon": {
       "de": [
-        "+9 zu Stärke"
+        "+9 zu Stärke",
+        "Verbunden: Fügt Angriffen 6 bis 10 physischen Schaden hinzu",
+        "Verbunden: Fügt Angriffen 6 bis 10 Feuerschaden hinzu"
       ],
       "en": [
-        "+9 to Strength"
+        "+9 to Strength",
+        "Bonded: Adds 6 to 10 Physical Damage to Attacks",
+        "Bonded: Adds 6 to 10 Fire damage to Attacks"
       ]
     }
   },
@@ -5176,21 +5350,25 @@
     "quarterstaff": {
       "de": [
         "Erhaltet 4 Rausch bei Nahkampftreffer",
-        "-10 zu maximalem Rausch"
+        "-10 zu maximalem Rausch",
+        "Verbunden: 10% erhöhte Rauschwirkung"
       ],
       "en": [
         "Gain 4 Rage on Melee Hit",
-        "-10 to Maximum Rage"
+        "-10 to Maximum Rage",
+        "Bonded: 10% increased effects of Rage"
       ]
     },
     "spear": {
       "de": [
         "Erhaltet 4 Rausch bei Nahkampftreffer",
-        "-10 zu maximalem Rausch"
+        "-10 zu maximalem Rausch",
+        "Verbunden: 10% erhöhte Rauschwirkung"
       ],
       "en": [
         "Gain 4 Rage on Melee Hit",
-        "-10 to Maximum Rage"
+        "-10 to Maximum Rage",
+        "Bonded: 10% increased effects of Rage"
       ]
     }
   },
@@ -5336,7 +5514,7 @@
       "en": [
         "+50 to Spirit",
         "-1 to Spirit per 2 Levels",
-        "Bonded: 5% increased Spirit Reservation Efficiency"
+        "Bonded: 5% increased Spirit Reservation Efficiency of Skills"
       ]
     }
   },
@@ -5566,18 +5744,18 @@
   "currency.soul-core-of-atmohua": {
     "armour": {
       "de": [
-        "Wandelt 20% der Anforderungen in Stärke um"
+        "Wandelt 40% der Anforderungen in Stärke um"
       ],
       "en": [
-        "Convert 20% of Requirements to Strength"
+        "Convert 40% of Requirements to Strength"
       ]
     },
     "weapon": {
       "de": [
-        "Wandelt 20% der Anforderungen in Stärke um"
+        "Wandelt 40% der Anforderungen in Stärke um"
       ],
       "en": [
-        "Convert 20% of Requirements to Strength"
+        "Convert 40% of Requirements to Strength"
       ]
     }
   },
@@ -5602,90 +5780,90 @@
   "currency.soul-core-of-cholotl": {
     "armour": {
       "de": [
-        "Wandelt 20% der Anforderungen in Geschick um"
+        "Wandelt 40% der Anforderungen in Geschick um"
       ],
       "en": [
-        "Convert 20% of Requirements to Dexterity"
+        "Convert 40% of Requirements to Dexterity"
       ]
     },
     "weapon": {
       "de": [
-        "Wandelt 20% der Anforderungen in Geschick um"
+        "Wandelt 40% der Anforderungen in Geschick um"
       ],
       "en": [
-        "Convert 20% of Requirements to Dexterity"
+        "Convert 40% of Requirements to Dexterity"
       ]
     }
   },
   "currency.soul-core-of-citaqualotl": {
     "armour": {
       "de": [
-        "+5% zu allen Elementarwiderständen"
+        "+6% zu allen Elementarwiderständen"
       ],
       "en": [
-        "+5% to all Elemental Resistances"
+        "+6% to all Elemental Resistances"
       ]
     },
     "weapon": {
       "de": [
-        "30% erhöhter Elementarschaden mit Angriffsfertigkeiten"
+        "40% erhöhter Elementarschaden mit Angriffsfertigkeiten"
       ],
       "en": [
-        "30% increased Elemental Damage with Attacks"
+        "40% increased Elemental Damage with Attacks"
       ]
     }
   },
   "currency.soul-core-of-jiquani": {
     "body armour": {
       "de": [
-        "3% erhöhtes maximales Leben"
+        "5% erhöhtes maximales Leben"
       ],
       "en": [
-        "3% increased maximum Life"
+        "5% increased maximum Life"
       ]
     },
     "weapon": {
       "de": [
-        "Stellt bei Tötung 2% des Lebens wieder her"
+        "Stellt bei Tötung 5% des maximalen Lebens wieder her"
       ],
       "en": [
-        "Recover 2% of maximum Life on Kill"
+        "Recover 5% of maximum Life on Kill"
       ]
     }
   },
   "currency.soul-core-of-opiloti": {
     "helmet": {
       "de": [
-        "20% erhöhte erhaltene Phiolenfüllungen"
+        "25% verlängerte FestsetzungsDauer"
       ],
       "en": [
-        "20% increased Charm Charges gained"
+        "25% increased Pin Duration"
       ]
     },
     "weapon": {
       "de": [
-        "15% Chance, bei Treffer Bluten zu verursachen"
+        "40% erhöhte Magnitude von Bluten, das Ihr verursacht"
       ],
       "en": [
-        "15% chance to cause Bleeding on Hit"
+        "40% increased Magnitude of Bleeding you inflict"
       ]
     }
   },
   "currency.soul-core-of-puhuarte": {
     "gloves": {
       "de": [
-        "+1% zu maximalem Feuerwiderstand"
+        "+2% zu maximalem Feuerwiderstand"
       ],
       "en": [
-        "+1% to Maximum Fire Resistance"
+        "+2% to Maximum Fire Resistance"
       ]
     },
     "weapon": {
       "de": [
-        "30% erhöhte Magnitude von Entflammbarkeit"
+        "40% erhöhte Magnitude von Entzünden"
       ],
       "en": [
-        "30% increased Flammability Magnitude"
+        "40% increased Ignite Magnitude"
       ]
     }
   },
@@ -5710,44 +5888,44 @@
   "currency.soul-core-of-tacati": {
     "armour": {
       "de": [
-        "+11% zu Chaoswiderstand"
+        "+13% zu Chaoswiderstand"
       ],
       "en": [
-        "+11% to Chaos Resistance"
+        "+13% to Chaos Resistance"
       ]
     },
     "weapon": {
       "de": [
-        "15% Chance, bei Treffer mit dieser Waffe zu vergiften"
+        "25% erhöhte Magnitude von Gift, das Ihr anwendet"
       ],
       "en": [
-        "15% chance to Poison on Hit with this weapon"
+        "25% increased Magnitude of Poison you inflict"
       ]
     }
   },
   "currency.soul-core-of-ticaba": {
     "body armour": {
       "de": [
-        "Treffer gegen Euch haben 20% verringerten Bonus für kritische Treffer"
+        "Treffer gegen Euch haben 50% verringerten Bonus für kritische Treffer"
       ],
       "en": [
-        "Hits against you have 20% reduced Critical Damage Bonus"
+        "Hits against you have 50% reduced Critical Damage Bonus"
       ]
     },
     "buckler": {
       "de": [
-        "Treffer gegen Euch haben 20% verringerten Bonus für kritische Treffer"
+        "Treffer gegen Euch haben 50% verringerten Bonus für kritische Treffer"
       ],
       "en": [
-        "Hits against you have 20% reduced Critical Damage Bonus"
+        "Hits against you have 50% reduced Critical Damage Bonus"
       ]
     },
     "shield": {
       "de": [
-        "Treffer gegen Euch haben 20% verringerten Bonus für kritische Treffer"
+        "Treffer gegen Euch haben 50% verringerten Bonus für kritische Treffer"
       ],
       "en": [
-        "Hits against you have 20% reduced Critical Damage Bonus"
+        "Hits against you have 50% reduced Critical Damage Bonus"
       ]
     },
     "weapon": {
@@ -5762,90 +5940,116 @@
   "currency.soul-core-of-topotante": {
     "boots": {
       "de": [
-        "25% erhöhte Schwelle für elementare Beeinträchtigungen"
+        "25% verringerte Wirkung von nicht schädigenden Beeinträchtigungen auf Euch"
       ],
       "en": [
-        "25% increased Elemental Ailment Threshold"
+        "25% reduced Effect of Non-Damaging Ailments on you"
       ]
     },
     "weapon": {
       "de": [
-        "Angriffe mit dieser Waffe durchdringen 15% Elementarwiderstände"
+        "Angriffe mit dieser Waffe durchdringen 25% Elementarwiderstände"
       ],
       "en": [
-        "Attacks with this Weapon Penetrate 15% Elemental Resistances"
+        "Attacks with this Weapon Penetrate 25% Elemental Resistances"
       ]
     }
   },
   "currency.soul-core-of-tzamoto": {
     "helmet": {
       "de": [
-        "+1% zu maximalem Kältewiderstand"
+        "+2% zu maximalem Kältewiderstand"
       ],
       "en": [
-        "+1% to Maximum Cold Resistance"
+        "+2% to Maximum Cold Resistance"
       ]
     },
     "weapon": {
       "de": [
-        "30% erhöhter Einfrierungsaufbau"
+        "60% erhöhter Einfrierungsaufbau"
       ],
       "en": [
-        "30% increased Freeze Buildup"
+        "60% increased Freeze Buildup"
+      ]
+    }
+  },
+  "currency.soul-core-of-vizoma": {
+    "staff": {
+      "de": [
+        "20% erhöhte kritische Trefferchance von Zaubern"
+      ],
+      "en": [
+        "20% increased Critical Hit Chance for Spells"
+      ]
+    },
+    "wand": {
+      "de": [
+        "20% erhöhte kritische Trefferchance von Zaubern"
+      ],
+      "en": [
+        "20% increased Critical Hit Chance for Spells"
+      ]
+    },
+    "weapon": {
+      "de": [
+        "+150 zu Treffgenauigkeit"
+      ],
+      "en": [
+        "+150 to Accuracy Rating"
       ]
     }
   },
   "currency.soul-core-of-xopec": {
     "boots": {
       "de": [
-        "+1% zu maximalem Blitzwiderstand"
+        "+2% zu maximalem Blitzwiderstand"
       ],
       "en": [
-        "+1% to Maximum Lightning Resistance"
+        "+2% to Maximum Lightning Resistance"
       ]
     },
     "weapon": {
       "de": [
-        "30% erhöhte Chance auf Schocken"
+        "25% erhöhte Magnitude von Schock, den Ihr verursacht"
       ],
       "en": [
-        "30% increased chance to Shock"
+        "25% increased Magnitude of Shock you inflict"
       ]
     }
   },
   "currency.soul-core-of-zalatl": {
     "helmet": {
       "de": [
-        "3% erhöhtes maximales Mana"
+        "5% erhöhtes maximales Mana"
       ],
       "en": [
-        "3% increased maximum Mana"
+        "5% increased maximum Mana"
       ]
     },
     "weapon": {
       "de": [
-        "Verliert bei Tötung 2% des Manas"
+        "Stellt bei Tötung 4% des Manas wieder her"
       ],
       "en": [
-        "Recover 2% of maximum Mana on Kill"
+        "Recover 4% of maximum Mana on Kill"
       ]
     }
   },
   "currency.soul-core-of-zantipi": {
     "armour": {
       "de": [
-        "Wandelt 20% der Anforderungen in Intelligenz um"
+        "Wandelt 40% der Anforderungen in Intelligenz um"
       ],
       "en": [
-        "Convert 20% of Requirements to Intelligence"
+        "Convert 40% of Requirements to Intelligence"
       ]
     },
     "weapon": {
       "de": [
-        "Wandelt 20% der Anforderungen in Intelligenz um"
+        "Wandelt 40% der Anforderungen in Intelligenz um"
       ],
       "en": [
-        "Convert 20% of Requirements to Intelligence"
+        "Convert 40% of Requirements to Intelligence"
       ]
     }
   },
@@ -5908,22 +6112,22 @@
     },
     "staff": {
       "de": [
-        "Erhaltet zusätzliche Betäubungsschwelle in Höhe von 12% des maximalen Energieschilds",
+        "Fügt 12% des maximalen Energieschilds zu Eurer Betäubungsschwelle hinzu",
         "Verbunden: 30% erhöhter Immobilisierungsaufbau"
       ],
       "en": [
-        "Gain additional Stun Threshold equal to 12% of maximum Energy Shield",
-        "Bonded: 30% increased Immobilisation buildup"
+        "Add 12% of maximum Energy Shield to your Stun Threshold",
+        "Bonded: 30% increased Immobilisation Buildup"
       ]
     },
     "wand": {
       "de": [
-        "Erhaltet zusätzliche Betäubungsschwelle in Höhe von 12% des maximalen Energieschilds",
+        "Fügt 12% des maximalen Energieschilds zu Eurer Betäubungsschwelle hinzu",
         "Verbunden: 30% erhöhter Immobilisierungsaufbau"
       ],
       "en": [
-        "Gain additional Stun Threshold equal to 12% of maximum Energy Shield",
-        "Bonded: 30% increased Immobilisation buildup"
+        "Add 12% of maximum Energy Shield to your Stun Threshold",
+        "Bonded: 30% increased Immobilisation Buildup"
       ]
     },
     "weapon": {
@@ -6014,6 +6218,24 @@
       ],
       "en": [
         "25% increased Life Cost Efficiency"
+      ]
+    }
+  },
+  "currency.tempered-rune": {
+    "armour": {
+      "de": [
+        "14 bis 21 physischer Dornenschaden"
+      ],
+      "en": [
+        "14 to 21 Physical Thorns damage"
+      ]
+    },
+    "weapon": {
+      "de": [
+        "Fügt 6 bis 9 physischen Schaden hinzu"
+      ],
+      "en": [
+        "Adds 6 to 9 Physical Damage"
       ]
     }
   },
@@ -6185,12 +6407,12 @@
   "currency.uromotis-soul-core-of-attenuation": {
     "boots": {
       "de": [
-        "15% verlängerte Fluchdauer",
-        "15% verlängerte Giftdauer"
+        "20% verlängerte Fluchdauer",
+        "20% verlängerte Giftdauer"
       ],
       "en": [
-        "15% increased Curse Duration",
-        "15% increased Poison Duration"
+        "20% increased Curse Duration",
+        "20% increased Poison Duration"
       ]
     }
   },
@@ -6350,12 +6572,12 @@
   "currency.warding-rune-of-equinox": {
     "caster": {
       "de": [
-        "40% weniger Manaregenerations-Rate",
+        "60% weniger Manaregenerations-Rate",
         "Manawiederherstellung durch Regeneration wird auch auf den Runenschutz angewendet",
         "Verbunden: 20% erhöhte Runenschutz-Regenerationsrate, wenn Ihr kürzlich einen kritischen Treffer gelandet habt"
       ],
       "en": [
-        "40% less Mana Regeneration Rate",
+        "60% less Mana Regeneration Rate",
         "Mana Recovery from Regeneration is also applied to Runic Ward",
         "Bonded: 20% increased Runic Ward Regeneration Rate if you've dealt a Critical Hit Recently"
       ]

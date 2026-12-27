@@ -3,10 +3,11 @@
 import tkinter as tk
 from tkinter import ttk
 
+from poe2_atlas_looks import measure
 from poe2_build_art import gem_icon
 from poe2_build_loadout import resolve_asset
 from poe2_lexicon import public_name
-from poe2_overlay_controls import AutoHideScrollbar, watch
+from poe2_overlay_controls import AutoHideScrollbar, round_corners, round_off, watch
 from poe2_overlay_lookup import search_text
 from poe2_overlay_theme_art import theme_family
 from poe2_spectre import monsters, spectre_skill, spectre_title, unbound_name
@@ -78,24 +79,29 @@ def catalog_id(gem, group, data):
 
 
 class GemPreview:
-    def __init__(self, parent, interface, line_limit=5):
-        self.interface = interface
+    def __init__(self, parent, interface, line_limit=5, *, picture=52, points=(12, None, 10)):
+        """picture: its size in pixels; points: the letters of title, tags and text."""
+        self.interface, self.picture, self.points = interface, picture, points[0]
+        self.room, self.title_font = 0, None
         self.line_limit = line_limit
         self.fit_job = None
         theme = interface.theme
-        self.frame = tk.Frame(parent, bg=theme.control, padx=9, pady=7)
+        self.frame = tk.Frame(parent, bg=theme.control, padx=12, pady=10)
+        round_off(self.frame, 12, ground=theme.panel)  # its parent is a ttk frame, which has no colour to ask for
         self.frame.columnconfigure(1, weight=1)
         self.frame.rowconfigure(3, weight=1)
         self.image = tk.Label(self.frame, bg=theme.control)
         self.image.grid(row=0, column=0, rowspan=2, padx=(0, 10))
         self.title = tk.Label(self.frame, bg=theme.control, fg=interface.gem_color, anchor="w",
-                              justify="left", font=(theme_family(interface.app, heading=True), 12, "bold"))
+                              justify="left", font=(theme_family(interface.app, heading=True), points[0], "bold"))
         self.title.grid(row=0, column=1, sticky="ew")
         self.tags = tk.Label(self.frame, bg=theme.control, fg=theme.accent, anchor="w", justify="left")
+        if points[1]:
+            self.tags.configure(font=(theme_family(interface.app), points[1]))
         self.tags.grid(row=1, column=1, sticky="ew")
         self.frame.bind("<Configure>", self._resize_header)
         self.body = tk.Text(self.frame, wrap="word", height=3, width=10, bg=theme.control, fg=theme.text,
-                            font=(theme_family(interface.app), 10), bd=0, highlightthickness=0, padx=0, pady=2)
+                            font=(theme_family(interface.app), points[2]), bd=0, highlightthickness=0, padx=0, pady=2)
         self.body.grid(row=3, column=0, columnspan=2, sticky="nsew", pady=(5, 0))
         scroll = AutoHideScrollbar(self.frame, command=self.body.yview)
         scroll.grid(row=3, column=2, sticky="ns")
@@ -105,9 +111,20 @@ class GemPreview:
         self.body.build_import_colors = True
 
     def _resize_header(self, event):
-        width = max(80, event.width - 90)
-        self.title.configure(wraplength=width)
-        self.tags.configure(wraplength=width)
+        self.room = max(80, event.width - self.picture - 2 * int(str(self.frame["padx"])) - 14)
+        self.title.configure(wraplength=self.room)
+        self.tags.configure(wraplength=self.room)
+        self._fit_title()
+
+    def _fit_title(self):
+        """Smaller letters where the longest word of the name would break in a narrow window."""
+        family, words = theme_family(self.interface.app, heading=True), str(self.title["text"]).split()
+        fonts = [(family, points, "bold") for points in range(self.points, 11, -1)]
+        font = next((font for font in fonts if not self.room or all(
+            measure(self.title, font, word) <= self.room for word in words)), fonts[-1])
+        if font != self.title_font:
+            self.title_font = font
+            self.title.configure(font=font)
 
     def _schedule_height(self, _event=None):
         if self.fit_job is None:
@@ -128,10 +145,11 @@ class GemPreview:
 
     def show(self, record, title, note="", *, empty=False):
         language = self.interface.language
-        icon = gem_icon(self.image, record.get("icon") or record.get("imageLocal"), size=52, empty=empty)
+        icon = gem_icon(self.image, record.get("icon") or record.get("imageLocal"), size=self.picture, empty=empty)
         self.image.configure(image=icon)
         self.image.image = icon
         self.title.configure(text=title)
+        self._fit_title()
         tags = (record.get("tagsDe") if language == "de" else "") or record.get("tags", "")
         self.tags.configure(text=tags)
         text = localized_text(record.get("description"), language)
@@ -190,9 +208,9 @@ class GemPicker:
         style = ttk.Style(win)
         style.configure("Picker.BuildImport.Treeview", background=theme.field_color, fieldbackground=theme.field_color,
                         foreground=theme.text, rowheight=win.winfo_pixels("16p"), indent=16, relief="flat",
-                        bordercolor=theme.edge)
+                        bordercolor=theme.field_color, lightcolor=theme.field_color, darkcolor=theme.field_color)
         style.map("Picker.BuildImport.Treeview", background=[("selected", theme.active)],
-                  foreground=[("selected", theme.selection_color)])
+                  foreground=[("selected", theme.accent)])
         self.list = ttk.Treeview(left, show="tree", selectmode="browse", style="Picker.BuildImport.Treeview")
         self.list.column("#0", width=120, minwidth=30)
         self.list.tag_configure("category", foreground=theme.accent, font=(theme_family(interface.app), 10, "bold"))
@@ -311,20 +329,8 @@ class BuildImportGemsMixin:
         right.grid(row=0, column=1, sticky="nsew")
         self.gem_card = GemPreview(right, self)
         self.gem_card.frame.pack(fill="x", pady=(0, 8))
-        self.gem_values = tk.Frame(self.gem_card.frame, bg=self.theme.control)
-        self.gem_vars = []
-        self.value_gem = None
-        for i, (label, lo, hi) in enumerate(((self.text("Stufe", "Level"), 1, 40), (self.text("Qualität %", "Quality %"), 0, 100))):
-            tk.Label(self.gem_values, text=label, fg=self.theme.text, bg=self.theme.control).grid(
-                row=0, column=2*i, sticky="w", padx=(0, 4))
-            var = tk.StringVar(self.window)
-            entry = ttk.Spinbox(self.gem_values, width=4, from_=lo, to=hi, textvariable=var)
-            entry.grid(row=0, column=2*i+1, sticky="w", padx=(0, 10))
-            entry.bind("<FocusOut>", self.finish_gem_values)
-            watch(self.window, var, lambda *_: self.update_gem_values())
-            self.gem_vars.append(var)
-        # Bind Spectre binds a monster (website: spectreField in editor.js); the group keeps its English name.
-        self.gem_monster = ttk.Button(self.gem_values, command=self.choose_monster)
+        self.gem_vars, self.value_gem = [], None
+        self.make_gem_values()
         self.socket_panel = ttk.Frame(right)
         self.socket_title = ttk.Label(self.socket_panel, style="Heading.BuildImport.TLabel")
         self.socket_title.pack(anchor="w", pady=(0, 5))
@@ -339,11 +345,34 @@ class BuildImportGemsMixin:
         self.socket_list.bind("<Return>", self.choose_socket)
         self.edited_gem = None
 
+    def make_gem_values(self, font=None):
+        """Level, quality and, for Bind Spectre, the monster, in the card of the chosen gem."""
+        self.gem_values = tk.Frame(self.gem_card.frame, bg=self.theme.control)
+        for i, (label, lo, hi) in enumerate(((self.text("Stufe", "Level", "Level"), 1, 40),
+                                              (self.text("Qualität %", "Quality %", "Quality %"), 0, 100))):
+            name = tk.Label(self.gem_values, text=label, fg=self.theme.text, bg=self.theme.control)
+            name.grid(row=0, column=2*i, sticky="w", padx=(0, 4))
+            var = tk.StringVar(self.window)
+            entry = ttk.Spinbox(self.gem_values, width=3, from_=lo, to=hi, textvariable=var)
+            entry.grid(row=0, column=2*i+1, sticky="w", padx=(0, 0 if i else 7))
+            if font:
+                name.configure(font=font)
+                entry.configure(font=font)
+            entry.bind("<FocusOut>", self.finish_gem_values)
+            watch(self.window, var, lambda *_: self.update_gem_values())
+            self.gem_vars.append(var)
+        # Bind Spectre binds a monster (website: spectreField in editor.js); the group keeps its English name.
+        self.gem_monster = ttk.Button(self.gem_values, command=self.choose_monster)
+
     def gem_list(self, parent, callback, height=4, stretch=True):
         frame = ttk.Frame(parent)
         frame.pack(fill="both" if stretch else "x", expand=stretch)
-        rows = ttk.Treeview(frame, show="tree", selectmode="browse", height=height, style="Gems.BuildImport.Treeview")
+        # The list's own padding, not the style's: that one would come off each row again. It keeps the blue of the
+        # first row clear of the round corners.
+        rows = ttk.Treeview(frame, show="tree", selectmode="browse", height=height, padding=11,
+                            style="Gems.BuildImport.Treeview")
         rows.column("#0", width=80, minwidth=20)
+        round_corners(rows, 12, self.theme.control, self.theme.panel)
         scroll = AutoHideScrollbar(frame, orient="vertical", command=rows.yview)
         frame.rowconfigure(0, weight=1)
         frame.columnconfigure(0, weight=1)
@@ -454,12 +483,14 @@ class BuildImportGemsMixin:
         if self.value_gem and not self.update_gem_values():
             self.gem_vars[0].set(self.value_gem.get("level", 1))
             self.gem_vars[1].set(self.value_gem.get("quality", 0))
-            self.give_status("Level 1–40 und Qualität 0–100. Der letzte gültige Wert gilt.",
-                             "Level 1–40 and quality 0–100. The last valid value was kept.")
+            self.give_status("Stufe 1–40 und Qualität 0–100. Der letzte gültige Wert gilt.",
+                             "Level 1–40 and quality 0–100. The last valid value was kept.",
+                             "Level 1–40 und Quality 0–100. Der letzte gültige Wert gilt.")
 
     def save_gem(self):
         if not self.update_gem_values():
-            self.error(self.text("Level 1–40 und Qualität 0–100 eingeben.", "Enter level 1–40 and quality 0–100."))
+            self.error(self.text("Stufe 1–40 und Qualität 0–100 eingeben.", "Enter level 1–40 and quality 0–100.",
+                                 "Level 1–40 und Quality 0–100 eingeben."))
             return False
         return True
 

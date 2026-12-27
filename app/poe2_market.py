@@ -17,7 +17,7 @@ from urllib.parse import urlencode
 
 from poe2_build_art import market_item_art_ref
 from poe2_lexicon import FEATURED_TRADE_ITEMS
-from poe2_lexicon import catalogue, lexicon_item_available
+from poe2_lexicon import catalogue, is_lineage_support, lexicon_item_available
 from poe2_overlay_lookup import CURRENCY_LEAGUES, item_league, item_scopes, make, search_text
 from poe2_website_content import ContentError, MAX_BYTES, fetch
 from poe2_website_connection import connection_problem
@@ -31,7 +31,7 @@ MARKET_ICON_PATH = re.compile(r"(?:shared-art/[a-z0-9_/-]+\.(?:png|webp)|"
 MARKET_TYPES = {
     "Currency": ("Währungen", "Currency", "Currency"),
     "Ritual": ("Omen", "Omens", "Omens"),
-    "Fragments": ("Endgame-Fragmente", "Endgame Fragments", "Endgame Fragments"),
+    "Fragments": ("Fragmente", "Fragments", "Fragments"),
     "LineageSupportGems": ("Abstammungsgemmen", "Lineage Gems", "Lineage Gems"),
     "Runes": ("Runen", "Runes", "Runes"),
     "SoulCores": ("Seelenkerne", "Soul Cores", "Soul Cores"),
@@ -43,13 +43,19 @@ MARKET_TYPES = {
     "Delirium": ("Flüssige Emotionen", "Liquid Emotions", "Liquid Emotions"),
     "Breach": ("Katalysatoren", "Catalysts", "Catalysts"),
     "Verisium": ("Verisium", "Verisium", "Verisium"),
-    "PrecursorTablets": ("Vorläufertafeln", "Precursor Tablets", "Precursor Tablets"),
+    "PrecursorTablets": ("Wegbereitertafeln", "Precursor Tablets", "Precursor Tablets"),
     "UniqueTablets": ("Einzigartige Tafeln", "Unique Tablets", "Unique Tablets"),
 }
 # Nine categories and "Alle Kategorien" fill two rows of five on the start card (Fabi, 18.12.2026: four more, so
 # the second row is worth its room).
 MARKET_START_TYPES = ("Currency", "Ritual", "Fragments", "LineageSupportGems", "Runes",
                       "Essences", "SoulCores", "PrecursorTablets", "Verisium")
+# The one shorter form of a name, for the HUD's tiles and the narrow list of the market window.
+SHORT_NAMES = {
+    "LineageSupportGems": ("Abstammung", "Lineage Gems", "Lineage Gems"),
+    "Delirium": ("Emotionen", "Emotions", "Emotions"),
+    "PrecursorTablets": ("Tafeln", "Tablets", "Tablets"),
+}
 TABLET_TYPES = {"PrecursorTablets", "UniqueTablets"}
 # Unique items by the item check's Trade category, first match: poe.ninja prices each unique by name and base, without
 # its rolls. The website serves them as markets of their own (market23), not listed in the market window. A price check
@@ -99,7 +105,8 @@ FEATURED = {
     ),
     "Essences": (
         "Essence of Horror", "Essence of Hysteria", "Essence of Insanity", "Essence of Delirium",
-        "Essence of the Abyss", "Essence of the Breach", "Perfect Essence of Electricity",
+        "Essence of the Abyss", "Essence of the Breach",
+        "Essence of the Sanguar", "Bloodbound Essence", "Perfect Essence of Electricity",
         "Perfect Essence of Sorcery", "Perfect Essence of Battle", "Perfect Essence of Haste",
     ),
     "UncutGems": (
@@ -114,7 +121,7 @@ FEATURED = {
         "Preserved Cranium", "Preserved Vertebrae", "Ancient Jawbone", "Ancient Rib", "Ancient Collarbone",
     ),
     "Idols": ("Idol of the Martyr", "Idol of the Pharisee", "Idol of the Sycophant", "Idol of Ralakesh",
-              "Idol of Oak", "Idol of Maxarius", "Wolf Idol", "Stag Idol", "Ox Idol"),
+              "Idol of Oak", "Idol of Maxarius", "Wolf Idol", "Stag Idol", "Ox Idol", "Bat Idol"),
     "Expedition": ("Expedition Logbook", "The Triskelion Reforged", "Shattered Triskelion"),
     "Delirium": (
         "Ancient Concentrated Liquid Fear", "Ancient Concentrated Liquid Isolation",
@@ -192,6 +199,16 @@ def market_league_options(available):
         if hardcore:
             options.append(MarketLeague(hardcore.id, f"{active.name} · Hardcore"))
     return (*options, MarketLeague("Standard", "Standard · Softcore"), MarketLeague("Hardcore", "Standard · Hardcore"))
+
+
+def market_request(leagues, chosen):
+    """(league id, current) to ask the market with for the league chosen on the market page, "" for the active one."""
+    options = [league.id for league in market_league_options(leagues)]
+    if chosen not in options:
+        chosen = options[0]
+    active = market_active_league(leagues)
+    league = chosen or (active.id if active else "")
+    return league, not chosen and (not leagues or league == leagues[0].id)
 
 
 def market_league_matrix(leagues):
@@ -645,13 +662,28 @@ class MarketQuote:
         return replace(self, unit=unit, value=values.get(unit, self.value))
 
 
+# Items whose prices poe.ninja files under another market than the one of their mechanic, or whose mechanic the catalogue
+# does not name: by search_text name the market that lists them (the stored prices of three leagues, 23.12.2026).
+FILED_ELSEWHERE = {
+    **dict.fromkeys(("simulacrum", "raven s reflection", "shattered triskelion", "the triskelion reforged",
+                     "head of the king"), "Fragments"),
+    **dict.fromkeys(("raven touched shard", "guatelitzi s thesis", "citaqualotl s thesis", "jiquani s thesis",
+                     "quipolatl s thesis"), "SoulCores"),
+    # Atziri's Temple (the stored prices, 25.12.2026): they lay in the Currency tab without a price.
+    **dict.fromkeys(("vaal cultivation orb", "architect s orb", "orb of extraction", "crystallised corruption",
+                     "core destabiliser", "ancient infuser", "vaal arcanist s infuser", "vaal armourer s infuser",
+                     "vaal blacksmith s infuser", "vaal catalysing infuser", "vaal siphoner", "kamasa s orb of sacrifice",
+                     "kopec s orb of sacrifice", "yaomac s orb of sacrifice", "yugul s orb of sacrifice"), "Currency"),
+}
+
+
 def market_item_key(name, level=None):
     """(category, search key) of an item the market prices list by its name; an uncut gem by name and level
     ("Uncut Skill Gem (Level 20)"). None for items the market does not price by name, such as tablets with their
     modifiers."""
     if level is not None and (category := market_category_for(f"{name} (Level {level})")):
         return category, search_text(f"{name} (Level {level})")
-    category = market_category_for(name)
+    category = FILED_ELSEWHERE.get(search_text(name or "")) or market_category_for(name)
     if not category or category in TABLET_TYPES:
         return None
     return category, search_text(name)
@@ -784,6 +816,70 @@ def market_search_entries(category, snapshot, language):
                                      *sorted(levels)),
                             favorite_ref=("market", category, row.id), scopes=scopes, artwork=market_art(row), league=league))
     return tuple(entries)
+
+
+# What the market categories list, in the words of the Lexicon's sections; every other category lists currencies.
+# Prices of unique tablets stay hits of their own: one name has several prices there.
+PRICED_KINDS = {"LineageSupportGems": "support", "PrecursorTablets": "tablet", "UniqueTablets": ""}
+
+
+def _priced_thing(entry):
+    """(kind, search key) of the thing a search hit stands for, () for one the market prices by no name. The kind
+    keeps things apart that only share their name."""
+    if entry.category == "market":
+        category, name = entry.target
+        kind = PRICED_KINDS.get(category, "currency")
+    elif entry.category == "lexicon":
+        row, facet = entry.target.get("row") or {}, entry.target.get("facet")
+        name = row.get("name") or ""
+        kind = facet if ((entry.target.get("group"), facet) in (("items", "currency"), ("items", "tablet"))
+                         or facet == "support" and is_lineage_support(row)) else ""
+    else:
+        return ()
+    return (kind, search_text(name)) if kind and name else ()
+
+
+def _price_categories(kind, name, listed):
+    """The categories that can hold the price of a thing, the likeliest first. poe.ninja files some pieces of a
+    mechanic, such as the Simulacrum, under the fragments."""
+    if kind != "currency":
+        return next((category,) for category, listed_kind in PRICED_KINDS.items() if listed_kind == kind)
+    known = market_category_for(name)
+    return tuple(dict.fromkeys((known if known and known not in PRICED_KINDS else "Currency", *listed, "Fragments")))
+
+
+def priced_hits(matches):
+    """The search hits with a Lexicon entry and the "Preis · …" of the same thing as one hit (Fabi, 22.12.2026). It
+    stands where the first of the two stood, opens the Lexicon and names its market price in entry.price."""
+    hits, places = [], {}
+    for entry in matches:
+        thing = _priced_thing(entry)
+        if not thing:
+            hits.append(entry)
+            continue
+        market = entry.category == "market"
+        place = places.setdefault(thing, [len(hits), market, []])
+        if market:
+            place[2].append(entry.target[0])
+        if place[0] == len(hits):
+            hits.append(entry)
+        elif not market:
+            if place[1]:
+                hits[place[0]], place[1] = entry, False
+            else:
+                hits.append(entry)
+    for thing, (place, _, listed) in places.items():
+        hits[place] = replace(hits[place], price=(thing[1], _price_categories(*thing, listed)))
+    return hits
+
+
+def hit_price(quote, language):
+    """((number, currency), …) of a hit's price in the currency it reads best in (readable_unit): "7 [Exalted]". A
+    price currency worth less than one of every other names what a Divine Orb costs: "304 [Exalted]" and "1 [Divine]"."""
+    name, divines = quote.row.name, dict(quote.values).get("Divine Orb")
+    if name in MARKET_UNITS and quote.value < 1 and divines:
+        return (format_price(1 / divines, language, name), name), ("1", "Divine Orb")
+    return ((format_price(quote.value, language, quote.unit), quote.unit),)
 
 
 class MarketStore:

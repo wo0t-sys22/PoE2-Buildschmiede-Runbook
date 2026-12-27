@@ -59,8 +59,9 @@ CLASSES = {
 # Relics are bought for every rolled line, waystones and Barya for none: a waystone sells by tier and its properties
 # (Waystone Drop Chance), which the item check offers as filters of their own, a Barya by its kind. Tablets see
 # preselected(). Jewels check every line as well (Fabi, 21.12.2026: players rely on the price, and a jewel sells by
-# all its lines together); a search without listings offers to leave out the weakest (VerdictView._draw_notice).
-ALL_LINES = frozenset({"relic", "jewel"})
+# all its lines together); a search without listings offers to leave out the weakest (VerdictView._draw_notice). So do
+# flasks and charms: they roll one prefix and one suffix at most, and no single line stands for the other.
+ALL_LINES = frozenset({"relic", "jewel", "flask"})
 NO_LINES = frozenset({"waystone", "barya"})
 _DEFENCES = {"life": 3, "energy_shield": 3, "defence": 3, "resistance": 3, "attributes": 2, "mana": 1, "regen": 1,
              "rarity": 1, "ailment": 1, "thorns": 1}
@@ -172,6 +173,19 @@ def _sought_tablet_ids():
                      for ident in (data["mods"][mod]["trade"], *data["mods"][mod].get("alt", ())))
 
 
+@lru_cache(maxsize=1)
+def _farm_tablet_ids():
+    """Trade ids of the modifiers the farming strategies ask of a tablet (tablet_mods): buyers search for exactly
+    these. Without the Abyssal Depths chance an Abyss tablet read 51 Exalted Orbs instead of 312 (25.12.2026)."""
+    from poe2_farming_strategies import load_strategies, tablet_mods
+    from poe2_tablets import load_tablets
+    data = load_tablets()
+    wanted = {mod for entry in load_strategies()["strategies"]
+              for _base, _count, mods, _extra in tablet_mods(entry["pillars"].get("tablets", {})) for mod in mods}
+    return frozenset(ident for mod in wanted if mod in data["mods"]
+                     for ident in (data["mods"][mod]["trade"], *data["mods"][mod].get("alt", ())))
+
+
 @lru_cache(maxsize=4096)
 def theme(english):
     """Theme key of an English modifier or trade text, "other" if no theme fits."""
@@ -179,9 +193,10 @@ def theme(english):
 
 
 def interest(category, english):
-    """Weight 0 to 3 of a modifier for buyers of the Trade category."""
+    """Weight 0 to 3 of a modifier for buyers of the Trade category; 0 without a text, as
+    poe2_item_actions.market_row_name gives for a line that lowers what buyers want raised."""
     key = theme(english)
-    if key in WORTHLESS:
+    if not english or key in WORTHLESS:
         return 0
     return MATRIX.get(CLASSES.get(category, ""), {}).get(key, 1)
 
@@ -220,12 +235,18 @@ def preselected(category, rows):
     Base implicits, enchantments and runes stay unchecked: every item of the base or any socket can have them.
     The best modifier of each main theme goes first, so a second energy shield line does not crowd out life.
     At least one modifier is checked when the item has any explicit one worth something.
-    A tablet checks its uses left (implicit), its TOP lines (key_modifier) and its lines from the atlas pool
-    (TABLET_POOL_PATTERNS), with none of them every rolled line; relics and jewels check every line (with a
-    corrupted implicit), waystones none (ALL_LINES, NO_LINES).
+    A tablet checks its uses left (implicit), its TOP lines (key_modifier), the ones a farming strategy requires and
+    its lines from the atlas pool (TABLET_POOL_PATTERNS), with none of them every rolled line. Prospero's Coin (kind
+    "coin", GGG has no category for it) checks its suffix, the notable that makes its price: "6% increased maximum
+    Life" beside "+1 to Shade Limit" read 1 Exalted Orb instead of 312 (25.12.2026). Relics, jewels, flasks and charms check every
+    line (with a corrupted implicit), waystones none (ALL_LINES, NO_LINES).
     """
     kind = CLASSES.get(category, "")
     rows = tuple(rows)
+    if category == "coin":
+        rolled = [(ident, section) for ident, _, group, section, _ in rows if group in EXPLICIT_GROUPS]
+        return frozenset(ident for ident, section in rolled if section == "Suffix") or frozenset(
+            ident for ident, _ in rolled)
     if kind in NO_LINES:
         return frozenset()
     if kind in ALL_LINES:
@@ -237,7 +258,7 @@ def preselected(category, rows):
                                                                       for pattern in _tablet_pool_patterns())}
         # A line marked TOP is always checked, also outside the atlas pool (a player found TOP lines unchecked,
         # 21.12.2026).
-        top = {ident for ident in rolled if ident in _sought_tablet_ids()}
+        top = {ident for ident in rolled if ident in _sought_tablet_ids() or ident in _farm_tablet_ids()}
         return frozenset((top | pooled or set(rolled)) | {ident for ident, _, group, _, _ in rows if group == "implicit"})
     scored = []
     for ident, english, group, section, tier in rows:

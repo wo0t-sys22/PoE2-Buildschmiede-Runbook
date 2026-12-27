@@ -1,10 +1,10 @@
 {
- "checked": "2026-12-21",
+ "checked": "2026-12-24",
  "league": "Conquerors of Wraeclast",
- "exalted_per_divine": 325.6,
- "chaos_per_divine": 24.59,
+ "exalted_per_divine": 309.2,
+ "chaos_per_divine": 25.54,
  "method": "Nachtlauf tools/preis_rechenkern.py: Suchpaare über die Trade-API, je Suche die zehn billigsten Sofortkauf-Angebote in Exalted/Divine; Boden ohne Lockpreise (poe2_price_verdict.assess), in Divine Orbs.",
- "probes": 150,
+ "probes": 630,
  "rules": [
   {
    "kind": "dps",
@@ -13,12 +13,26 @@
    "against": "dps",
    "value": 360,
    "floor": 5.0,
-   "floor_against": 0.02764,
+   "floor_against": 0.02911,
    "count": 10,
    "count_against": 9,
-   "factor": 180.9,
-   "confidence": "mittel",
+   "factor": 171.79,
+   "confidence": "hoch",
    "checked": "2026-12-21"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.bow",
+   "stat": "edps",
+   "against": "dps",
+   "value": 380,
+   "floor": 12.0,
+   "floor_against": 0.01294,
+   "count": 10,
+   "count_against": 10,
+   "factor": 927.64,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
   },
   {
    "kind": "dps",
@@ -26,13 +40,27 @@
    "stat": "pdps",
    "against": "dps",
    "value": 500,
-   "floor": 11.0,
+   "floor": 8.0,
    "floor_against": 3.0,
    "count": 10,
    "count_against": 10,
-   "factor": 3.67,
+   "factor": 2.67,
    "confidence": "mittel",
-   "checked": "2026-12-20"
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.bow",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 680,
+   "floor": 124.0,
+   "floor_against": 80.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 1.55,
+   "confidence": "mittel",
+   "checked": "2026-12-22"
   },
   {
    "kind": "dps",
@@ -53,6 +81,20 @@
    "category": "weapon.bow",
    "stat": "pdps",
    "against": "dps",
+   "value": 970,
+   "floor": 440.0,
+   "floor_against": 380.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 1.16,
+   "confidence": "mittel",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.bow",
+   "stat": "pdps",
+   "against": "dps",
    "value": 1010,
    "floor": 250.0,
    "floor_against": 250.0,
@@ -64,17 +106,101 @@
   },
   {
    "kind": "dps",
+   "category": "weapon.crossbow",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 630,
+   "floor": 1.0,
+   "floor_against": 0.1617,
+   "count": 9,
+   "count_against": 10,
+   "factor": 6.18,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.crossbow",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 640,
+   "floor": 1.0,
+   "floor_against": 0.3687,
+   "count": 10,
+   "count_against": 10,
+   "factor": 2.71,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.crossbow",
+   "stat": "edps",
+   "against": "dps",
+   "value": 700,
+   "floor": 30.0,
+   "floor_against": 1.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 30.0,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.crossbow",
+   "stat": "edps",
+   "against": "dps",
+   "value": 720,
+   "floor": 67.0,
+   "floor_against": 2.0,
+   "count": 9,
+   "count_against": 10,
+   "factor": 33.5,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.crossbow",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 900,
+   "floor": 70.0,
+   "floor_against": 23.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 3.04,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.crossbow",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 910,
+   "floor": 55.0,
+   "floor_against": 50.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 1.1,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
+  },
+  {
+   "kind": "dps",
    "category": "weapon.dagger",
    "stat": "pdps",
    "against": "dps",
    "value": 380,
-   "floor": 3.0,
-   "floor_against": 0.03071,
+   "floor": 2.0,
+   "floor_against": 0.009702,
    "count": 10,
    "count_against": 10,
-   "factor": 97.69,
+   "factor": 206.14,
    "confidence": "hoch",
-   "checked": "2026-12-19"
+   "checked": "2026-12-22"
   },
   {
    "kind": "dps",
@@ -95,6 +221,34 @@
    "category": "weapon.dagger",
    "stat": "pdps",
    "against": "dps",
+   "value": 560,
+   "floor": 27.0,
+   "floor_against": 2.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 13.5,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.dagger",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 590,
+   "floor": 44.0,
+   "floor_against": 4.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 11.0,
+   "confidence": "hoch",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.dagger",
+   "stat": "pdps",
+   "against": "dps",
    "value": 770,
    "floor": 228.0,
    "floor_against": 75.0,
@@ -106,17 +260,185 @@
   },
   {
    "kind": "dps",
+   "category": "weapon.dagger",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 800,
+   "floor": 450.0,
+   "floor_against": 74.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 6.08,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.dagger",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 840,
+   "floor": 380.0,
+   "floor_against": 158.0,
+   "count": 10,
+   "count_against": 9,
+   "factor": 2.41,
+   "confidence": "hoch",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.onemace",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 450,
+   "floor": 2.0,
+   "floor_against": 0.3234,
+   "count": 10,
+   "count_against": 10,
+   "factor": 6.18,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.onemace",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 460,
+   "floor": 1.0,
+   "floor_against": 0.2911,
+   "count": 10,
+   "count_against": 10,
+   "factor": 3.44,
+   "confidence": "hoch",
+   "checked": "2026-12-23"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.onemace",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 640,
+   "floor": 55.0,
+   "floor_against": 11.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 5.0,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.onemace",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 660,
+   "floor": 60.0,
+   "floor_against": 11.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 5.45,
+   "confidence": "hoch",
+   "checked": "2026-12-23"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.onesword",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 450,
+   "floor": 1.0,
+   "floor_against": 0.06468,
+   "count": 10,
+   "count_against": 10,
+   "factor": 15.46,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.onesword",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 460,
+   "floor": 1.0,
+   "floor_against": 0.06468,
+   "count": 9,
+   "count_against": 10,
+   "factor": 15.46,
+   "confidence": "hoch",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.onesword",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 650,
+   "floor": 40.0,
+   "floor_against": 12.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 3.33,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.onesword",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 660,
+   "floor": 35.0,
+   "floor_against": 10.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 3.5,
+   "confidence": "hoch",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "dps",
    "category": "weapon.spear",
    "stat": "pdps",
    "against": "dps",
    "value": 300,
-   "floor": 0.003071,
-   "floor_against": 0.003071,
+   "floor": 0.003234,
+   "floor_against": 0.003234,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
-   "confidence": "mittel",
-   "checked": "2026-12-19"
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.spear",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 350,
+   "floor": 0.003234,
+   "floor_against": 0.003234,
+   "count": 10,
+   "count_against": 10,
+   "factor": 1.0,
+   "confidence": "hoch",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.spear",
+   "stat": "edps",
+   "against": "dps",
+   "value": 350,
+   "floor": 0.01617,
+   "floor_against": 0.003234,
+   "count": 10,
+   "count_against": 10,
+   "factor": 5.0,
+   "confidence": "hoch",
+   "checked": "2026-12-24"
   },
   {
    "kind": "dps",
@@ -125,11 +447,11 @@
    "against": "dps",
    "value": 420,
    "floor": 1.0,
-   "floor_against": 0.003071,
+   "floor_against": 0.003234,
    "count": 10,
    "count_against": 10,
-   "factor": 325.63,
-   "confidence": "mittel",
+   "factor": 309.21,
+   "confidence": "hoch",
    "checked": "2026-12-19"
   },
   {
@@ -138,13 +460,55 @@
    "stat": "pdps",
    "against": "dps",
    "value": 430,
-   "floor": 0.07677,
-   "floor_against": 0.006142,
+   "floor": 0.08085,
+   "floor_against": 0.006468,
    "count": 10,
    "count_against": 10,
    "factor": 12.5,
    "confidence": "mittel",
    "checked": "2026-12-19"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.spear",
+   "stat": "edps",
+   "against": "dps",
+   "value": 450,
+   "floor": 2.0,
+   "floor_against": 0.003234,
+   "count": 10,
+   "count_against": 10,
+   "factor": 618.43,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.spear",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 470,
+   "floor": 1.0,
+   "floor_against": 0.009702,
+   "count": 9,
+   "count_against": 9,
+   "factor": 103.07,
+   "confidence": "mittel",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.spear",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 500,
+   "floor": 1.0,
+   "floor_against": 0.01617,
+   "count": 10,
+   "count_against": 10,
+   "factor": 61.84,
+   "confidence": "mittel",
+   "checked": "2026-12-24"
   },
   {
    "kind": "dps",
@@ -162,15 +526,183 @@
   },
   {
    "kind": "dps",
+   "category": "weapon.spear",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 670,
+   "floor": 25.0,
+   "floor_against": 7.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 3.57,
+   "confidence": "mittel",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.twomace",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 710,
+   "floor": 4.0,
+   "floor_against": 1.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 4.0,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.twomace",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 760,
+   "floor": 5.0,
+   "floor_against": 2.0,
+   "count": 10,
+   "count_against": 8,
+   "factor": 2.5,
+   "confidence": "hoch",
+   "checked": "2026-12-23"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.twomace",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 1020,
+   "floor": 150.0,
+   "floor_against": 39.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 3.85,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.twosword",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 830,
+   "floor": 32.0,
+   "floor_against": 8.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 4.0,
+   "confidence": "mittel",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.twosword",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 880,
+   "floor": 50.0,
+   "floor_against": 17.0,
+   "count": 9,
+   "count_against": 10,
+   "factor": 2.94,
+   "confidence": "mittel",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.twosword",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 1190,
+   "floor": 150.0,
+   "floor_against": 150.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 1.0,
+   "confidence": "mittel",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.twosword",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 1260,
+   "floor": 500.0,
+   "floor_against": 288.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 1.74,
+   "confidence": "mittel",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.warstaff",
+   "stat": "edps",
+   "against": "dps",
+   "value": 400,
+   "floor": 1.0,
+   "floor_against": 0.003234,
+   "count": 9,
+   "count_against": 10,
+   "factor": 309.21,
+   "confidence": "hoch",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.warstaff",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 430,
+   "floor": 0.003234,
+   "floor_against": 0.003234,
+   "count": 10,
+   "count_against": 10,
+   "factor": 1.0,
+   "confidence": "hoch",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.warstaff",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 440,
+   "floor": 0.003234,
+   "floor_against": 0.003234,
+   "count": 10,
+   "count_against": 10,
+   "factor": 1.0,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
    "category": "weapon.warstaff",
    "stat": "edps",
    "against": "dps",
    "value": 570,
    "floor": 30.0,
-   "floor_against": 0.01084,
+   "floor_against": 0.009702,
    "count": 9,
    "count_against": 10,
-   "factor": 2767.0,
+   "factor": 3092.15,
+   "confidence": "hoch",
+   "checked": "2026-12-19"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.warstaff",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 620,
+   "floor": 1.0,
+   "floor_against": 0.01617,
+   "count": 10,
+   "count_against": 10,
+   "factor": 61.84,
    "confidence": "mittel",
    "checked": "2026-12-19"
   },
@@ -181,12 +713,40 @@
    "against": "dps",
    "value": 620,
    "floor": 1.0,
-   "floor_against": 0.01807,
+   "floor_against": 0.01617,
+   "count": 10,
+   "count_against": 9,
+   "factor": 61.84,
+   "confidence": "mittel",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.warstaff",
+   "stat": "edps",
+   "against": "dps",
+   "value": 640,
+   "floor": 55.0,
+   "floor_against": 0.04851,
    "count": 10,
    "count_against": 10,
-   "factor": 55.34,
+   "factor": 1133.79,
    "confidence": "hoch",
-   "checked": "2026-12-19"
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.warstaff",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 670,
+   "floor": 2.0,
+   "floor_against": 0.1617,
+   "count": 10,
+   "count_against": 10,
+   "factor": 12.37,
+   "confidence": "mittel",
+   "checked": "2026-12-22"
   },
   {
    "kind": "dps",
@@ -199,8 +759,22 @@
    "count": 10,
    "count_against": 10,
    "factor": 5.0,
-   "confidence": "hoch",
+   "confidence": "mittel",
    "checked": "2026-12-19"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.warstaff",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 960,
+   "floor": 49.0,
+   "floor_against": 20.0,
+   "count": 9,
+   "count_against": 10,
+   "factor": 2.45,
+   "confidence": "mittel",
+   "checked": "2026-12-22"
   },
   {
    "kind": "slope",
@@ -209,58 +783,133 @@
    "value": 500,
    "value_high": 1010,
    "floor": 250.0,
-   "floor_against": 11.0,
+   "floor_against": 8.0,
    "count": 10,
    "count_against": 10,
-   "per10": 1.53,
-   "factor": 22.73,
+   "per10": 1.59,
+   "factor": 31.25,
    "confidence": "hoch",
    "checked": "2026-12-19"
+  },
+  {
+   "kind": "slope",
+   "category": "weapon.crossbow",
+   "stat": "pdps",
+   "value": 630,
+   "value_high": 910,
+   "floor": 55.0,
+   "floor_against": 1.0,
+   "count": 10,
+   "count_against": 9,
+   "per10": 2.83,
+   "factor": 55.0,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
   },
   {
    "kind": "slope",
    "category": "weapon.dagger",
    "stat": "pdps",
    "value": 380,
-   "value_high": 770,
-   "floor": 228.0,
-   "floor_against": 3.0,
+   "value_high": 840,
+   "floor": 380.0,
+   "floor_against": 2.0,
    "count": 10,
    "count_against": 10,
-   "per10": 1.79,
-   "factor": 76.0,
+   "per10": 1.88,
+   "factor": 190.0,
    "confidence": "hoch",
-   "checked": "2026-12-19"
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "slope",
+   "category": "weapon.onemace",
+   "stat": "pdps",
+   "value": 450,
+   "value_high": 660,
+   "floor": 60.0,
+   "floor_against": 2.0,
+   "count": 10,
+   "count_against": 10,
+   "per10": 2.33,
+   "factor": 30.0,
+   "confidence": "hoch",
+   "checked": "2026-12-23"
+  },
+  {
+   "kind": "slope",
+   "category": "weapon.onesword",
+   "stat": "pdps",
+   "value": 450,
+   "value_high": 660,
+   "floor": 35.0,
+   "floor_against": 1.0,
+   "count": 10,
+   "count_against": 10,
+   "per10": 2.42,
+   "factor": 35.0,
+   "confidence": "hoch",
+   "checked": "2026-12-24"
   },
   {
    "kind": "slope",
    "category": "weapon.spear",
    "stat": "pdps",
    "value": 430,
-   "value_high": 610,
-   "floor": 7.0,
-   "floor_against": 0.07677,
+   "value_high": 670,
+   "floor": 25.0,
+   "floor_against": 0.08085,
    "count": 10,
    "count_against": 10,
-   "per10": 3.42,
-   "factor": 91.18,
+   "per10": 3.43,
+   "factor": 309.21,
    "confidence": "hoch",
-   "checked": "2026-12-19"
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "slope",
+   "category": "weapon.twomace",
+   "stat": "pdps",
+   "value": 710,
+   "value_high": 1020,
+   "floor": 150.0,
+   "floor_against": 4.0,
+   "count": 10,
+   "count_against": 10,
+   "per10": 2.59,
+   "factor": 37.5,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "slope",
+   "category": "weapon.twosword",
+   "stat": "pdps",
+   "value": 830,
+   "value_high": 1260,
+   "floor": 500.0,
+   "floor_against": 32.0,
+   "count": 10,
+   "count_against": 10,
+   "per10": 1.87,
+   "factor": 15.62,
+   "confidence": "hoch",
+   "checked": "2026-12-24"
   },
   {
    "kind": "slope",
    "category": "weapon.warstaff",
    "stat": "pdps",
    "value": 620,
-   "value_high": 890,
-   "floor": 25.0,
+   "value_high": 960,
+   "floor": 49.0,
    "floor_against": 1.0,
-   "count": 10,
+   "count": 9,
    "count_against": 10,
    "per10": 2.34,
-   "factor": 25.0,
+   "factor": 49.0,
    "confidence": "hoch",
-   "checked": "2026-12-19"
+   "checked": "2026-12-22"
   },
   {
    "kind": "tolerance",
@@ -268,14 +917,29 @@
    "stat": "dps",
    "value": 5,
    "low": 254,
-   "high": 1239,
-   "median": 1.09,
-   "median_usual": 1.27,
-   "count": 86,
-   "listings": 99,
+   "high": 1350,
+   "median": 1.12,
+   "median_usual": 1.34,
+   "count": 168,
+   "listings": 175,
    "close": 0.66,
    "confidence": "hoch",
-   "checked": "2026-12-21"
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "tolerance",
+   "category": "weapon.crossbow",
+   "stat": "dps",
+   "value": 3,
+   "low": 532,
+   "high": 1224,
+   "median": 1.33,
+   "median_usual": 2.32,
+   "count": 182,
+   "listings": 190,
+   "close": 0.57,
+   "confidence": "hoch",
+   "checked": "2026-12-24"
   },
   {
    "kind": "tolerance",
@@ -284,43 +948,88 @@
    "value": 3,
    "low": 380,
    "high": 969,
-   "median": 1.01,
-   "median_usual": 1.25,
-   "count": 60,
-   "listings": 73,
-   "close": 0.83,
+   "median": 1.12,
+   "median_usual": 1.67,
+   "count": 230,
+   "listings": 240,
+   "close": 0.79,
    "confidence": "hoch",
-   "checked": "2026-12-21"
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "tolerance",
+   "category": "weapon.onemace",
+   "stat": "dps",
+   "value": 5,
+   "low": 342,
+   "high": 936,
+   "median": 1.31,
+   "median_usual": 1.8,
+   "count": 117,
+   "listings": 121,
+   "close": 0.62,
+   "confidence": "hoch",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "tolerance",
+   "category": "weapon.onesword",
+   "stat": "dps",
+   "value": 3,
+   "low": 450,
+   "high": 902,
+   "median": 1.2,
+   "median_usual": 1.33,
+   "count": 101,
+   "listings": 111,
+   "close": 0.72,
+   "confidence": "hoch",
+   "checked": "2026-12-24"
   },
   {
    "kind": "tolerance",
    "category": "weapon.spear",
    "stat": "dps",
    "value": 3,
-   "low": 264,
-   "high": 863,
+   "low": 270,
+   "high": 942,
    "median": 1.0,
-   "median_usual": 1.6,
-   "count": 88,
-   "listings": 110,
-   "close": 0.77,
+   "median_usual": 2.0,
+   "count": 322,
+   "listings": 331,
+   "close": 0.63,
    "confidence": "hoch",
-   "checked": "2026-12-21"
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "tolerance",
+   "category": "weapon.twomace",
+   "stat": "dps",
+   "value": 3,
+   "low": 562,
+   "high": 1626,
+   "median": 1.22,
+   "median_usual": 2.0,
+   "count": 123,
+   "listings": 132,
+   "close": 0.82,
+   "confidence": "hoch",
+   "checked": "2026-12-24"
   },
   {
    "kind": "tolerance",
    "category": "weapon.warstaff",
    "stat": "dps",
-   "value": 5,
-   "low": 551,
-   "high": 1312,
-   "median": 1.24,
-   "median_usual": 1.61,
-   "count": 77,
-   "listings": 86,
-   "close": 0.61,
+   "value": 3,
+   "low": 423,
+   "high": 1641,
+   "median": 1.35,
+   "median_usual": 2.39,
+   "count": 270,
+   "listings": 282,
+   "close": 0.53,
    "confidence": "hoch",
-   "checked": "2026-12-19"
+   "checked": "2026-12-24"
   },
   {
    "kind": "flat",
@@ -332,13 +1041,13 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003071,
-   "floor_against": 0.003071,
+   "floor": 0.006468,
+   "floor_against": 0.003234,
    "count": 10,
    "count_against": 10,
-   "factor": 1.0,
+   "factor": 2.0,
    "confidence": "hoch",
-   "checked": "2026-12-19"
+   "checked": "2026-12-24"
   },
   {
    "kind": "flat",
@@ -350,13 +1059,13 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.3071,
-   "floor_against": 0.003071,
+   "floor": 0.194,
+   "floor_against": 0.006468,
    "count": 10,
    "count_against": 10,
-   "factor": 100.0,
+   "factor": 30.0,
    "confidence": "hoch",
-   "checked": "2026-12-19"
+   "checked": "2026-12-24"
   },
   {
    "kind": "flat",
@@ -368,13 +1077,13 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003071,
-   "floor_against": 0.003071,
+   "floor": 0.003234,
+   "floor_against": 0.003234,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
    "confidence": "hoch",
-   "checked": "2026-12-20"
+   "checked": "2026-12-22"
   },
   {
    "kind": "flat",
@@ -386,13 +1095,13 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.03071,
-   "floor_against": 0.003071,
-   "count": 9,
+   "floor": 0.003234,
+   "floor_against": 0.003234,
+   "count": 10,
    "count_against": 10,
-   "factor": 10.0,
+   "factor": 1.0,
    "confidence": "hoch",
-   "checked": "2026-12-20"
+   "checked": "2026-12-22"
   },
   {
    "kind": "flat",
@@ -404,13 +1113,13 @@
     "explicit.stat_1754445556": 17.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003071,
-   "floor_against": 0.003071,
+   "floor": 0.003234,
+   "floor_against": 0.003234,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
    "confidence": "hoch",
-   "checked": "2026-12-21"
+   "checked": "2026-12-22"
   },
   {
    "kind": "flat",
@@ -422,13 +1131,13 @@
     "explicit.stat_1754445556": 17.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003071,
-   "floor_against": 0.003071,
+   "floor": 0.003234,
+   "floor_against": 0.003234,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
    "confidence": "hoch",
-   "checked": "2026-12-21"
+   "checked": "2026-12-22"
   },
   {
    "kind": "flat-open",
@@ -441,13 +1150,13 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003071,
-   "floor_against": 0.003071,
+   "floor": 0.003234,
+   "floor_against": 0.006468,
    "count": 10,
    "count_against": 10,
-   "factor": 1.0,
+   "factor": 0.5,
    "confidence": "hoch",
-   "checked": "2026-12-19"
+   "checked": "2026-12-24"
   },
   {
    "kind": "flat-open",
@@ -460,13 +1169,13 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003071,
-   "floor_against": 0.003071,
+   "floor": 0.003234,
+   "floor_against": 0.003234,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
    "confidence": "hoch",
-   "checked": "2026-12-20"
+   "checked": "2026-12-22"
   },
   {
    "kind": "flat-open",
@@ -479,20 +1188,20 @@
     "explicit.stat_1754445556": 17.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003071,
-   "floor_against": 0.003071,
+   "floor": 0.003234,
+   "floor_against": 0.003234,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
    "confidence": "hoch",
-   "checked": "2026-12-21"
+   "checked": "2026-12-22"
   },
   {
    "kind": "flat-any",
    "category": "accessory.ring",
    "have": 1,
-   "floor": 0.003071,
-   "floor_against": 0.003071,
+   "floor": 0.003234,
+   "floor_against": 0.003234,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -503,8 +1212,8 @@
    "kind": "flat-any",
    "category": "accessory.ring",
    "have": 2,
-   "floor": 0.003071,
-   "floor_against": 0.003071,
+   "floor": 0.003234,
+   "floor_against": 0.003234,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -516,8 +1225,8 @@
    "category": "accessory.ring",
    "have": 2,
    "open": true,
-   "floor": 0.003071,
-   "floor_against": 0.003071,
+   "floor": 0.003234,
+   "floor_against": 0.003234,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -528,13 +1237,87 @@
    "kind": "sockets",
    "category": "weapon.bow",
    "have": 2,
-   "floor": 0.003071,
-   "floor_against": 0.003071,
+   "floor": 0.006468,
+   "floor_against": 0.003234,
+   "count": 10,
+   "count_against": 10,
+   "factor": 2.0,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "sockets",
+   "category": "weapon.crossbow",
+   "have": 2,
+   "floor": 0.003234,
+   "floor_against": 0.003234,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
    "confidence": "hoch",
-   "checked": "2026-12-21"
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "kombi",
+   "category": "accessory.amulet",
+   "step": "alle-skills",
+   "against": "alle",
+   "need": [
+    {
+     "count": 1,
+     "of": {
+      "explicit.stat_4283407333": null
+     }
+    }
+   ],
+   "need_against": [],
+   "floor": 1.0,
+   "floor_against": 0.003234,
+   "count": 10,
+   "count_against": 10,
+   "factor": 154.61,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "kombi",
+   "category": "accessory.amulet",
+   "step": "minion3",
+   "against": "alle",
+   "need": [
+    {
+     "id": "explicit.stat_2162097452",
+     "min": 3
+    }
+   ],
+   "need_against": [],
+   "floor": 0.09702,
+   "floor_against": 0.003234,
+   "count": 10,
+   "count_against": 10,
+   "factor": 15.0,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "kombi",
+   "category": "accessory.amulet",
+   "step": "spell3",
+   "against": "alle",
+   "need": [
+    {
+     "id": "explicit.stat_124131830",
+     "min": 3
+    }
+   ],
+   "need_against": [],
+   "floor": 1.0,
+   "floor_against": 0.003234,
+   "count": 10,
+   "count_against": 10,
+   "factor": 154.61,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
   },
   {
    "kind": "kombi",
@@ -557,13 +1340,13 @@
      "min": 120
     }
    ],
-   "floor": 0.03071,
-   "floor_against": 0.003071,
-   "count": 9,
+   "floor": 0.01617,
+   "floor_against": 0.003234,
+   "count": 10,
    "count_against": 10,
-   "factor": 5.0,
+   "factor": 2.5,
    "confidence": "hoch",
-   "checked": "2026-12-21"
+   "checked": "2026-12-22"
   },
   {
    "kind": "kombi",
@@ -591,41 +1374,41 @@
     }
    ],
    "floor": 1.0,
-   "floor_against": 0.03071,
+   "floor_against": 0.01617,
    "count": 10,
-   "count_against": 9,
-   "factor": 32.56,
+   "count_against": 10,
+   "factor": 61.84,
    "confidence": "hoch",
-   "checked": "2026-12-21"
+   "checked": "2026-12-22"
   },
   {
    "kind": "kombi",
    "category": "accessory.ring",
-   "step": "gain",
-   "against": "alle",
+   "step": "chaos-t1-res2",
+   "against": "chaos-t1",
    "need": [
     {
-     "count": 1,
-     "of": {
-      "explicit.stat_1321054058": null,
-      "desecrated.stat_1321054058": null,
-      "explicit.stat_825116955": null,
-      "desecrated.stat_825116955": null,
-      "explicit.stat_323800555": null,
-      "desecrated.stat_323800555": null,
-      "explicit.stat_555706343": null,
-      "desecrated.stat_555706343": null
-     }
+     "id": "explicit.stat_2923486259",
+     "min": 24
+    },
+    {
+     "id": "pseudo.pseudo_total_elemental_resistance",
+     "min": 62
     }
    ],
-   "need_against": [],
-   "floor": 0.03378,
-   "floor_against": 0.003071,
-   "count": 8,
+   "need_against": [
+    {
+     "id": "explicit.stat_2923486259",
+     "min": 24
+    }
+   ],
+   "floor": 0.06468,
+   "floor_against": 0.003234,
+   "count": 10,
    "count_against": 10,
-   "factor": 5.5,
+   "factor": 10.0,
    "confidence": "hoch",
-   "checked": "2026-12-20"
+   "checked": "2026-12-22"
   },
   {
    "kind": "kombi",
@@ -667,12 +1450,12 @@
     }
    ],
    "floor": 1.0,
-   "floor_against": 0.03378,
-   "count": 10,
-   "count_against": 8,
-   "factor": 29.6,
+   "floor_against": 0.003234,
+   "count": 9,
+   "count_against": 10,
+   "factor": 154.61,
    "confidence": "hoch",
-   "checked": "2026-12-20"
+   "checked": "2026-12-22"
   },
   {
    "kind": "kombi",
@@ -699,13 +1482,13 @@
      "min": 62
     }
    ],
-   "floor": 0.1228,
-   "floor_against": 0.003071,
-   "count": 10,
+   "floor": 0.1617,
+   "floor_against": 0.003234,
+   "count": 9,
    "count_against": 10,
-   "factor": 20.0,
+   "factor": 25.0,
    "confidence": "hoch",
-   "checked": "2026-12-20"
+   "checked": "2026-12-22"
   },
   {
    "kind": "kombi",
@@ -728,13 +1511,13 @@
      "min": 20
     }
    ],
-   "floor": 0.01535,
-   "floor_against": 0.003071,
-   "count": 10,
+   "floor": 0.01617,
+   "floor_against": 0.003234,
+   "count": 9,
    "count_against": 10,
    "factor": 2.5,
    "confidence": "hoch",
-   "checked": "2026-12-19"
+   "checked": "2026-12-22"
   },
   {
    "kind": "kombi",
@@ -765,52 +1548,75 @@
      "min": 62
     }
    ],
-   "floor": 0.01228,
-   "floor_against": 0.003071,
+   "floor": 0.01617,
+   "floor_against": 0.003234,
    "count": 10,
    "count_against": 10,
-   "factor": 2.0,
+   "factor": 2.5,
    "confidence": "hoch",
-   "checked": "2026-12-20"
+   "checked": "2026-12-22"
   },
   {
    "kind": "kombi",
-   "category": "armour.gloves",
-   "step": "flat2-as",
-   "against": "flat2",
+   "category": "armour.boots",
+   "step": "ms-t1-res2-leben",
+   "against": "ms-t1",
    "need": [
     {
-     "id": "explicit.stat_681332047",
-     "min": 8
+     "id": "pseudo.pseudo_increased_movement_speed",
+     "min": 35
     },
     {
-     "count": 2,
-     "of": {
-      "explicit.stat_4067062424": 18.0,
-      "explicit.stat_1573130764": 20.0,
-      "explicit.stat_1754445556": 21.0,
-      "explicit.stat_3032590688": 10.5
-     }
+     "id": "pseudo.pseudo_total_elemental_resistance",
+     "min": 62
+    },
+    {
+     "id": "pseudo.pseudo_total_life",
+     "min": 100
     }
    ],
    "need_against": [
     {
-     "count": 2,
-     "of": {
-      "explicit.stat_4067062424": 18.0,
-      "explicit.stat_1573130764": 20.0,
-      "explicit.stat_1754445556": 21.0,
-      "explicit.stat_3032590688": 10.5
-     }
+     "id": "pseudo.pseudo_increased_movement_speed",
+     "min": 35
     }
    ],
-   "floor": 0.009213,
-   "floor_against": 0.003071,
-   "count": 9,
+   "floor": 0.3881,
+   "floor_against": 0.006468,
+   "count": 10,
    "count_against": 10,
-   "factor": 1.5,
+   "factor": 60.0,
    "confidence": "hoch",
-   "checked": "2026-12-20"
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "kombi",
+   "category": "armour.focus",
+   "step": "spell1-cast-t1",
+   "against": "cast",
+   "need": [
+    {
+     "id": "explicit.stat_124131830",
+     "min": 1
+    },
+    {
+     "id": "explicit.stat_2891184298",
+     "min": 25
+    }
+   ],
+   "need_against": [
+    {
+     "id": "explicit.stat_2891184298",
+     "min": 19
+    }
+   ],
+   "floor": 0.6468,
+   "floor_against": 0.003234,
+   "count": 10,
+   "count_against": 10,
+   "factor": 100.0,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
   },
   {
    "kind": "kombi",
@@ -851,343 +1657,176 @@
      }
     }
    ],
+   "floor": 0.3234,
+   "floor_against": 0.003234,
+   "count": 10,
+   "count_against": 10,
+   "factor": 50.0,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "kombi",
+   "category": "armour.helmet",
+   "step": "minion2-res2",
+   "against": "minion2",
+   "need": [
+    {
+     "id": "explicit.stat_2162097452",
+     "min": 2
+    },
+    {
+     "id": "pseudo.pseudo_total_elemental_resistance",
+     "min": 62
+    }
+   ],
+   "need_against": [
+    {
+     "id": "explicit.stat_2162097452",
+     "min": 2
+    }
+   ],
+   "floor": 0.01617,
+   "floor_against": 0.003234,
+   "count": 10,
+   "count_against": 10,
+   "factor": 2.5,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "kombi",
+   "category": "jewel",
+   "step": "minion-speed",
+   "against": "minion",
+   "need": [
+    {
+     "id": "explicit.stat_1589917703",
+     "min": 8
+    },
+    {
+     "id": "explicit.stat_3091578504",
+     "min": 2
+    }
+   ],
+   "need_against": [
+    {
+     "id": "explicit.stat_1589917703",
+     "min": 8
+    }
+   ],
+   "floor": 0.1294,
+   "floor_against": 0.003234,
+   "count": 10,
+   "count_against": 10,
+   "factor": 20.0,
+   "confidence": "hoch",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "kombi",
+   "category": "weapon.staff",
+   "step": "spell4",
+   "against": "spell",
+   "need": [
+    {
+     "id": "explicit.stat_124131830",
+     "min": 4
+    }
+   ],
+   "need_against": [
+    {
+     "id": "explicit.stat_124131830",
+     "min": 2
+    }
+   ],
+   "floor": 0.06791,
+   "floor_against": 0.003234,
+   "count": 10,
+   "count_against": 10,
+   "factor": 10.5,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "kombi",
+   "category": "weapon.staff",
+   "step": "spell4-cast-t1",
+   "against": "spell4",
+   "need": [
+    {
+     "id": "explicit.stat_124131830",
+     "min": 4
+    },
+    {
+     "id": "explicit.stat_2891184298",
+     "min": 43
+    }
+   ],
+   "need_against": [
+    {
+     "id": "explicit.stat_124131830",
+     "min": 4
+    }
+   ],
+   "floor": 0.7115,
+   "floor_against": 0.06791,
+   "count": 10,
+   "count_against": 10,
+   "factor": 10.48,
+   "confidence": "hoch",
+   "checked": "2026-12-22"
+  },
+  {
+   "kind": "kombi",
+   "category": "weapon.wand",
+   "step": "spell3-cast-t1",
+   "against": "spell3",
+   "need": [
+    {
+     "id": "explicit.stat_124131830",
+     "min": 3
+    },
+    {
+     "id": "explicit.stat_2891184298",
+     "min": 28
+    }
+   ],
+   "need_against": [
+    {
+     "id": "explicit.stat_124131830",
+     "min": 3
+    }
+   ],
    "floor": 1.0,
-   "floor_against": 0.009213,
-   "count": 10,
-   "count_against": 9,
-   "factor": 108.54,
-   "confidence": "hoch",
-   "checked": "2026-12-20"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "brunnen/gloves/fabi-2",
-   "about": "Handschuhe wie Fabis: Adds Phys ≥8 + Adds Lightning ≥20 to Attacks (Preischeck für brunnen-herz)",
-   "floor": 0.003071,
-   "count": 10,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-19"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "brunnen/gloves/fabi-2+eva",
-   "about": "dazu ≥20 % increased Evasion Rating (lokal, Fabis T7-Angebot)",
-   "floor": 0.009213,
+   "floor_against": 0.003234,
    "count": 9,
-   "total": 100,
+   "count_against": 10,
+   "factor": 154.61,
    "confidence": "hoch",
-   "checked": "2026-12-19"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "brunnen/gloves/fabi-2+fire",
-   "about": "dazu Adds Fire ≥15 to Attacks (Fabis T4-Angebot)",
-   "floor": 0.003071,
-   "count": 10,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-19"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "brunnen/gloves/fabi-2+mana",
-   "about": "dazu ≥15 maximum Mana (Fabis T8-Angebot)",
-   "floor": 0.003071,
-   "count": 10,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-19"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "brunnen/heart/alle",
-   "about": "Heart of the Well, alle (brunnen-herz)",
-   "floor": 0.6142,
-   "count": 20,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-19"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "brunnen/heart/gain-1",
-   "about": "Heart of the Well mit mindestens 1 Gain as (brunnen-herz)",
-   "floor": 1.0,
-   "count": 10,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-19"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "brunnen/heart/gain-1-hoch",
-   "about": "Heart of the Well mit 1 gut gerollten Gain as",
-   "floor": 2.0,
-   "count": 10,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-19"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "brunnen/heart/gain-2",
-   "about": "Heart of the Well mit mindestens 2 Gain as (brunnen-herz)",
-   "floor": 1.0,
-   "count": 10,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-19"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "brunnen/heart/gain-2-hoch",
-   "about": "Heart of the Well mit 2 gut gerollten Gain as (Element ≥13 von 9–15, Chaos ≥11 von 7–13)",
-   "floor": 2.0,
-   "count": 10,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-19"
+   "checked": "2026-12-22"
   },
   {
    "kind": "probe",
    "category": "",
    "key": "brunnen/heart/identifiziert",
-   "about": "Heart of the Well, identifiziert (Endgame-Seite des Brunnens, brunnen-endgame)",
-   "floor": 0.6541,
+   "about": "Heart of the Well, identifiziert (Endgame-Seite des Brunnens)",
+   "floor": 0.6468,
    "count": 10,
    "total": 100,
    "confidence": "hoch",
-   "checked": "2026-12-19"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "brunnen/heart/maxres",
-   "about": "Heart of the Well mit +1 % auf alle maximalen Elementarwiderstände oder ein maximaler Einzelwiderstand",
-   "floor": 1.0,
-   "count": 10,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-19"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "brunnen/heart/skillspeed",
-   "about": "Heart of the Well mit ≥6 % Skill Speed (4–8)",
-   "floor": 1.0,
-   "count": 10,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-19"
+   "checked": "2026-12-22"
   },
   {
    "kind": "probe",
    "category": "",
    "key": "brunnen/heart/unidentifiziert",
-   "about": "Heart of the Well, nicht identifiziert (Endgame-Seite des Brunnens, brunnen-endgame)",
-   "floor": 4.0,
+   "about": "Heart of the Well, nicht identifiziert (Endgame-Seite des Brunnens)",
+   "floor": 2.231,
    "count": 10,
    "total": 100,
    "confidence": "hoch",
-   "checked": "2026-12-19"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "echt/dolch-gesamt",
-   "about": "Ende-zu-Ende: derselbe Dolch, wie das alte Verdikt suchte (Gesamt-DPS ±10 %)",
-   "floor": 3.0,
-   "count": 10,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-20"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "echt/dolch-phys",
-   "about": "Ende-zu-Ende: genau die Suche des Verdikts für einen Dolch mit 480 Phys-DPS (502 gesamt), Phys-DPS ±5 %",
-   "floor": 54.0,
-   "count": 10,
-   "total": 28,
-   "confidence": "hoch",
-   "checked": "2026-12-20"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "echt/handschuhe",
-   "about": "Ende-zu-Ende: Verdikt-Suche für Handschuhe wie Fabis (Flats nicht in der Suche)",
-   "floor": 0.003071,
-   "count": 10,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-20"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "echt/ring-2flat",
-   "about": "Ende-zu-Ende: Verdikt-Suche für einen Ring mit 2 guten Flats (nur Widerstände in der Suche)",
-   "floor": 0.003071,
-   "count": 10,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-20"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "echt/ring-3flat",
-   "about": "Ende-zu-Ende: Verdikt-Suche für einen Ring mit 3 guten Flats (jeder Flat ±10 %)",
-   "floor": 60.0,
-   "count": 1,
-   "total": 1,
-   "confidence": "niedrig",
-   "checked": "2026-12-20"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "echt/ring-3flat-min",
-   "about": "Ende-zu-Ende: Ring mit 3 guten Flats, Flats nur mit Untergrenze",
-   "floor": 25.0,
-   "count": 10,
-   "total": 33,
-   "confidence": "hoch",
-   "checked": "2026-12-20"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "qualitaet/ring/3flat-bis-20",
-   "about": "Ringe mit 3 guten Flats und höchstens 20 % Qualität",
-   "floor": 3.0,
-   "count": 9,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-20"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "qualitaet/ring/3flat-ueber-20",
-   "about": "Ringe mit 3 guten Flats und mehr als 20 % Qualität (Essenz des Risses + Katalysator)",
-   "floor": 10.0,
-   "count": 10,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-20"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "verteidigung/chest/es-hoch-780",
-   "about": "es ab 780",
-   "floor": 0.4606,
-   "count": 10,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-21"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "verteidigung/chest/es-mittel-550",
-   "about": "es ab 550",
-   "floor": 0.003071,
-   "count": 10,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-21"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "verteidigung/chest/es-top",
-   "about": "die Angebote der Klasse mit dem meisten es",
-   "floor": 20.0,
-   "count": 20,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-21"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "verteidigung/focus/es-hoch-440",
-   "about": "es ab 440",
-   "floor": 0.07677,
-   "count": 10,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-21"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "verteidigung/focus/es-mittel-310",
-   "about": "es ab 310",
-   "floor": 0.003071,
-   "count": 10,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-21"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "verteidigung/focus/es-top",
-   "about": "die Angebote der Klasse mit dem meisten es",
-   "floor": 18.0,
-   "count": 20,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-21"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "verteidigung/helmet/es-hoch-580",
-   "about": "es ab 580",
-   "floor": 35.0,
-   "count": 10,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-21"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "verteidigung/helmet/es-mittel-410",
-   "about": "es ab 410",
-   "floor": 0.4914,
-   "count": 10,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-21"
-  },
-  {
-   "kind": "probe",
-   "category": "",
-   "key": "verteidigung/helmet/es-top",
-   "about": "die Angebote der Klasse mit dem meisten es",
-   "floor": 102.0,
-   "count": 20,
-   "total": 100,
-   "confidence": "hoch",
-   "checked": "2026-12-21"
+   "checked": "2026-12-22"
   }
  ]
 }

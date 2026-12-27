@@ -344,11 +344,17 @@ def item_choices(raw):
 
 
 def check_key(app):
-    """The key of "Item prüfen" as the HUD shows it ("Alt+E"), or ""."""
-    from poe2_hotkeys import ITEM_CHECK_ACTION, display_hotkey
+    """The key that checks the item under the mouse as the HUD shows it ("Alt+R"), or ""."""
+    from poe2_hotkeys import display_hotkey, price_key
 
-    key = (getattr(app, "keys", None) or {}).get(ITEM_CHECK_ACTION, "")
-    return display_hotkey(key, getattr(app, "language", "de") == "en") if key else ""
+    return display_hotkey(price_key(app), getattr(app, "language", "de") == "en")
+
+
+def read_key(app):
+    """The key that reads the well's offers as the HUD shows it."""
+    from poe2_hotkeys import display_hotkey, reading_key
+
+    return display_hotkey(reading_key(app, True), getattr(app, "language", "de") == "en")
 
 
 def fresh_reading(app):
@@ -375,6 +381,7 @@ class WellReader:
         self.app = app
         self.reading = False
         self.poll_job = None
+        self.outcome = None
 
     def _flash(self, german, english):
         guide = getattr(self.app, "current", None)
@@ -403,15 +410,17 @@ class WellReader:
             return shown()
         return None
 
-    def press(self):
+    def press(self, outcome=None):
+        """outcome(found): told once whether the reading found offers (the Runbook key's item copy waits for it)."""
+        self.outcome = outcome
         app = self.app
         if getattr(app, "current", None) is None or self.reading:
             return
         native = getattr(app, "native", None)
-        if not (native and getattr(native, "runeshape_reading", False)):
+        if not (native and getattr(native, "well_reading", getattr(native, "runeshape_reading", False))):
             if self.helper() is None:
                 key = check_key(app)
-                self._flash(f"Brunnen lesen gibt es bisher nur unter Windows: das Item mit „Item prüfen“"
+                self._flash(f"Brunnen lesen gibt es bisher nur unter Windows: das Item mit dem Preis-Check"
                             f"{f' ({key})' if key else ''} ansehen und die drei Mods im Helfer anklicken.",
                             f"Reading the well works on Windows only so far: check the item"
                             f"{f' ({key})' if key else ''} and pick the three modifiers in the helper.")
@@ -428,6 +437,7 @@ class WellReader:
         if capture is None:
             self._flash("Brunnen: kein Spielbild – ist das Spiel vorne?", "Well of Souls: no game picture – is the game "
                                                                          "in front?")
+            self._tell(False)
             return
         self.reading = True
         result = queue.Queue(maxsize=1)
@@ -473,7 +483,12 @@ class WellReader:
         self.reading = False
         if getattr(self.app, "closed", False):
             return
-        self.show(lines, view, found)
+        self._tell(bool(self.show(lines, view, found)))
+
+    def _tell(self, found):
+        outcome, self.outcome = self.outcome, None
+        if outcome is not None:
+            outcome(found)
 
     def show(self, lines, view=None, found=None):
         """Puts what the reading found into the helper; the picks made by hand stay if it found nothing. Without a
@@ -520,18 +535,18 @@ class WellReader:
             # tells (Alt+E over the item), or "Genommen" (Fabi, 19.12.2026: four modifiers, one after the other).
             key = check_key(app)
             self._flash(f"Brunnen: neue Angebote gelesen. Damit der Tipp auf dem eben gewählten Mod aufbaut: Maus "
-                        f"über das Item, {key or '„Item prüfen“'} – oder vor „Enthüllen“ „Genommen“ klicken.",
+                        f"über das Item, {key or 'Runbook-Taste'} – oder vor „Enthüllen“ „Genommen“ klicken.",
                         f"Well of Souls: new offers read. For the tip to build on the modifier you just took: mouse "
-                        f"over the item, {key or 'check item'} – or click \"Taken\" before \"Reveal\".")
+                        f"over the item, {key or 'Runbook key'} – or click \"Taken\" before \"Reveal\".")
         elif len(taken) < SHOWN:
             self._flash(f"Brunnen: {len(taken)} von {SHOWN} Mods gelesen – die übrigen bitte in den Gruppen anklicken.",
                         f"Well of Souls: read {len(taken)} of {SHOWN} modifiers – pick the others in the groups.")
         elif helper.guessed:
             key = check_key(app)
             self._flash(f"Brunnen: {len(taken)} von {SHOWN} Mods gelesen. Für Preise: Maus über das Item, "
-                        f"{key or '„Item prüfen“'}.",
+                        f"{key or 'Runbook-Taste'}.",
                         f"Well of Souls: read {len(taken)} of {SHOWN} modifiers. For prices: mouse over the item, "
-                        f"{key or 'check item'}.")
+                        f"{key or 'Runbook key'}.")
         else:
             self._flash(f"Brunnen: {len(taken)} von {SHOWN} Mods gelesen.",
                         f"Well of Souls: read {len(taken)} of {SHOWN} modifiers.")
@@ -584,10 +599,10 @@ class WellReader:
         opened = self.helper(reopen=False)
         if opened is None:
             key = check_key(app)
-            self._flash(f"Brunnen: Helfer nicht geöffnet – das Item mit „Item prüfen“{f' ({key})' if key else ''} "
-                        f"ansehen, dann liest Alt+R die drei Mods.",
-                        f"Well of Souls: helper not opened – check the item{f' ({key})' if key else ''}, then Alt+R "
-                        f"reads the three modifiers.")
+            self._flash(f"Brunnen: Helfer nicht geöffnet – das Item mit dem Preis-Check{f' ({key})' if key else ''} "
+                        f"ansehen, dann liest {read_key(app)} die drei Mods.",
+                        f"Well of Souls: helper not opened – check the item{f' ({key})' if key else ''}, then "
+                        f"{read_key(app)} reads the three modifiers.")
         return opened
 
     def stop(self):

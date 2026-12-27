@@ -24,6 +24,16 @@ POB_SLOTS = {"Weapon 1": "main1", "Weapon 2": "off1", "Weapon 1 Swap": "main2", 
              for kind, count in (("Ring", 3), ("Flask", 2), ("Charm", 3)) for i in range(1, count + 1)}}
 
 
+# The values Path of Building worked out itself (<PlayerStat>), the ones the Runbook shows of a character. A code of
+# poe.ninja brings them as well.
+POB_STATS = ("Life", "EnergyShield", "Mana", "Ward", "Armour", "Evasion", "Spirit", "SpiritUnreserved", "Str", "Dex", "Int",
+             *(f"{kind}Resist{part}" for kind in ("Fire", "Cold", "Lightning", "Chaos") for part in ("", "OverCap")))
+# The 1.0 tree of Path of Building holds the campaign's rewards as passives of their own; the planner keeps them as the
+# rewards of its calculation (poe2_blueprint_calc.REWARDS).
+QUEST_NODES = {"34570": "beira", "14354": "freythorn", "17386": "candlemass", "49308": "garukhan", "46213": "ignagduk",
+               "49123": "blackjaw", "9654": "navali"}
+
+
 def game_archive(raw, name=""):
     """Plans of a .build archive. The variants of one guide (a shared link, as Mobalytics exports them) form one plan."""
     try:
@@ -69,7 +79,8 @@ def pob_code(code):
         if len(raw) > FILE_LIMIT or not inflater.eof or inflater.unused_data:
             raise ValueError
     except (UnicodeError, ValueError, binascii.Error, zlib.error) as error:
-        raise ContentError("Einen vollständigen PoB2-Exportcode einfügen. Ein Freigabelink enthält keine Build-Daten.") from error
+        raise ContentError("Einen vollständigen PoB2-Exportcode einfügen. Ein Freigabelink enthält keine Build-Daten.",
+                           reason="cut") from error
     return raw
 
 
@@ -120,6 +131,8 @@ def _pob_skills(element):
         primary["sockets"] = [{"kind": kind, **gem} for kind, gem in groups]
         if skill.get("label"):
             primary["label"] = skill.get("label")
+        if skill.get("source"):
+            primary["pobSource"] = skill.get("source")  # "Default Attack", "Explode", "Item:…", "Tree:…": no gem of its own
         gems.append(primary)
     return gems
 
@@ -136,7 +149,7 @@ def _pob_item(element):
     next_line = lines[start + 2] if start + 2 < len(lines) else ""
     # Unidentified rare items only have the base name above the first separator.
     base = next_line if rarity in ("unique", "rare", "relic") and next_line and next_line.strip("-") else name
-    gear = {"sourceName": name, "base": copied_item_base(base, rarity), "sourceText": raw, "rarity": rarity}
+    gear = {"sourceName": name, "base": copied_item_base(base, rarity, lines), "sourceText": raw, "rarity": rarity}
     if rarity in ("unique", "relic"):
         gear["unique"] = name
     return gear
@@ -152,7 +165,7 @@ def _node_ids(element, field="nodes"):
 def _pob_tree(build, spec, items):
     geometry = catalogue()["plannerTree"]
     roots = {c.get("root") for c in geometry["classes"].values()} | set(geometry["ascRoots"].values())
-    missing = set()
+    missing, rewards = set(), []
 
     def known_nodes(element):
         for node in _node_ids(element):
@@ -160,6 +173,8 @@ def _pob_tree(build, spec, items):
                 continue
             if node in geometry["nodes"]:
                 yield node
+            elif node in QUEST_NODES:
+                rewards.append(QUEST_NODES[node])
             else:
                 missing.add(node)
 
@@ -174,6 +189,8 @@ def _pob_tree(build, spec, items):
             build["tree"][path].append(node)
     if missing:
         build["unresolvedGamePassives"] = sorted(missing)
+    if rewards:
+        build["blueprintPlan"] = {"calculation": {"rewards": sorted(rewards)}}
     if (override := spec.find("Overrides/AttributeOverride")) is not None:
         for field, name in (("strNodes", "Strength"), ("dexNodes", "Dexterity"), ("intNodes", "Intelligence")):
             for node in _node_ids(override, field):
@@ -200,6 +217,8 @@ def pob_plan(raw, name=""):
         root = ET.fromstring(xml)
     except (ET.ParseError, UnicodeError) as error:
         raise ContentError("Die PoB2-XML-Datei ist unlesbar.") from error
+    if root.tag == "PathOfBuilding":
+        raise ContentError("Das ist ein Build aus Path of Building für PoE 1.", reason="poe1")
     if root.tag != "PathOfBuilding2" or (info := root.find("Build")) is None:
         raise ContentError("Ein Path-of-Building-2-Export mit Build-Sektion wird benötigt.")
     class_name, asc = info.get("className", ""), info.get("ascendClassName", "")
@@ -226,7 +245,10 @@ def pob_plan(raw, name=""):
         _pob_tree(build, spec, items)
     if notes := (root.findtext("Notes") or "").strip():
         build["guideIntro"] = re.sub(r"\^(?:x[\da-fA-F]{6}|\d)", "", notes)
-    build["blueprintPlan"] = {"weaponSet": weapon_set, "calculation": _pob_calculation(root, info)}
+    rewards = ((build.get("blueprintPlan") or {}).get("calculation") or {})
+    build["blueprintPlan"] = {"weaponSet": weapon_set, "calculation": {**_pob_calculation(root, info), **rewards}}
+    if stats := _pob_stats(root, info):
+        build["pobStats"] = stats
     return build
 
 
@@ -293,6 +315,30 @@ def _archive_skills(plans, level):
     reached = [phase for phase in ranged if phase["min_level"] <= level]
     return (max(reached, key=lambda phase: phase["min_level"]) if reached else ranged[0])["setup"]
 
+
+def _pob_stats(root, info):
+    """{"values": {stat: number}, "penalty": the campaign penalty the code names, None without one}: what Path of
+    Building shows for this very gear and tree. Whoever changes either drops it (poe2_blueprint_match.with_item)."""
+    values = {}
+    for row in info.findall("PlayerStat"):
+        key, text = row.get("stat"), row.get("value") or ""
+        if key in POB_STATS and key not in values and re.fullmatch(r"-?[0-9]{1,9}(?:\.[0-9]{1,20})?", text):
+            values[key] = round(float(text), 2)
+    if "Life" not in values:
+        return None
+    penalty = _penalty_input(root) or ""
+    return {"values": values, "penalty": int(penalty) if re.fullmatch(r"0|-[1-6]0", penalty) else None}
+
+
+def _penalty_input(root):
+    """The resistance penalty the active configuration names itself, None when Path of Building took its default."""
+    config = root.find("Config")
+    chosen = _selected(config, "ConfigSet", "activeConfigSet") if config is not None else None
+    entry = next((node for node in (chosen.findall("Input") if chosen is not None else ())
+                  if node.get("name") == "resistancePenalty"), None)
+    return entry.get("number", "") if entry is not None else None
+
+
 def _pob_calculation(root, info):
     """Character level and campaign penalty of the PoB build for the Rechenkern, as build-import.js reads them."""
     calculation = {}
@@ -300,11 +346,8 @@ def _pob_calculation(root, info):
     if re.fullmatch(r"[0-9]{1,9}", level) and 0 < int(level) <= 100:
         calculation["level"] = int(level)
     # PoB2 uses -60 when the active configuration does not override the resistance penalty.
-    config = root.find("Config")
-    chosen = _selected(config, "ConfigSet", "activeConfigSet") if config is not None else None
-    entry = next((node for node in (chosen.findall("Input") if chosen is not None else ())
-                  if node.get("name") == "resistancePenalty"), None)
-    penalty = entry.get("number", "") if entry is not None else "-60"
+    penalty = _penalty_input(root)
+    penalty = "-60" if penalty is None else penalty
     if re.fullmatch(r"0|-[1-6]0", penalty):
         calculation["penalty"] = int(penalty)
     return calculation

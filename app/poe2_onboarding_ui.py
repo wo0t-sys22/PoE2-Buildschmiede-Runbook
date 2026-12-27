@@ -1,66 +1,76 @@
-"""The welcome page, the tutorial and the news since the last update, the first two with a live HUD preview.
+"""The tutorial with its live HUD preview and the news since the last update; the welcome opens from here and lives in
+poe2_welcome_view.
 
-Colour direction B (Fabi, 18.12.2026), as in the HUD: grey surfaces, the theme's dark blue for what is chosen and for
-buttons, its sand only on the one main button, white headings and icons, round tiles and pills, no frames or rings.
+Colour direction B (Fabi, 18.12.2026), as in the HUD: grey surfaces and buttons, the theme's dark blue for what is
+chosen, its sand only on the one main button, white headings and icons, round tiles and pills, no frames or rings.
 """
 
 from __future__ import annotations
 
-import logging
 import tkinter as tk
 import webbrowser
 from tkinter import font as tkfont, ttk
 
 import server
-from poe2_experience import DEFAULT_GUIDE_MODE, EXPERIENCE_LEVELS, UNLOCK_MARK, experience_allows
+from poe2_experience import FOCUS_MODES
 from poe2_game_settings_ui import render_settings_panel
-from poe2_hotkeys import ITEM_CHECK_ACTION, display_hotkey
+from poe2_hotkeys import display_hotkey, price_key, reading_key, runbook_key_does_all
 from poe2_item_check_intro import item_check_title
-from poe2_overlay_base import (
-    BRAND_URL, CARD_ACCENTS, CARD_BACKGROUNDS, COLOR_INTENSITY, DANGER, DETAILED_DEFAULT_ZOOM, HUD_ICON_ART,
-    MODE_LABELS, THEMES, THEME_APPEARANCE, WelcomeSample, theme_label,
-)
-from poe2_overlay_controls import AutoHideScrollbar, ScrollArrows, SettingsSwitch, bind_wheel, round_corners
+from poe2_language import pair_text, without_well
+from poe2_overlay_base import BRAND_URL, HUD_ICON_ART, MODE_LABELS, WelcomeSample
+from poe2_overlay_controls import AutoHideScrollbar, bind_wheel, round_corners
 from poe2_overlay_theme_art import mix_color
 from poe2_overlay_version import APP_NAME, DISPLAY_LABEL, VERSION
-from poe2_round_art import CARD_RADIUS, disc_icon, fold_chevron, pill_button
+from poe2_round_art import CARD_RADIUS, disc_icon, photo_disc, pill_button
+from poe2_settings_tiles import PICTURES, SCENES, SceneTitle
 from plattform import place_window, window_origin
 
 # The pages of the news since the last update (Fabi, 18.12.2026: "Neuerungen seit dem letzten Update"): the points
 # below, then the price check with its views. Fabi writes the points of each new version here; a hotfix such as
 # 2.2.1 keeps those of its release and shows none (poe2_overlay_version.news_release).
 NEWS_PAGES = ("highlights", "price")
-# The name the price check gives its standard view (the verdict view), the same in every language.
-STANDARD_VIEW_NAME = "Intelligent"
-# (art, glyph if the art is missing, title, text), each text per language: de with the German client's names,
+# (art, a .png of images/options or a picture of the packs; glyph if it is missing; title; text), each text per language: de with the German client's names,
 # hybrid and en with the English ones (rulebook § 3).
 NEWS_POINTS = (
-    # v.2.2 (21.12.2026), from the release notes of 2.2.
-    (HUD_ICON_ART["market_currency"][0], "currency",
-     {"de": "Preis-Check aufgeräumt", "en": "Price check tidied up"},
-     {"de": "Zwei Preise zum Einstellen: „Schnell weg“ und „Mit Geduld“. Darunter drei Knöpfe für Angebote, Suche "
-            "sowie Mods & Filter. Die Mod-Art steht farbig, eine Leiste zeigt, wie hoch ein Mod gehen kann.",
-      "en": "Two prices to list at: “Sells fast” and “With patience”. Below, three buttons for listings, search and "
-            "mods & filters. Each modifier's stat in its colour, a bar shows how high a modifier can roll."}),
-    (HUD_ICON_ART["market_uncut"][0], "lookup",
-     {"de": "Weniger Trade-Sperren", "en": "Fewer trade lockouts"},
-     {"de": "Ein Check braucht nur noch eine Suche. Uniques zeigen zuerst den Preis von poe.ninja. Mehr Suchen gibt "
-            "es per Option „Genauere Suchen“.",
-      "en": "A check now needs a single search. Uniques show the poe.ninja price first. The option “More exact "
-            "searches” brings back the extra search."}),
-    (HUD_ICON_ART["atlas_tablets"][0], "checklist",
-     {"de": "Atlas-Planer und Farm", "en": "Atlas planner and Farm"},
-     {"de": "Wähle ein Ziel, der Planer zeigt Atlasbaum, Atlasmeister, Wegstein und Tafeln mit Preis. Der Reiter "
-            "„Farm“ im HUD führt dich Schritt für Schritt hin.",
-      "en": "Pick a goal: the planner shows the Atlas tree, Atlas master, waystone and tablets with prices. The "
-            "“Farm” tab in the HUD walks you there step by step."}),
-    (None, "modifier",
-     {"de": "Was wäre wenn", "en": "What if"},
-     {"de": "Im Preis-Check einen Mod entfernen oder hinzufügen und sehen, was das Item dann wert wäre, etwa bevor "
-            "du ein Omen einsetzt.",
-      "en": "Remove or add a modifier in the price check and see what the item would be worth, for example before "
-            "you use an Omen."}),
+    # v.2.3, from the release notes of 2.3.
+    ("topics/runbook-brand.png", "refresh",
+     {"de": "Updates mit einem Klick", "en": "One-click updates"},
+     {"de": "Mit dem Windows-Setup lädt das Runbook neue Versionen ab jetzt selbst. Klick auf „Aktualisieren“, es "
+            "installiert sie und startet neu.",
+      "en": "With the Windows setup, the Runbook now downloads new versions itself. Click “Update”: it installs them "
+            "and restarts."}),
+    ("assets/items/e2f189d0e424fd6bc51b.webp", "tools",
+     {"de": "Neue Crafting-Werkbank", "en": "New crafting workbench"},
+     {"de": "Wähl ein Rezept oder dein Wunsch-Item und folge den Schritten. Im Preis-Check zeigt „Crafting“, was an "
+            "deinem Item noch geht.",
+      "en": "Pick a recipe or the item you want and follow the steps. In the price check, “Crafting” shows what your "
+            "item can still become."}),
+    ("topic-suchleisten.png", "lookup",
+     {"de": "Regex-Suche als Satz", "en": "Regex search as a sentence"},
+     {"de": "Klick zusammen, was du suchst, auch für deinen ganzen Build in einem Text. Beispiele zeigen, was im Spiel "
+            "aufleuchtet.",
+      "en": "Click together what you look for, even your whole build in one text. Examples show what lights up in "
+            "game."}),
+    ("topic-bosse.png", "boss",
+     {"de": "Bosse auf einen Blick", "en": "Bosses at a glance"},
+     {"de": "Der Boss-Guide zeigt zu den wichtigen Angriffen, was der Boss macht und was du machst. „Im Kampf“ kürzt "
+            "das auf wenige Wörter.",
+      "en": "For the attacks that matter, the boss guide shows what the boss does and what you do. “In the fight” cuts "
+            "that down to a few words."}),
+    ("topics/ritual.webp", "market",
+     {"de": "Preise für Rituale", "en": "Ritual prices"},
+     {"de": "Öffne beim Ritual das Fenster „Gaben“ und drück {key}. Dann steht an Omen und Uniques, was sie wert sind.",
+      "hybrid": "Öffne beim Ritual das Fenster „Favours“ und drück {key}. Dann steht an Omens und Uniques, was sie "
+                "wert sind.",
+      "en": "Open a Ritual's Favours and press {key}. Omens and uniques then show what they are worth."}),
 )
+
+
+# The pictures of the tutorial's points by their sign. What is itself a sign in the game view (gear, eye, lock, tick)
+# keeps it.
+POINT_ART = {"lookup": "topic-suchleisten.png", "quest": "topics/area-jungle-ruins.webp",
+             "build": HUD_ICON_ART["market_uncut"][0], "market": HUD_ICON_ART["market_currency"][0],
+             "endgame": "topics/waystones.webp", "detailed": "topics/book-of-specialisation.webp"}
 
 
 def news_text(texts, language):
@@ -68,7 +78,7 @@ def news_text(texts, language):
 
 
 def pill(button, theme, *, primary=False, padx=12, pady=5):
-    """A round button of direction B: the main one in the theme's sand with dark type, the others in its blue."""
+    """A round button of direction B: the main one in the theme's sand with dark type, the others grey."""
     if primary:
         fill = theme.primary_color
         ink, hover = mix_color(fill, "#000000", .8), mix_color(fill, "#ffffff", .14)
@@ -91,581 +101,16 @@ class OnboardingMixin:
     """Methods of StandaloneOverlay, kept apart to keep the HUD module readable."""
 
     def open_welcome(self, *, on_done=None, startup=False):
+        """The welcome with one question a page (poe2_welcome_view)."""
+        from poe2_welcome_view import WelcomeWindow
+
         if self.welcome is not None:
             self.welcome.lift()
             self.welcome.focus_force()
             return
         if self.settings_open():
             self.settings.destroy()
-        guide = self.current
-        layout = guide.layout
-        bounds = layout._work_area(layout.x, layout.y, layout.width, layout.height)
-        theme = self.theme
-        dialog = tk.Toplevel(self.root)
-        dialog.withdraw()
-        dialog.attributes("-topmost", True)
-        dialog.resizable(False, False)
-        self.welcome = dialog
-        first_use = not self.prefs_path.is_file()
-        language = tk.StringVar(dialog, value="hybrid" if first_use else self.language)
-        experience = tk.StringVar(dialog, value=self.experience_level)
-        mode = tk.StringVar(dialog, value=DEFAULT_GUIDE_MODE if first_use else self.mode)
-        focus_detail = self.prefs.get("focus_detail_mode")
-        theme_name = tk.StringVar(dialog, value=self.theme_name)
-        background = tk.StringVar(dialog, value=self.card_background)
-        accent = tk.StringVar(dialog, value=self.card_accents)
-        intensity = tk.StringVar(dialog, value=self.color_intensity)
-        customize = tk.BooleanVar(dialog, value=False)
-        level_visible = tk.BooleanVar(dialog, value=self.level_visible)
-        timer_visible = tk.BooleanVar(dialog, value=self.timer_visible)
-        current_level = self.state.get("levelCheck", {}).get("characterLevel")
-        character = tk.StringVar(dialog, value="existing" if current_level and current_level > 1 else "new")
-        character_level = tk.StringVar(dialog, value=str(current_level) if current_level else "")
-        level_error = tk.StringVar(dialog)
-        preview = None
-        after_welcome = on_done
-
-        appearance_vars = (theme_name, background, accent, intensity)
-        appearance_choices = {experience.get() == "first_steps": tuple(var.get() for var in appearance_vars)}
-
-        def switch_appearance(level):
-            beginner = level == "first_steps"
-            if beginner == (experience.get() == "first_steps"):
-                return
-            appearance_choices[not beginner] = tuple(var.get() for var in appearance_vars)
-            if beginner not in appearance_choices:
-                name = self._preferred_profile_theme(level)
-                defaults = THEME_APPEARANCE[name]
-                if beginner:
-                    stored_background = self.prefs.get("beginner_card_background")
-                    values = defaults
-                    if isinstance(stored_background, str) and stored_background in CARD_BACKGROUNDS:
-                        values = (stored_background, *defaults[1:])
-                else:
-                    stored = (self.prefs.get("card_background"), self.prefs.get("card_accents"),
-                              self.prefs.get("color_intensity"))
-                    entries = (CARD_BACKGROUNDS, CARD_ACCENTS, COLOR_INTENSITY)
-                    values = tuple(value if isinstance(value, str) and value in options else default
-                                   for value, options, default in zip(stored, entries, defaults))
-                appearance_choices[beginner] = (name, *values)
-            for var, value in zip(appearance_vars, appearance_choices[beginner]):
-                var.set(value)
-
-        def sample():
-            return WelcomeSample(language.get(), mode.get(), background.get(), accent.get(),
-                                 theme_name.get(), intensity.get(), experience.get(), focus_detail=focus_detail,
-                                 level_visible=level_visible.get(), timer_visible=timer_visible.get())
-
-        def preview_zoom():
-            return DETAILED_DEFAULT_ZOOM if mode.get() == "basis" and not layout.detailed_zoom_initialized else layout.scale
-
-        dismiss_next = tk.BooleanVar(dialog, value=self.prefs.get("show_welcome_on_start") is not True)
-        # A size larger than before (direction B); named fonts, as the round pills need them.
-        font = tkfont.Font(root=dialog, family=self.theme_font(), size=11)
-        button_font = tkfont.Font(root=dialog, family=self.theme_font(), size=12, weight="bold")
-        dialog.onboarding_fonts = (font, button_font)
-
-        def tr(de, en):
-            return en if language.get() == "en" else de
-
-        def forget(event):
-            if event.widget is dialog:
-                self.welcome = None
-                if preview is not None:
-                    preview.close()
-                    if preview.preview_moved and not self.closed:
-                        layout.x, layout.y = preview.layout.x, preview.layout.y
-                        layout.has_geometry = True
-                        layout.save()
-                if not self.closed:
-                    self._resume_after_welcome(self.after_startup_questions(after_welcome)
-                                               if self.prefs.get("welcome_setup_completed") is True else after_welcome)
-
-        dialog.protocol("WM_DELETE_WINDOW", lambda: None)
-        dialog.bind("<Escape>", lambda _event: "break")
-        dialog.bind("<Destroy>", forget)
-        dialog.bind("<Configure>", lambda event: self.current._schedule_targets()
-                    if event.widget is dialog and self.current else None)
-        dialog.configure(bg=theme.panel, padx=0, pady=0)
-        viewport = tk.Canvas(dialog, bg=theme.panel, bd=0, highlightthickness=0)
-        viewport.pack(fill="both", expand=True)
-        content_padding = layout.px(14)
-        content = tk.Frame(viewport, bg=theme.panel, padx=content_padding, pady=13)
-        sheet = viewport.create_window(0, 0, window=content, anchor="nw")
-        footer = tk.Frame(dialog, bg=theme.panel, padx=18, pady=12)
-        footer.pack(fill="x")
-        left, top, right, bottom = bounds
-        gap = layout.px(20)
-        available_width, available_height = right - left, bottom - top
-        beside = available_width >= layout.px(1020)
-        preview_reserve = layout.px(310) + gap if beside else 0
-        width = max(1, min(layout.px(740), available_width - preview_reserve - 2 * gap))
-        columns_fit = 3 if width >= layout.px(560) else 2 if width >= layout.px(385) else 1
-
-        welcome_mark = self.brand_mark(layout.px(43))
-        title_pad = layout.px(5)
-        title = tk.Label(content, bg=theme.panel, fg=theme.text,
-                         image=welcome_mark, compound="left", padx=title_pad,
-                         font=(self.theme_font(heading=True, fallback=self.brand_family), 18), anchor="w",
-                         justify="left", wraplength=max(1, width - 2 * (content_padding + title_pad)
-                                                       - welcome_mark.width()))
-        title.pack(fill="x", pady=(0, 7))
-        headings = {}
-        cards = {}
-        card_rows = []
-
-        def keep_visible(widget):
-            bounds = viewport.bbox(sheet)
-            if bounds is None:
-                return
-            top = widget.winfo_rooty() - content.winfo_rooty()
-            bottom = top + widget.winfo_height()
-            height = viewport.winfo_height()
-            visible_top = viewport.canvasy(0)
-            if top < visible_top or bottom > visible_top + height:
-                target = min(top, bottom - height) if top >= visible_top else top
-                viewport.yview_moveto(max(0, target) / max(1, bounds[3]))
-
-        def two_line_width(title, measure):
-            words = title.split()
-            return min(max(measure(" ".join(words[:i])), measure(" ".join(words[i:])))
-                       for i in range(1, len(words) + 1))
-
-        def group(parent, key, variable, values, *, columns=None):
-            heading_font = (self.theme_font(heading=True), 12, "bold")
-            heading = tk.Label(parent, bg=theme.panel, fg=theme.text, font=heading_font, anchor="w")
-            heading.pack(fill="x", pady=(8, 4))
-            headings[key] = heading
-            row = tk.Frame(parent, bg=theme.panel)
-            row.pack(fill="x")
-            columns = min(columns or columns_fit, len(values))
-            card_gap, card_padding = layout.px(3), layout.px(12)
-            text_inset = card_gap + card_padding + layout.px(6)
-            card_font = heading_font
-            card_space = width - 2 * content_padding
-            if key == "experience":
-                card_padding = layout.px(10)
-                text_inset = card_gap + card_padding + 2
-                button_inset = layout.px(8)
-                if columns > 1:
-                    title_space = card_space // columns - 2 * text_inset - button_inset
-                    for points in (12, 11):
-                        card_font = (heading_font[0], points, "bold")
-                        measure = tkfont.Font(root=dialog, font=card_font).measure
-                        title_width = max(two_line_width(title, measure) for labels in EXPERIENCE_LEVELS.values()
-                                          for title in labels[:2])
-                        marker_width = measure("✓") + 2 * layout.px(2)
-                        if title_width + marker_width <= title_space:
-                            break
-                    else:
-                        columns = 1
-                        card_font = heading_font
-            wrap = max(1, card_space // columns - 2 * text_inset)
-            values = tuple(values)
-            for col in range(columns):
-                row.columnconfigure(col, weight=1, uniform=key)
-            for i, value in enumerate(values):
-                # A round grey tile, the chosen one in the theme's blue; no frame (direction B).
-                frame = tk.Frame(row, bd=0, highlightthickness=0, padx=card_padding, pady=layout.px(9))
-                frame.grid(row=i // columns, column=i % columns, sticky="nsew", padx=card_gap, pady=layout.px(2))
-                frame.columnconfigure(0, weight=1)
-                def select(value=value):
-                    nonlocal focus_detail
-                    if key == "experience" and value != variable.get():
-                        switch_appearance(value)
-                        if value != "first_steps":
-                            focus_detail = None
-                    variable.set(value)
-                    refresh()
-                    resize_sheet()
-                button = tk.Button(frame, command=select, font=card_font,
-                                   anchor="nw", justify="left", wraplength=wrap, padx=0, pady=0,
-                                   bd=0, highlightthickness=0, relief="flat", cursor="hand2")
-                button.grid(row=0, column=0, sticky="new")
-                button.bind("<FocusIn>", lambda event, frame=frame: keep_visible(frame))
-                marker = None
-                if key == "experience":
-                    marker = tk.Label(frame, text="✓", font=card_font, bd=0,
-                                      padx=layout.px(2), pady=1, cursor="hand2")
-                    marker_width = marker.winfo_reqwidth()
-                    frame.columnconfigure(1, minsize=marker_width)
-                    button.configure(wraplength=max(1, wrap - marker_width - button_inset))
-                    marker.grid(row=0, column=1, sticky="ne")
-                    marker.bind("<Button-1>", lambda event, select=select: select())
-                body_wrap = max(1, wrap - 4) if marker else wrap
-                description = tk.Label(frame, font=font, anchor="nw", justify="left", wraplength=body_wrap,
-                                       padx=1, pady=0, cursor="hand2")
-                description.grid(row=1, column=0, columnspan=2 if marker else 1,
-                                 sticky="new", pady=(layout.px(2 if marker else 4), 0))
-                description.bind("<Button-1>", lambda event, select=select: select())
-                frame.bind("<Button-1>", lambda event, select=select: select())
-                cards[key, value] = (variable, frame, button, description, marker)
-            if columns > 1:
-                for i in range(0, len(values), columns):
-                    card_rows.append([cards[key, value][2] for value in values[i:i + columns]])
-
-        group(content, "language", language, ("de", "hybrid", "en"),
-              columns=3 if width >= layout.px(440) else None)
-        group(content, "experience", experience, EXPERIENCE_LEVELS, columns=2)
-        group(content, "mode", mode, ("focus", "veteran", "basis"),
-              columns=3 if width >= layout.px(440) else None)
-
-        def refresh_welcome_display():
-            refresh()
-            resize_sheet()
-
-        advanced = tk.Frame(content, bg=theme.panel)
-        options_visible = tk.BooleanVar(dialog, value=False)
-        def toggle_options():
-            options_visible.set(not options_visible.get())
-            refresh()
-            resize_sheet()
-            keep_visible(advanced if options_visible.get() else options_button)
-        options_button = tk.Button(content, command=toggle_options, anchor="w", font=font,
-                                   bg=theme.control, fg=theme.text, activebackground=theme.control,
-                                   activeforeground=theme.text, padx=layout.px(12), pady=layout.px(7), bd=0,
-                                   highlightthickness=0, relief="flat", cursor="hand2")
-        options_button.pack(fill="x", pady=(9, 2))
-        group(advanced, "character", character, ("new", "existing"))
-        level_panel = tk.Frame(advanced, bg=theme.panel)
-        level_label = tk.Label(level_panel, bg=theme.panel, fg=theme.text, font=font)
-        level_label.grid(row=0, column=0, sticky="w", padx=(3, 9))
-        level_entry = tk.Entry(level_panel, textvariable=character_level, width=6, justify="center", font=font,
-                               bg=theme.field_color, fg=theme.text, insertbackground=theme.text,
-                               selectbackground=theme.selection_color, selectforeground=theme.selection_text,
-                               relief="flat", bd=layout.px(3), highlightthickness=0)
-        level_entry.grid(row=0, column=1, sticky="w")
-        tk.Label(level_panel, bg=theme.panel, fg=DANGER, font=font, textvariable=level_error,
-                 wraplength=width-layout.px(46)).grid(row=2, column=0, columnspan=2, sticky="w", padx=3)
-        display_options = tk.Frame(advanced, bg=theme.panel)
-        display_options.pack(fill="x", pady=(layout.px(12), 0))
-        appearance = tk.Frame(display_options, bg=theme.panel)
-        status_options = tk.Frame(display_options, bg=theme.control, padx=layout.px(10), pady=layout.px(6))
-        round_corners(status_options, layout.px(CARD_RADIUS), theme.control, theme.panel)
-        display_options.columnconfigure(0, weight=1)
-        appearance.grid(row=0, column=0, sticky="new")
-        if width - 2 * content_padding >= layout.px(600):
-            display_options.columnconfigure(1, weight=1)
-            status_options.grid(row=0, column=1, sticky="new", padx=(layout.px(12), 0))
-        else:
-            status_options.grid(row=1, column=0, sticky="ew", pady=(layout.px(8), 0))
-        family = self.theme_font()
-        SettingsSwitch.configure_style(ttk.Style(dialog), theme, family, layout.px)
-        level_switch = SettingsSwitch(status_options, variable=level_visible, language=language, px=layout.px,
-                                      command=refresh_welcome_display)
-        timer_switch = SettingsSwitch(status_options, variable=timer_visible, language=language, px=layout.px,
-                                      command=refresh_welcome_display)
-        for switch in (level_switch, timer_switch):
-            switch.apply_theme(theme, family)
-            switch.pack(fill="x")
-        timer_hint = tk.Label(status_options, bg=theme.control, fg=theme.text, font=font, anchor="w", justify="left",
-                              wraplength=max(1, min(layout.px(270), width - 2 * content_padding - layout.px(12))),
-                              padx=layout.px(2), pady=layout.px(2))
-        appearance_summary = tk.Label(appearance, bg=theme.panel, fg=theme.text,
-                                      font=(self.theme_font(heading=True), 12, "bold"), anchor="w")
-        appearance_summary.pack(fill="x")
-        appearance_fields = tk.Frame(appearance, bg=theme.panel)
-        appearance_fields.columnconfigure(1, weight=1)
-
-        def toggle_appearance():
-            customize.set(not customize.get())
-            refresh()
-            resize_sheet()
-            keep_visible(appearance_fields if customize.get() else appearance_button)
-
-        appearance_button = pill(tk.Button(appearance, command=toggle_appearance, font=font), theme,
-                                 padx=layout.px(12), pady=layout.px(4))
-        appearance_button.pack(anchor="w", pady=(layout.px(5), 0))
-        def scroll_welcome(steps):
-            first, last = viewport.yview()
-            if (steps < 0 and first > 0) or (steps > 0 and last < 1):
-                viewport.yview_scroll(steps, "units")
-            return "break"
-
-        choices = []
-        for label_text, variable, entries in (
-            (("Theme", "Theme"), theme_name, THEMES),
-            (("Kachelhintergrund", "Card background"), background, CARD_BACKGROUNDS),
-            (("Abschnittsfarben", "Section colors"), accent, CARD_ACCENTS),
-            (("Farbstärke", "Color intensity"), intensity, COLOR_INTENSITY),
-        ):
-            row = len(choices)
-            label = tk.Label(appearance_fields, bg=theme.panel, fg=theme.text, font=font,
-                             anchor="w", justify="left", wraplength=width // 3)
-            label.grid(row=row, column=0, sticky="ew", padx=(0, 10), pady=3)
-            box = ttk.Combobox(appearance_fields, style="Guide.TCombobox", state="readonly", width=14, font=font)
-            box.grid(row=row, column=1, sticky="ew", pady=3)
-            bind_wheel(box, scroll_welcome)
-            choices.append((label, label_text, box, variable, entries))
-
-            def choose(event, box=box, variable=variable, entries=entries):
-                index = box.current()
-                if index < 0:
-                    return
-                selected = list(entries)[index]
-                if variable == background and selected == "off" and background.get() != "off":
-                    if not self._confirm_cards_off(dialog):
-                        box.current(list(entries).index(background.get()))
-                        return
-                if variable == theme_name and selected != theme_name.get():
-                    default_background, default_accents, default_intensity = THEME_APPEARANCE[selected]
-                    if default_background == "off" and background.get() != "off" and not self._confirm_cards_off(dialog):
-                        box.current(list(entries).index(theme_name.get()))
-                        return
-                    background.set(default_background)
-                    accent.set(default_accents)
-                    intensity.set(default_intensity)
-                variable.set(selected)
-                refresh()
-
-            box.bind("<<ComboboxSelected>>", choose)
-        checkbox = tk.Checkbutton(footer, variable=dismiss_next, bg=theme.panel, fg=theme.text,
-                                  activebackground=theme.panel, activeforeground=theme.text,
-                                  selectcolor=theme.control, font=font, anchor="w", bd=0, highlightthickness=0)
-        checkbox.pack(side="left")
-
-        def save():
-            nonlocal after_welcome
-            level = None
-            if character.get() == "existing":
-                raw = character_level.get().strip()
-                if not (1 <= len(raw) <= 3 and raw.isdecimal() and 1 <= int(raw) <= 100):
-                    level_error.set(tr("Gib ein ganzes Level von 1 bis 100 ein.", "Enter a whole level from 1 to 100."))
-                    level_entry.focus_set()
-                    return
-                level = int(raw)
-            new_mode = mode.get()
-            changed_mode = False
-            beginner = experience.get() == "first_steps"
-            display_prefs = {"beginner_theme": theme_name.get(), "beginner_card_background": background.get()} if beginner else {
-                "theme": theme_name.get(), "card_background": background.get(), "card_accents": accent.get(),
-                "color_intensity": intensity.get(), "focus_detail_mode": focus_detail,
-            }
-            try:
-                old_mode = server.load_guide_mode()
-                if new_mode != old_mode:
-                    server.save_guide_mode(new_mode)
-                    changed_mode = True
-                self.save_preferences(language=language.get(), experience_level=experience.get(),
-                                      experience_unlock=UNLOCK_MARK, show_welcome_on_start=not dismiss_next.get(),
-                                      welcome_setup_completed=True,
-                                      level_visible=level_visible.get(), timer=timer_visible.get(),
-                                      **display_prefs)
-            except (OSError, ValueError) as error:
-                if changed_mode:
-                    try:
-                        server.save_guide_mode(old_mode)
-                    except (OSError, ValueError):
-                        logging.exception("Ansichtsmodus konnte nicht zurückgesetzt werden.")
-                self.inform(title.cget("text"), str(error), parent=dialog)
-                return
-            self.language = language.get()
-            self.timer_visible = timer_visible.get()
-            if not self.timer_visible:
-                self.speedrun_details_open = False
-            self.mode = new_mode
-            self.apply_experience(experience.get())
-            self._initialize_detailed_zoom()
-            if level != self.state.get("levelCheck", {}).get("manualLevel"):
-                server.set_manual_character_level(level)
-            self.sync_state()
-            self.current.apply_theme()
-            if beginner:
-                anchor = (dialog.winfo_x(), dialog.winfo_y(), dialog.winfo_width(), dialog.winfo_height())
-                done = self._finish_startup_after_tutorial if startup else on_done
-                after_welcome = lambda: self.open_tutorial(on_done=done, startup=startup, anchor=anchor)
-            dialog.destroy()
-
-        # The one main button of the page, in the theme's sand.
-        confirm = pill(tk.Button(footer, command=save, font=button_font), theme, primary=True,
-                       padx=layout.px(18), pady=layout.px(6))
-        confirm.pack(side="right")
-        confirm.bind("<Return>", lambda _event: confirm.invoke() or "break")
-        level_entry.bind("<Return>", lambda event: save())
-        arrows = ScrollArrows(viewport, viewport, theme.control, theme.text)
-        viewport.configure(yscrollcommand=arrows.extent)
-        bind_wheel(dialog, scroll_welcome)
-        def refresh():
-            title.configure(text=tr(f"Willkommen bei {APP_NAME}", f"Welcome to {APP_NAME}"))
-            dialog.title(APP_NAME)
-            headings["language"].configure(text="Sprache wählen · Choose your language")
-            headings["experience"].configure(text=tr("Was kennst du schon aus Path of Exile 2?",
-                                                     "What are you familiar with in Path of Exile 2?"))
-            beginner = experience.get() == "first_steps"
-            headings["mode"].configure(text=tr("Kampagnenansicht", "Campaign view"))
-            headings["character"].configure(text=tr("Mit welchem Charakter spielst du?", "Which character are you playing?"))
-            level_label.configure(text=tr("Aktuelles Level", "Current level"))
-            level_error.set("")
-            if character.get() == "existing":
-                level_panel.pack(fill="x", pady=(5, 0), before=display_options)
-            else:
-                level_panel.pack_forget()
-            if options_visible.get():
-                advanced.pack(fill="x")
-                options_button.configure(text=tr("Charakter und Anzeige", "Character and display"))
-            else:
-                advanced.pack_forget()
-                options_button.configure(text=tr("Charakter und Anzeige anpassen", "Customize character and display"))
-            # A round grey fold with the chevron disc of direction B instead of "▸ Title".
-            fold_chevron(options_button, options_visible.get(), theme.text, ground=theme.control,
-                         gap=layout.px(8))
-            round_corners(options_button, layout.px(CARD_RADIUS), theme.control, theme.panel,
-                          lit=mix_color(theme.control, theme.text, .06))
-            level_switch.button.configure(text=tr("Level und XP-Ausbeute anzeigen", "Show level and XP efficiency"))
-            timer_switch.button.configure(text=tr("Speedrun-Timer anzeigen", "Show speedrun timer"))
-            can_time = experience_allows(experience.get(), "timers")
-            timer_switch.state(("!disabled",) if can_time else ("disabled",))
-            if can_time:
-                timer_hint.pack_forget()
-            else:
-                timer_hint.configure(text=tr("Verfügbar ab dem dritten Profil.", "Available from the third profile."))
-                timer_hint.pack(fill="x")
-            labels = {
-                ("character", "new"): (tr("Neuer Charakter", "New character"),
-                                        tr("Du stehst am Anfang der Kampagne.", "You’re starting the campaign.")),
-                ("character", "existing"): (tr("Bestehender Charakter", "Existing character"),
-                                             tr("Du spielst schon einen hochstufigen Charakter? Gib dein Level ein.",
-                                                "Already playing a high-level character? Enter your level.")),
-                ("language", "de"): ("Deutsch", "Deutsche Texte und Spielbegriffe."),
-                ("language", "en"): ("English", "English text and game terms."),
-                ("language", "hybrid"): ("Hybrid", "Deutsche Texte, englische Spielbegriffe."),
-            }
-            mode_descriptions = {
-                "focus": ("Führt dich Schritt für Schritt durch die Akte 1–4.",
-                          "Guides you step by step through Acts 1–4."),
-                "veteran": ("Zeigt eine kurze Checkliste für das Gebiet.", "Shows a short area checklist."),
-                "basis": ("Zeigt Aufgaben und Hinweise mit Erklärungen.", "Shows tasks and tips with explanations."),
-            }
-            labels.update({("mode", value): (tr(*MODE_LABELS[value]), tr(*description))
-                           for value, description in mode_descriptions.items()})
-            profiles = {
-                "first_steps": ("Kampagnenroute, Gebietsauswahl und Tipps.", "Campaign route, area selection and tips."),
-                "campaign": ("Dazu Builds, Boss-Guides, Lexikon und Atlas.", "Adds builds, boss guides, the lexicon and Atlas."),
-                "maps": ("Dazu weitere Werkzeuge fürs Endgame.", "Adds more endgame tools."),
-                "experimental": ("Experimentelle Funktionen und Optionen.", "Experimental features and options."),
-            }
-            labels.update({("experience", value): (tr(*profile[:2]), tr(*profiles[value]))
-                           for value, profile in EXPERIENCE_LEVELS.items()})
-            for key, (variable, frame, button, description, marker) in cards.items():
-                selected = variable.get() == key[1]
-                shade = theme.active if selected else theme.control
-                frame.configure(bg=shade)
-                button.configure(text=("✓ " if selected and marker is None else "") + labels[key][0],
-                                 bg=shade, fg=theme.text, activebackground=shade, activeforeground=theme.text)
-                if marker is not None:
-                    marker.configure(text="✓" if selected else "", bg=shade, fg=theme.text)
-                description.configure(text=labels[key][1], bg=shade,
-                                      fg=theme.text if selected else mix_color(theme.text, shade, .2))
-                round_corners(frame, layout.px(CARD_RADIUS), shade, theme.panel)
-            for row in card_rows:
-                height = max(button.winfo_reqheight() for button in row)
-                for button in row:
-                    button.master.rowconfigure(0, minsize=height)
-            appearance_summary.configure(text=theme_label(theme_name.get(), language.get()))
-            set_pill_text(appearance_button,
-                          text=tr("Theme-Optionen schließen", "Hide theme options") if customize.get()
-                          else tr("Theme wählen", "Choose theme") if beginner
-                          else tr("Theme anpassen", "Customize theme"))
-            if customize.get():
-                appearance_fields.pack(fill="x", pady=(6, 0))
-            else:
-                appearance_fields.pack_forget()
-            for label, texts, box, variable, entries in choices:
-                if beginner and variable != theme_name:
-                    label.grid_remove()
-                    box.grid_remove()
-                    continue
-                label.grid()
-                box.grid()
-                label.configure(text=tr(*texts))
-                box.configure(values=[theme_label(name, language.get()) for name in entries] if variable == theme_name
-                              else [tr(*pair) for pair in entries.values()])
-                box.current(list(entries).index(variable.get()))
-            checkbox.configure(text=tr("Beim nächsten Start nicht mehr anzeigen", "Don't show again at startup"))
-            set_pill_text(confirm, text="Tutorial" if beginner
-                          else tr("Losspielen", "Start playing") if on_done is not None
-                          else tr("Speichern", "Save"))
-            if preview is not None:
-                previous_theme = preview.theme
-                previous_experience = preview.welcome_sample.experience_level
-                preview.welcome_sample = sample()
-                if preview.layout.scale != preview_zoom():
-                    preview.layout.scale = preview_zoom()
-                    preview.layout._resize_fonts()
-                if preview.theme != previous_theme or previous_experience != experience.get():
-                    preview.apply_theme()
-                else:
-                    preview._draw_header()
-                    preview.update(self.state, force=True)
-
-        viewport.itemconfigure(sheet, width=width)
-        refresh()
-        dialog.update_idletasks()
-        preview_height = min(layout.px(525), available_height - 2 * gap) if beside else (
-            min(layout.px(260), available_height // 4))
-        reserved = 0 if beside else preview_height + gap
-        max_height = available_height - footer.winfo_reqheight() - layout.px(85) - reserved
-        height = min(content.winfo_reqheight(), max_height)
-        viewport.configure(width=width, height=max(1, height))
-        def update_region(event=None):
-            box = viewport.bbox(sheet)
-            if box:
-                extra = arrows.winfo_reqheight() + 4 if box[3] > viewport.winfo_height() else 0
-                viewport.configure(scrollregion=(0, 0, box[2], max(viewport.winfo_height(), box[3] + extra)))
-                if not extra:
-                    viewport.yview_moveto(0)
-        def resize_sheet():
-            dialog.update_idletasks()
-            x, y = window_origin(dialog)
-            work_left, work_top, work_right, work_bottom = layout._work_area(x, y, dialog.winfo_width(),
-                                                                             dialog.winfo_height())
-            limit = max_height + work_bottom - work_top - available_height
-            viewport.configure(height=max(1, min(content.winfo_reqheight(), limit)))
-            dialog.update_idletasks()
-            y = max(work_top + gap, min(y, work_bottom - gap - dialog.winfo_reqheight() - reserved))
-            place_window(dialog, x, y)
-            if not beside and preview is not None and not preview.preview_moved and not preview.layout.gesture:
-                sample_x = min(max(x + (dialog.winfo_width() - preview_width) // 2, work_left),
-                               work_right - preview_width)
-                preview.layout.place(sample_x, y + dialog.winfo_reqheight() + gap, preview_width, preview_height)
-        content.bind("<Configure>", update_region)
-        viewport.bind("<Configure>", update_region)
-        dialog.update_idletasks()
-        guide.leave()
-        self._refresh_speedrun_hud()
-        preview = self.guide_type(self, welcome_sample=sample())
-        preview.layout.dpi = layout.dpi
-        preview.layout.scale = preview_zoom()
-        preview.layout._resize_fonts()
-        for button in (*preview.tabs.values(), preview.eye_button,
-                       preview.lock_button, preview.options_button, preview.speedrun_clock):
-            button.configure(state="disabled", disabledforeground=button.cget("fg"), cursor="arrow")
-        dialog_width, dialog_height = dialog.winfo_reqwidth(), dialog.winfo_reqheight()
-        preview_width = min(layout.width, preview.layout._width_limit(left, right, bottom - top),
-                            available_width - dialog_width - 3 * gap if beside else available_width - 2 * gap)
-        if beside:
-            preview_x = left + (available_width - preview_width - gap - dialog_width) // 2
-            dialog_x = preview_x + preview_width + gap
-            dialog_y = top + (available_height - dialog_height) // 2
-            preview_y = max(top + gap, min(dialog_y, bottom - preview_height - gap))
-        else:
-            dialog_x = left + (available_width - dialog_width) // 2
-            preview_x = left + (available_width - preview_width) // 2
-            dialog_y = top + (available_height - dialog_height - preview_height - gap) // 2
-            preview_y = dialog_y + dialog_height + gap
-        preview.window.deiconify()
-        preview.window.update_idletasks()
-        preview.layout.place(preview_x, preview_y, preview_width, preview_height)
-        preview.set_click_mode(False)
-        preview.window.update_idletasks()
-        preview.apply_theme()
-        dialog.geometry(f"+{dialog_x}+{dialog_y}")
-        dialog.deiconify()
-        if self.native:
-            dialog.update_idletasks()
-            self.native.style_dialog(dialog, palette=(theme.edge, theme.panel, theme.text))
-        dialog.lift()
-        confirm.focus_set()
+        WelcomeWindow(self, on_done=on_done, startup=startup)
 
     def configured_sample(self, *, fixed_size=False):
         """Preview the HUD exactly as it is configured, as the welcome page showed it before saving."""
@@ -675,11 +120,19 @@ class OnboardingMixin:
                              timer_visible=self.timer_visible)
 
     def _resume_after_welcome(self, on_done):
-        if self.visible:
-            self._sync_hub_content(server.get_location_status())
-            self._sync_hud_visibility()
-        if on_done is not None:
-            self.root.after_idle(on_done)
+        """The HUD comes back once the welcome or tutorial is gone. Their <Destroy> calls this, and showing the HUD runs
+        update_idletasks: with new fonts waiting, Tk then draws the half destroyed window and the Runbook crashes
+        (SIGSEGV in FrameWorldChanged, VM 23.12.2026)."""
+        def resume():
+            if self.closed:
+                return
+            if self.visible:
+                self._sync_hub_content(server.get_location_status())
+                self._sync_hud_visibility()
+            if on_done is not None:
+                on_done()
+
+        self.root.after_idle(resume)
 
     def open_tutorial(self, *, on_done=None, startup=False, anchor=None):
         self._open_pages("tutorial", on_done=on_done, startup=startup, anchor=anchor)
@@ -719,7 +172,7 @@ class OnboardingMixin:
         english = self.language == "en"
 
         def tr(de, en):
-            return en if english else de
+            return pair_text(de, en, self.language)
 
         dialog = tk.Toplevel(self.root, bg=theme.panel)
         dialog.withdraw()
@@ -729,8 +182,6 @@ class OnboardingMixin:
         dialog.resizable(False, False)
         self.welcome = dialog
         self._sync_hud_visibility()
-        panel = tk.Frame(dialog, bg=theme.panel, padx=px(24), pady=px(20))
-        panel.pack(fill="both", expand=True)
         # A size larger than before (direction B); named fonts, as the round pills need them.
         heading_font = tkfont.Font(root=dialog, family=self.theme_font(heading=True), size=-px(25), weight="bold")
         label_font = tkfont.Font(root=dialog, family=self.theme_font(), size=-px(15), weight="bold")
@@ -740,11 +191,11 @@ class OnboardingMixin:
         width = px(500)
         radius = px(CARD_RADIUS)
         preview = None
+        head = SceneTitle(dialog, width + 2 * px(24), px, theme.panel, muted, (label_font, heading_font))
+        head.pack(fill="x")
+        panel = tk.Frame(dialog, bg=theme.panel, padx=px(24))
+        panel.pack(fill="both", expand=True, pady=(0, px(20)))
         tk.Frame(panel, width=width, height=1, bg=theme.panel).pack(fill="x")
-        progress = tk.Label(panel, bg=theme.panel, fg=muted, font=label_font, anchor="w")
-        heading = tk.Label(panel, bg=theme.panel, fg=theme.text, font=heading_font,
-                           anchor="w", justify="left", wraplength=width, padx=0, pady=0)
-        heading.pack(fill="x", pady=(0, px(12)))
         content = tk.Frame(panel, bg=theme.panel)
         content.pack(fill="x")
         footer = tk.Frame(panel, bg=theme.panel)
@@ -929,7 +380,7 @@ class OnboardingMixin:
                     seen = {}
                     if "highlights" in news:
                         seen["news_seen_version"] = VERSION
-                    if "price" in news and self.keys.get(ITEM_CHECK_ACTION):
+                    if "price" in news and price_key(self):
                         seen["item_check_intro_seen"] = True
                     if seen:
                         self.save_preferences(**seen)
@@ -958,17 +409,41 @@ class OnboardingMixin:
                             tr("Zeigt, was im aktuellen Gebiet wichtig ist: in der Kampagne das Gebiet, im Endgame die Map.",
                                "Shows what matters where you are: a campaign area or an endgame map.")))
 
-        if self.mode == "focus":
+        tabs_title = tr("Was steckt in den Reitern?", "What is in each tab?")
+        if guide.beginner_view:
+            # Its HUD has a search and three questions instead of tabs (poe2_beginner_view).
+            tabs_title = tr("So findest du alles", "How to find everything")
+            tabs = [
+                ("lookup", tr("Suche", "Search"),
+                 tr("Klick hinein und du siehst alles auf einen Blick. Oder tippe ein, was du suchst.",
+                    "Click it to see everything at a glance, or type what you are looking for.")),
+                ("quest", tr("Wo muss ich hin?", "Where do I go?"),
+                 tr("Zeigt deinen nächsten Schritt.", "Shows your next step.")),
+                ("build", tr("Welcher Build passt?", "Which build fits me?"),
+                 tr("Zeigt Builds, die zu deiner Klasse passen.", "Shows builds made for your class.")),
+                ("market", tr("Was ist das wert?", "What is it worth?"),
+                 tr("Zeigt, wie du einen Preis nachsiehst.", "Shows how to look up a price.")),
+            ]
+
+        other_view = MODE_LABELS["focus" if self.mode == "modern" else "modern"][0]  # the same name in every language
+        if self.mode in FOCUS_MODES:
             campaign_rows = (
                 ("quest", tr("Aktuelles Ziel", "Current objective"),
                  tr("Die Ansicht „Intelligent“ zeigt dir in Akt 1–4 das aktuelle Ziel.",
-                    "The Intelligent view shows your current objective in Acts 1–4.")),
+                    "The Intelligent view shows your current objective in Acts 1–4.") if self.mode == "focus" else
+                 tr("„Intelligent (Modern)“ zeigt dir in der Kampagne das aktuelle Ziel und den Weg dorthin.",
+                    "Intelligent (Modern) shows your current objective in the campaign and the way there.")),
                 ("checkbox", tr("Erledigt", "Done"),
                  tr("Hake das Ziel ab, um den nächsten Schritt zu sehen.",
                     "Check off the objective to see the next step.")),
+                ("detailed", tr("Mehr zum Gebiet", "More about this area"),
+                 tr("Öffnet Route, Tipps und Bossguide.", "Opens the route, tips and boss guide."))
+                if guide.beginner_view and self.mode == "focus" else
                 ("detailed", "Route",
                  tr("Kacheln wie Route öffnen zusätzliche Informationen und Tipps zum Gebiet.",
-                    "Tiles like Route open extra information and tips for the area.")),
+                    "Tiles like Route open extra information and tips for the area.") if self.mode == "focus" else
+                 tr("Knöpfe wie Route öffnen zusätzliche Informationen und Tipps zum Gebiet.",
+                    "Buttons like Route open extra information and tips for the area.")),
             )
         else:
             overview = (tr("Du siehst kurze Aufgaben und Hinweise für das Gebiet.",
@@ -992,14 +467,17 @@ class OnboardingMixin:
             tile.pack(fill="x", pady=(0, px(6)))
             tile.columnconfigure(1, weight=1)
             picture = tk.Label(tile, bg=surface, bd=0)
-            picture.image = disc_icon(picture, px(38), art=art, glyph=icon, color=theme.text,
-                                      ground=mix_color(surface, "#000000", .35))
+            art = art or tutorial and POINT_ART.get(icon)
+            picture.image = photo_disc(picture, PICTURES / art, px(48)) if art and "/" not in art else None
+            if picture.image is None:
+                picture.image = disc_icon(picture, px(48), art=art if art and "/" in art else None, glyph=icon,
+                                          color=theme.text, ground=mix_color(surface, "#000000", .35))
             picture.configure(image=picture.image)
             picture.grid(row=0, column=0, rowspan=2, padx=px(12), pady=px(10))
             tk.Label(tile, text=label, bg=surface, fg=theme.text, font=label_font,
                      anchor="w", padx=0, pady=0).grid(row=0, column=1, sticky="ew", pady=(px(10), 0))
             tk.Label(tile, text=description, bg=surface, fg=muted, font=body_font, padx=0, pady=0,
-                     anchor="w", justify="left", wraplength=width - px(76)).grid(
+                     anchor="w", justify="left", wraplength=width - px(86)).grid(
                          row=1, column=1, sticky="ew", padx=(0, px(12)), pady=(px(2), px(10)))
             round_corners(tile, radius, surface, theme.panel)
             return tile
@@ -1026,6 +504,7 @@ class OnboardingMixin:
             # 18.12.2026 (Fabi): no choice here for now. The page shows the standard view, which the price check
             # calls "Intelligent", and leaves the player's saved view alone.
             from poe2_experience import PRICE_VIEW
+            from poe2_price_views import VIEWS
 
             def text(value, **options):
                 label = tk.Label(content, text=value, bg=theme.panel, fg=theme.text, font=body_font, anchor="nw",
@@ -1033,24 +512,32 @@ class OnboardingMixin:
                 label.configure(**options)
                 return label
 
-            key = self.keys.get(ITEM_CHECK_ACTION)
+            key = price_key(self)
             hotkey = display_hotkey(key, english) if key else ""
-            text(tr(f"Fahre im Spiel mit der Maus über ein Item und drück {hotkey}. Das Runbook öffnet „Item prüfen“ "
+            reads = (" Dieselbe Taste liest auch Runenbuch, Brunnen der Seelen, Ritual und Truhe, je nachdem, was "
+                     "offen ist.", " The same key also reads the Runeshape book, Well of Souls, Ritual and stash tab, "
+                     "whichever is open.")
+            if getattr(self.native, "well_reading", True) is False:
+                reads = without_well(reads)
+            text(tr(f"Fahre im Spiel mit der Maus über ein Item und drück {hotkey}. Das Runbook öffnet den Preis-Check "
                     "mit passenden Angeboten aus dem offiziellen Trade.",
-                    f"In game, hover over an item and press {hotkey}. Runbook opens “Check item” with matching "
-                    "listings from the official trade site.") if key else
-                 tr("„Item prüfen“ zeigt den Preis eines Items mit passenden Angeboten aus dem offiziellen Trade.",
-                    "“Check item” shows an item's price with matching listings from the official trade "
+                    f"In game, hover over an item and press {hotkey}. The Runbook opens the price check with "
+                    "matching listings from the official trade site.") + (
+                 tr(*reads) if runbook_key_does_all(self) else "") if key else
+                 tr("Der Preis-Check zeigt den Preis eines Items mit passenden Angeboten aus dem offiziellen Trade.",
+                    "The price check shows an item's price with matching listings from the official trade "
                     "site.")).pack(fill="x", pady=(0, px(12)))
-            text(tr(f"Standard ist die Ansicht „{STANDARD_VIEW_NAME}“: ein Verkaufsvorschlag in einem Satz, "
+            text(tr(f"Standard ist die Ansicht „{VIEWS[PRICE_VIEW][1]}“: ein Verkaufsvorschlag in einem Satz, "
                     "Angebote und Suche sind eingeklappt. Daneben siehst du sie mit einem Beispiel.",
-                    f"The standard view is “{STANDARD_VIEW_NAME}”: a selling suggestion in one sentence, with "
+                    f"The standard view is “{VIEWS[PRICE_VIEW][2]}”: a selling suggestion in one sentence, with "
                     "listings and search folded. An example shows beside this one.")).pack(fill="x")
             show_example(PRICE_VIEW, place=False)
 
         def news_page():
+            key = display_hotkey(reading_key(self, True), english)
             for art, glyph, title, text in NEWS_POINTS:
-                card(glyph, news_text(title, self.language), news_text(text, self.language), art=art)
+                card(glyph, news_text(title, self.language), news_text(text, self.language).replace("{key}", key),
+                     art=art)
 
         def beginner_intro_page():
             def paragraph(text):
@@ -1139,14 +626,16 @@ class OnboardingMixin:
 
         if tutorial:
             # The price check views moved to the news since the last update (Fabi, 18.12.2026).
+            scenes = tuple(SCENES[tile] for tile in (*(("start", "keys") if beginner else ()),
+                                                     "campaign", "build", "look", "keys"))
             steps = (
                 (tr("Kampagnenansichten", "Campaign views"), (
                     *campaign_rows,
                     ("settings", tr("Kampagnenansicht", "Campaign view"),
-                     tr("Unter Optionen → Kampagne wählst du jederzeit zwischen Intelligent, Kompakt und Ausführlich.",
-                        "In Options → Campaign, choose Intelligent, Compact, or Detailed at any time.")),
+                     tr(f"Unter Optionen → Kampagne wählst du jederzeit eine andere Ansicht, zum Beispiel „{other_view}“.",
+                        f"In Options → Campaign, choose another view at any time, such as {other_view}.")),
                 )),
-                (tr("Was steckt in den Reitern?", "What is in each tab?"), tabs),
+                (tabs_title, tabs),
                 (tr("Die Spielansicht bedienen", "Control the in-game view"), (
                     ("settings", tr("Optionen", "Options"),
                      tr("Am Zahnrad neben dem Logo passt du Größe, Transparenz und weitere Einstellungen an.",
@@ -1172,13 +661,15 @@ class OnboardingMixin:
                 steps = ((tr("Spiel in deinem Tempo", "Play at your own pace"), beginner_intro_page),
                          (tr("Empfohlene Spieleinstellungen", "Recommended game settings"), game_settings_page), *steps)
         else:
-            key = self.keys.get(ITEM_CHECK_ACTION)
+            key = price_key(self)
             pages = {
                 "highlights": (tr("Neu seit dem letzten Update", "New since the last update"), news_page),
                 "price": (item_check_title(display_hotkey(key, english), self.language) if key
                           else tr("Preise prüfen", "Check prices"), price_view_page),
             }
             steps = tuple(pages[page] for page in news if page in pages)
+            scenes = tuple(SCENES["price"] if page == "price" else (PICTURES / "start.png", .3)
+                           for page in news if page in pages)
 
         def scroll_settings(units):
             if settings_canvas is not None:
@@ -1203,9 +694,8 @@ class OnboardingMixin:
                 widget.destroy()
             title, rows = steps[step]
             count = f"{step + 1} / {len(steps)}"
-            progress.configure(text=count if tutorial else f"{count} · {DISPLAY_LABEL}" if len(steps) > 1 else DISPLAY_LABEL)
-            progress.pack(before=heading, fill="x", pady=(0, px(3)))
-            heading.configure(text=title)
+            head.show(count if tutorial else f"{count} · {DISPLAY_LABEL}" if len(steps) > 1 else DISPLAY_LABEL, title,
+                      scenes[step])
             if callable(rows):
                 settings_canvas = rows()
                 rows = ()

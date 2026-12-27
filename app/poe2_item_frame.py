@@ -149,11 +149,32 @@ class ItemHeader(tk.Canvas):
         self.drawn = None
         self.bind("<Configure>", self._draw)
 
+    def _seams(self, text, font, room):
+        """`text` with a new line after the hyphen of a word that is wider than the header: Tk broke the
+        "Schlangenschuppen-Wams" into "W" and "ams" (23.12.2026)."""
+        def wide(word):
+            return self.tk.call("font", "measure", font, "-displayof", self, word) > room
+        return " ".join(word.replace("-", "-\n") if wide(word) else word for word in text.split(" "))
+
     def set(self, kind, title, base):
         """Another card in the same header, such as the next node of a route."""
         self.kind = kind if kind in KINDS else "normal"
         self.title, self.base = title, base
         self._draw()
+
+    def _title_font(self, title, room):
+        """The title's font, smaller where its longest word is wider than the room: Tk breaks a word anywhere."""
+        font = tkfont.Font(root=self, font=self.title_font)
+        wide = max(map(font.measure, title.split()), default=0)
+        if wide <= room:
+            return self.title_font
+        size = int(font.cget("size"))
+        while wide > room and abs(size) > 7:
+            size -= 1 if size > 0 else -1
+            font.configure(size=size)
+            wide = max(map(font.measure, title.split()))
+        self.small_title = font  # Tk forgets a font nobody holds
+        return font
 
     def _draw(self, _event=None):
         width = self.winfo_width()
@@ -164,11 +185,14 @@ class ItemHeader(tk.Canvas):
         self.delete("all")
         lines = []
         if self.title:
-            lines.append(self.create_text(0, 0, text=self.title, fill=NAME_COLORS.get(self.kind, NAME_COLORS["normal"]),
-                                          font=self.title_font, width=wrap, justify="center", anchor="n"))
-        if self.base:
-            lines.append(self.create_text(0, 0, text=self.base, fill=CARD["base"], font=self.base_font,
+            title = self._seams(self.title, self.title_font, wrap)
+            lines.append(self.create_text(0, 0, text=title, fill=NAME_COLORS.get(self.kind, NAME_COLORS["normal"]),
+                                          font=self._title_font(title, wrap),
                                           width=wrap, justify="center", anchor="n"))
+        if self.base:
+            lines.append(self.create_text(0, 0, text=self._seams(self.base, self.base_font, wrap),
+                                          fill=CARD["base"], font=self.base_font, width=wrap, justify="center",
+                                          anchor="n"))
         heights = [self.bbox(item)[3] - self.bbox(item)[1] for item in lines]
         content = sum(heights) + px(1) * max(0, len(lines) - 1)
         height = max(px(44), content + px(12))

@@ -26,7 +26,7 @@ from poe2_item_actions import trade_item
 from poe2_overlay_controls import FlowRow
 from poe2_overlay_theme_art import mix_color
 from poe2_price_verdict import TOTAL_NAMES, well_picks
-from poe2_price_views import STATUS_TONES, VerdictView, _Fold
+from poe2_price_views import STATUS_TONES, FoldedSale, _Fold
 from poe2_prose import prose_label
 from poe2_round_art import as_font, disc, fit_pill, pill_image
 from poe2_well_advice import advise, unique_notes, well_tip
@@ -75,7 +75,7 @@ class _SectionFold(_Fold):
         self.dialog._draw_more()
 
 
-class WellView(VerdictView):
+class WellView(FoldedSale):
     """Verdict at the Well of Souls: the three offers in focus, the rest folded away."""
     VIEW = "well"
     LEADS = False
@@ -631,11 +631,12 @@ class WellView(VerdictView):
                 # A unique's modifier has one tier: its range says all.
                 self._well_chip(chips, f"T{offer.tier}", soft, self._calm(offer.tier)).pack(side="left")
                 first = False
-            if span := self._span_text(offer):
-                self._well_chip(chips, span, soft, colors.text, bold=False).pack(side="left",
-                                                                                 padx=(0 if first else px(5), 0))
-            if bar := self._roll_bar(chips, offer, fill):
-                bar.pack(side="left", padx=(px(8), 0))
+            for place, span in self._spans(offer):
+                self._well_chip(chips, span, soft, colors.text, bold=False).pack(
+                    side="left", padx=(0 if first else px(5) if place == 0 else px(10), 0))
+                first = False
+                if bar := self._roll_bar(chips, offer, fill, place):
+                    bar.pack(side="left", padx=(px(8), 0))
             if picked:
                 sand = getattr(self.theme, "primary", "") or SAND
                 self._well_chip(chips, self.text("Beste Wahl", "Best pick"), sand, SAND_TEXT).pack(
@@ -701,19 +702,19 @@ class WellView(VerdictView):
             lines = [RANGE.sub(lambda _: self._number(rolled.pop(0)), line) for line in lines]
         return " / ".join(lines)
 
-    def _span_text(self, offer):
-        """The tier's range of a one-number modifier, "41–53"."""
-        if len(offer.low) != 1 or offer.low[0] == offer.high[0]:
-            return ""
-        return f"{self._number(offer.low[0])}–{self._number(offer.high[0])}"
+    def _spans(self, offer):
+        """[(place among the modifier's numbers, "41–53")] of the tier's ranges: two for "Adds 7 to 13 Fire Damage"."""
+        return [(place, f"{self._number(low)}–{self._number(high)}")
+                for place, (low, high) in enumerate(zip(offer.low, offer.high)) if low != high]
 
-    def _roll_bar(self, parent, offer, fill):
-        """Where the read value lies in its tier: a short capsule, filled in the tier's colour."""
-        if len(offer.rolled) != 1 or len(offer.low) != 1 or offer.high[0] <= offer.low[0]:
+    def _roll_bar(self, parent, offer, fill, place):
+        """Where the read value lies in its range: a short capsule, filled in the tier's colour."""
+        if len(offer.rolled) != len(offer.low) or offer.high[place] <= offer.low[place]:
             return None
         px = self.px
         width, height = px(ROLL_BAR), max(4, px(6))
-        share = min(1.0, max(0.0, (offer.rolled[0] - offer.low[0]) / (offer.high[0] - offer.low[0])))
+        share = min(1.0, max(0.0, (offer.rolled[place] - offer.low[place])
+                             / (offer.high[place] - offer.low[place])))
         bar = tk.Canvas(parent, width=width, height=height, bg=fill, bd=0, highlightthickness=0)
         bar.track = pill_image(bar, width, height, mix_color(fill, self.colors.text, .14))
         bar.create_image(0, 0, image=bar.track, anchor="nw")

@@ -17,9 +17,10 @@ from decimal import Decimal, ROUND_HALF_UP
 from functools import lru_cache
 import re
 
-from poe2_item_actions import (ADVANCED_HEADER, DEFENCE_LINES, FIXED_VALUE, GAME_TAG, _header_traits, _market_modifier,
-                               market_affix_side, market_trade_bounds, trade_stat_name)
-from poe2_price_verdict import DEFENCE_LABELS, _defence_parts, _defence_value, _explicit_section
+from poe2_item_actions import (ADVANCED_HEADER, DAMAGE_RANGE, DEFENCE_LINES, FIXED_VALUE, GAME_TAG, NUMERIC, _header_traits,
+                               _market_modifier, _market_roll_text, market_affix_side, market_trade_bounds,
+                               trade_stat_name)
+from poe2_price_verdict import DEFENCE_LABELS, ITEM_LEVEL, TAGGED, _defence_parts, _defence_value, _explicit_section
 
 SEPARATOR = "--------"
 TIER = re.compile(r"\((?:Tier|Stufe|Level):\s*(\d+)\)")
@@ -50,12 +51,14 @@ class Affix:
 @dataclass(frozen=True)
 class Insert:
     """A modifier the hypothetical item gets: `lines` as the item text prints them (its language), `at` the key of
-    the affix whose place it takes, None for the end of the modifiers."""
+    the affix whose place it takes, None for the end of the modifiers; `raised`: the percent a catalyst puts on top of
+    the lines' values."""
     side: str
     kind: str
     tier: object
     lines: tuple
     at: object = None
+    raised: int = 0
 
 
 def plain_line(line):
@@ -169,8 +172,8 @@ def row_affixes(affixes, row, inserted=(), category=""):
 
 
 def inserted_stats(inserted, category):
-    """The trade stats the inserted modifiers bring."""
-    return {line_stat(line, category) for insert in inserted for line in insert.lines} - {None}
+    """The trade stats the inserted modifiers bring; a sentence broken over two lines counts as one."""
+    return {line_stat(line, category) for insert in inserted for line in (*insert.lines, "\n".join(insert.lines))} - {None}
 
 
 def _defence_line(item, key, line):
@@ -183,10 +186,12 @@ def _defence_line(item, key, line):
     return None if value is None else (name.startswith("#%"), Decimal(str(value)))
 
 
-def defences_after(item, removed=(), added=()):
+def defences_after(item, removed=(), added=(), quality=None):
     """{filter: value} of the defences the item shows once `removed` lines are gone and `added` ones are there,
-    quality multiplying on its own as in poe2_price_verdict.defence_after; only the defences that change."""
+    quality multiplying on its own as in poe2_price_verdict.defence_after; only the defences that change. `quality`:
+    the percent it has then, None for its own."""
     changed = {}
+    after_quality = 1 + Decimal(item.quality or 0 if quality is None else quality) / 100
     quality = 1 + Decimal(item.quality or 0) / 100
     for key in DEFENCE_LABELS:
         total = _defence_value(item, key)
@@ -194,7 +199,7 @@ def defences_after(item, removed=(), added=()):
             continue
         flat, increased = _defence_parts(item, key)
         more_flat = more_increased = Decimal(0)
-        touched = False
+        touched = quality != after_quality
         for sign, lines in ((-1, removed), (1, added)):
             for line in lines:
                 if (part := _defence_line(item, key, line)) is None:
@@ -207,9 +212,170 @@ def defences_after(item, removed=(), added=()):
         if not touched:
             continue
         base = total / ((1 + increased / 100) * quality)
-        after = (base + more_flat) * (1 + (increased + more_increased) / 100) * quality
+        after = (base + more_flat) * (1 + (increased + more_increased) / 100) * after_quality
         changed[key] = max(0, int(after.quantize(Decimal(1), ROUND_HALF_UP)))
     return changed
+
+
+# What a weapon (a sceptre's Spirit, a shield's block) shows besides its damage: the property's names in the item text,
+# the stat that adds to it, the one that increases it, its decimals; the reload time gets shorter.
+VALUES = ((("Critical Hit Chance", "Kritische Trefferchance"), "#% to Critical Hit Chance",
+           "#% increased Critical Hit Chance", 2),
+          (("Attacks per Second", "Angriffe pro Sekunde"), None, "#% increased Attack Speed (Local)", 2),
+          (("Reload Time", "Nachladezeit"), None, "#% increased Reload speed", 2),
+          (("Spirit", "Wille"), "# to Spirit", "#% increased Spirit", 0),
+          (("Block Chance", "Block chance", "Blockchance"), None, "#% increased Block chance", 0))
+DAMAGE = {"physical": ("Physical Damage", "Physischer Schaden"), "chaos": ("Chaos Damage", "Chaosschaden")}
+ELEMENTAL = ("Elemental Damage", "Elementarschaden")
+# The game names a single element's damage after it: "Lightning Damage: 1-53 (lightning)".
+ELEMENTS = {"fire": ("feuer", "Fire Damage", "Feuerschaden"), "cold": ("kälte", "Cold Damage", "Kälteschaden"),
+            "lightning": ("blitz", "Lightning Damage", "Blitzschaden")}
+ADDED_DAMAGE = re.compile(r"Adds # to # (Physical|Fire|Cold|Lightning|Chaos) Damage", re.I)
+
+
+@lru_cache(maxsize=1024)
+def _local_line(group, line, category):
+    """(stat as GGG's Trade names it, (values)) of a modifier line, whatever its language; ("", ()) if none is known."""
+    row = _market_modifier(group, line, category)
+    if row is None:
+        return "", ()
+    name = trade_stat_name(row.id) or ""
+    if ADDED_DAMAGE.fullmatch(name):
+        values = tuple(Decimal(number) for number in NUMERIC.findall(_market_roll_text(row.text)))
+        return name, values if len(values) == 2 else ()
+    value = market_trade_bounds(row, 0)[0]
+    return name, () if value is None else (Decimal(str(value)),)
+
+
+def _local_totals(rows, category):
+    """{stat: [values summed]} of (group, line) rows; added damage by its kind: {"fire": [low, high]}."""
+    totals = {}
+    for group, line in rows:
+        name, values = _local_line(group, line, category)
+        if not values:
+            continue
+        if match := ADDED_DAMAGE.fullmatch(name):
+            name = match[1].casefold()
+        kept = totals.setdefault(name, [Decimal(0)] * len(values))
+        totals[name] = [each + more for each, more in zip(kept, values)]
+    return totals
+
+
+def _whole(value):
+    return max(0, int(value.quantize(Decimal(1), ROUND_HALF_UP)))
+
+
+def values_after(lines, item, removed=(), added=(), quality=None):
+    """The item text's `lines` with the damage, critical hit chance, speed, Spirit and block chance of a changed item,
+    worked out from what it shows and its own local modifiers, as defences_after does for armour."""
+    if not item.category.startswith(("weapon.", "armour.")) or item.market_modifiers is None:
+        return lines
+    before = _local_totals(item.market_modifiers, item.category)
+    after = {name: list(values) for name, values in before.items()}
+    for sign, changed in ((-1, removed), (1, added)):
+        for name, values in _local_totals([("explicit", line) for line in changed], item.category).items():
+            after[name] = [each + sign * more for each, more in zip(after.get(name, [Decimal(0)] * len(values)), values)]
+    now = Decimal(item.quality or 0)
+    then = now if quality is None else Decimal(quality)
+
+    def total(totals, name):
+        return totals[name][0] if totals.get(name) else Decimal(0)
+
+    def factor(totals, name):
+        return 1 + total(totals, name) / 100
+
+    def damage(kind, low, high, scale=Decimal(1), new_scale=Decimal(1)):
+        """The pair of a kind of damage once the base's own, a whole number, has the new modifiers."""
+        pairs = []
+        for index, shown in enumerate((low, high)):
+            own = (shown / scale - before.get(kind, (Decimal(0),) * 2)[index]).quantize(Decimal(1), ROUND_HALF_UP)
+            pairs.append(_whole((max(Decimal(0), own) + after.get(kind, (Decimal(0),) * 2)[index]) * new_scale))
+        return tuple(pairs)
+
+    def pairs_of(value):
+        return [tuple(Decimal(re.sub(r"[,.]", "", number)) for number in match.groups())
+                for part in re.split(r",\s+", value) if (match := DAMAGE_RANGE.search(part))]
+
+    out = list(lines)
+    german = any(GERMAN.match(line.strip()) for line in lines[:2])
+    level = next((index for index, line in enumerate(out) if ITEM_LEVEL.match(line.strip())), len(out))
+    shown = {}  # property: its place in the text
+    for index, line in enumerate(out[:level]):
+        label, separator, _ = line.strip().partition(": ")
+        if separator:
+            shown.setdefault(label, index)
+
+    def place(labels):
+        return next((shown[label] for label in labels if label in shown), None)
+
+    def value_of(index):
+        return out[index].strip().partition(": ")[2]
+
+    new = {}  # {place in the text: line, None for one that goes}; the lines without a place yet
+    fresh = []
+    physical = "#% increased Physical Damage"
+    scale = factor(before, physical) * (1 + now / 100)
+    new_scale = factor(after, physical) * (1 + then / 100)
+    for kind, labels in DAMAGE.items():
+        scales = (scale, new_scale) if kind == "physical" else (Decimal(1), Decimal(1))
+        index = place(labels)
+        if before.get(kind) == after.get(kind) and scales[0] == scales[1]:
+            continue
+        pairs = pairs_of(value_of(index)) if index is not None else [(Decimal(0), Decimal(0))]
+        if not pairs:
+            continue
+        low, high = damage(kind, *pairs[0], *scales)
+        text = f"{out[index].strip().partition(': ')[0] if index is not None else labels[german]}: {low}-{high} (augmented)"
+        if index is not None:
+            new[index] = text if high else None
+        elif high and item.category.startswith("weapon."):
+            fresh.append(text)
+    if any(before.get(kind) != after.get(kind) for kind in ELEMENTS) and item.category.startswith("weapon."):
+        places = [index for label, index in shown.items()
+                  if label in ELEMENTAL or any(label in names[1:] for names in ELEMENTS.values())]
+        found = {}
+        for index in places:
+            label, _, value = out[index].strip().partition(": ")
+            for part in re.split(r",\s+", value):
+                kind = next((kind for kind, names in ELEMENTS.items()
+                             if kind in part.casefold() or names[0] in part.casefold() or label in names[1:]), None)
+                if kind and (pairs := pairs_of(part)):
+                    found[kind] = pairs[0]
+        parts = {kind: pair for kind in ELEMENTS
+                 if (pair := damage(kind, *found.get(kind, (Decimal(0), Decimal(0)))))[1]}
+        label = ELEMENTS[next(iter(parts))][1 + german] if len(parts) == 1 else ELEMENTAL[german]
+        text = f"{label}: " + ", ".join(f"{low}-{high} ({kind})" for kind, (low, high) in parts.items())
+        new.update(dict.fromkeys(places))
+        if parts and places:
+            new[min(places)] = text
+        elif parts:
+            fresh.append(text)
+    for labels, flat, increased, places in VALUES:
+        index = place(labels)
+        if index is None or all(total(before, name) == total(after, name) for name in (flat, increased)):
+            continue
+        number = re.search(r"\d+(?:[.,]\d+)?", value_of(index))
+        if number is None:
+            continue
+        own, comma = Decimal(number[0].replace(",", ".")), "," in number[0]
+        if labels[0] == "Reload Time":
+            value = own * factor(before, increased) / factor(after, increased)
+        else:
+            own = own / factor(before, increased) - total(before, flat)
+            value = (own + total(after, flat)) * factor(after, increased)
+        value = f"{max(Decimal(0), value).quantize(Decimal(1).scaleb(-places), ROUND_HALF_UP):f}"
+        text = out[index]
+        at = text.index(number[0], text.index(": "))
+        new[index] = text[:at] + (value.replace(".", ",") if comma else value) + text[at + len(number[0]):]
+    # A kind of damage the item did not have stands before its critical hit chance.
+    before_line = place(VALUES[0][0]) if place(VALUES[0][0]) is not None else place(VALUES[1][0])
+    result = []
+    for index, line in enumerate(out):
+        if index == before_line:
+            result.extend(fresh)
+        if (text := new.get(index, line)) is not None:
+            result.append(text)
+    return result
 
 
 def _header(insert, german, advanced):
@@ -218,12 +384,15 @@ def _header(insert, german, advanced):
     side = insert.side if insert.side in ("Prefix", "Suffix") else "Suffix"
     if german:
         kind = ("Präfix-Modifikator" if side == "Prefix" else "Suffix-Modifikator")
-        kind = {"desecrated": "Entweihter ", "crafted": "Hergestellter "}.get(insert.kind, "") + kind
+        # As the client writes them: "{ Entweiht Suffix-Modifikator … }".
+        kind = {"desecrated": "Entweiht ", "crafted": "Angefertigt ", "fractured": "Brüchig "}.get(insert.kind, "") + kind
         tier = f' (Level: {insert.tier})' if insert.tier else ""
     else:
-        kind = {"desecrated": "Desecrated ", "crafted": "Crafted "}.get(insert.kind, "") + f"{side} Modifier"
+        kind = {"desecrated": "Desecrated ", "crafted": "Crafted ", "fractured": "Fractured "}.get(
+            insert.kind, "") + f"{side} Modifier"
         tier = f' (Tier: {insert.tier})' if insert.tier else ""
-    return [f'{{ {kind} ""{tier} }}']
+    raised = f" — {insert.raised}% {'erhöht' if german else 'Increased'}" if insert.raised else ""
+    return [f'{{ {kind} ""{tier}{raised} }}']
 
 
 def _printed(insert, advanced):
@@ -233,9 +402,34 @@ def _printed(insert, advanced):
     return [f"{line} ({insert.kind})" for line in insert.lines]
 
 
+def modifiers_end(lines, affixes):
+    """The line after the item's explicit modifiers; for an item without any the place of the first: after its item
+    level and what the base, the sockets and an enchantment give. None without an item level."""
+    if affixes:
+        # By the affixes, not by the section: a modifier like "Grants Skill: Unleash" reads as a property there.
+        return max(affix.start + affix.count for affix in affixes)
+    end = next((index for index, line in enumerate(lines) if ITEM_LEVEL.match(line.strip())), None)
+    if end is None:
+        return None
+    end += 1
+    while end < len(lines):
+        section = end + 1
+        while section < len(lines) and not lines[section].strip().startswith(SEPARATOR):
+            section += 1
+        body = [line.strip() for line in lines[end + 1:section] if line.strip()]
+        header = ADVANCED_HEADER.match(body[0]) if body else None
+        if (not lines[end].strip().startswith(SEPARATOR) or not body
+                or not (header and _header_traits(header["kind"])[1] != "explicit"
+                        or all(TAGGED.search(line) or line.startswith(("Grants Skill:", "Gewährt Fertigkeit:"))
+                               for line in body))):
+            break
+        end = section
+    return end
+
+
 def changed_raw(raw, item, affixes, removed=frozenset(), inserted=()):
-    """The item text without the `removed` affixes (their keys) and with the `inserted` modifiers, its defences
-    worked out anew; None when the text has no place for an insert. `item` is the parsed original."""
+    """The item text without the `removed` affixes (their keys) and with the `inserted` modifiers, its defences and
+    damage worked out anew; None when the text has no place for an insert. `item` is the parsed original."""
     lines = _lines(raw)
     advanced = any(ADVANCED_HEADER.match(line.strip()) for line in lines)
     german = bool(GERMAN.search(raw))
@@ -244,7 +438,7 @@ def changed_raw(raw, item, affixes, removed=frozenset(), inserted=()):
     tail = [insert for insert in inserted if insert.at not in placed]
     end = None
     if tail:
-        end = _explicit_section(lines)
+        end = modifiers_end(lines, affixes)
         if end is None:
             return None
         while end > 0 and not lines[end - 1].strip():
@@ -252,6 +446,8 @@ def changed_raw(raw, item, affixes, removed=frozenset(), inserted=()):
     out, index = [], 0
     while index <= len(lines):
         if index == end:
+            if not affixes:
+                out.append(SEPARATOR)
             for insert in tail:
                 out.extend(_header(insert, german, advanced) + _printed(insert, advanced))
         if index == len(lines):
@@ -271,5 +467,5 @@ def changed_raw(raw, item, affixes, removed=frozenset(), inserted=()):
         english, german_label = DEFENCE_LABELS[key]
         pattern = re.compile(rf"^(\s*(?:{re.escape(english)}|{re.escape(german_label)}):\s*)\d[\d.,]*")
         out = [pattern.sub(lambda match: f"{match[1]}{value}", text) for text in out]
-    return "\n".join(out)
+    return "\n".join(values_after(out, item, gone, new))
 

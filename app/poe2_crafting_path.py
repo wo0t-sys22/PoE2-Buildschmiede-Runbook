@@ -35,8 +35,11 @@ import poe2_crafting_engine as engine
 
 EXALTED, CHAOS, DIVINE = "Exalted Orb", "Chaos Orb", "Divine Orb"
 BUDGETS = ("cheap", "balanced", "best")
+# Modifiers that come another way than all others, and whose chance the community does not know: a wish of their own, also
+# where a rolled one says the same ("Exposure Effect" on a Ring).
+APART = ("Desecrated Modifiers", "Otherworldly")
 # The families a wish may be met by: rolled, by an essence, by a perfect essence or an alloy.
-WISH_SOURCES = ("Base", "Essence", "Perfect Essence / Alloy")
+WISH_SOURCES = ("Base", "Essence", "Perfect Essence / Alloy", *APART)
 MARKETS = ("Currency", "Essences", "Ritual", "Abyss", "Verisium")
 MAX_STEPS = 12
 UNVEIL = "Well of Souls"  # the action of unveil(); it needs no material
@@ -134,6 +137,7 @@ class WishGroup:
     values: tuple  # the smallest value of each tier the item level allows, highest first; () for lines without one
     ranks: tuple  # (tier, its lines) instead, highest first, where a line has no single value
     weight: int  # the rolled tiers' weight at this level: 0 when only a material gives it
+    source: str = ""  # one of APART, or "" for whatever else gives it
 
 
 def generic(text):
@@ -150,10 +154,11 @@ def wish_groups(item, db):
                  and (family["source"] != "Base" or (tier.get("weight") or 0) > 0)]
         if not tiers:
             continue
-        key = (family["side"], tuple(generic(line) for line in tiers[0]["lines"]))
+        key = (family["side"], tuple(generic(line) for line in tiers[0]["lines"]),
+               family["source"] if family["source"] in APART else "")
         groups.setdefault(key, []).append((ident, family, tiers))
     result = []
-    for (side, lines), found in groups.items():
+    for (side, lines, source), found in groups.items():
         found.sort(key=lambda entry: WISH_SOURCES.index(entry[1]["source"]))
         ident, family, tiers = found[0]
         single = all(engine.target_range(tier) for _, _, listed in found for tier in listed)
@@ -162,7 +167,7 @@ def wish_groups(item, db):
         ranks = () if single else tuple((tier["t"], tuple(tier["lines"])) for tier in tiers)
         weight = sum(tier.get("weight") or 0 for tier in tiers) if family["source"] == "Base" else 0
         result.append(WishGroup(ident, tuple(entry[0] for entry in found), side,
-                                " / ".join(lines), values, ranks, weight))
+                                " / ".join(lines), values, ranks, weight, source))
     three = [group for group in result if group.label in RESISTANCES and group.weight]
     if len(three) == 3:
         result.append(WishGroup(three[0].id, tuple(ident for group in three for ident in group.ids), three[0].side,
@@ -170,6 +175,12 @@ def wish_groups(item, db):
                                                              reverse=True)), (), sum(group.weight for group in three)))
     result.sort(key=lambda group: (not group.weight, -group.weight, group.label))
     return result
+
+
+def wish_source(db, wish):
+    """One of APART where only such a modifier fulfils the wish, else ""."""
+    source = (db.family(wish["id"]) or {}).get("source", "")
+    return source if source in APART else ""
 
 
 def make_wish(group, value=None, rank=None):
@@ -207,10 +218,11 @@ def wish_clash(wish, others, db):
 
 def find_group(item, db, words, groups=None):
     """The wish group a recipe names by its line's words ("Movement Speed"): the shortest line that holds them all,
-    one the base rolls before one only a material gives."""
+    one the base rolls before one only a material gives, a desecrated or otherworldly one last."""
     wanted = words.casefold().split()
     found = [group for group in groups or wish_groups(item, db) if group.label == words or all(word in group.label.casefold() for word in wanted)]
-    return min(found, key=lambda group: (group.label != words, not group.weight, len(group.label))) if found else None
+    return min(found, key=lambda group: (group.label != words, bool(group.source), not group.weight,
+                                            len(group.label))) if found else None
 
 
 def reached(item, db, wishes):

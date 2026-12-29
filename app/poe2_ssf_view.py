@@ -1,16 +1,18 @@
 """The crafting card of the price check, Fabi's design B "Mods zuerst" (Lagebericht L188, 22.12.2026): behind the switch
 "Preis | Crafting" of every price check (poe2_price_modes) and in SSF mode instead of a price.
 
-The item's modifiers stand first, prefixes beside suffixes, each with its tier in the colour of its worth and the free
-places below; a normal base shows what it can roll. Then one card says what to do next: the orb, how often it brings a
-good modifier, a button into the crafting workbench. A unique or Lineage Support shows the way to its boss, a unique
-without a documented place how well its values rolled ("Wie gut die Werte gerollt sind"). poe2_ssf reads all of it from
-the copied text; nothing here asks GGG's Trade.
+The item's modifiers stand first, prefixes beside suffixes, each with side and tier ("P1", "S3") in the colour of its
+worth, a fractured or desecrated one written in its own colour (Fabi, 28.12.2026), and the free places below; a normal
+base shows what it can roll. Then one card says what to do next: the orb, how often it brings a good modifier, a button
+into the crafting workbench. A unique or Lineage Support shows the way to its boss, a unique without a documented place
+how well its values rolled ("Wie gut die Werte gerollt sind"). poe2_ssf reads all of it from the copied text; nothing
+here asks GGG's Trade.
 
 Drawn on one canvas with the workbench's pieces (poe2_sheet.Sheet) and in its words: more than a few words wait
 behind an i, a price shows its currency's picture.
 """
 
+import re
 import tkinter as tk
 
 import poe2_crafting_engine as engine
@@ -21,6 +23,7 @@ from poe2_crafting_finish import WHITTLING, whittle_tips
 from poe2_crafting_import import ImportProblem, read_item
 from poe2_crafting_tabs import percent, shorten, weights_foot
 from poe2_crafting_window import KINDS, CraftingWindow
+from poe2_hud_icons import hud_icon
 from poe2_item_source import Source, place_lines, place_title, source_tip
 from poe2_mod_icons import mod_icon, sign_icon
 from poe2_money import money_art
@@ -34,8 +37,12 @@ TILES = {"strong": ("#20301f", "#a9d79a"), "useful": ("#213245", "#b9d3ec"), "we
 WORTH = {"strong": ("Stark: Den suchen fast alle Builds.", "Strong: nearly every build looks for it."),
          "useful": ("Brauchbar: Den kannst du behalten.", "Useful: worth keeping."),
          "weak": ("Schwach: Der bringt den meisten Builds wenig.", "Weak: it does little for most builds.")}
+# The game's colours of these modifiers, as TradeDialog.FRACTURED and DESECRATED.
+COLORED = {"fractured": "#e4c782", "desecrated": "#b8d77d"}
 GEM_NAME = "#5fc4bd"  # a gem's name in the game's colour, as in the draft; the others by rarity
 TWO_COLUMNS = 480  # logical pixels from which prefixes and suffixes stand side by side
+HEAD_ICON = 44  # the item's picture, as behind "Preis"
+TILE, TILE_GAP, ICON, ROW, SIGN = 30, 8, 16, 32, 24  # a row's tile, its picture, its least height, the omen's picture
 MOST_GOALS = 5  # the rest of a base's goals waits behind an i
 GOOD_ROLL, FAIR_ROLL = .75, .4  # how far up its range a unique's value is green or blue
 WAYS = 3  # places of one item the card spells out
@@ -81,13 +88,21 @@ class CraftWords:
     def __init__(self, language, card):
         self.language, self.card, self.db = language, card, engine.bench()
 
+    @staticmethod
+    def place_word(entry):
+        """"P1" or "S3": the side of a modifier or a goal and its tier."""
+        return f"{entry.side[0].upper()}{entry.tier}"
+
     def mod_row(self, mod):
         kind = self.text(*KINDS[mod.kind]) if mod.kind in KINDS else ""
         lines = [self.line(line) for line in mod.lines]
+        # A fractured or desecrated one has its colour, named below the cards (legend); the tooltip says the word.
+        words = re.sub(r"( [Dd]amage) to Attacks$", r"\1", " / ".join(map(shorten, lines)))
         facts = [f"T{mod.tier} {self.text('von', 'of')} {mod.tiers}" + (f" · {kind}" if kind else ""),
                  self.text(*WORTH[mod.grade])]
-        return {"tile": f"T{mod.tier}", "text": " / ".join(map(shorten, lines)) + (f" ({kind})" if kind else ""),
+        return {"tile": self.place_word(mod), "text": words + (f" ({kind})" if kind and mod.kind not in COLORED else ""),
                 "grade": mod.grade, "line": " / ".join(mod.lines), "dim": mod.grade == "weak",
+                "ink": COLORED.get(mod.kind),
                 "tip": ("\n".join(lines), "\n".join(facts))}
 
     def mod_texts(self):
@@ -114,6 +129,7 @@ class CraftCard(CraftWords):
         self.item = {"base": self.card.base.key, "rarity": self.card.rarity} if self.card and self.card.base else None
         self.hint = Hint(self)
         self.sheet = Sheet(parent, self, self.render, self.palette.shell)
+        self.sheet.TEXT_SIGN = SIGN
         self.sheet.bind("<Destroy>", lambda _event: self._closed(), add="+")
         self.sheet.pack(fill="x")
 
@@ -124,7 +140,7 @@ class CraftCard(CraftWords):
             pass
 
     def font(self, size=10, weight="normal"):
-        return (self.dialog.heading_family if size >= 16 else self.dialog.family, self.dialog.pt(size), weight)
+        return (self.dialog.heading_family if size >= 13 else self.dialog.family, self.dialog.pt(size), weight)
 
     # Pieces ---------------------------------------------------------------------------------------------------
 
@@ -134,21 +150,21 @@ class CraftCard(CraftWords):
         sheet.tag_lower(tag)
 
     def tile_width(self, sheet, text):
-        return max(self.px(40), measure(sheet, self.font(11, "bold"), text) + self.px(14))
+        return max(self.px(TILE), measure(sheet, self.font(9, "bold"), text) + self.px(12))
 
     def tile(self, sheet, x, middle, text, grade, *, sign="", tags=()):
-        """The small tile in front of a row, "T1", "72 %", a number or a sign; returns its right edge."""
-        px, font = self.px, self.font(11, "bold")
+        """The small tile in front of a row, "P1", "72 %", a number or a sign; returns its right edge."""
+        px, font = self.px, self.font(9, "bold")
         fill, ink = TILES[grade]
-        width = self.tile_width(sheet, text)
-        sheet.paint.box(x, middle - px(14), x + width, middle + px(14), px(8), fill, over=self.palette.card, tags=tags)
+        width, half = self.tile_width(sheet, text), max(px(10.5), (linespace(sheet, font) + px(3)) / 2)
+        sheet.paint.box(x, middle - half, x + width, middle + half, px(6), fill, over=self.palette.card, tags=tags)
         if sign:
-            sheet.paint.image(sign_icon(sheet, sign, px(16), ink), x + width / 2, middle, tags=tags)
+            sheet.paint.image(sign_icon(sheet, sign, px(13), ink), x + width / 2, middle, tags=tags)
         else:
             sheet.create_text(round(x + width / 2), round(middle), text=text, fill=ink, font=font, tags=tags)
         return x + width
 
-    def row(self, sheet, x0, x1, y, tile, text, grade, *, line="", sign="", tip=None, dim=False, ink=None, size=12,
+    def row(self, sheet, x0, x1, y, tile, text, grade, *, line="", sign="", tip=None, dim=False, ink=None, size=10,
             weight="normal", omen=None):
         """A tile, the modifier's sign and its text over at most three lines, with `omen` the picture of the Omen of
         Whittling behind it and this tip; returns the bottom."""
@@ -156,7 +172,7 @@ class CraftCard(CraftWords):
         ident = f"row{len(sheet.said)}"
         sheet.said.append(f"{tile} {text}".strip())
         tags, font = (ident,), self.font(size, weight)
-        left = x0 + self.tile_width(sheet, tile) + px(9) + (px(26) if line else 0)
+        left = x0 + self.tile_width(sheet, tile) + px(TILE_GAP) + (px(ICON + 7) if line else 0)
         if omen:
             lines = sheet.signed_lines(font, hyphened(sheet, font, text, x1 - left - px(sheet.TEXT_SIGN)), x1 - left)
             right = x1 - px(sheet.TEXT_SIGN)
@@ -166,12 +182,12 @@ class CraftCard(CraftWords):
             lines = [*lines[:2], " ".join(lines[2:])]
         lines = [fit(sheet, font, line, (x1 if line is not lines[-1] else right) - left) for line in lines]
         step = round(linespace(sheet, font) * 1.05)
-        bottom = y + max(px(38), step * len(lines) + px(8))
+        bottom = y + max(px(ROW), step * len(lines) + px(8))
         middle = (y + bottom) / 2
         self.tile(sheet, x0, middle, tile, grade, sign=sign, tags=tags)
         ink = ink or (mix_color(self.palette.text, card, .42) if dim else self.palette.text)
         if line:
-            sheet.paint.image(mod_icon(sheet, line, px(18)), left - px(15), middle, tags=tags)
+            sheet.paint.image(mod_icon(sheet, line, px(ICON)), left - px(7 + ICON / 2), middle, tags=tags)
         top = middle - step * (len(lines) - 1) / 2
         for index, each in enumerate(lines):
             sheet.create_text(round(left), round(top + index * step), text=each, anchor="w", fill=ink, font=font,
@@ -184,12 +200,12 @@ class CraftCard(CraftWords):
         return bottom
 
     def caption(self, sheet, x, y, text):
-        return sheet.words(x, y, text, 11, "bold", fill=self.palette.muted) + self.px(4)
+        return sheet.words(x, y, text, 10, "bold", fill=self.palette.muted) + self.px(3)
 
     # The card -------------------------------------------------------------------------------------------------
 
     def render(self, sheet, width):
-        y, card = self.head(sheet, width) + self.px(12), self.card
+        y, card = self.head(sheet, width) + self.px(10), self.card
         if card is not None and card.kind == "craft":
             y = self.mods(sheet, width, y)
             y = self.next_craft(sheet, width, y)
@@ -203,23 +219,37 @@ class CraftCard(CraftWords):
         return self.nothing(sheet, width, y)
 
     def head(self, sheet, width):
-        """The item's picture, its name and what it is; a normal base also says how far its item level carries."""
+        """The item's picture, its name and one quiet line on what it is, as behind "Preis"; a normal base also says how
+        far its item level carries."""
         px, dialog, card = self.px, self.dialog, self.card
         shown = dialog.card
         # Without a picture (a base new in the client) the name starts at the edge, not beside an empty tile.
         art = self.art()
-        size, left = (px(74), px(88)) if art else (0, 0)
+        size, left = (px(HEAD_ICON), px(3 + HEAD_ICON + 12)) if art else (0, px(3))
         if art:
-            sheet.paint.box(0, 0, size, size, px(12), self.palette.card)
-            sheet.art(art, size / 2, size / 2, px(64))
+            sheet.art(art, px(3) + size / 2, size / 2, size)
         title = (shown.title or shown.base if shown else "") or (card.name if card else "")
         if card is not None and card.kind == "gem" and self.language != "de":
             title = card.name  # a German copy of the gem goes by its English name, as in the price
         elif card is not None and card.kind == "craft":
             title = dialog._item_title() or title  # the same name as behind "Preis": the base (beta feedback, 24.12.2026)
         color = GEM_NAME if card is not None and card.kind == "gem" else dialog._title_color()
-        y = sheet.words(left, 0, title, 18, "bold", fill=color, width=width - left, limit=2) + px(6)
-        return max(size, sheet.chips(left, width, y, self.head_chips(title), height=28))
+        words, tip = self.head_line(title)
+        chips, font = self.head_chips(), self.font(10)
+        tall = round(linespace(sheet, self.font(13, "bold")) * 1.1) + round(linespace(sheet, font) * 1.1)
+        y = sheet.words(left, max(0, (size - tall) / 2), title, 13, "bold", fill=color, width=width - left, limit=2)
+        if words:
+            room = width - left - (px(20) if tip else 0)
+            lines = wrap_lines(sheet, font, words, room)
+            before, y = y, sheet.words(left, y, words, 10, fill=self.palette.muted, width=room)
+            if tip:
+                sheet.tips["head_tip"] = tip
+                sheet.paint.image(hud_icon(sheet, "info", px(13), self.palette.muted),
+                                  left + measure(sheet, font, lines[-1]) + px(11), y - (y - before) / len(lines) / 2,
+                                  tags=("head_tip",))
+        if chips:
+            y = sheet.chips(left, width, y + px(5), chips, size=10, height=24, gap=6)
+        return max(size, y)
 
     def art(self):
         """The item's picture; a Lineage Support's comes from the Lexicon, a currency's from the market."""
@@ -234,27 +264,29 @@ class CraftCard(CraftWords):
             return next((row.get("icon") for row in catalogue()["supports"].values() if row.get("name") == card.name), "")
         return money_art(card.name) or item_art_ref(card.name, card.name)
 
-    def head_chips(self, title):
+    def head_line(self, title):
+        """("Grim Band · Rare · Itemlevel 80", the tip behind its i) of the quiet line."""
         card, shown = self.card, self.dialog.card
         if card is None:
-            return []
+            return "", None
         if card.kind == "gem":
-            return [{"text": self.text("Abstammungs-Unterstützung", "Lineage Support", "Lineage Support")}]
+            return self.text("Abstammungs-Unterstützung", "Lineage Support", "Lineage Support"), None
         base = shown.base if shown is not None and shown.base != title else ""
         if card.kind == "unique":
-            rarity = self.text("Einzigartig", "Unique", "Unique")
-            return [{"text": " · ".join(filter(None, (rarity, base)))}]
+            return " · ".join(filter(None, (self.text("Einzigartig", "Unique", "Unique"), base))), None
         if card.kind != "craft":
-            return []
+            return "", None
         # The name of a rare item, as the game writes it above the base.
         name = shown.title if shown is not None and shown.title and shown.title != title else ""
-        chips = [{"text": name}] if name else [{"text": base}] if base else []
-        level = {"text": f"{self.rarity_name()} · {self.level_name()} {card.base.level}"}
-        if card.base.drop_level > 1:
-            level["tip"] = source_tip(Source(level=card.base.drop_level), self.language)
-        chips.append(level)
-        if card.rarity == "normal":
-            chips += self.base_chips()
+        tip = source_tip(Source(level=card.base.drop_level), self.language) if card.base.drop_level > 1 else None
+        return " · ".join(filter(None, (name or base, self.rarity_name(), f"{self.level_name()} {card.base.level}"))), tip
+
+    def head_chips(self):
+        """What to know before a craft: how far a normal base carries, and that an item is only good for salvage."""
+        card = self.card
+        if card is None or card.kind != "craft":
+            return []
+        chips = self.base_chips() if card.rarity == "normal" else []
         if card.salvage:
             bench = self.text("Verwertungsbank", "Salvage Bench", "Salvage Bench")
             chips.append({"text": self.text("Zum Zerlegen", "For salvage"), "tip": (bench, self.text(
@@ -288,7 +320,7 @@ class CraftCard(CraftWords):
     # ---- modifiers
 
     def sides(self):
-        """[(caption, [row arguments], [(tier, line) behind the i])] of prefixes and suffixes."""
+        """[(caption, [row arguments], [(side and tier, line) behind the i])] of prefixes and suffixes."""
         card, found = self.card, []
         names = {"prefix": self.text("Präfix", "Prefix", "Prefix"), "suffix": "Suffix"}
         goals = () if card.mods else ordered_goals(card.base.goals)
@@ -303,7 +335,7 @@ class CraftCard(CraftWords):
             own = [goal for goal in goals if goal.side == side]
             found.append((self.text(f"Kann als {names[side]}", f"Can roll as {names[side].lower()}"),
                           [self.goal_row(goal) for goal in own[:MOST_GOALS]],
-                          [(goal.tier, shorten(self.goal_line(goal))) for goal in own[MOST_GOALS:]]))
+                          [(self.place_word(goal), shorten(self.goal_line(goal))) for goal in own[MOST_GOALS:]]))
         return found
 
     def goal_row(self, goal):
@@ -313,13 +345,13 @@ class CraftCard(CraftWords):
                           f"Das höchste Tier, das diese Base mit ihrem {level} erreicht.")
         if goal.tier > 1:
             facts += self.text(f"\nT1 ab {level} {goal.top_level}.", f"\nT1 from item level {goal.top_level}.")
-        return {"tile": f"T{goal.tier}", "text": shorten(self.goal_line(goal)), "grade": "strong",
+        return {"tile": self.place_word(goal), "text": shorten(self.goal_line(goal)), "grade": "strong",
                 "line": " / ".join(goal.lines), "tip": (self.goal_line(goal).replace(" / ", "\n"), facts)}
 
     def mods(self, sheet, width, y):
         """Prefixes and suffixes side by side as two cards of one height, one below the other in a narrow view;
         returns where the next card starts."""
-        px, gap = self.px, self.px(10)
+        px, gap = self.px, self.px(9)
         sides = [side for side in self.sides() if side[1]]
         if not sides:
             return y
@@ -328,23 +360,38 @@ class CraftCard(CraftWords):
         boxes, top = [], y
         for index, (caption, rows, more) in enumerate(sides):
             x0 = index * (column + gap) if beside else 0
-            left, right = x0 + px(14), x0 + column - px(12)
-            bottom = self.caption(sheet, left, top + px(12), caption)
+            left, right = x0 + px(11), x0 + column - px(8)
+            bottom = self.caption(sheet, left, top + px(9), caption)
             for row in rows:
-                bottom = self.row(sheet, left, right, bottom, **row) + px(3)
+                bottom = self.row(sheet, left, right, bottom, **row)
             if more:
                 bottom = sheet.chips(left, right, bottom + px(4), [{
                     "text": self.text(f"{len(more)} weitere", f"{len(more)} more"), "tone": "dim",
-                    "tip": (caption, "\n".join(f"T{tier} {text}" for tier, text in more))}],
-                    size=10, height=26, over=self.palette.card)
-            bottom += px(9)
+                    "tip": (caption, "\n".join(f"{place} {text}" for place, text in more))}],
+                    size=9, height=24, over=self.palette.card)
+            bottom += px(7)
             boxes.append((x0, top, x0 + column, bottom))
             if not beside:
                 top = bottom + gap
         bottom = max(box[3] for box in boxes)
         for index, (x0, y0, x1, y1) in enumerate(boxes):
             self.box(sheet, x0, y0, x1, bottom if beside else y1, f"side{index}")
-        return bottom + gap
+        return self.legend(sheet, px(3), bottom + px(6)) + gap
+
+    def legend(self, sheet, x, y):
+        """What the colours of the lines above mean, only those that are there; returns the bottom."""
+        px, font = self.px, self.font(9)
+        kinds = [kind for kind in COLORED if any(mod.kind == kind for mod in self.card.mods)]
+        if not kinds:
+            return y - px(6)
+        tall = linespace(sheet, font)
+        for kind in kinds:
+            words = self.text(*KINDS[kind]).capitalize()
+            sheet.said.append(words)
+            sheet.create_rectangle(x, y + tall / 2 - px(5), x + px(10), y + tall / 2 + px(5), fill=COLORED[kind], width=0)
+            sheet.create_text(x + px(15), y + tall / 2, text=words, anchor="w", font=font, fill=self.palette.muted)
+            x += px(15) + measure(sheet, font, words) + px(14)
+        return y + tall
 
     # ---- the next craft
 
@@ -448,17 +495,17 @@ class CraftCard(CraftWords):
         """The orb large in a disc, its name, its odds, and the way into the workbench."""
         px, card = self.px, self.palette.card
         picture, sign, title, chips, tip = self.advice()
-        size, pad, top, gap = px(84), px(14), y, px(8)
+        size, pad, top, gap = px(64), px(12), y, px(8)
         middle = y + pad + size / 2
         sheet.paint.disc(pad + size / 2, middle, size, mix_color(card, self.palette.text, .05), over=card)
         if picture and money_art(picture):
-            sheet.material(picture, pad + size / 2, middle, px(68))
+            sheet.material(picture, pad + size / 2, middle, px(52))
         else:
             tone = TILES["strong" if sign == "check" else "weak"][1]
-            sheet.paint.image(sign_icon(sheet, sign or "spark", px(38), tone), pad + size / 2, middle)
-        left, right, bold = pad + size + px(14), width - pad, self.font(17, "bold")
+            sheet.paint.image(sign_icon(sheet, sign or "spark", px(30), tone), pad + size / 2, middle)
+        left, right, bold = pad + size + px(14), width - pad, self.font(14, "bold")
         info = px(30) if tip else 0
-        used = sum(sheet.chip_size(chip) for chip in chips) + gap * max(0, len(chips) - 1)
+        used = sum(sheet.chip_size(chip, 10) for chip in chips) + gap * max(0, len(chips) - 1)
         beside = bool(chips) and left + measure(sheet, bold, title) + info + px(16) + used <= right
         room = right - left - info - (used + px(16) if beside else 0)
         lines = wrap_lines(sheet, bold, title, room)
@@ -467,24 +514,24 @@ class CraftCard(CraftWords):
         caption = self.text("Nächster Craft", "Next craft") if self.card.state in ("open", "unidentified") else ""
         block = len(lines) * round(linespace(sheet, bold) * 1.1)
         if caption:
-            block += round(linespace(sheet, self.font(11, "bold")) * 1.1) + px(2)
+            block += round(linespace(sheet, self.font(10, "bold")) * 1.1) + px(2)
         if chips and not beside:
-            block += px(36)
+            block += px(32)
         line = max(y + pad, middle - block / 2)
         if caption:
-            line = sheet.words(left, line, caption, 11, "bold", fill=self.palette.muted) + px(2)
-        bottom = sheet.words(left, line, title, 17, "bold", width=room)
+            line = sheet.words(left, line, caption, 10, "bold", fill=self.palette.muted) + px(2)
+        bottom = sheet.words(left, line, title, 14, "bold", width=room)
         if tip:
             end = left + max(measure(sheet, bold, each) for each in lines)
             sheet.info(end + px(18), (line + bottom) / 2, card, tip=tip)
         if beside:
-            sheet.chips(right - used, right + 1, middle - px(15), chips, over=card)
+            sheet.chips(right - used, right + 1, middle - px(13), chips, size=10, height=26, over=card)
         elif chips:
-            bottom = sheet.chips(left, right, bottom + px(6), chips, over=card)
+            bottom = sheet.chips(left, right, bottom + px(6), chips, size=10, height=26, over=card)
         y = max(top + 2 * pad + size, bottom + pad)
         if self.can_open_workbench():
             y = sheet.button(pad, y, width - pad, self.text("In der Werkbank öffnen", "Open in the workbench"),
-                             self.open_workbench, height=44) + pad
+                             self.open_workbench, size=11, height=34) + pad
         self.box(sheet, 0, top, width, y, "next")
         return y
 
@@ -493,15 +540,19 @@ class CraftCard(CraftWords):
         return self.card.state != "frozen" and callable(getattr(self.app, "open_crafting_window", None))
 
     def open_workbench(self):
-        """The item as copied on the crafting workbench: its base, rarity, level and modifiers with tier and roll."""
+        """The item as copied on the crafting workbench: its base, rarity, level and modifiers with tier and roll. One
+        that just came from there lies there still, with its wishes and steps."""
         try:
             result = read_item(self.dialog.raw, self.db)
         except ImportProblem:
             return
+        if (changed := getattr(self.dialog, "whatif", None)) is not None:
+            # The way back shows what differs from the item in the game.
+            result.seen, result.raw = result.raw, changed.origin.raw
         self.app.open_crafting_window()
         bench = getattr(self.app, "crafting_window", None)
-        if bench is not None:
-            bench.take_item(result)
+        if bench is not None and not bench.holds(self.dialog.raw):
+            bench.take_item(result, back=not self.dialog.SSF)
         self.dialog.close(to_game=False)  # it would lie over the workbench (Fabi, 24.12.2026)
 
     # ---- uniques and Lineage Supports
@@ -520,12 +571,13 @@ class CraftCard(CraftWords):
                 y = self.keys(sheet, left, right, y, number, place.access)
             if place.map:
                 number += 1
-                y = self.row(sheet, left, right, y, str(number), place.map[self.language], "weak", size=14) + px(8)
+                y = self.row(sheet, left, right, y, str(number), place.map[self.language], "weak", size=12) + px(8)
             title, before = place_title(place, self.language), y
-            y = self.row(sheet, left, right - px(30), y, "", title, "strong", sign="check", size=14, weight="bold")
+            y = self.row(sheet, left, right - px(30), y, "", title, "strong", sign="check", size=12, weight="bold")
             if place.hint or place.anywhere:
                 words = place_lines(place, self.language)
-                end = left + px(49) + min(measure(sheet, self.font(14, "bold"), title), right - left - px(79))
+                start = px(TILE + TILE_GAP)
+                end = left + start + min(measure(sheet, self.font(12, "bold"), title), right - left - start - px(30))
                 sheet.info(end + px(20), (before + y) / 2, card, tip=(title, words[-1]))
             y += px(8)
         y += px(6)
@@ -535,10 +587,10 @@ class CraftCard(CraftWords):
     def keys(self, sheet, left, right, y, number, access):
         """The step "Zugang" with a picture of every key; a key without one by its name."""
         px, size = self.px, self.px(46)
-        middle, font = y + size / 2, self.font(14)
+        middle, font = y + size / 2, self.font(12)
         word = self.text("Zugang", "Access")
         sheet.said.append(f"{number} {word}")
-        x = self.tile(sheet, left, middle, str(number), "weak") + px(9)
+        x = self.tile(sheet, left, middle, str(number), "weak") + px(TILE_GAP)
         sheet.create_text(round(x), round(middle), text=word, anchor="w", fill=self.palette.text, font=font)
         x += measure(sheet, font, word) + px(14)
         for english, german in access:
@@ -546,7 +598,7 @@ class CraftCard(CraftWords):
             pictured = bool(money_art(english))
             wide = size if pictured else sheet.chip_size({"text": name})
             if x + wide > right:
-                x, y, middle = left + px(49), y + size + px(4), middle + size + px(4)
+                x, y, middle = left + px(TILE + TILE_GAP), y + size + px(4), middle + size + px(4)
             if not pictured:
                 x = sheet.chip(x, middle, name, over=self.palette.card) + px(8)
                 continue
@@ -588,6 +640,6 @@ class CraftCard(CraftWords):
         if kind in ("unique", "gem"):
             words = self.text("Noch kein bestätigter Fundort.", "No confirmed place yet.")
         words = words or self.text("Dafür gibt es hier noch keinen Tipp.", "There is no tip for this yet.")
-        y = sheet.words(px(16), y + px(14), words, 12, width=width - px(32)) + px(14)
+        y = sheet.words(px(16), y + px(14), words, 11, width=width - px(32)) + px(14)
         self.box(sheet, 0, top, width, y, "nothing")
         return y

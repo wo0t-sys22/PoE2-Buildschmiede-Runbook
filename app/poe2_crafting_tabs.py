@@ -204,7 +204,7 @@ def wish_rows(sheet, width, y, *, edit=False):
     wishes = owner.wish_list()
     for index, (wish, row) in enumerate(zip(wishes, crafting.reached(owner.item, owner.db, wishes))):
         text, line = owner.wish_text(wish)
-        y = sheet.slot(0, width, y, text, line=line, done=row is not None,
+        y = sheet.slot(0, width, y, text, line=line, done=row is not None, tier=owner.wish_kind(wish),
                        ink=owner.palette.text if row is not None or edit else None,
                        remove=(lambda index=index: owner.drop_wish(index)) if edit else None, most=3,
                        command=(lambda index=index: owner.pick_wish(index)) if edit else None) + px(8)
@@ -387,7 +387,7 @@ class RecipesTab(Tab):
         y = max(size, sheet.words(size + px(16), bottom + px(2), owner.base_name(recipe.base), 11, fill=colors.muted)) + px(12)
         for wish in wishes:
             text, line = owner.wish_text(wish)
-            y = sheet.slot(0, width, y, text, line=line, size=11) + px(6)
+            y = sheet.slot(0, width, y, text, line=line, size=11, tier=owner.wish_kind(wish)) + px(6)
         if path is None:
             return y
         y = sheet.words(0, y + px(10), owner.text("So geht's", "How it works"), 14, "bold") + px(8)
@@ -525,6 +525,7 @@ class TargetTab(Tab):
         for wish in path.left:
             text, line = owner.wish_text(wish)
             y = sheet.slot(0, width, y + px(4), owner.text(f"Kein Weg zu: {text}", f"No way to: {text}"), line=line,
+                           tier=owner.wish_kind(wish),
                            tip=owner.no_way_tip()) + px(6)
         return y
 
@@ -967,7 +968,9 @@ class StepsTab(Tab):
         name = owner.material_name(step.names[-1]) if step.names else ""
         buttons = [(owner.text(f"{name} benutzen", f"Use {name}") if name else owner.text("Mod aufdecken", "Reveal it"),
                     owner.roll, "main")]
-        if not owner.certain(step) and step.status != "setup":
+        # A desecrated or otherworldly modifier hardly ever comes: no weight says how rarely, so no rolling for one.
+        apart = step.wishes and all(crafting.wish_source(owner.db, wish) for wish in step.wishes)
+        if not owner.certain(step) and step.status != "setup" and not apart:
             buttons.append((owner.text("Würfeln, bis es klappt", "Roll until it hits"), lambda: owner.roll(until=True),
                             "plain"))
         return self.buttons(sheet, width, y, buttons)
@@ -1778,10 +1781,14 @@ class WishPicker:
             side = "Prefix" if group.side == "prefix" else "Suffix"
             side = {"Prefix": self.owner.text("Präfix", "Prefix", "Prefix")}.get(side, side)
             chip = sheet.chip_size({"text": side}, 9)
+            kind = self.owner.source_word(group.source)
+            more = sheet.chip_size({"text": kind}, 9) + px(6) if kind else 0
             font = sheet.font(12, "bold")
-            sheet.create_text(px(48), round(y + px(21)), text=fit(sheet, font, text, width - px(64) - chip), anchor="w",
+            sheet.create_text(px(48), round(y + px(21)), text=fit(sheet, font, text, width - px(64) - chip - more), anchor="w",
                               fill=colors.text, font=font, tags=(ident,))
             sheet.chip(width - px(10) - chip, y + px(21), side, size=9, height=24, over=fill, tone="dim")
+            if kind:
+                sheet.chip(width - px(10) - chip - more, y + px(21), kind, size=9, height=24, over=fill, tone="dim")
             sheet.click(ident, lambda group=group: self.choose(group))
             y += px(48)
         return y

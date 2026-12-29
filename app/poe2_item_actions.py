@@ -3,9 +3,9 @@
 from collections import Counter, defaultdict
 from contextlib import closing
 from copy import deepcopy
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_DOWN, ROUND_FLOOR, ROUND_HALF_UP
 from functools import lru_cache
 import base64
 import gzip
@@ -28,6 +28,7 @@ from poe2_affinities import affinity_of_line, is_affinity_stat
 from poe2_build_items import (BASE_DECORATIONS, NUMBERS, RANGE, RARITY_HEADER, RUNE_LINE, SECTIONS, SOCKET_LINE,
                               _gear_data, _items, _parsed_source, _socketed_lines, canonical_base, game_base, imported_runes,
                               item_card)
+from poe2_crafting_engine import RADIUS, tier_wordings
 from poe2_item_craft import english_imported_stats
 from poe2_lexicon import catalogue, german_stat_translations
 from poe2_overlay_version import BUILD_LABEL
@@ -134,11 +135,18 @@ LOCAL_NUMBER = re.compile(r"[+-]?\d+(?:[.,]\d+)?")
 DECIMAL_COMMA = re.compile(r"\d,\d")
 # The range behind a roll, "+3.05(2.11-3.7)%"; a German copy writes both with a comma.
 ADVANCED_ROLL = re.compile(r"(?<=\d)" + RANGE.pattern.replace(r"\.\d", r"[.,]\d"))
+ROLLED = re.compile(r"\d+(?:[.,]\d+)?" + ADVANCED_ROLL.pattern.removeprefix(r"(?<=\d)"))
 BETWEEN_DIGITS = re.compile(r"(?<=\d),(?=\d)")
-# A modifier raised by catalyst quality may carry the game's "(augmented)", as a property does: the value it shows is
-# the raised one, the one GGG's listings show as well (night runs of 19./20.12.2026: "Quality (Fire Modifiers)" rings
-# with their implicit above its range); the mark itself is no part of the stat (Fabi, 20.12.2026: catalysts).
+# A modifier raised by catalyst quality may carry "(augmented)" in the plain copy and in GGG's listings, as a property
+# does: there the value is the raised one (night runs of 19./20.12.2026: "Quality (Fire Modifiers)" rings with their
+# implicit above its range); the mark itself is no part of the stat (Fabi, 20.12.2026: catalysts). An advanced copy
+# shows the roll without the quality and names the raise in the header instead (RAISED_HEADER).
 AUGMENTED_MARK = re.compile(r"\s*\(augmented\)\s*$", re.I)
+# { Suffix Modifier "of the Rainbow" (Tier: 1) — Elemental, Resistance — 20% Increased } over "+16(15-16)% to all
+# Elemental Resistances": the item gives 19 %, which GGG's Trade counts (Fabi's Gold Ring, 27.12.2026).
+RAISED_HEADER = re.compile(r"[—–-]\s*(\d+)\s*% (?:increased|erhöht)\s*\}$", re.I)
+UNSIGNED = re.compile(r"\d+(?:[.,]\d+)?")
+DECIMAL = re.compile(r"\d[.,]\d")
 TRADE_CATEGORY = {
     "Amulet": "accessory.amulet", "Belt": "accessory.belt", "Ring": "accessory.ring",
     "Body Armour": "armour.chest", "Helmet": "armour.helmet", "Gloves": "armour.gloves",
@@ -285,6 +293,42 @@ trade_leagues = TradeLeagues()
 def _raw_item(gear):
     raw = gear.get("sourceText")
     return raw.strip().replace("\r\n", "\n") if isinstance(raw, str) else ""
+
+
+def raised_text(raw):
+    """An advanced copy with the quality of its catalyst in the values and ranges, as the item and GGG's Trade have
+    them: under a header that ends in "— 20% Increased" 16(15-16) reads 19(18-19), rounded towards zero as in Exiled
+    Exchange 2, which keeps the decimals where one of the three has some. A line of an "Unscalable Value" stays, the
+    game's explanation in brackets ("over 8 seconds") and, beside a roll, a number without a range as well."""
+    if "%" not in raw or "{" not in raw:
+        return raw
+    percent, note, lines = 0, False, []
+    for line in raw.splitlines():
+        plain = line.strip()
+        if plain.startswith("{"):
+            percent, note = int(found[1]) if (found := RAISED_HEADER.search(plain)) else 0, False
+        elif not plain or plain.startswith("--"):
+            percent, note = 0, False
+        elif note or plain.startswith("("):
+            note = not plain.endswith(")")
+        elif percent and not FIXED_VALUE.search(line):
+            line = (ROLLED if ROLLED.search(line) else UNSIGNED).sub(
+                lambda part: UNSIGNED.sub(lambda number: _raised_number(
+                    number[0], percent, whole=not DECIMAL.search(part[0])), part[0]), line)
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def _raised_number(number, percent, *, whole):
+    value = Decimal(number.replace(",", ".")) * (100 + percent) / 100
+    value = value.quantize(Decimal(1) if whole else CENT, ROUND_DOWN)
+    text = f"{value.normalize():f}"
+    return text.replace(".", ",") if "," in number else text
+
+
+def _raised_gear(gear):
+    raw = _raw_item(gear)
+    return {**gear, "sourceText": text} if raw and (text := raised_text(raw)) != raw else gear
 
 
 @lru_cache(maxsize=1)
@@ -584,10 +628,12 @@ WELL_MARK = "#well"
 
 
 def summed_stat(ident):
-    """The stat of an explicit, fractured or desecrated filter id, else "". "explicit." searches the sum of these lines:
-    gloves with 129 and a desecrated 33 Life come up from 161 Life on, fractured ones alike (GGG's Trade, 26.12.2026)."""
+    """The stat of an explicit, fractured, desecrated or crafted filter id, else "". "explicit." searches the sum of these
+    lines: gloves with 129 and a desecrated 33 Life come up from 161 Life on, fractured ones alike (GGG's Trade,
+    26.12.2026). Crafted ones too: 1,511 listings either way on 22.12., and a search for "crafted." Rarity with at least
+    26 % as "explicit." finds items whose two lines only reach it together (30 of 30 read, 28.12.2026)."""
     group, _, stat = ident.removesuffix(WELL_MARK).partition(".")
-    return stat if group in ("explicit", "fractured", "desecrated") else ""
+    return stat if group in ("explicit", "fractured", "desecrated", "crafted") else ""
 
 
 @dataclass(frozen=True)
@@ -810,6 +856,7 @@ def _without_flask_properties(gear):
 
 
 def trade_item(gear):
+    gear = _raised_gear(gear)
     card = item_card(gear, "en")
     base = game_base(card.base or card.title)
     if not base or (base not in _gear_data()["bases"] and base not in _items()):
@@ -1664,7 +1711,18 @@ def _affix_index(base):
 
 
 def _affix_template(line):
-    return _stat_template(re.sub(r"(?<=\d),(?=\d)", ".", _market_roll_text(line)))
+    # The tiers leave out what stands before the modifiers of a Time-Lost Jewel.
+    return _stat_template(re.sub(r"(?<=\d),(?=\d)", ".", RADIUS.sub("", _market_roll_text(line))))
+
+
+def _tier_line(base, line):
+    """The line as a tier of the base words it where the value turned the words around: "-20% increased" for "20%
+    reduced", "1 times" for "1 time". Only for a tier that holds the value, every other line stays."""
+    index = _affix_index(base)
+    if _affix_template(line) in index:
+        return line
+    return next((other for other in tier_wordings(_market_roll_text(line))
+                 if _fitting(index.get(_affix_template(other), ()), other)), line)
 
 
 @lru_cache(maxsize=64)
@@ -1681,7 +1739,7 @@ def _affix_sides(base):
 
 def market_affix_side(item, line):
     """"Prefix" or "Suffix" for an explicit modifier line of the item's base, or "" if the database cannot tell."""
-    side = _affix_sides(item.base).get(_affix_template(line), "")
+    side = _affix_sides(item.base).get(_affix_template(_tier_line(item.base, line)), "")
     if side or item.category or not item.affixes:
         return side
     # An item without affixes in the database (Prospero's Coin): the headers of the advanced copy name the sides.
@@ -1691,18 +1749,24 @@ def market_affix_side(item, line):
     return item.affixes[lines.index(line)] if len(lines) == len(item.affixes) else item.affixes[0]
 
 
+def _fitting(entries, line):
+    """The entries of _affix_index whose ranges hold the values of a rolled line."""
+    rolls = [(Decimal(match["value"]), (Decimal(match["low"]), Decimal(match["high"])) if match["low"] else None)
+             for match in ROLL.finditer(re.sub(r"(?<=\d),(?=\d)", ".", line.replace("−", "-")))]
+    return [entry for entry in entries if len(entry[4]) == len(rolls) and all(
+        tuple(sorted(bounds)) == limits if bounds else limits[0] <= value <= limits[1]
+        for (value, bounds), limits in zip(rolls, entry[4]))]
+
+
 def _affix_tier(base, line, side="", name=""):
     """The database tier (1 is best) of a rolled modifier line, or None if the roll fits no single tier."""
+    line = _tier_line(base, line)
     entries = [entry for entry in _affix_index(base).get(_affix_template(line), ()) if not side or entry[0] == side]
     if name:
         named = {entry[2] for entry in entries if name.casefold() in entry[3]}
         if len(named) == 1:
             return named.pop()
-    rolls = [(Decimal(match["value"]), (Decimal(match["low"]), Decimal(match["high"])) if match["low"] else None)
-             for match in ROLL.finditer(re.sub(r"(?<=\d),(?=\d)", ".", line.replace("−", "-")))]
-    fitting = [entry for entry in entries if len(entry[4]) == len(rolls) and all(
-        tuple(sorted(bounds)) == limits if bounds else limits[0] <= value <= limits[1]
-        for (value, bounds), limits in zip(rolls, entry[4]))]
+    fitting = _fitting(entries, line)
     # The ordinary affix pool first; essences and other sources have tiers of their own.
     tiers = {entry[2] for entry in fitting if entry[1]} or {entry[2] for entry in fitting}
     return tiers.pop() if len(tiers) == 1 else None
@@ -1760,7 +1824,8 @@ def market_tier_ladder(item, row):
     roll = ROLL.search(row.text.replace("−", "-"))
     printed = tuple(sorted((Decimal(roll["low"]), Decimal(roll["high"])))) if roll and roll["low"] else None
     fitting = {}
-    for family_side, family, steps in _tier_families(item.base).get(_affix_template(row.text), ()):
+    for family_side, family, steps in _tier_families(item.base).get(
+            _affix_template(_tier_line(item.base, row.text)), ()):
         if side in ("Prefix", "Suffix") and family_side != side:
             continue
         if any(step.low <= value <= step.high for step in steps):
@@ -1914,7 +1979,9 @@ def _rune_classes(category):
     if kind == "weapon" and name == "sceptre":
         return ("sceptre", "caster", "any weapon")
     if kind == "weapon":
-        return (*((RUNE_WEAPONS[name],) if name in RUNE_WEAPONS else ()), "weapon", "martial weapon wand or staff",
+        return (*((RUNE_WEAPONS[name],) if name in RUNE_WEAPONS else ()),
+                *(("sword",) if name in ("onesword", "twosword") else ("trap",) if name == "trap" else ()),
+                "weapon", "martial weapon wand or staff",
                 "any weapon")
     return ()
 
@@ -1936,6 +2003,22 @@ def _rune_effects(category):
                 result.append((ident, classes.index(kind) if classes else 0, main,
                                tuple(line for line in lines if line.startswith(BONDED))))
     return tuple(result)
+
+
+def rune_texts(name, category, german=False):
+    """(lines, bonded lines) of the augment `name` in an item of the category, as the client writes them; None without
+    any for it."""
+    from poe2_lexicon_explain import augments
+
+    classes, effects = _rune_classes(category), augments().get(_rune_named(name))
+    texts = min(((classes.index(kind), texts) for kind, texts in (effects or {}).items()
+                 if kind in classes and isinstance(texts, dict)), key=lambda row: row[0], default=(0, {}))[1]
+    lines = [" ".join(line.split()) for line in texts.get("de" if german else "en") or () if isinstance(line, str)]
+    if not lines:
+        return None
+    bonded = ("Verbunden: ", BONDED)
+    return (tuple(line for line in lines if not line.startswith(bonded)),
+            tuple(line for line in lines if line.startswith(bonded)))
 
 
 def _rune_record(ident):
@@ -2099,8 +2182,7 @@ def market_default_filters(item):
     kind = "coin" if item.base == COIN_BASE else item.category
     chosen = preselected(kind, ((row.id, market_row_name(row), row.id.partition(".")[0],
                                           *details.get(row.id, ("other", None))) for row in rows))
-    # Three or more different resistances: each line in place of total elemental resistance; a very high one alone.
-    chosen = {*chosen, *market_separate_resistances(item), *market_alone_resistances(item)}
+    chosen = {*chosen, *market_alone_resistances(item), *market_chaos_beside(item)}
     return tuple(replace(row, selected=row.id in chosen) for row in rows)
 
 
@@ -2139,16 +2221,18 @@ PSEUDO_PARTS = {
 }
 ELEMENTS = {"fire": 1, "cold": 1, "lightning": 1}
 # (key, Trade stat, English, German, weight per part, parts whose lines the total replaces, when it is shown):
-# "any" with one counted line (one cold resistance searches every element), "pair" when elemental and chaos
-# resistance both count, "several" from two lines on (else it equals its line), "sum" from two lines or one that
-# counts several times, "own" when the item has a line of its own part (life and mana as Exiled Exchange 2).
+# "any" with one counted line (one cold resistance searches every element; chaos and each attribute as in Exiled
+# Exchange 2, 27.12.2026), "pair" when elemental and chaos resistance both count, "several" from two lines on (else it
+# equals its line), "sum" from two lines or one that counts several times, "own" when the item has a line of its own
+# part (life and mana as Exiled Exchange 2).
 PSEUDO_TOTALS = (
     ("elemental", "pseudo_total_elemental_resistance", "+#% total Elemental Resistance",
      "+#% gesamter Elementarwiderstand", ELEMENTS, ELEMENTS, "any"),
     ("resistance", "pseudo_total_resistance", "+#% total Resistance", "+#% gesamter Widerstand",
      {**ELEMENTS, "chaos": 1}, {**ELEMENTS, "chaos": 1}, "pair"),
     *((part, f"pseudo_total_{part}_resistance", f"+#% total to {part.capitalize()} Resistance",
-       f"+#% gesamter {german}widerstand", {part: 1}, {part: 1}, "several")
+       f"+#% gesamter {german}widerstand", {part: 1}, {part: 1},
+       "any" if part == "chaos" else "several")
       for part, german in (("fire", "Feuer"), ("cold", "Kälte"), ("lightning", "Blitz"), ("chaos", "Chaos"))),
     ("life", "pseudo_total_life", "+# total maximum Life", "+# gesamtes maximales Leben", {"life": 1, "str": 2},
      {"life": 1}, "own"),
@@ -2157,7 +2241,7 @@ PSEUDO_TOTALS = (
     ("attributes", "pseudo_total_attributes", "+# total to Attributes", "+# Attribute gesamt",
      {"str": 1, "dex": 1, "int": 1}, {"str": 1, "dex": 1, "int": 1}, "sum"),
     *((part, f"pseudo_total_{name}", f"+# total to {name.capitalize()}", f"+# {german}", {part: 1}, {part: 1},
-       "several")
+       "any")
       for part, name, german in (("str", "strength", "gesamte Stärke"), ("dex", "dexterity", "gesamtes Geschick"),
                                  ("int", "intelligence", "gesamte Intelligenz"))),
 )
@@ -2210,11 +2294,32 @@ DPS_LINES = re.compile(r"Adds # to # (?:Physical|Fire|Cold|Lightning) Damage|#% 
 
 @dataclass(frozen=True)
 class PseudoTotal:
-    """A pseudo total of the item: its Trade filter, the lines it sums (group, line without tier range, factor) and
-    the filter ids of the lines it replaces."""
+    """A pseudo total of the item: its Trade filter, the lines it sums (group, line without tier range, factor), the
+    filter ids of the lines it replaces on its own, the parts it stands for ("fire", "chaos") and every line it counts
+    with all its parts. "+17% to Cold and Chaos Resistances" is replaced only by the elemental and the chaos total
+    together (market_covered)."""
     row: TradeFilter
     sources: tuple[tuple[str, str, int], ...]
     covers: tuple[str, ...]
+    parts: frozenset = frozenset()
+    counted: tuple[tuple[str, tuple[str, ...]], ...] = ()
+
+    @property
+    def rune_only(self):
+        """Nothing but runes give it: anyone can put them in."""
+        return all(group == "rune" for group, _, _ in self.sources)
+
+    def takes(self, ident):
+        """Whether the total stands in for the line `ident`, alone or with another total: total life counts Strength
+        and leaves its line alone."""
+        return any(line == ident and self.parts.intersection(own) for line, own in self.counted)
+
+
+def market_covered(totals):
+    """Filter ids of the lines the pseudo totals stand in for together: those whose every part one of them counts."""
+    totals = tuple(totals)
+    parts = {part for total in totals for part in total.parts}
+    return {ident for total in totals for ident, own in total.counted if parts.issuperset(own)}
 
 
 @lru_cache(maxsize=1)
@@ -2262,7 +2367,8 @@ def market_pseudo_totals(item):
         # Checked, the total stands in for the lines that only add to it; life keeps Strength, mana Intelligence.
         covers = tuple(dict.fromkeys(ident for _, _, parts, _, ident, _ in counted
                                      if ident and all(part in covered for part in parts)))
-        totals.append(PseudoTotal(row, sources, covers))
+        holds = tuple(dict.fromkeys((ident, tuple(parts)) for _, _, parts, _, ident, _ in counted if ident))
+        totals.append(PseudoTotal(row, sources, covers, frozenset(covered), holds))
     return tuple(totals)
 
 
@@ -2290,18 +2396,10 @@ def market_weapon_filters(item):
 
 def market_defence_filters(item):
     """The armour piece's Armour, Evasion and Energy Shield as Trade filters of GGG's equipment filters: the defence
-    the item has in total, whichever modifiers give it. Unchecked at first but for PRESELECTED_DEFENCES."""
+    the item has in total, whichever modifiers give it. Checked from the start on a rare (market_preselected_totals)."""
     values = {row.id: row.value for row in item.filters if row.group == "equipment"}
     return tuple(TradeFilter(key, f"{english}: {values[key]}", group="defence", at_least=True)
                  for key, english, _ in DEFENCE_FILTERS if values.get(key))
-
-
-# Defence totals of a rare checked from the start in place of the lines they count, by class (L91): the total finds a
-# price more often and about as near. Of the night runs' listings up to 23.12.2026, searched as the classic views do,
-# 95 instead of 64 of 248 helmets get one and 106 instead of 62 of 230 foci, within the half of the asked price 71 %
-# instead of 67 % and 70 % instead of 63 % (without listings of the same search 51 % for 41 % and 48 % for 50 %). Body
-# armour gets worse by it, gloves no better; of Armour and Evasion the runs know too little.
-PRESELECTED_DEFENCES = {"armour.helmet": ("es",), "armour.focus": ("es",)}
 
 
 def market_defence_covers(item, key):
@@ -2322,27 +2420,29 @@ def market_map_filters(item):
 
 
 def market_preselected_totals(item):
-    """Ids of the DPS, defence and pseudo filters checked from the start. A unique keeps its search by name. Total elemental
-    resistance not where the item's resistances are searched each by its line (market_separate_resistances)."""
+    """Ids of the DPS, defence and pseudo filters checked from the start. A unique keeps its search by name. Elemental
+    resistances are always searched by their total, however many there are (Fabi, 27.12.2026: "Für Resis sollte immer
+    pseudo ausgewählt werden default statt den einzelnen resis"). As in Exiled Exchange 2 a rare armour piece starts on
+    its Armour, Evasion and Energy Shield, whichever lines give them, and chaos resistance on its total unless only a
+    rune gives it (Fabi, 27.12.2026: "schau dir mal die liste an exiled exchange vs. unsere"). Until then only helmets
+    and foci started on their Energy Shield (L91): of the night runs' listings the total found a price for them more
+    often, for body armour it came less near, for gloves no nearer."""
     if item.unique or item.market_modifiers is None:
         return frozenset()
     chosen = {market_dps_choice(item), market_dps_beside(item)}
     if item.rarity == "rare":
-        chosen.update(PRESELECTED_DEFENCES.get(item.category, ()))
+        chosen.update(key for key, _, _ in DEFENCE_FILTERS)
+    if item.rarity != "normal":
+        chosen.update(total.row.id for total in market_offered_totals(item)
+                      if total.row.id == CHAOS_TOTAL and not total.rune_only)
     alone = market_alone_resistances(item)
-    without = market_without_elemental_total(item)
     return frozenset(row.id for row in (*market_total_filters(item), *market_map_filters(item))
                      if row.id in chosen or row.id in alone or row.id in PRESELECTED_TOTALS
-                     and row.id not in WEAPON_DPS_KEYS and not (without and row.id == ELEMENTAL_TOTAL))
+                     and row.id not in WEAPON_DPS_KEYS)
 
 
 # The resistances a line can give, by the GGG stat text of its Trade filter (PSEUDO_PARTS).
 RESISTANCES = ("fire", "cold", "lightning", "chaos")
-# From this many different resistances an item searches each resistance line on its own, never their sum (Fabi,
-# 20.12.2026: a Lazuli Ring with 14 % lightning, 22 % fire and 35 % cold came to 1 Exalted by "+71% total Elemental
-# Resistance", to 4-10 Exalted by its three lines; "Die Summe von 100 % ist nicht automatisch so wertvoll wie 3 × 33 %
-# mit 3 verschiedenen Resistances").
-SEPARATE_RESISTANCES = 3
 
 
 @lru_cache(maxsize=128)
@@ -2360,27 +2460,26 @@ def market_resistance_rows(item):
     return rows
 
 
-def market_separate_resistances(item):
-    """Filter ids of the item's resistance lines where they give SEPARATE_RESISTANCES or more different resistances,
-    chaos counted: checked each with its own span instead of the total. () for fewer and for uniques. A line for all
-    elements spreads its value evenly by itself and does not count towards the three ("triple resistance" is three
-    lines of different resistances); where the others make three, it is searched on its own as well."""
+def market_chaos_beside(item):
+    """Filter ids of the chaos resistance lines of an item with three or more different resistances: they are searched
+    whatever else is, as since 20.12.2026. Only the elemental ones went over to their total (Fabi, 27.12.2026)."""
     if item is None or item.unique or item.market_modifiers is None:
         return ()
     rows = market_resistance_rows(item)
-    if len({part for parts in rows.values() if len(parts) < 3 for part in parts}) < SEPARATE_RESISTANCES:
+    if len({part for parts in rows.values() if len(parts) < 3 for part in parts}) < 3:
         return ()
-    return tuple(rows)
+    return tuple(ident for ident, parts in rows.items() if "chaos" in parts)
 
 
 # One resistance this high, its sources summed as GGG's pseudo total of it sums them (implicit, explicit, hybrid, rune
 # lines, as the copy shows them after catalyst quality), is checked on its own as well (Fabi, 20.12.2026: since 1.0 a
 # flux no longer turns a resistance into one the item already has, a single very high one is rare and the elemental
-# total undervalues it): from 66 % the check suggests it, above 72 % it urges it, above 75 % it searches it on its own.
-# His examples: a 41 % T1 with a 25 % implicit (66), the best T1 of 45 % with a 30 % implicit (75), a 28 % implicit,
+# total undervalues it): from 66 % the check suggests it, above 72 % it urges it, above 75 % it searches it beside the
+# elemental total. His examples: a 41 % T1 with a 25 % implicit (66), the best T1 of 45 % with a 30 % implicit (75), a 28 % implicit,
 # 42 % and a desecrated 16 % to Fire and Chaos (86).
 HIGH_RESISTANCE = (66, 72, 75)
 ELEMENTAL_TOTAL = "pseudo.pseudo_total_elemental_resistance"
+CHAOS_TOTAL = "pseudo.pseudo_total_chaos_resistance"
 
 
 @dataclass(frozen=True)
@@ -2427,13 +2526,6 @@ def market_high_resistances(item):
 def market_alone_resistances(item):
     """Filter ids of the resistances above HIGH_RESISTANCE[2]: checked from the start, each on its own."""
     return tuple(high.ident for high in market_high_resistances(item) if high.level == "alone")
-
-
-def market_without_elemental_total(item):
-    """True where total elemental resistance starts unchecked: three different resistances are searched each by its
-    line, an element above HIGH_RESISTANCE[2] by its own total; the elemental total stays to pick."""
-    return bool(market_separate_resistances(item)) or any(
-        high.level == "alone" and high.part != "chaos" for high in market_high_resistances(item))
 
 
 def market_dps_shares(item):
@@ -2503,7 +2595,7 @@ def market_affix_choices(item, side, language):
     for row, english, german in sorted(rows, key=lambda each: bool(each[0] and each[0].inverted)):
         if row is None or "|" in row.id or row.alternatives or row.id in choices:
             continue
-        label = " ".join(RANGE.sub("#", english if language == "en" else german).split())
+        label = " ".join(RANGE.sub("#", german if language == "de" else english).split())
         choices[row.id] = TradeFilter(row.id, label, selected=True)
     # Sorted by their words, so "+# to maximum Life" stands among the other "maximum" lines.
     return tuple(sorted(choices.values(), key=lambda row: re.sub(r"^[^a-zäöü]+", "", row.text.casefold())))
@@ -2672,6 +2764,23 @@ def _market_bounds(minimum, maximum):
     return {key: _market_json_number(value) for key, value in (("min", lower), ("max", upper)) if value is not None}
 
 
+# "1.000" and "12,500" are thousands in a price, "0.125" and "2,5" are not.
+THOUSANDS = re.compile(r"[1-9]\d{0,2}(?:[.,]\d{3})+")
+
+
+def market_price_filter(currency, minimum=None, maximum=None):
+    """GGG's price filter in one of MARKET_PRICE_UNITS, {} without a currency."""
+    if not currency:
+        return {}
+    if currency not in MARKET_PRICE_UNITS:
+        raise ValueError("invalid_currency")
+    price = _market_bounds(*(re.sub("[.,]", "", end) if THOUSANDS.fullmatch(end := str(bound).strip()) else bound
+                             for bound in (minimum, maximum)))
+    if any(value < 0 for value in price.values()):
+        raise ValueError("invalid_price")
+    return {"option": currency, **price}
+
+
 def market_level_bounds(levels, lowest=1, highest=100):
     """Trade bounds for an optional (minimum, maximum) range of whole numbers: levels, sockets or quality."""
     lower, upper = levels or (None, None)
@@ -2752,13 +2861,8 @@ def market_search_payload(item, selected, tolerance=10, *, way=BOTH_WAYS, base=N
     if required_level := market_level_bounds(required_level):
         filters["req_filters"] = {"filters": {"lvl": required_level}}
     trade_filters = {}
-    if currency:
-        if currency not in MARKET_PRICE_UNITS:
-            raise ValueError("invalid_currency")
-        price = _market_bounds(minimum, maximum)
-        if any(value < 0 for value in price.values()):
-            raise ValueError("invalid_price")
-        trade_filters["price"] = {"option": currency, **price}
+    if price := market_price_filter(currency, minimum, maximum):
+        trade_filters["price"] = price
     if listed:
         trade_filters["indexed"] = {"option": listed}
     if trade_filters:
@@ -2819,11 +2923,11 @@ def market_search_payload(item, selected, tolerance=10, *, way=BOTH_WAYS, base=N
 
 
 def _listed_as(ident):
-    """The stat a desecrated or fractured line is searched by: "explicit." finds these listings and all others with the
-    modifier (10000 two-hand maces with 10 to 16 % Attack Speed instead of 309 desecrated ones, 23.12.2026)."""
+    """The stat a desecrated, fractured or crafted line is searched by: "explicit." finds these listings and all others
+    with the modifier (10000 two-hand maces with 10 to 16 % Attack Speed instead of 309 desecrated ones, 23.12.2026)."""
     group, _, stat = ident.partition(".")
     wide = f"explicit.{stat}"
-    return wide if group in ("desecrated", "fractured") and wide in _trade_stat_names() else ident
+    return wide if group in ("desecrated", "fractured", "crafted") and wide in _trade_stat_names() else ident
 
 
 def market_summed_filter(row):
@@ -2924,10 +3028,9 @@ class TradeOffer:
 def listing_age(listed, language, now=None):
     """How long ago GGG indexed a listing, e.g. "vor 3 Std." or "3 h ago"; "" if unknown. German in Hybrid, too: it
     is no game term."""
-    moment = _listing_moment(listed)
-    if moment is None:
+    seconds = listing_seconds(listed, now)
+    if seconds is None:
         return ""
-    seconds = max(0, ((now or datetime.now(timezone.utc)) - moment).total_seconds())
     german = language != "en"
     for limit, size, de_unit, en_unit in ((3600, 60, "Min.", "min"), (86400, 3600, "Std.", "h"),
                                           (14 * 86400, 86400, ("Tag", "Tagen"), ("day", "days")),
@@ -2942,6 +3045,12 @@ def listing_age(listed, language, now=None):
             return f"vor {count} {unit}" if german else f"{count} {unit} ago"
     months = int(seconds // (30 * 86400))
     return f"vor {months} Monaten" if german else f"{months} months ago"
+
+
+def listing_seconds(listed, now=None):
+    """The seconds since GGG indexed a listing, None if unknown."""
+    moment = _listing_moment(listed)
+    return None if moment is None else max(0, ((now or datetime.now(timezone.utc)) - moment).total_seconds())
 
 
 def listing_time(listed, language):
@@ -2969,6 +3078,8 @@ class TradeOfferCursor:
     search_id: str
     ids: tuple[str, ...]
     offset: int
+    # How many listings GGG counted, also those past the IDs it names.
+    total: int | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -2990,12 +3101,14 @@ class RankedOfferCursor:
     rates: tuple[tuple[str, float], ...]
     sources: tuple[RankedSource, ...]
     shown: frozenset[str] = frozenset()
+    total: int | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
 class TradeOfferPage:
     offers: tuple[TradeOffer, ...]
     next_cursor: TradeOfferCursor | RankedOfferCursor | None
+    total: int | None = field(default=None, compare=False)
 
 
 class TradeOfferError(ValueError):
@@ -3459,7 +3572,7 @@ def _trade_search(league, payload, reason=""):
         raise TradeOfferError("source_unavailable")
     total = data.get("total")
     complete = type(total) is int and total <= len(ids) and len(found) <= MAX_OFFER_IDS
-    return TradeOfferCursor(league, search_id, ids, 0), complete
+    return TradeOfferCursor(league, search_id, ids, 0, total if type(total) is int and total >= 0 else None), complete
 
 
 def fetch_trade_offers(league, payload, cursor=None, rates=None, reason="", exact=False):
@@ -3484,7 +3597,7 @@ def fetch_trade_offers(league, payload, cursor=None, rates=None, reason="", exac
           or not 0 <= cursor.offset < len(cursor.ids)):
         raise TradeOfferError("query")
     offers, following = _read_page(cursor, reason)
-    return TradeOfferPage(offers, following)
+    return TradeOfferPage(offers, following, cursor.total)
 
 
 def _read_page(cursor, reason=""):
@@ -3555,7 +3668,7 @@ def _ranked_offers(league, payload, rates, reason="", exact=False):
                                                        else "Exalted/Divine")))
     worth = _ranked_worth(rates, descending)
     sources[0] = replace(sources[0], waiting=tuple(sorted(sources[0].waiting, key=worth)))
-    return _ranked_page(RankedOfferCursor(league, descending, rates, tuple(sources)), reason)
+    return _ranked_page(RankedOfferCursor(league, descending, rates, tuple(sources), total=first.total), reason)
 
 
 def _ranked_worth(rates, descending):
@@ -3599,4 +3712,5 @@ def _ranked_page(cursor, reason=""):
             shown.add(offer.id)
             offers.append(offer)
     more = not ended and any(source.waiting or source.cursor for source in sources)
-    return TradeOfferPage(tuple(offers), replace(cursor, sources=tuple(sources), shown=frozenset(shown)) if more else None)
+    following = replace(cursor, sources=tuple(sources), shown=frozenset(shown)) if more else None
+    return TradeOfferPage(tuple(offers), following, cursor.total)

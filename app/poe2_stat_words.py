@@ -139,6 +139,26 @@ class StatCaption(tk.Canvas):
         color = self._colors[kind]
         return color if self._fg == self._normal else mix_color(color, self.cget("bg"), MUTED_SHARE)
 
+    def _cut(self, word):
+        """(what of the word fits a line, the rest), after its last hyphen there if it has one; None when nothing is
+        left to cut."""
+        letters = [(letter, kind) for part, kind in word for letter in part]
+        whole = "".join(letter for letter, _ in letters)
+        fits = next((end for end in range(len(whole) - 1, 0, -1) if self._measure(whole[:end]) <= self._wrap), 1)
+        end = whole.rfind("-", 1, fits) + 1 or fits
+        if not 0 < end < len(whole):
+            return None
+
+        def joined(row):
+            parts = []
+            for letter, kind in row:
+                if parts and parts[-1][1] == kind:
+                    parts[-1] = parts[-1][0] + letter, kind
+                else:
+                    parts.append((letter, kind))
+            return tuple(parts)
+        return joined(letters[:end]), joined(letters[end:])
+
     def _draw(self):
         line_height = int(self.tk.call("font", "metrics", self._font, "-displayof", self, "-linespace"))
         space = self._measure(" ")
@@ -149,6 +169,15 @@ class StatCaption(tk.Canvas):
                 x = 0
                 continue
             width = sum(self._measure(part) for part, _ in word)
+            while 0 < self._wrap < width and (cut := self._cut(word)):
+                # Longer than a whole line ("Lebenswiederherstellungs-Rate" in a narrow window): it breaks inside.
+                if lines[-1]:
+                    lines.append([])
+                lines[-1].append((0, cut[0]))
+                lines.append([])
+                x, word = 0, cut[1]
+                widest = max(widest, sum(self._measure(part) for part, _ in cut[0]))
+                width = sum(self._measure(part) for part, _ in word)
             if lines[-1] and self._wrap > 0 and x + space + width > self._wrap:
                 lines.append([])
                 x = 0

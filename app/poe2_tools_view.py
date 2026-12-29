@@ -16,7 +16,7 @@ MAX_POINTS, ROW_POINTS, MIN_POINTS = 10, 9, 7
 # not cost the whole tab a third row (26.12.2026).
 SYLLABLES = {"Einflößungen": ("Ein-", "flößungen"), "Anointments": ("Anoint-", "ments")}
 # Tiles in a row at most: in the narrow HUD, and in the desktop window and the vertical HUD, which are wide.
-COLUMNS, WIDE_COLUMNS = 4, 9
+COLUMNS, WIDE_COLUMNS = 4, 10
 
 WINDOWS_TITLE = ("Große Fenster", "Große Fenster", "Large windows")
 DOCKED_TITLE = ("Große Tools", "Große Tools", "Large tools")  # on the second monitor they open in the window's tabs

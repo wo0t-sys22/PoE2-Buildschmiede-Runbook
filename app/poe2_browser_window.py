@@ -7,11 +7,15 @@ while it is closed, and nothing of a page reaches the Runbook. The installed pro
 before poe2_standalone_overlay loads the Runbook; Python starts this file. The Runbook says "show" or "dock" over a
 pipe and hears back over another, and the window goes with the Runbook, so an update finds no file in use. Where Windows has no such engine, and on
 Linux, the page opens in the player's own browser.
+
+A second one, of the same kind and with the same logins, shows GGG's Trade site beside the price check (TRADE,
+poe2_trade_panel). It opens only the addresses the Runbook says, and those only on pathofexile.com.
 """
 
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
 from functools import partial
 import json
 import logging
@@ -41,12 +45,35 @@ WORDS = {
     "back": ("Zurück", "Zurück", "Back"), "reload": ("Neu laden", "Neu laden", "Reload"),
     "large": ("Großes Fenster", "Großes Fenster", "Large window"),
     "small": ("Zurück zur Größe des HUDs", "Zurück zur Größe des HUDs", "Back to the size of the HUD"),
+    "beside": ("Zurück neben den Preis-Check", "Zurück neben den Preis-Check", "Back beside the price check"),
+    "close": ("Schließen", "Schließen", "Close"),
+    "trade": ("PoE2 Trade", "PoE2 Trade", "PoE2 Trade"),
 }
 # A link that wants a window of its own stays in this one when it leads to these pages (FilterBlade's login goes to
 # pathofexile.com and back); any other opens in the player's own browser.
 INSIDE = "filterblade.xyz", "pathofexile.com"
 FIRST, LEAST = (432, 600), (360, 380)  # logical pixels
 STATE = "browser-window.json"
+
+
+@dataclass(frozen=True)
+class Site:
+    """What one window shows. page: where it starts, "" for one the Runbook names. small: the word on the button that
+    leads out of the large window. beside: it stands beside another window, with its own × and a grip at its edge."""
+    key: str
+    page: str
+    title: str
+    small: str
+    inside: tuple[str, ...]
+    state: str
+    log: str
+    beside: bool = False
+
+
+FILTER = Site("filter", PAGE, "title", "small", INSIDE, STATE, "browser.log")
+TRADE = Site("trade", "", "trade", "beside", ("pathofexile.com",), "trade-window.json", "trade-browser.log", True)
+SITES = {site.key: site for site in (FILTER, TRADE)}
+ADDRESS_MOST = 16000
 
 
 def split(address):
@@ -56,10 +83,18 @@ def split(address):
         return urlsplit("")
 
 
-def inside(address):
+def inside(address, hosts=INSIDE):
     parts = split(address)
     host = parts.hostname or ""
-    return parts.scheme == "https" and any(host == name or host.endswith("." + name) for name in INSIDE)
+    return parts.scheme == "https" and any(host == name or host.endswith("." + name) for name in hosts)
+
+
+def trade_address(address):
+    """Whether the Trade window may be sent there: GGG's own pages over https, in one word of plain letters, so that no
+    second order hides in the line of the pipe."""
+    return (isinstance(address, str) and len(address) <= ADDRESS_MOST and address.isascii() and address.isprintable()
+            and " " not in address and "\\" not in address and inside(address, TRADE.inside)
+            and "@" not in split(address).netloc)
 
 
 def shown(address, warning="{}"):
@@ -86,10 +121,10 @@ def hud_rect(folder):
         return None
 
 
-def saved_places(folder):
+def saved_places(folder, state=STATE):
     """{"small": (width, height, x, y), "large": …} as the player left the window, without what is no place."""
     places = {}
-    for name, rect in _saved(folder / STATE).items():
+    for name, rect in _saved(folder / state).items():
         if name in ("small", "large") and isinstance(rect, list) and len(rect) == 4 \
                 and all(isinstance(value, int) for value in rect):
             places[name] = tuple(rect)
@@ -98,11 +133,12 @@ def saved_places(folder):
 
 # The Runbook's side ---------------------------------------------------------------------------------------------------
 
-def command(folder, language, docked=False):
-    """What starts the window's process; docked: it waits unseen for its place in the HUD."""
+def command(folder, language, docked=False, site=FILTER, address=""):
+    """What starts the window's process; docked: it waits unseen for its place in the HUD or beside another window."""
     started = ([sys.executable] if getattr(sys, "frozen", False)
                else [sys.executable, "-E", "-B", str(Path(__file__).resolve())])
-    return [*started, ARGUMENT, "--data", str(folder), "--language", language,
+    return [*started, ARGUMENT, *(["--site", site.key] if site is not FILTER else []),
+            *(["--address", address] if address else []), "--data", str(folder), "--language", language,
             *(["--docked"] if docked else [])]
 
 
@@ -110,8 +146,8 @@ class Browser:
     """The Runbook's side of the window: at most one process, from the first show() or toggle() until its window or the
     Runbook closes."""
 
-    def __init__(self, folder, native=None):
-        self.folder, self.native, self.process = Path(folder), native, None
+    def __init__(self, folder, native=None, site=FILTER):
+        self.folder, self.native, self.process, self.site = Path(folder), native, None, site
         self.said = SimpleQueue()  # the window's lines
 
     def running(self):
@@ -135,6 +171,19 @@ class Browser:
     def away(self, language):
         self._tell("away", language)
 
+    def open_beside(self, language, address, spot):
+        """The Trade site: `address` in the window without its frame at spot (x, y, width, height, 1 for a grip at its
+        right edge, 0 at its left). False where no window can show it."""
+        if sys.platform != "win32" or not trade_address(address):
+            return False
+        # A process that starts gets the address with its command: its pipe holds a long one up until it reads.
+        return (self._tell("go", language, address) or self._start(language, True, address)) \
+            and self._tell("dock", language, *spot)
+
+    def go(self, language, address):
+        """Another page in the window as it stands."""
+        return trade_address(address) and self._tell("go", language, address) and self._tell("show", language)
+
     def heard(self):
         """The window's lines since the last call, each split into its words."""
         lines = []
@@ -150,21 +199,26 @@ class Browser:
             return
         if self._tell(word, language, *values):
             return
+        if not self._start(language, word == "dock"):
+            webbrowser.open(PAGE)
+        elif word == "dock":
+            self._tell(word, language, *values)
+
+    def _start(self, language, docked, address=""):
+        before = self.process.pid if self.process is not None else None
         try:
-            self.process = subprocess.Popen(command(self.folder, language, word == "dock"), stdin=subprocess.PIPE,
-                                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0,
-                                            creationflags=subprocess.CREATE_NO_WINDOW)
+            self.process = subprocess.Popen(command(self.folder, language, docked, self.site, address),
+                                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                            bufsize=0, creationflags=subprocess.CREATE_NO_WINDOW)
             self.said = SimpleQueue()  # nothing of a window before it
             Thread(target=read_lines, args=(self.process.stdout.fileno(), self.said.put), daemon=True).start()
         except OSError:
-            logging.exception("Itemfilter: Das Fenster startet nicht.")
-            webbrowser.open(PAGE)
-            return
+            logging.exception("%s: Das Fenster startet nicht.", WORDS[self.site.title][0])
+            return False
         # While it is in front the Runbook's keys and windows stay, as over the Runbook's own windows.
         if self.native is not None:
-            self.native.companion_pids = frozenset((self.process.pid,))
-        if word == "dock":
-            self._tell(word, language, *values)
+            self.native.companion_pids = self.native.companion_pids - {before} | {self.process.pid}
+        return True
 
     def _tell(self, *words):
         """A line for the window that runs; False when none does."""
@@ -182,16 +236,25 @@ class Browser:
     def close(self):
         """Its pipe closes, so it goes by itself; one that hangs is ended."""
         process, self.process = self.process, None
-        if process is None:
-            return
-        try:
-            process.stdin.close()
-        except OSError:
-            pass
-        try:
-            process.wait(2)
-        except subprocess.TimeoutExpired:
-            process.kill()
+        if process is not None:
+            end(process)
+
+    def close_soon(self):
+        """The same without waiting for it."""
+        process, self.process = self.process, None
+        if process is not None:
+            Thread(target=end, args=(process,), daemon=True).start()
+
+
+def end(process):
+    try:
+        process.stdin.close()
+    except OSError:
+        pass
+    try:
+        process.wait(2)
+    except subprocess.TimeoutExpired:
+        process.kill()
 
 
 def read_lines(source, work):
@@ -288,9 +351,10 @@ class Pill(tk.Label):
 class BrowserWindow:
     """The window. Its page stays as it is while it is put away or changes its size: a filter one is just changing must
     not load anew."""
+    site = FILTER
 
-    def __init__(self, folder, loader, language="de", docked=False, answer=None):
-        self.folder, self.loader = folder, loader
+    def __init__(self, folder, loader, language="de", docked=False, answer=None, site=FILTER, page=""):
+        self.folder, self.loader, self.site, self.page = folder, loader, site, page or site.page
         self.language = LANGUAGES.index(language)
         self.events, self.view, self.ready, self.at = SimpleQueue(), None, False, ""  # at: the page's address
         self.large = self.closed = False
@@ -301,7 +365,7 @@ class BrowserWindow:
         self.scale = root.winfo_fpixels("1i") / 96
         px = self.px
         root.withdraw()
-        root.title(f"{self.word('title')} · Buildschmiede Runbook")
+        root.title(f"{self.word(site.title)} · Buildschmiede Runbook")
         root.configure(bg=GROUND)
         root.iconbitmap(str(HERE / "runbook.ico"))
         root.minsize(*map(px, LEAST))
@@ -316,11 +380,19 @@ class BrowserWindow:
             return pill
         button("back", lambda: self.word("back"), self.back, side="left")
         button("refresh", lambda: self.word("reload"), self.reload, side="left", padx=px(4))
-        self.sizer = button("expand", lambda: self.word("small" if self.large else "large"), self.resize, side="right")
+        self.closer = self.side = None  # side: of the grip
+        if site.beside:
+            self.closer = button("close", lambda: self.word("close"), self.put_away, side="right")
+        self.sizer = button("expand", lambda: self.word(site.small if self.large else "large"), self.resize,
+                            side="right", padx=px(4) if site.beside else 0)
         # Always the address one is really on: a player logs in here with the account of the game. Too long a one loses
         # its beginning, never the end that says whose page it is.
         self.address = tk.Label(bar, bg=GROUND, fg=QUIET, font=("Segoe UI", 11), anchor="e")
         self.address.pack(side="left", padx=px(6))
+        self.grip = tk.Frame(root, bg=FIELD, width=px(5), cursor="sb_h_double_arrow") if site.beside else None
+        if self.grip is not None:
+            self.grip.bind("<B1-Motion>", self.widen)
+            self.grip.bind("<ButtonRelease-1>", lambda _event: self.answer("wide-done") if self.answer else None)
         self.stage = tk.Frame(root, bg=GROUND)
         self.stage.pack(fill="both", expand=True)
         self.note = tk.Label(self.stage, bg=GROUND, fg=QUIET, font=("Segoe UI", 11), wraplength=px(300))
@@ -349,7 +421,7 @@ class BrowserWindow:
 
     def first_places(self):
         """Where the player left it, else over the HUD; the large one in the middle of the same monitor."""
-        places = {name: rect for name, rect in saved_places(self.folder).items()
+        places = {name: rect for name, rect in saved_places(self.folder, self.site.state).items()
                   if rect[0] >= 200 and rect[1] >= 200 and work_area(rect[2] + rect[0] // 2, rect[3] + 10, near=False)}
         if "small" not in places:
             width, height, x, y = hud_rect(self.folder) or (*map(self.px, FIRST), 40, 80)
@@ -379,8 +451,9 @@ class BrowserWindow:
             self.places["large" if self.large else "small"] = (
                 *map(int, size.split("x")), int(x.replace("~", "-")), int(y.replace("~", "-")))
 
-    def dock(self, x, y, width, height):
-        """As a page of the HUD. From here on the Runbook moves it (BrowserPage.sync) and keeps it below the HUD."""
+    def dock(self, x, y, width, height, grip=None):
+        """As a page of the HUD. From here on the Runbook moves it (BrowserPage.sync) and keeps it below the HUD. The
+        Trade site stands beside the price check like that (TradePanel.sync); grip: 1, at its right edge, or 0."""
         if not self.docked:
             if self.root.state() == "zoomed":
                 self.root.state("normal")
@@ -390,6 +463,7 @@ class BrowserWindow:
             self.sizer.paint(sign="expand")
             self.root.minsize(1, 1)
             self.root.overrideredirect(True)
+        self.hold(grip)
         self.root.attributes("-topmost", True)  # as the HUD; the Runbook lays it directly below that
         self.root.update_idletasks()
         self.root.geometry(f"{width}x{height}+{x}+{y}")
@@ -397,11 +471,41 @@ class BrowserWindow:
         self.root.update_idletasks()
         self.answer(f"docked {frame_of(self.root)}")
 
+    def hold(self, side):
+        """The grip at the edge away from the price check, None: none, the window has its own frame and its own ×."""
+        if self.grip is None or side == self.side:
+            return
+        self.side = side
+        if side is None:
+            self.grip.pack_forget()
+            self.closer.pack_forget()
+            return
+        self.stage.pack_forget()
+        self.grip.pack(side="right" if side else "left", fill="y")
+        self.stage.pack(fill="both", expand=True)
+        if not self.closer.winfo_manager():
+            self.closer.pack(side="right", before=self.sizer)
+
+    def widen(self, _event):
+        """The edge follows the mouse; the Runbook says how far there is room."""
+        if self.docked and self.answer is not None:
+            x, left = self.root.winfo_pointerx(), self.root.winfo_rootx()
+            self.answer(f"wide {x - left if self.side else left + self.root.winfo_width() - x}")
+
+    def put_away(self):
+        """The × beside the price check: the Runbook puts it away, once the price check has the keyboard again."""
+        if self.answer is None:
+            self.close()
+            return
+        allow_front(os.getppid())
+        self.answer("closed")
+
     def undock(self):
         """Its own window again, not shown yet."""
         if self.docked:
             self.root.withdraw()
             self.docked = False
+            self.hold(None)
             self.root.overrideredirect(False)
             self.root.minsize(*map(self.px, LEAST))
             self.stand()
@@ -463,6 +567,12 @@ class BrowserWindow:
         """A line of the Runbook's."""
         word, language, *values = line.split()
         self.language = LANGUAGES.index(language)
+        if word == "go":
+            if self.site.beside and trade_address(values[0]):
+                self.page = values[0]
+                if self.ready:
+                    self.view.go(self.page)
+            return
         if word == "away":
             if self.docked:
                 self.root.withdraw()
@@ -489,13 +599,22 @@ class BrowserWindow:
         self.ready = True
         self.fit()
         self.view.show(self.root.state() in ("normal", "zoomed"))
-        self.view.go(PAGE)
+        if self.page:
+            self.view.go(self.page)
 
     def on_failed(self, value):
         """No engine: the page opens in the player's own browser instead, without an empty window beside it."""
         logging.warning("Browser startet nicht: %s", value)
-        webbrowser.open(PAGE)
+        self.elsewhere(self.site, self.page, self.answer)
         self.close()
+
+    @staticmethod
+    def elsewhere(site, page, answer):
+        """The page in the player's own browser; the Trade site's opens the Runbook, which knows the way."""
+        if site.beside and answer is not None:
+            answer("failed")
+        elif page:
+            webbrowser.open(page)
 
     def on_gone(self, _value):
         """The engine's process ended: the page's place says how to get it back."""
@@ -520,7 +639,7 @@ class BrowserWindow:
         pass
 
     def on_outside(self, value):
-        if inside(value):
+        if inside(value, self.site.inside):
             self.view.go(value)
         elif split(value).scheme in ("http", "https"):
             webbrowser.open(value)
@@ -528,7 +647,8 @@ class BrowserWindow:
     def say(self, words):
         """The line above the page: the address, or what the button under the mouse does."""
         # Followed links stay in the window (a login may lead over another site): a page that is none of ours stands out.
-        strange = not words and split(self.at).scheme in ("http", "https") and not inside(self.at)
+        strange = not words and split(self.at).scheme in ("http", "https") and not inside(
+            self.at, self.site.inside)
         self.address.configure(text=words or shown(self.at, self.word("open")) or " ", fg=WARNING if strange else QUIET)
 
     def tell(self, key):
@@ -577,7 +697,7 @@ class BrowserWindow:
             self.root.after_cancel(self.job)
         try:
             self.keep()
-            (self.folder / STATE).write_text(json.dumps(self.places), encoding="utf-8")
+            (self.folder / self.site.state).write_text(json.dumps(self.places), encoding="utf-8")
         except (OSError, ValueError, tk.TclError):
             logging.warning("Browser: Platz nicht gespeichert.", exc_info=True)
         if self.view is not None:
@@ -614,19 +734,23 @@ def main(arguments):
     parser.add_argument("--language", choices=LANGUAGES, default="de")
     parser.add_argument("--alone", action="store_true", help="without the Runbook")
     parser.add_argument("--docked", action="store_true", help="unseen until the Runbook gives it a place in the HUD")
+    parser.add_argument("--site", choices=tuple(SITES), default=FILTER.key)
+    parser.add_argument("--address", default="", help="where the Trade site starts")
     options = parser.parse_args(arguments)
+    site, reply = SITES[options.site], None if options.alone else answer
+    page = options.address if site.beside and trade_address(options.address) else site.page
     import ctypes
 
     from plattform import register_bundled_fonts
 
     options.data.mkdir(parents=True, exist_ok=True)
-    logging.basicConfig(filename=options.data / "browser.log", filemode="w", encoding="utf-8", level=logging.INFO,
+    logging.basicConfig(filename=options.data / site.log, filemode="w", encoding="utf-8", level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s")
     try:
         ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
         register_bundled_fonts(HERE / "fonts")
         window = BrowserWindow(options.data, HERE / "plattform" / "WebView2Loader.dll", options.language,
-                               options.docked, None if options.alone else answer)
+                               options.docked, reply, site, page)
         if not options.alone:
             # Beside the browser Tk can sleep past its own timer while the window is hidden, until any message comes.
             wake = partial(ctypes.windll.user32.PostThreadMessageW, ctypes.windll.kernel32.GetCurrentThreadId(), 0, 0, 0)
@@ -635,7 +759,7 @@ def main(arguments):
         return 0
     except Exception:
         logging.exception("Browser: Fenster startet nicht.")
-        webbrowser.open(PAGE)
+        BrowserWindow.elsewhere(site, page, reply)
         return 1
 
 

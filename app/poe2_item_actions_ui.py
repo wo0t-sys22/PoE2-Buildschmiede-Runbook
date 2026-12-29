@@ -18,17 +18,21 @@ from poe2_build_import_interface_controls import (PlanLooks, PlanMenu, Pill, Rou
                                                   bind_split, ground_of, photo, surface_grid)
 from poe2_build_import_interface_workspace import plan_palette
 from poe2_build_interchange import _pob_item
-from poe2_build_items import RARITY_HEADER, _display_line, item_card, rarity_color, render_item_card
+from poe2_build_items import RARITY_HEADER, _display_line, display_lines, item_card, rarity_color, render_item_card
 from poe2_hotkeys import display_hotkey, price_key
+from poe2_click_beside import ClickBeside, closes_beside
 from poe2_hud_icons import hud_icon
-from poe2_item_actions import (BASE_LEVEL_CLASSES, BASE_RARITIES, CORRUPTION_STATES, EXACT_SEARCHES_PREF, GEM_RARITY,
+from poe2_item_actions import (BASE_LEVEL_CLASSES, BASE_RARITIES, CORRUPTION_STATES, EXACT_SEARCHES_PREF,
+                               GEM_RARITY,
                                BOTH_WAYS, EXPLICIT_GROUPS, NO_BETTER, NO_WORSE, TOLERANCE_SIGNS, TOLERANCE_WAYS,
                                TradeFilter, TradeOfferError, crafter_url, less_is_better, market_lifted, summed_stat,
                                fetch_trade_offers, market_corruption_scope,
                                item_clipboard_text, listing_age, listing_time,
                                market_affix_choices, market_affix_details, market_affix_limits,
                                market_affix_slots,
-                               market_default_filters, market_dps_choice, market_dps_covers, market_key_rows,
+                               market_alone_resistances, market_default_filters, market_dps_beside,
+                               market_dps_choice, market_dps_covers,
+                               market_key_rows,
                                market_offered_totals, market_preselected_totals, market_pseudo_totals,
                                market_search_payload,
                                market_summed_filter, market_summed_parts, market_summed_slots, market_total_label, market_weapon_filters, market_map_filters,
@@ -51,14 +55,16 @@ from poe2_price_summary import price_text, short_label, unit_label
 from poe2_price_switch import ViewSwitchMixin, newest_window
 from poe2_price_tip import TipMixin
 from poe2_price_whatif_ui import WhatIfMixin
+from poe2_pseudo_list import PseudoList, TitleButtons, covered_lines, pseudo_rows, says_more
 from poe2_search_memory import memory_of
 from poe2_ssf import read as read_craft_card, ssf_mode
 from poe2_stack_amounts import stacks
 from poe2_stat_words import StatCaption, has_stat_word
 from poe2_tier_ladder import TierLadder, bound_value, ladder_number, reachable
+from poe2_trade_panel import open_beside, panel_in_front
 from poe2_trade_site import trade_site_url
 from poe2_overlay_controls import (BRAND_POINTS, BrandTitle, FlowRow, MarginScrollbar, RoundButton, brand_sand,
-                                   brand_title, round_off, title_close)
+                                   brand_title, overwrite_on_click, round_off, title_close)
 from poe2_overlay_layout import text_share
 from poe2_overlay_theme_art import mix_color, theme_family
 from poe2_well_of_souls import in_well_of_souls, veiled_side, veiled_sides, well_pool
@@ -88,15 +94,11 @@ def hud_zoom(app):
     return scale / 100 if isinstance(scale, (int, float)) and scale > 0 else 1
 
 
-# The writing of the check beside the HUD's: a tenth larger (Fabi, 26.12.2026: "die Standardschriftgröße im
-# Price-Check-Bereich ein bisschen größer").
-CHECK_WRITING = 1.1
-
-
 def check_scale(app):
-    """(zoom, writing) of the check as the options have them now: what its distances and its fonts are scaled by."""
+    """(zoom, writing) of the check as the options have them now: what its distances and its fonts are scaled by. At
+    100 % it writes as large as the HUD (Fabi, 28.12.2026: a tenth larger was too much, the slider is there for that)."""
     zoom = hud_zoom(app)
-    return zoom, zoom * text_share(app) * CHECK_WRITING
+    return zoom, zoom * text_share(app)
 
 
 def _family(app, *, heading=False):
@@ -151,11 +153,13 @@ def at_the_well():
 
 
 def open_trade_dialog(parent, theme, language, px, app=None, *, listing=None, card=None, existing=None,
-                      item_text=None, gear=None, view=None, selection=None, handover=None, missed=False, state=None):
+                      item_text=None, gear=None, view=None, selection=None, handover=None, missed=False, state=None,
+                      change=None):
     """Open the price check in the view chosen in the options. An item copied in game may open a small view
     (quick look, sidebar, notice); a check without one, or of an item from a card, opens a full window.
     `selection` carries the checked modifiers over from a small view to the full one, `handover` its listings; `state`
     the whole search and how far it has come (ViewSwitchMixin).
+    `change`: what the crafting workbench did to the item of `item_text` (poe2_crafting_recheck.Recheck).
     `missed`: the key in game copied no item ("held": its keys were held for too long). The window waits empty and says
     so; an open one still showing the item before makes way for it (HotteMaxx, 20.12.2026: at a vendor every press
     showed the item checked before)."""
@@ -195,6 +199,7 @@ def open_trade_dialog(parent, theme, language, px, app=None, *, listing=None, ca
                 active.lift()
                 active.focus_force()
             if item_text and current is not None:
+                current.back = change
                 current.load_item_text(item_text)
             elif missed and current is not None:
                 current.copy_missed(missed)
@@ -202,9 +207,10 @@ def open_trade_dialog(parent, theme, language, px, app=None, *, listing=None, ca
         # The view changed in the options since this window opened: the next item opens in the new one.
         active.destroy()
     if found and selection is None and handover is None and kind.REMEMBERS and not veiled:
-        if (recalled := memory_of(app)) is not None:
-            recalled = recalled.item(item_text, takes_every_modifier(getattr(app, "prefs", None)))
-        if recalled:
+        if (memory := memory_of(app)) is not None:
+            every = takes_every_modifier(getattr(app, "prefs", None))
+            recalled = memory.item(item_text, every) or change and (memory.checks(item_text, every), None)
+        if memory is not None and recalled:
             selection, handover = recalled
     if found:
         # The window shows at once with the item's name; the rest follows in one step (poe2_price_opening).
@@ -221,6 +227,7 @@ def open_trade_dialog(parent, theme, language, px, app=None, *, listing=None, ca
             elif state is not None:
                 dialog.take_on(state)
             else:
+                dialog.back = change
                 dialog.search_on_open(handover)
         finally:
             dialog.land()
@@ -422,6 +429,16 @@ class _ModifierControls:
     # The group the row stands in (_section_key), and whether that is on the quiet tile below prefixes and suffixes.
     group: str = ""
     quiet: bool = False
+
+    @property
+    def counts(self):
+        """Filter ids of every line a total, DPS or defence counts, also of one it stands in for only together with
+        another total ("Cold and Chaos Resistances")."""
+        return tuple(ident for ident, _parts in self.total.counted) if self.total else self.covers
+
+    def takes(self, ident):
+        """Whether this row stands in for the line `ident`, alone or with another total (PseudoTotal.takes)."""
+        return self.total.takes(ident) if self.total else ident in self.covers
     # The tiers of the modifier on the base and the quiet line below them, in the Min/Max panel (_tier_ladder).
     ladder: object = None
     ladder_note: object = None
@@ -682,6 +699,10 @@ class GroupHead(tk.Frame):
         self.bind("<Leave>", self._left, add="+")
         self.bind("<Configure>", lambda event: self._cut(event.width), add="+")
 
+    def retitle(self, title):
+        if self.name.cget("text") != title:
+            self.name.configure(text=title)
+
     def _left(self, event):
         # Onto its own name or arrow the pointer has not left the line.
         x, y = event.x_root - self.winfo_rootx(), event.y_root - self.winfo_rooty()
@@ -790,29 +811,47 @@ class NoOffersTile(RoundCard):
 class CardFold:
     """A card of the detailed view that folds behind its title, by the same button as "Weitere Filter" (Fabi,
     24.12.2026). `tools` holds what stands beside the title while the card is open, `body` its content; folded, one
-    quiet word of `summary` says what it holds."""
+    quiet word of `summary` says what it holds. With several `lists` {key: title} the title is a button for each: the
+    open one folds the card, another tells `pick` (TitleButtons)."""
 
-    def __init__(self, dialog, card, title, icon, summary, changed=None):
-        px, panel = dialog.px, dialog.panel
-        self.dialog, self.title, self.summary, self.changed = dialog, title, summary, changed
+    def __init__(self, dialog, card, title, icon, summary, changed=None, *, lists=None, chosen="", pick=None):
+        panel = dialog.panel
+        self.dialog, self.summary, self.changed, self.pick = dialog, summary, changed, pick
         self.bar = tk.Frame(card, bg=panel)
         self.bar.pack(fill="x")
-        self.button = ttk.Button(self.bar, command=self.toggle, cursor="hand2", takefocus=False)
-        self.button.picture = hud_icon(self.bar, icon, px(16), dialog.colors.text)
-        self.button.configure(image=self.button.picture, compound="left", padding=(px(12), px(6)))
-        self.button.pack(side="left")
+        self.titles = TitleButtons(dialog, self.bar, lists or {"": title}, chosen if lists else "", self._pressed, icon)
+        self.titles.pack(side="left")
         self.tools, self.beside = tk.Frame(card, bg=panel), None
         self.line = dialog._label(self.bar, color=dialog.colors.muted, points=dialog.SMALL)
         self.body = tk.Frame(card, bg=panel)
         self.bar.bind("<Configure>", self._place_tools, add="+")
         self.show(True)
 
+    @property
+    def button(self):
+        """The button that folds the card: the title, or the list that is open."""
+        return self.titles.buttons[self.titles.chosen]
+
+    def _pressed(self, key):
+        if key == self.titles.chosen:
+            self.toggle()
+            return
+        if not self.shown:
+            self.toggle()
+        self.pick(key)
+
+    def choose(self, key):
+        """The list that is open now; its tools may be others."""
+        self.titles.chosen, self.beside = key, None
+        self.titles.paint(self.shown)
+        self._place_tools()
+
     def _place_tools(self, _event=None):
         """Beside the title, or below it where a column or a large writing leaves no room for both."""
         if not self.shown or not self.tools.winfo_exists():
             return
         width, gap = self.bar.winfo_width(), self.dialog.px(12)
-        needed = self.button.winfo_reqwidth() + gap + self.tools.winfo_reqwidth()
+        needed = self.titles.winfo_reqwidth() + gap + self.tools.winfo_reqwidth()
         beside = width <= 1 or needed <= width
         if beside == self.beside:
             return
@@ -825,7 +864,7 @@ class CardFold:
 
     def show(self, shown):
         self.shown = shown
-        self.button.configure(text=f"{self.title}  {'▾' if shown else '▸'}", style=self.dialog._fold_style(shown))
+        self.titles.paint(shown)
         if shown:
             self.line.pack_forget()
             self.body.pack(fill="x", after=self.bar, pady=(self.dialog.px(4), 0))
@@ -889,11 +928,15 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     BROWSER_GRACE = 4
     # A line above the check while GGG's trade limit is nearly or fully used; the one-line notice has no room.
     LIMIT_NOTE = True
-    # Whether an item copied again within minutes shows its last search (poe2_search_memory).
-    REMEMBERS = True
+    # Whether an item copied again within minutes shows its last search (poe2_search_memory), and whether the message
+    # says how old its listings are.
+    REMEMBERS = AGE_AS_STATUS = True
     # The window opens where the player last put it, until they move it elsewhere (Fabi, 24.12.2026). Views with a
     # place of their own, beside the mouse or the Well of Souls, do not.
     KEEPS_PLACE, PLACE_PREF = True, "item_check_place"
+    # And as wide as the player last dragged it (Fabi, 27.12.2026), one width for every view, kept as a share of
+    # _kept_base, so it follows zoom and writing. The height stays the content's: every item needs another one.
+    WIDTH_PREF = "item_check_width"
     # The detailed view leaves the price to the listings (Fabi, 24.12.2026). Of a unique it names poe.ninja's in a small
     # line that says what it is worth (_usual_price; Fabi, the same evening). Currency keeps its rate everywhere: GGG's
     # Trade lists none.
@@ -929,12 +972,11 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
                 ("unique", "Einzigartig", "Unique"), ("nonunique", "Beliebig", "Any"))
     # The modifiers that make the price stand first, in one light tile (Fabi, 26.12.2026: prefixes and suffixes "gehen
     # so ein bisschen unter in diesen ganzen Feldern"). "loose": the item's own ones whose side nobody can tell.
-    MAIN_SECTIONS = (("Prefix", "Präfixe", "Prefixes"), ("Suffix", "Suffixe", "Suffixes"),
-                     ("loose", "Präfix oder Suffix", "Prefix or suffix"))
-    # Everything else below them in one quiet tile. The totals come first, as in Exiled Exchange 2: each can stand in
-    # for several lines.
-    SIDE_SECTIONS = (("pseudo", "Summen (Pseudo)", "Totals (pseudo)"), ("implicit", "Implizit", "Implicit"),
-                     ("map", "Wegstein", "Waystone"), ("weapon", "Waffen-DPS", "Weapon DPS"),
+    # The implicit stands above them, as on the item in the game (Fabi, 27.12.2026).
+    MAIN_SECTIONS = (("implicit", "Implizit", "Implicit"), ("Prefix", "Präfixe", "Prefixes"),
+                     ("Suffix", "Suffixe", "Suffixes"), ("loose", "Präfix oder Suffix", "Prefix or suffix"))
+    # Everything else below them in one quiet tile. The pseudo totals have a list of their own (poe2_pseudo_list).
+    SIDE_SECTIONS = (("map", "Wegstein", "Waystone"), ("weapon", "Waffen-DPS", "Weapon DPS"),
                      ("defence", "Verteidigung gesamt", "Total defences"), ("rune", "Runen", "Runes"),
                      ("other", "Weitere Mods", "Other modifiers"))
     # The writing (points) of the rows on both tiles and of the headings: those of the light tile are the largest, a
@@ -944,8 +986,16 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     # A search GGG answered without a listing: the size of its words, and the smaller layout of a notice.
     NONE_POINTS, NONE_SMALL = 14, False
     none_tile = None
+    # How many listings GGG found for the search shown, None where its answer did not say.
+    found_total = None
     # Listings came, but none that can be shown: that is not "Keine Angebote".
     left_out = False
+    # The two lists of the modifiers, as in Exiled Exchange 2 (Fabi, 27.12.2026): the totals with what they do not count,
+    # and the item's own lines by group. An item without a total has only the second.
+    MOD_LISTS = (("pseudo", ("Pseudo", "Pseudo", "Pseudo")), ("base", ("Basis-Item", "Base Item", "Base Item")))
+    # The one a check opens with where the item has both; a unique compares by its own rolls.
+    FIRST_LIST = "pseudo"
+    mod_box = mod_titles = pseudo_list = base_box = empty_switch = None
     # Groups the item check computes from several lines; the others list the item's own lines.
     COMPUTED = ("map", "weapon", "defence", "pseudo")
     # Rune sockets and quality of the item; each range filters once it is turned on or edited.
@@ -997,6 +1047,10 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self.listing, self.card, self.spare = listing, card, spare
         # Which groups of modifiers are open ({key: bool}), and what was checked in them when last looked at.
         self.group_shown, self.group_checked = {}, {}
+        # The open list of the modifiers (MOD_LISTS), None before the item said which it has.
+        self.mod_list = None
+        self.pseudo_tab = False
+        self.pseudo_seen = set()  # the rows the Pseudo list has shown (PseudoList._wanted)
         self._take_state(state)
         # The copied item text, for a view that hands the item on, and modifiers checked in a previous view.
         self.raw = raw
@@ -1014,7 +1068,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self.plain_px = px
         self._take_scale()
         # The Blueprint planner's look: its palette, rounded controls and the theme's font.
-        self.colors = colors = plan_palette(_plan_theme(theme))
+        self.colors = colors = self._page_colors(theme)
         self.field, self.active = colors.field, colors.tones["selected"][0]
         # Everything sits on cards; the window itself shows the planner's page colour. A tile on a card (a listing, a
         # hint) is a little lighter than it, without an edge.
@@ -1053,10 +1107,15 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         # The top of the content where the player put the window (centered_at then holds that place), its last known
         # place while they move it, and the wait for the mouse button to come up.
         self.kept_top = self.known_spot = self.place_job = None
+        # Whether the player moved the window, and the width they dragged it to, until both are kept; the width it had
+        # before the mouse took hold of it, and the scale of its monitor then.
+        self.moved, self.dragged_width = False, None
+        self.resting_width = self.resting_dpi = None
         # The folding cards of the detailed view (CardFold).
         self.mods_card = self.offers_card = None
         # The listing the mouse rests on before its card shows, and where the mouse stood as the wheel last turned.
         self.hover_card = self.wheel_at = None
+        self.wheel_rest = 0  # what a fine wheel turned with Ctrl since the last whole notch (_turn_tolerance)
         # The parts of the view that set up a Trade search (_filter_part), and those a market price standing alone
         # put aside: (widget, how it was placed, its neighbours then).
         self.filter_parts = []
@@ -1071,6 +1130,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self.limit_job = None
         self.leave_job = None
         self.had_focus = False
+        self.keyboard_away = True  # no focus will tell of a click into the game: the mouse does (ClickBeside)
         self.browser_opened = None
         # The mouse resting on a search button (_search_on_rest), and when a search it started answered.
         self.rest_job, self.rest_spent, self.rest_answered = None, False, None
@@ -1108,11 +1168,19 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         window.bind("<MouseWheel>", lambda e: self._scroll(e, -1 if e.delta > 0 else 1))
         window.bind("<Button-4>", lambda e: self._scroll(e, -1))
         window.bind("<Button-5>", lambda e: self._scroll(e, 1))
+        self._wheel_tolerance(window)
         window.bind("<KeyPress-Alt_L>", self._inspect_hovered, add="+")
         window.bind("<KeyPress-Alt_R>", self._inspect_hovered, add="+")
         bind_split(window, "<Configure>", self._moved_by_hand)
         if not spare:
             self._open(pending, leading, taken=state is not None)
+
+    # Which ground the brand line has: the bar's, or the page's.
+    HEAD_GROUND = "bar"
+
+    def _page_colors(self, theme):
+        """The surfaces of the window; a view may shift them."""
+        return plan_palette(_plan_theme(theme))
 
     def _stand_over(self, owner):
         if owner.winfo_viewable():
@@ -1214,11 +1282,50 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     def _build_shell(self):
         """The brand line, the scrolled body with the places of the item's parts, and the foot: everything in the
         window but the item itself (_render_item)."""
-        window, colors, px, theme = self.window, self.colors, self.px, self.theme
+        window, colors, px = self.window, self.colors, self.px
         content = self.content = tk.Frame(window, bg=colors.shell)
-        header = self.header = tk.Frame(content, bg=colors.bar, padx=px(16), pady=px(9))
+        header = self.header = tk.Frame(content, bg=getattr(colors, self.HEAD_GROUND), padx=px(16), pady=px(9))
         header.pack(fill="x")
-        # Icon, "Buildschmiede Runbook", the sand dot and the function; the league quietly below the name.
+        self._build_header(header)
+        # A narrow view writes the brand smaller or puts the function under it, beside "Item wechseln" as well.
+        header.bind("<Configure>", self._fit_brand, add="+")
+        self._fit_brand()
+
+        self.actions = tk.Frame(content, bg=colors.bar)
+        viewport = self.viewport = tk.Frame(content, bg=colors.shell)
+        viewport.pack(fill="both", expand=True)
+        viewport.columnconfigure(0, weight=1)
+        viewport.rowconfigure(0, weight=1)
+        self.canvas = tk.Canvas(viewport, bg=colors.shell, width=1, height=1, bd=0, highlightthickness=0,
+                                yscrollincrement=px(18))
+        self.canvas.grid(sticky="nsew")
+        # Over the margin: beside the content it made the price 10 px narrower than the crafting card (22.12.2026).
+        self.scrollbar = self._make_scrollbar(viewport, orient="vertical", command=self.canvas.yview,
+                                              style=self.looks.scrollbar(colors.shell))
+        self.canvas.configure(yscrollcommand=self._scrolled)
+        self.body = tk.Frame(self.canvas, bg=colors.shell, padx=px(self.BODY_PAD[0]), pady=px(self.BODY_PAD[1]))
+        self.contents = self.canvas.create_window(0, 0, window=self.body, anchor="nw")
+        self.body.bind("<Configure>", self._body_configured)
+        self.canvas.bind("<Configure>", self._canvas_configured)
+
+        # Without an item: a scene and the market's categories, until one comes.
+        self.start = [] if self.listing or self.spare else show_start(self)
+        self._item_import()
+        # The price view (form) and the crafting card take turns in `pages` (ModeMixin).
+        self.pages = tk.Frame(self.body, bg=colors.shell)
+        self.pages.pack(fill="x")
+        self.form = tk.Frame(self.pages, bg=colors.shell)
+        self.form.pack(fill="x")
+
+    # The page's margins beside and above its cards, and those of the foot's line.
+    BODY_PAD = 12, 12
+    FOOT_PAD = 16
+    _make_scrollbar = MarginScrollbar
+
+    def _build_header(self, header):
+        """The brand line: icon, "Buildschmiede Runbook", the sand dot and the function; the league quietly below the
+        name. Then the X and "Item wechseln"."""
+        window, colors, px, theme = self.window, self.colors, self.px, self.theme
         brand = self.brand = BrandTitle(header, self.function, px=px, family=self.family,
                                         heading_family=self.heading_family, text=colors.text, sand=brand_sand(theme),
                                         points=self.pt(BRAND_POINTS))
@@ -1233,35 +1340,6 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         if self.close_mark is not None:
             self.close_mark.pack(side="right", padx=(px(10), 0), before=brand)
         self.change_item = self._button(header, self.text("Item wechseln", "Change item"), self._toggle_import)
-        # A narrow view writes the brand smaller or puts the function under it, beside "Item wechseln" as well.
-        header.bind("<Configure>", self._fit_brand, add="+")
-        self._fit_brand()
-
-        self.actions = tk.Frame(content, bg=colors.bar)
-        viewport = self.viewport = tk.Frame(content, bg=colors.shell)
-        viewport.pack(fill="both", expand=True)
-        viewport.columnconfigure(0, weight=1)
-        viewport.rowconfigure(0, weight=1)
-        self.canvas = tk.Canvas(viewport, bg=colors.shell, width=1, height=1, bd=0, highlightthickness=0,
-                                yscrollincrement=px(18))
-        self.canvas.grid(sticky="nsew")
-        # Over the margin: beside the content it made the price 10 px narrower than the crafting card (22.12.2026).
-        self.scrollbar = MarginScrollbar(viewport, orient="vertical", command=self.canvas.yview,
-                                         style=self.looks.scrollbar(colors.shell))
-        self.canvas.configure(yscrollcommand=self.scrollbar.set)
-        self.body = tk.Frame(self.canvas, bg=colors.shell, padx=px(12), pady=px(12))
-        self.contents = self.canvas.create_window(0, 0, window=self.body, anchor="nw")
-        self.body.bind("<Configure>", self._body_configured)
-        self.canvas.bind("<Configure>", self._canvas_configured)
-
-        # Without an item: a scene and the market's categories, until one comes.
-        self.start = [] if self.listing or self.spare else show_start(self)
-        self._item_import()
-        # The price view (form) and the crafting card take turns in `pages` (ModeMixin).
-        self.pages = tk.Frame(self.body, bg=colors.shell)
-        self.pages.pack(fill="x")
-        self.form = tk.Frame(self.pages, bg=colors.shell)
-        self.form.pack(fill="x")
 
     # The options' slider sends a size with every step: the check is drawn anew once it rests.
     RESTYLE_WAIT = 120
@@ -1359,7 +1437,11 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
             self._show_more_filters(more)
 
     def _usual_width(self):
-        """The width the window opens with."""
+        """The width the window opens with: the player's own once they dragged it."""
+        prefs = getattr(self.app, "prefs", None)
+        share = prefs.get(self.WIDTH_PREF) if self.KEEPS_PLACE and isinstance(prefs, dict) else None
+        if type(share) in (int, float) and .3 <= share <= 10:
+            return round(self._kept_base() * share)
         return self.width_px(self.WIDTH)
 
     def _refit(self, usual):
@@ -1471,7 +1553,10 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self.limit_mark.configure(bg=colors.tones[tone][1])
         self.limit_label.configure(text=text)
         if not self.limit_box.winfo_manager():
-            self.limit_box.pack(fill="x", before=self.pages, pady=(0, px(10)))
+            self._place_limit(self.limit_box)
+
+    def _place_limit(self, box):
+        box.pack(fill="x", before=self.pages, pady=(0, self.px(10)))
 
     def close(self, to_game=True):
         """Escape, the close button or B on a controller. A window that held the keyboard tells the Runbook, which
@@ -1495,8 +1580,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     # ---- closing on a click beside the window
 
     def closes_on_leave(self):
-        prefs = getattr(self.app, "prefs", None) or {}
-        return self.CLOSE_ON_LEAVE and self.TAKES_FOCUS and prefs.get("item_check_close_on_leave", False) is True
+        return self.CLOSE_ON_LEAVE and self.TAKES_FOCUS and closes_beside(self.app)
 
     def _exact_searches(self):
         """"Genauere Suchen" in the options: a check may spend a second search on Exalted and Divine listings."""
@@ -1504,15 +1588,25 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         return prefs.get(EXACT_SEARCHES_PREF, False) is True
 
     def _focus_entered(self, _event=None):
-        self.had_focus = True
+        self.had_focus, self.keyboard_away = True, False
         if self.leave_job is not None:
             self.window.after_cancel(self.leave_job)
             self.leave_job = None
 
     def _focus_left(self, _event=None):
+        self.keyboard_away = True
         # A window that never had the keyboard (opened behind the game) is not left by a click into the game.
         if self.retired or not self.had_focus or not self.closes_on_leave() or not self.window.winfo_exists():
             return
+        self._leave_soon()
+
+    def _clicked_beside(self):
+        """A click beside a window without the keyboard, opened behind the game or left for another one of the
+        Runbook: no focus leaves it then."""
+        if not self.retired and self.keyboard_away and self.closes_on_leave():
+            self._leave_soon()
+
+    def _leave_soon(self):
         if self.leave_job is not None:
             self.window.after_cancel(self.leave_job)
         self.leave_job = self.window.after(self.LEAVE_DELAY, self._left)
@@ -1533,6 +1627,8 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
 
     def _runbook_focused(self):
         """True while one of the Runbook's windows has the keyboard: a dropdown, a menu, the HUD, another dialog."""
+        if panel_in_front(self.app):
+            return True
         try:
             return bool(self.window.tk.call("focus"))
         except tk.TclError:
@@ -1559,15 +1655,15 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         name = self.styles.get(key)
         return name, name is None and self.styles.setdefault(key, f"{self.looks.prefix}Trade{len(self.styles)}.{kind}")
 
-    def _check(self, ground, color=None, *, points=10, bold=False, gap=True, tinted=False):
-        """A check button with a rounded box that ticks in the accent colour. `tinted`: on a coloured tile the empty box
-        is a lighter shade of that colour instead of the fields' grey."""
+    def _check(self, ground, color=None, *, points=10, bold=False, gap=True, tinted=False, box=16):
+        """A check button with a rounded box of `box` pixels that ticks in the accent colour. `tinted`: on a coloured tile
+        the empty box is a lighter shade of that colour instead of the fields' grey."""
         colors, px = self.colors, self.px
-        known, name = self._named(("check", ground, color, points, bold, gap, tinted), "TCheckbutton")
+        known, name = self._named(("check", ground, color, points, bold, gap, tinted, box), "TCheckbutton")
         if known:
             return known
         style, root = self.looks.style, self.looks.root
-        size, radius, room = max(12, px(16)), max(3, px(4)), px(8) if gap else 0
+        size, radius, room = max(12, px(box)), max(3, px(box // 4)), px(8) if gap else 0
         plain = ground if tinted else colors.field
         edge, hover = mix_color(plain, colors.text, .1 + .06 * tinted), mix_color(plain, colors.text, .24)
         ink = mix_color(colors.shell, "#000000", .2)
@@ -1653,7 +1749,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         """The tone of a button that is neither the main one nor chosen, a shade off what it stands on."""
         if ground == self.main_tile:
             return "light"
-        return "plain" if ground in (self.colors.bar, self.colors.shell) else "card"
+        return "manage" if ground == self.colors.bar else "plain" if ground == self.colors.shell else "card"
 
     def _card(self, parent, *, pady=(0, 10)):
         """A section of the dialog: a rounded card on the page colour."""
@@ -1689,19 +1785,22 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
                           "-selectbackground", self.active, "-selectforeground", colors.accent,
                           "-highlightthickness", 0, "-borderwidth", 0, "-font", (self.family, self.pt(10)))
         # The wheel scrolls the dialog, never the choice: passing over the sort order would search on every notch.
-        field.bind("<MouseWheel>", lambda event: self._wheel_past(-1 if event.delta > 0 else 1))
+        field.bind("<MouseWheel>", lambda event: self._wheel_past(-1 if event.delta > 0 else 1, event.delta))
         field.bind("<Button-4>", lambda _: self._wheel_past(-1))
         field.bind("<Button-5>", lambda _: self._wheel_past(1))
+        self._wheel_tolerance(field)
         return field
 
-    def _wheel_past(self, direction):
+    def _wheel_past(self, direction, delta=0):
+        if self._control_held():
+            return self._turn_tolerance(delta or -direction * self.NOTCH)
         self._wheel_turned()
         self.canvas.yview_scroll(direction, "units")
         return "break"
 
     def _entry(self, parent, variable, *, width=8):
-        return ttk.Entry(parent, textvariable=variable, width=width, style=self.looks.entry(ground_of(parent)),
-                         font=(self.family, self.pt(10)))
+        return overwrite_on_click(ttk.Entry(parent, textvariable=variable, width=width,
+                                            style=self.looks.entry(ground_of(parent)), font=(self.family, self.pt(10))))
 
     def _field(self, label, widget):
         caption = self._label(widget.master, label, color=self.colors.muted, points=9)
@@ -1869,7 +1968,12 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self._item_changed()
         # A new item from the game ends a what-if and starts with its groups folded anew.
         self.whatif = None
+        # Nobody searched for it yet: the answer of the item before is none for this one.
+        self.found_with = self.answered_at = self.found_total = None
         self.group_shown, self.group_checked = {}, {}
+        self.mod_list = self.every_saved = None
+        self.pseudo_tab = False
+        self.pseudo_seen = set()  # the rows the Pseudo list has shown (PseudoList._wanted)
         self.listing, self.gear, self.raw = listing, gear, raw
         self.selection = self.recalled[0] if self.recalled else {}
         self.card = item_card(gear, self.language)
@@ -1907,7 +2011,11 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self.paste.delete("1.0", "end")
         self.paste.insert("1.0", raw)
         memory = memory_of(self.app) if self.REMEMBERS else None
-        self.recalled = memory.item(raw, takes_every_modifier(getattr(self.app, "prefs", None))) if memory else None
+        every = takes_every_modifier(getattr(self.app, "prefs", None))
+        self.recalled = memory.item(raw, every) if memory else None
+        if memory and self.recalled is None and self.back is not None:
+            # Back from the workbench after a while: the choice stays, only the listings are too old.
+            self.recalled = memory.checks(raw, every), None
         self.loading = True
         try:
             self._accept_item(None)
@@ -1926,15 +2034,13 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         listings of the same search along, as does the memory of the last minutes for an item checked before: then
         nothing is asked at GGG. While the crafting card shows, all of it waits
         for the switch back to the price."""
-        late = self._drop_late_search()
-        if late is not None:
-            self.joined = late
-            try:
+        self.joined = self._drop_late_search()
+        change, self.back = self.back, None
+        try:
+            if change is None or not self._open_changed(change, handover):
                 self._start_open_search(handover)
-            finally:
-                self.joined = None
-            return
-        self._start_open_search(handover)
+        finally:
+            self.joined = None
 
     def _drop_late_search(self):
         """Another item came while the search of the one before was on its way: nobody waits for that answer, and it
@@ -1999,15 +2105,18 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
 
     def _adopt_bounds(self, query):
         """Write a search's bounds into the checked rows it names; returns what they held, to undo it."""
-        values = {record.get("id"): record.get("value") or {} for group in query.get("query", {}).get("stats", ())
+        search = query.get("query", {})
+        values = {record.get("id"): record.get("value") or {} for group in search.get("stats", ())
                   for record in group.get("filters", ()) if isinstance(record, dict)}
+        for kind in ("equipment_filters", "map_filters"):  # DPS, defences and waystones: under the ids of their rows
+            values.update(search.get("filters", {}).get(kind, {}).get("filters", {}))
         saved = []
         lines = Counter(market_summed_filter(controls.modifier) for controls in self.filter_rows if controls.checked.get())
         for controls in self.filter_rows:
             key = market_summed_filter(controls.modifier)
             if key and lines[key] > 1:
                 continue  # its filter holds the sum of several rows
-            value = values.get(controls.modifier.id)
+            value = values.get(key or controls.modifier.id)
             if not isinstance(value, dict) or not controls.checked.get():
                 continue
             held = controls.minimum.get(), controls.maximum.get()
@@ -2027,7 +2136,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
             return None
         return SimpleNamespace(criteria=self.found_with, offers=tuple(offer for offer, _, _ in self.offers),
                                rates=self.offer_rates, cursor=self.next_cursor, at=self.answered_at,
-                               left_out=self.left_out)
+                               left_out=self.left_out, total=self.found_total)
 
     def _sends(self, criteria):
         try:
@@ -2067,6 +2176,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self._query_changed()
         self.offer_rates = handover.rates
         self.answered_at = getattr(handover, "at", None)
+        self.found_total = getattr(handover, "total", None)
         self._publish_offers(TradeOfferPage(handover.offers, None), self._offer_levels(query),
                              query["query"].get("status", {}).get("option", ""))
         self.left_out = getattr(handover, "left_out", False)
@@ -2077,7 +2187,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         if self.next_cursor and self.SHOW_MORE:
             self.more.pack(fill="x", pady=(self.px(5), 0))
         notes = []
-        if self.answered_at is not None:
+        if self.answered_at is not None and self.AGE_AS_STATUS:
             notes.append(self._age_note(sentence=True))
         self._status(" ".join(notes))
         self._bring_listings()
@@ -2285,7 +2395,9 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
             why = (f" ({problem[0]})", f" ({problem[1]})") if problem else ("", "")
             reason = (f"Gerade kein Kurs: Die Marktpreise der Website kamen nicht an{why[0]}.",) * 2 + (
                 f"No rate right now: the website's market prices did not arrive{why[1]}.",)
-            retry = (f"„{again}“ lädt sie noch einmal.",) * 2 + (f"“{again}” loads them once more.",)
+            # The notice's button has no words.
+            retry = (f"„{again}“ lädt sie noch einmal.",) * 2 + (f"“{again}” loads them once more.",) if again else (
+                "", "", "")
         else:
             reason = ("Kein Kurs: Die Marktpreise dieser Liga nennen dafür keinen.",) * 2 + (
                 "No rate: the market prices of this league name none for it.",)
@@ -2454,6 +2566,11 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         in the base size."""
         return round(self.window_px(length) * max(1, self.writing / self.zoom))
 
+    def _kept_base(self):
+        """What the player's own width is a share of: the base width while the check wrote a tenth larger (until
+        28.12.2026), so the widths kept then stay as they are, at every size of the writing."""
+        return round(self.window_px(self.BASE_WIDTH) * max(1, 1.1 * self.writing / self.zoom))
+
     def _least_width(self):
         """How narrow the player may drag the window: the brand line has room for its league."""
         return round(self.px(420) * max(1, self.writing / self.zoom))
@@ -2488,7 +2605,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         # A window not on screen yet opens at the height _show would give it (a view may ask for more).
         content = self.content.winfo_reqheight()
         height = min(content if self.shown and not self.landing else self._opening_height(content),
-                     max(1, bottom - top - px(52)))
+                     max(1, self._most_height(top, bottom)))
         height = max(height, self._least_height(), window.winfo_height() if self.landing and self.fits_later else 0)
         # A window not on screen yet has no size to read: the width _show gave it (its content may have narrowed
         # since, beside a scrollbar it no longer needs).
@@ -2585,6 +2702,11 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
             return None
         return _pob_item(SimpleNamespace(text=raw))
 
+    def _clear_form(self):
+        """The price view of the item before goes."""
+        for child in self.form.winfo_children():
+            child.destroy()
+
     def _render_item(self):
         # Packed before the brand: in a window too narrow for both the button keeps its room, the brand gives way.
         self.change_item.pack(side="right", before=self.brand)
@@ -2596,8 +2718,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self.hidden_parts = []
         self.trade_searched = False
         self._close_preview()
-        for child in self.form.winfo_children():
-            child.destroy()
+        self._clear_form()
         for child in self.actions.winfo_children():
             child.destroy()
         # The rows of the item before end here: their traces held its tiles and pictures until the window closed, some
@@ -2606,6 +2727,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self.filter_rows.clear()
         self.open_bounds = None
         self.affix_sections = None
+        self.mod_box = self.mod_titles = self.pseudo_list = self.base_box = self.empty_switch = None
         self.veiled_pools, self.lifted, self.raised = {}, frozenset(), False
         self.more_summary = None
         self.unit_buttons = {}
@@ -2694,13 +2816,6 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         return "" if not count else self.text(f"{count} Angebot{'' if count == 1 else 'e'}",
                                               f"{count} listing{'' if count == 1 else 's'}")
 
-    def _section_title(self, parent, title):
-        """The caption of a card, as the Verdict's "ERGEBNIS VERBESSERN"."""
-        label = tk.Label(parent, text=title.upper(), bg=self.panel, fg=self.colors.text, bd=0, anchor="w",
-                         font=(self.family, self.pt(self.BODY), "bold"))
-        label.pack(fill="x")
-        return label
-
     def _fold_tones(self):
         """The colours of a card's buttons: grey, the open one in the chosen blue."""
         tones, text = self.looks.palette.tones, self.colors.text
@@ -2763,6 +2878,8 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
 
     def _way_tip(self):
         """(title, text) of the button: what the search shows now, with the numbers of a value of 100."""
+        wheel = self.text(" Strg + Mausrad ändert die Toleranz in 5er-Schritten.",
+                          " Ctrl + mouse wheel changes the tolerance in steps of 5.")
         typed = self.tolerance.get().strip()
         percent = float(typed.replace(",", ".")) if self._valid_tolerance(typed) else float(DEFAULT_TOLERANCE)
         low, high = (self._number(100 + side * percent) for side in (-1, 1))
@@ -2771,12 +2888,13 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
                     self.text(f"Zeigt schlechtere und bessere Items: Bei 100 sucht es {low} bis {high}. Ein Klick "
                               "blendet die besseren aus.",
                               f"Shows worse and better items: 100 searches {low} to {high}. A click hides the better "
-                              "ones."))
+                              "ones.") + wheel)
         reverse = self.text(" Ist bei einem Mod weniger besser, gilt es andersherum.",
                             " Where less is better on a modifier, it works the other way round.")
         if any(controls.checked.get() and controls.saved_bounds is not None for controls in self.filter_rows):
             reverse += self.text(" Werte mit geschlossenem Schloss bleiben, wie sie sind.",
                                  " Values behind a closed padlock stay as they are.")
+        reverse += wheel
         if self.tolerance_way == NO_BETTER:
             return (self.text("Keine besseren", "No better ones"),
                     self.text(f"Zeigt nur gleich gute und schlechtere Items: Bei 100 sucht es {low} bis 100.",
@@ -2983,8 +3101,9 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         if self.listing.sockets and self._sockets_price():
             # At least as many sockets: fewer fetch less and stay out of the comparison.
             self.trait_filters["sockets"][0].set(True)
-        # Sanctified or fractured, only when the item says so; checked, the search keeps to that state.
-        self.state_filters = {key: tk.BooleanVar(self.window, value=True) for key, _, _ in self.STATES
+        # Sanctified or fractured, only when the item says so; checked, the search keeps to that state. Fractured is
+        # off until one asks for it (Fabi, 28.12.2026).
+        self.state_filters = {key: tk.BooleanVar(self.window, value=key != "fractured_item") for key, _, _ in self.STATES
                               if key in self.listing.states and key not in CORRUPTION_STATES}
         # A corrupted item compares with corrupted listings, any other with uncorrupted ones; checked, with both.
         self.corrupted_item = any(state in CORRUPTION_STATES for state in self.listing.states)
@@ -3330,6 +3449,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
                 self._stand_in(controls)
         self._check_rolls()
         self._check_every_modifier()
+        self.first_checks = self.selected_modifiers()
         # Opened from a smaller view: the modifiers stay as they were chosen there.
         for controls in self.filter_rows:
             if controls.modifier.id in self.selection:
@@ -3340,13 +3460,34 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         return bool(self.raw) and self.listing is not None and takes_every_modifier(getattr(self.app, "prefs", None))
 
     def _check_every_modifier(self):
-        """Every modifier of the item in the search, each by its own line: no total, DPS or defence beside them, and no
-        rune, which anyone can put in. A unique keeps its rolls (_check_rolls), a waystone its tier."""
+        """Every modifier of the item in the search, but no rune, which anyone can put in. With a Pseudo list its rows
+        are checked, as in Exiled Exchange 2: each defence, the DPS the weapon is compared by and each total in place of
+        the lines they count, then the lines nothing counts (Fabi, 27.12.2026: gloves had every line checked beside
+        unchecked totals). Without one each modifier goes by its own line. A resistance above 75 % goes by its own total
+        as well. A unique keeps its rolls (_check_rolls), a waystone its tier."""
         if not self._every_modifier() or self.listing.unique or self.listing.category == "map.waystone":
             return
+        # What the search starts with by itself decides whether there is a list, and none of its totals goes.
+        self._take_every_modifier(says_more(self.filter_rows, self.listing.rarity == "rare"))
+
+    def _take_every_modifier(self, listed):
+        """Every modifier checked, but no rune; `listed`: by the rows of the Pseudo list."""
+        before = {id(row) for row in self.filter_rows if row.checked.get()}
+        for controls in self.filter_rows:
+            controls.checked.set(False)
+            controls.replaced = ()
+        alone = market_alone_resistances(self.listing)
+        chosen = [controls for controls in self.filter_rows if controls.modifier.id in alone]
+        if listed:
+            compared = (market_dps_choice(self.listing), market_dps_beside(self.listing))
+            chosen += [controls for controls in pseudo_rows(self.filter_rows) if controls not in chosen and (
+                id(controls) in before or not controls.total.rune_only if controls.total else controls.side == "defence"
+                or controls.side == "weapon" and controls.modifier.id in compared)]
         for controls in self.filter_rows:
             controls.checked.set(controls.side not in (*self.COMPUTED, "rune"))
-            controls.replaced = ()
+        for controls in chosen:
+            controls.checked.set(True)
+            self._stand_in(controls)
 
     def _check_rolls(self):
         """A unique compares by its rolls in every view (Fabi, 18.12.2026): each line that rolls within a range is
@@ -3406,21 +3547,25 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         return {controls.modifier.id: controls.checked.get() for controls in self.filter_rows}
 
     def _filters(self, parent, *, heading=True, wells=None):
-        """The modifier rows by section: prefixes and suffixes in a light tile, everything else in a quiet one below
-        (Fabi's choice C, 26.12.2026), the same in every view (Fabi, 25.12.2026). Only the picture has this order, the
-        search keeps its own (filter_rows). Without `heading` the view names the modifiers itself and offers the
-        tolerance and the free affixes its own way. The tiles of hidden desecrated modifiers stand in `wells`, else
-        above the sections."""
+        """The modifiers in one of two lists, "Pseudo" or "Base Item" (MOD_LISTS), the same in every view (Fabi,
+        25.12.2026). Without `heading` the view names the modifiers itself and offers the tolerance and the free
+        affixes its own way. The tiles of hidden desecrated modifiers stand in `wells`, else above the list."""
         px = self.px
+        lists = self._mod_lists()
+        if self.mod_list not in lists:
+            self.mod_list = self.FIRST_LIST if self.FIRST_LIST in lists and not self.listing.unique else "base"
         if heading:
-            fold = self.mods_card = CardFold(self, parent, self.text("Modifikatoren", "Modifiers"), "detailed",
-                                             self._mod_count, self._mods_folded)
+            fold = self.mods_card = CardFold(self, parent, "", "detailed", self._mod_count, self._mods_folded,
+                                             lists=lists, chosen=self.mod_list, pick=self.show_mods)
             tools, parent = fold.tools, fold.body
             # The tolerance widens every selected modifier: it stands above them (as in the Verdict).
             self._tolerance_field(tools)[0].pack(side="right", padx=(px(18), 0))
             if not self.listing.unique:
-                Switch(tools, self.looks, self.text("Leere Affixe einblenden", "Show empty affixes"),
-                       self.show_empty, self._toggle_empty).pack(side="right")
+                self.empty_switch = Switch(tools, self.looks, self.text("Leere Affixe einblenden", "Show empty affixes"),
+                                           self.show_empty, self._toggle_empty)
+        elif len(lists) > 1:
+            self.mod_titles = TitleButtons(self, parent, lists, self.mod_list, self.show_mods)
+            self.mod_titles.pack(anchor="w", pady=(px(4), px(4)))
         self.veiled_pools = {}
         for side in dict.fromkeys(veiled_sides(self.listing)):
             from poe2_well_tile import WellTile
@@ -3429,25 +3574,11 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
                                                pady=(0, px(10)) if wells else (px(7), 0))
         self.mod_box = tk.Frame(parent, bg=self.panel)
         self.mod_box.pack(fill="x", pady=(px(3), 0))
-        self.affix_sections, self.sections_shown = {}, None
-        self.main_card = RoundCard(self.mod_box, self.looks, fill=self.main_tile, ground=self.panel, padx=11, pady=10)
-        self.side_card = RoundCard(self.mod_box, self.looks, fill=self.tile, ground=self.panel, padx=11, pady=6)
-        for key, german, english in self.MAIN_SECTIONS:
-            self._mod_section(self.main_card, key, self.text(german, english), True)
-        for key, german, english in self.SIDE_SECTIONS:
-            self._mod_section(self.side_card, key, self.text(german, english), False)
-        for controls in self.filter_rows:
-            self._draw_row(controls, self.affix_sections[self._section_key(controls)].rows)
-        for side in self.veiled_pools:
-            self._veiled_row(self.affix_sections[side.capitalize()].rows, side)
-        # A group nothing of which is searched starts folded, so the window opens small (Fabi, 26.12.2026); one drawn
-        # again keeps what it was.
-        for key, section in self.affix_sections.items():
-            if section.rows.winfo_children():
-                self.group_shown.setdefault(key, section.rows.main or any(
-                    controls.group == key and controls.checked.get() for controls in self.filter_rows))
-        self._whatif_ghosts()
-        self._render_empty_slots()
+        self.affix_sections = self.base_box = self.pseudo_list = None
+        if self.veiled_pools:
+            # The picks of the Well of Souls are drawn with the item's own lines.
+            self._base_rows()
+        self._draw_mods()
         self._refresh_filters()
         # The placeholder of a hidden desecrated modifier has its own row above.
         count = market_trade_unmatched(self.listing) - len(veiled_sides(self.listing))
@@ -3460,11 +3591,95 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
                                   lambda: content.pack_forget() if content.winfo_manager() else content.pack(fill="x"))
             toggle.configure(image=self._caret(), compound="right")
             toggle.pack(anchor="w")
-            for line in market_unmatched_lines(self.listing):
-                if not veiled_side(line):
-                    label = self._label(content, _display_line(line, self.language), points=9)
-                    label.pack(fill="x")
-                    self._wrap(label)
+            lines = [line for line in market_unmatched_lines(self.listing) if not veiled_side(line)]
+            for line in display_lines(lines, self.language):
+                label = self._label(content, line, points=9)
+                label.pack(fill="x")
+                self._wrap(label)
+
+    def _mod_lists(self):
+        """{key: title} of the lists this item has: "Pseudo" only with a total to show (Fabi, 27.12.2026), and then
+        for as long as the item is here."""
+        self.pseudo_tab = self.pseudo_tab or says_more(self.filter_rows, self.listing.rarity == "rare")
+        has = self.pseudo_tab
+        return {key: self.terms(*title) for key, title in self.MOD_LISTS if key == "base" or has}
+
+    def show_mods(self, key):
+        """One of the two lists in the place of the other. Both show the one search, so nothing is searched anew."""
+        if key == self.mod_list or key not in self._mod_lists():
+            return
+        self.mod_list = key
+        self.pseudo_seen.clear()
+        if self.mod_box is None or not self.mod_box.winfo_exists():
+            return
+        if self.mods_card is not None:
+            self.mods_card.choose(key)
+        if self.mod_titles is not None:
+            self.mod_titles.chosen = key
+        self._draw_mods()
+        self._refresh_filters()
+        self._fit_to_content()
+
+    def _draw_mods(self):
+        """The chosen list, drawn before the other leaves, so the card is never empty. The item's own lines are drawn
+        the first time they are asked for and stay, the totals anew each time: what they hold follows the search."""
+        old = self.pseudo_list
+        if self.mod_list == "pseudo":
+            card = RoundCard(self.mod_box, self.looks, fill=self.main_tile, ground=self.panel, padx=11, pady=5)
+            self.pseudo_list = PseudoList(self, card)
+            self.pseudo_list.pack(fill="x")
+            self.pseudo_list.card = card
+            if self.base_box is not None:
+                self.base_box.pack_forget()
+            card.pack(fill="x", pady=(self.px(7), 0))
+        else:
+            if self.base_box is None:
+                self._base_rows()
+            self.pseudo_list = None
+            if old is not None:
+                old.card.pack_forget()
+            self.base_box.pack(fill="x")
+        if old is not None:
+            old.card.destroy()
+        if self.mod_titles is not None:
+            self.mod_titles.paint(True, arrow=False)
+        if self.empty_switch is not None:
+            # Free prefixes and suffixes belong to the item's own lines.
+            if self.mod_list == "base":
+                self.empty_switch.pack(side="right")
+            else:
+                self.empty_switch.pack_forget()
+            self.mods_card.beside = None
+            self.window.after_idle(self.mods_card._place_tools)
+
+    def _line_text(self, line):
+        return _display_line(line, self.language)
+
+    def _base_rows(self):
+        """The item's own lines by section: implicit, prefixes and suffixes in a light tile, the rest in a quiet one
+        below (Fabi's choice C, 26.12.2026). Only the picture has this order, the search keeps its own
+        (filter_rows)."""
+        self.base_box = tk.Frame(self.mod_box, bg=self.panel)
+        self.affix_sections, self.sections_shown = {}, None
+        self.main_card = RoundCard(self.base_box, self.looks, fill=self.main_tile, ground=self.panel, padx=11, pady=10)
+        self.side_card = RoundCard(self.base_box, self.looks, fill=self.tile, ground=self.panel, padx=11, pady=6)
+        for key, german, english in self.MAIN_SECTIONS:
+            self._mod_section(self.main_card, key, self.text(german, english), True)
+        for key, german, english in self.SIDE_SECTIONS:
+            self._mod_section(self.side_card, key, self.text(german, english), False)
+        for controls in self.filter_rows:
+            if controls.total is None:
+                self._draw_row(controls, self.affix_sections[self._section_key(controls)].rows)
+        for side in self.veiled_pools:
+            self._veiled_row(self.affix_sections[side.capitalize()].rows, side)
+        # A group nothing of which is searched starts folded, so the window opens small (Fabi, 26.12.2026); one drawn
+        # again keeps what it was.
+        for key, section in self.affix_sections.items():
+            if section.rows.winfo_children():
+                self.group_shown.setdefault(key, section.rows.main or any(
+                    controls.group == key and controls.checked.get() for controls in self.filter_rows))
+        self._whatif_ghosts()
+        self._render_empty_slots()
 
     def _section_of(self, row):
         return self.affix_details.get(row.id, ("other", ""))[0]
@@ -3512,7 +3727,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
 
     def _covered_rows(self):
         """The item's unchecked lines that a checked total, DPS or defence stands in for, in the order of the rows."""
-        covered = {ident for controls in self.filter_rows if controls.checked.get() for ident in controls.covers}
+        covered = covered_lines(self.filter_rows)
         return tuple(controls for controls in self.filter_rows
                      if controls.side not in self.COMPUTED and not controls.added and not controls.checked.get()
                      and controls.modifier.id in covered)
@@ -3559,12 +3774,12 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     def _row_start(self, tile, checked, tier, rows=None, *, fractured=False):
         """Checkbox and tier column, shared by modifier rows and free slots so their texts line up.
 
-        A fractured modifier shows its tier in the fractured colour. On the quiet tile (`rows`, _mod_section) the
-        heading says what the rows are; only a corrupted or sanctified one says that in front of it."""
+        A fractured modifier shows its tier in the fractured colour. On the quiet tile (`rows`, _mod_section) and for
+        an implicit the heading says what the rows are; only a corrupted or sanctified one says that in front of it."""
         ground = tile.cget("bg")
         px, quiet = self.px, rows is not None and not rows.main
-        said = quiet and tier not in ("corrupted", "sanctified")
-        tile.columnconfigure(1, minsize=0 if said else self._tier_room())
+        said = tier not in ("corrupted", "sanctified") and (quiet or rows is not None and rows.key == "implicit")
+        tile.columnconfigure(1, minsize=0 if said and quiet else self._tier_room())
         tile.columnconfigure(2, weight=1)
         toggle = ttk.Checkbutton(tile, variable=checked, command=self._query_changed,
                                  style=self._check(ground, gap=False, tinted=not quiet),
@@ -3607,6 +3822,10 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
                 if first and key == "loose":
                     opened = True
                 else:
+                    if key == "loose":
+                        # Below the implicit alone nothing speaks of sides: they are the explicit ones.
+                        section.heading.retitle(section.heading.title if any(shown["Prefix"][:2] + shown["Suffix"][:2])
+                                                else self.text("Explizit", "Explicit"))
                     section.heading.show(opened)
                     section.heading.pack(fill="x", pady=(0, px(3) if card is self.main_card and opened else 0))
                 for part, used in zip((section.rows, section.empty), filled):
@@ -3625,6 +3844,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     def _toggle_empty(self):
         if self.show_empty.get():
             self.group_shown.update(Prefix=True, Suffix=True)
+            self.show_mods("base")
         self._render_empty_slots()
 
     def _free_slots(self):
@@ -3652,6 +3872,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     def _render_empty_slots(self):
         """Free prefix and suffix slots up to the chosen rarity, each ready for a modifier from the affix database."""
         if not self.affix_sections:
+            self._slots_changed()
             return
         free = self._free_slots() if self.show_empty.get() else {}
         for side in ("Prefix", "Suffix"):
@@ -3828,6 +4049,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         known = next((controls for controls in self.filter_rows if controls.modifier.id == row.id), None)
         if known:
             known.checked.set(True)
+            self._checked_changed(known)  # a total that counts it goes, as at a click on its box
         else:
             # The item as it is stays at hand: "Original" brings it back with its listings.
             self._whatif_begin()
@@ -3875,13 +4097,15 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         """A row's box was clicked: a total stands in for its lines. A line a checked total counts takes its place:
         the total goes, so the stat is not filtered twice, and gives back its other lines. Any other row just
         changes the search."""
-        if controls.covers:
+        if controls.counts:
             self._total_toggled(controls)
             return
-        if controls.checked.get():
-            for total in [other for other in self.filter_rows if other is not controls and other.checked.get()
-                          and controls.modifier.id in other.covers]:
+        if controls.checked.get() and controls.modifier.id in covered_lines(self.filter_rows):
+            # "+17% to Cold and Chaos Resistances" takes the place of both its totals.
+            totals = [other for other in self.filter_rows if other.checked.get() and other.takes(controls.modifier.id)]
+            for total in totals:
                 total.checked.set(False)
+            for total in totals:
                 self._release(total, chosen=controls)
         self._query_changed()
 
@@ -3897,9 +4121,19 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     def _row_caption(self, parent, row, shown, rows):
         """A modifier's text with the word of its stat in that stat's colour ("Feuerwiderstand", "Leben"; Fabi's
         choice B, 21.12.2026); totals and lines without such a word stay a plain label. As large as its tile writes."""
-        if row.group in ("pseudo", "weapon", "defence", "map") or not has_stat_word(shown):
-            return self._label(parent, shown, points=rows.points, bold=rows.main)
-        return StatCaption(parent, shown, font=(self.family, self.pt(rows.points), "bold" if rows.main else "normal"),
+        caption = self._caption_widget(parent, self._coloured(row, shown), rows)
+        caption.configure(text=shown)
+        return caption
+
+    @staticmethod
+    def _coloured(row, shown):
+        """Whether the row's text has a stat word in a colour of its own."""
+        return row.group not in ("pseudo", "weapon", "defence", "map") and has_stat_word(shown)
+
+    def _caption_widget(self, parent, coloured, rows):
+        if not coloured:
+            return self._label(parent, points=rows.points, bold=rows.main)
+        return StatCaption(parent, "", font=(self.family, self.pt(rows.points), "bold" if rows.main else "normal"),
                            fg=self.theme.text, bg=parent.cget("bg"))
 
     def _row_source(self, row, side):
@@ -4023,6 +4257,9 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self._whatif_mark_row(controls, tile)
         return holder
 
+    # Whether a row has its Min and Max itself (poe2_price_detail): then its panel leaves them out.
+    BOUNDS_IN_ROW = False
+
     def _bounds_panel(self, controls):
         """Min, Max and the row's own tolerance, built on the first opening: most checks never open them. Above them
         the modifier's tiers on this base, where the affix database knows them (_tier_ladder)."""
@@ -4031,14 +4268,16 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         lo, hi, override = controls.minimum, controls.maximum, controls.tolerance
         bounds = RoundCard(controls.tile, self.looks, fill=self.colors.rail, ground=ground, padx=10, pady=9)
         ladder = market_tier_ladder(self.listing, row) if not controls.added else ()
-        fields = bounds.body
         if ladder:
             self._tier_ladder(controls, bounds.body, ladder)
-            fields = tk.Frame(bounds.body, bg=self.colors.rail)
-            fields.pack(fill="x", pady=(px(8), 0))
+        # A line of their own: what follows them stands below.
+        fields = tk.Frame(bounds.body, bg=self.colors.rail)
+        fields.pack(fill="x", pady=(px(8) if ladder else 0, 0))
         if "|" not in row.id:
             for label, variable in (("Min", lo), ("Max", hi), (f"{self._way_sign()} %", override)):
                 if variable is override and (row.well or not (lo.get() or hi.get())):
+                    continue
+                if variable is not override and self.BOUNDS_IN_ROW and not row.well:
                     continue
                 cell = tk.Frame(fields, bg=self.colors.rail)
                 cell.pack(side="left", anchor="s", padx=(0, px(8)))
@@ -4136,18 +4375,32 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
 
     def _release(self, controls, chosen=None):
         """An unchecked total gives back the lines it unchecked, unless another checked total still counts them."""
-        kept = {ident for other in self.filter_rows if other is not controls and other.checked.get()
-                for ident in other.covers}
-        for other in controls.replaced:
-            if other in self.filter_rows and other is not chosen and other.modifier.id not in kept:
-                other.checked.set(True)
+        kept = covered_lines(self.filter_rows)
+        back = [other for other in controls.replaced if other in self.filter_rows and other is not chosen
+                and other.modifier.id not in kept]
+        for other in back:
+            other.checked.set(True)
+        for total in self.filter_rows:
+            if total.replaced:
+                # A line two totals stood in for together is given back once.
+                total.replaced = tuple(other for other in total.replaced if other not in back and other is not chosen)
         controls.replaced = ()
 
     def _stand_in(self, controls):
-        """A checked total unchecks the checked lines it stands in for and remembers them."""
-        controls.replaced = tuple(other for other in self.filter_rows if other is not controls
-                                  and other.modifier.id in controls.covers and other.checked.get())
-        for other in controls.replaced:
+        """A checked total, DPS or defence unchecks the checked lines it stands in for, alone or together with the other
+        checked ones. Each of them remembers these, also those another one unchecked before, so the last of them to go
+        gives them back, whatever the order."""
+        covered = covered_lines(self.filter_rows)
+        gone = [other for other in self.filter_rows if other.checked.get() and other.modifier.id in covered
+                and controls.takes(other.modifier.id)]
+        others = [total for total in self.filter_rows if total is not controls and total.counts and total.checked.get()]
+        known = dict.fromkeys(id(other) for other in gone)
+        known.update(dict.fromkeys(id(other) for total in others for other in total.replaced))
+        controls.replaced = tuple(other for other in self.filter_rows
+                                  if id(other) in known and controls.takes(other.modifier.id))
+        for total in others:
+            total.replaced += tuple(other for other in gone if total.takes(other.modifier.id))
+        for other in gone:
             other.checked.set(False)
 
     def _toggle_bounds(self, controls):
@@ -4160,7 +4413,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self.open_bounds = None if bounds is self.open_bounds else bounds
         if self.open_bounds:
             # Below the caption and a rune row's name.
-            self.open_bounds.grid(row=2, column=0, columnspan=6, sticky="ew", pady=(self.px(5), self.px(4)))
+            self.open_bounds.grid(row=2, column=0, columnspan=10, sticky="ew", pady=(self.px(5), self.px(4)))
 
     def _only_filter(self, chosen):
         for controls in self.filter_rows:
@@ -4283,22 +4536,13 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
                 continue
             controls.details.configure(text=self._bounds_text(controls) or (
                 self.text("beliebig", "any") if controls.modifier.well else self.text("Optionen", "Options")))
-            if lock := controls.lock:
-                # The padlock alone says it: open to fix the roll, closed while fixed.
-                symbol = "locked" if locked else "unlocked"
-                if getattr(lock, "symbol", "") != symbol:
-                    lock.symbol = symbol
-                    lock.image = hud_icon(lock, symbol, self.px(14), self.theme.accent if locked else self.theme.text)
-                ground = lock.master.cget("bg")
-                lock.configure(text="", image=lock.image, compound="image",
-                               style=self.looks.button("selected" if locked else self._quiet_tone(ground), ground, size=9),
-                               state="normal" if checked else "disabled")
+            if controls.lock:
+                self._paint_lock(controls.lock, locked, checked)
             for entry in controls.inputs:
                 entry.configure(state="normal" if checked and not locked else "disabled")
         if self.count is not None:
             selected = sum(controls.checked.get() for controls in self.filter_rows)
-            count = f"{selected} / {len(self.filter_rows)}"
-            self.count.configure(text=f"{count} " + self.text("Mods gewählt", "mods selected"))
+            self.count.configure(text=self._count_text(selected, len(self.filter_rows)))
         if self.mods_card is not None:
             self.mods_card.refresh()
         for tile in self.veiled_pools.values():
@@ -4306,7 +4550,24 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         if self.affix_sections:
             self._open_searched_groups()
         self._mark_covered()
+        if self.pseudo_list is not None and self.pseudo_list.winfo_exists():
+            self.pseudo_list.sync()
         self._filters_refreshed()
+
+    def _count_text(self, selected, count):
+        """What the foot says of the chosen modifiers."""
+        return f"{selected} / {count} " + self.text("Mods gewählt", "mods selected")
+
+    def _paint_lock(self, lock, locked, checked):
+        """The padlock alone says it: open to fix the roll, closed while fixed."""
+        symbol = "locked" if locked else "unlocked"
+        if getattr(lock, "symbol", "") != symbol:
+            lock.symbol = symbol
+            lock.image = hud_icon(lock, symbol, self.px(14), self.theme.accent if locked else self.theme.text)
+        ground = lock.master.cget("bg")
+        lock.configure(text="", image=lock.image, compound="image",
+                       style=self.looks.button("selected" if locked else self._quiet_tone(ground), ground, size=9),
+                       state="normal" if checked else "disabled")
 
     def _filters_refreshed(self):
         """A view updates what names the chosen modifiers: chips, fold summaries."""
@@ -4340,11 +4601,12 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
             self.offer_title.pack(anchor="w")
         if prices:
             self._price_controls(parent)
-        status_area = self.status_area = tk.Frame(parent, bg=self.panel)
+        ground = ground_of(parent)
+        status_area = self.status_area = tk.Frame(parent, bg=ground)
         status_area.pack(fill="x", pady=(px(10) if title or prices or gap else 0, 0))
         # The market price of a currency item, above any listings a search adds (_draw_market).
-        self.market_box = tk.Frame(status_area, bg=self.panel)
-        self.results = tk.Frame(status_area, bg=self.panel)
+        self.market_box = tk.Frame(status_area, bg=ground)
+        self.results = tk.Frame(status_area, bg=ground)
         self.results.pack(fill="x")
         self.message = self._label(status_area, self._initial_message(), color=self.colors.muted)
         self.message.pack(fill="x", pady=(px(8), 0))
@@ -4411,7 +4673,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     def _footer_bar(self):
         px = self.px
         self.actions.pack(side="bottom", fill="x", before=self.viewport)
-        footer = tk.Frame(self.actions, bg=self.colors.bar, padx=px(16), pady=px(9))
+        footer = tk.Frame(self.actions, bg=self.colors.bar, padx=px(self.FOOT_PAD), pady=px(9))
         footer.pack(fill="x")
         # Too narrow for everything in one row (a window of 420 px cut "Im Crafter öffnen" and hid "Ausführlich",
         # L240): the buttons wrap from the right, the primary one stays at the bottom right.
@@ -4479,8 +4741,8 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
             for position, widget in enumerate(row):
                 widget.pack(in_=frame, side="right", padx=(0, gap if position else 0))
                 widget.lift()
-        for widget in lefts:
-            widget.pack(in_=flow["rows"][0], side="left", anchor="w")
+        for position, widget in enumerate(lefts):
+            widget.pack(in_=flow["rows"][0], side="left", anchor="w", padx=(gap if position else 0, 0))
             widget.lift()
 
     def _footer_show(self, widget, shown):
@@ -4552,7 +4814,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
 
     def _invalidate_results(self):
         self.generation += 1
-        self.found_with = self.answered_at = None
+        self.found_with = self.answered_at = self.found_total = None
         self._name_search()
         self.next_cursor = None
         self.seen_offers.clear()
@@ -4574,7 +4836,9 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         if self.offers_card is not None and not self.offers_card.shown:
             self.offers_card.show(True)
 
-    def _criteria(self):
+    def _criteria(self, limits=None):
+        """(league, payload) of the search as it stands. limits(controls): (least, most) of a row, its two fields
+        without it."""
         league = trade_league_name(self.league.get())
         if not league:
             self._edit_league()
@@ -4584,7 +4848,8 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
                and not self._valid_tolerance(controls.tolerance.get()) for controls in enabled):
             raise ValueError(self.text("Die Toleranz muss zwischen 0 und 100 liegen.", "Tolerance must be between 0 and 100."))
         selected = {controls.modifier.id for controls in enabled}
-        bounds = {controls.modifier.id: (controls.minimum.get(), controls.maximum.get()) for controls in enabled}
+        limits = limits or (lambda controls: (controls.minimum.get(), controls.maximum.get()))
+        bounds = {controls.modifier.id: limits(controls) for controls in enabled}
         base = self._base_value()
         levels = self._level_ranges()
         corruption, uncorrupted = market_corruption_scope(self.listing, self.both_corruptions.get())
@@ -4681,6 +4946,9 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
             self._open_browser(uri)
 
     def _open_browser(self, uri):
+        """A Trade address opens beside the window (poe2_trade_panel), any other in the player's browser."""
+        if open_beside(self, uri):
+            return True
         # The browser takes the focus: the window stays for the player to come back to.
         self.browser_opened = monotonic()
         try:
@@ -4822,6 +5090,8 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         """The listings of a search; `at`: when GGG answered it, for one of the last minutes."""
         further = bool(self.offers)
         self.answered_at = at
+        if not further:
+            self.found_total = page.total
         # Before the listings are drawn: the foot takes its rows, and a view measures its height with them.
         self.found_with = (league, query)
         self._name_search()
@@ -4843,7 +5113,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         if unranked and self.offers:
             notes.append(self.text("Ohne Marktkurse für diese Liga sortiert GGG die Währungen nach eigenen Kursen.",
                                    "Without market rates for this league, GGG orders currencies by its own rates."))
-        if at is not None:
+        if at is not None and self.AGE_AS_STATUS:
             notes.append(self._age_note(sentence=True))
         self._status(" ".join(notes))
         if not further:
@@ -4851,8 +5121,11 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
 
     def _exchange_rates(self, league):
         """Buildschmiede's exchange rates of the league, so all currencies list by value; None while unknown."""
+        return None if self.currency or self.spare else self._league_rates(league)
+
+    def _league_rates(self, league):
         market = getattr(self.app, "market", None)
-        if market is None or self.currency or not league or self.spare:
+        if market is None or not league:
             return None
         try:
             state = market.get("Currency", online=getattr(self.app, "website_enabled", True), league=league)
@@ -5129,12 +5402,48 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
             self.preview.destroy()
         self.preview, self.preview_card, self.preview_pinned = None, None, False
 
+    # Ctrl and the wheel change the tolerance by this many percent a notch (Fabi, 27.12.2026).
+    TOLERANCE_NOTCH, NOTCH = 5, 120
+
+    def _wheel_tolerance(self, widget):
+        widget.bind("<Control-MouseWheel>", lambda event: self._turn_tolerance(event.delta))
+        widget.bind("<Control-Button-4>", lambda _: self._turn_tolerance(self.NOTCH))
+        widget.bind("<Control-Button-5>", lambda _: self._turn_tolerance(-self.NOTCH))
+
+    def _control_held(self):
+        """Ctrl as the system knows it: Windows sends the wheel to the window below the mouse, and while another
+        program has the keyboard, its event does not tell of the key."""
+        held = getattr(getattr(self.app, "native", None), "control_held", None)
+        return held is not None and held() is True
+
+    def _turn_tolerance(self, delta):
+        """Up widens the tolerance to the next multiple of 5 %, down narrows it, between 0 and 100 %; the list does not
+        scroll. A view that searches by itself waits for the last notch, as after any other change (_query_changed)."""
+        turned = self.wheel_rest + delta if delta * self.wheel_rest > 0 else delta
+        notches, step = int(turned / self.NOTCH), self.TOLERANCE_NOTCH
+        self.wheel_rest = turned - notches * self.NOTCH
+        if not notches or self.listing is None or not self.filter_rows:
+            return "break"
+        typed = self.tolerance.get().strip()
+        percent = float(typed.replace(",", ".")) if self._valid_tolerance(typed) else float(DEFAULT_TOLERANCE)
+        start = math.floor(percent / step) if notches > 0 else math.ceil(percent / step)
+        percent = f"{min(100, max(0, (start + notches) * step))}"
+        if percent != typed:
+            self._hide_tip()
+            self.tolerance.set(percent)
+        return "break"
+
     def _scroll(self, event, direction):
+        if self._control_held():
+            return self._turn_tolerance(getattr(event, "delta", 0) or -direction * self.NOTCH)
         if isinstance(event.widget, (ttk.Combobox, tk.Text)):
             return
         self._wheel_turned()
         self.canvas.yview_scroll(direction, "units")
         return "break"
+
+    def _scrolled(self, first, last):
+        self.scrollbar.set(first, last)
 
     def _canvas_configured(self, event):
         self.canvas.itemconfigure(self.contents, width=event.width)
@@ -5145,11 +5454,21 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         leaves an empty band above it."""
         canvas = self.canvas
         bottom = (canvas.bbox(self.contents) or (0, 0, 0, 0))[3]
-        canvas.configure(scrollregion=(0, 0, max(1, canvas.winfo_width()), max(bottom, canvas.winfo_height(), 1)))
+        canvas.configure(scrollregion=(0, 0, max(1, canvas.winfo_width()), max(bottom, self._least_region(), 1)))
 
-    def _body_configured(self, _):
+    def _least_region(self):
+        return self.canvas.winfo_height()
+
+    # The size of the page the window last grew for.
+    body_size = None
+
+    def _body_configured(self, event):
         self._update_region()
-        if self.fit_job is None and self.window.winfo_ismapped():
+        if not self.window.winfo_ismapped() or self.body_size == (event.width, event.height):
+            # Scrolled, the page only moves: a window made smaller by hand must not spring back.
+            return
+        self.body_size = event.width, event.height
+        if self.fit_job is None:
             self.fit_job = self.window.after_idle(self._fit_height)
 
     # True while _fit_to_content measures the content and sizes the window itself.
@@ -5176,7 +5495,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         x, y = window_origin(window)
         width, height = window.winfo_width(), window.winfo_height()
         _, top, _, bottom = self._work_area(window)
-        fitted = min(height + extra, bottom - top - px(52))
+        fitted = min(height + extra, self._most_height(top, bottom))
         if fitted > height:
             if self.centered_at is not None:
                 # A window the player has not moved stays in the middle of the screen as it grows.
@@ -5186,6 +5505,10 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
             else:
                 y = max(top, min(y, bottom - fitted - px(40)))
                 place_window(window, x, y, width, fitted)
+
+    def _most_height(self, top, bottom):
+        """How tall the window may get on this screen."""
+        return bottom - top - self.px(52)
 
     def _opening_height(self, height):
         """The height the window opens at, given its content's; a view may ask for more."""
@@ -5236,27 +5559,72 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
 
     def _moved_by_hand(self, event):
         # Moving or resizing happens with a mouse button held; from then on the window stays where it was put.
-        if event.widget is not self.window or not self.steady.held():
+        if event.widget is not self.window:
+            return
+        if not self.steady.held():
+            self.resting_width, self.resting_dpi = self.window.winfo_width(), self._window_dpi()
             return
         if self.centered_at is not None:
             self.known_spot, self.centered_at = self.centered_at, None
         spot = self.window.winfo_rootx(), self.window.winfo_rooty()
-        if self.KEEPS_PLACE and spot != self.known_spot:
-            self.known_spot = spot
-            if self.place_job is None:
-                self.place_job = self.window.after(self.PLACE_WAIT, self._keep_place)
+        if not self.KEEPS_PLACE:
+            return
+        if spot != self.known_spot:
+            self.known_spot, self.moved = spot, True
+        self._width_by_hand()
+        if self.place_job is None and (self.moved or self.dragged_width is not None):
+            self.place_job = self.window.after(self.PLACE_WAIT, self._keep_place)
+
+    def _width_by_hand(self):
+        """Takes note of the width the player drags the window to. Moving it changes the width too, but not for good:
+        off the edge it was snapped to, down from full size, or onto a monitor with another scale."""
+        width = self.window.winfo_width()
+        if self.dragged_width is None:
+            if width in (self.resting_width, self.open_width) or self._maximised():
+                return
+            if self.resting_dpi != (dpi := self._window_dpi()):
+                self.resting_width, self.resting_dpi = width, dpi
+                return
+        self.dragged_width = width
+
+    def _window_dpi(self):
+        """The scale of the monitor the window is on, 0 where the system does not say."""
+        native = getattr(self.app, "native", None)
+        try:
+            return int(native.dpi_for_window(native.hwnd(self.window)))
+        except (AttributeError, OSError, TypeError, ValueError, tk.TclError):
+            return 0
+
+    def _maximised(self):
+        window = self.window
+        return window.state() == "zoomed" or (window.tk.call("tk", "windowingsystem") == "x11"
+                                              and bool(window.attributes("-zoomed")))
 
     PLACE_WAIT = 200
 
     def _keep_place(self):
-        """The mouse button is up: this is the window's place now, for this check and the next ones."""
+        """The mouse button is up: this is the window's place and width now, for this check and the next ones."""
         self.place_job = None
         if self.steady.held():
             self.place_job = self.window.after(self.PLACE_WAIT, self._keep_place)
             return
-        self.centered_at = self.known_spot = self.window.winfo_rootx(), self.window.winfo_rooty()
-        self.kept_top = self.known_spot[1]
-        self._save_place()
+        if self.moved:
+            self.centered_at = self.known_spot = self.window.winfo_rootx(), self.window.winfo_rooty()
+            self.kept_top = self.known_spot[1]
+        if self.dragged_width is not None:
+            self.dragged_width = self.resting_width = self.open_width = self.window.winfo_width()
+        self._save_by_hand()
+
+    def _save_by_hand(self):
+        """Keeps what the player changed on the window, its place, its width or both."""
+        if self.moved:
+            self.moved = False
+            self._save_place()
+        if self.dragged_width is not None:
+            share, self.dragged_width = self.dragged_width / self._kept_base(), None
+            save = getattr(self.app, "save_preferences", None)
+            if callable(save):
+                save(**{self.WIDTH_PREF: round(share, 5)})
 
     def _save_place(self):
         save = getattr(self.app, "save_preferences", None)
@@ -5288,10 +5656,12 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
             # Closed right after the move.
             self.window.after_cancel(self.place_job)
             self.place_job = None
-            self._save_place()
+            self._save_by_hand()
+        # A timer left behind calls a command that is gone, or by then another one of the same name: a tooltip's switched
+        # on the item level of the next check (28.12.2026).
         for job in (self.league_job, self.request_job, self.fit_job, self.market_job, self.limit_job, self.leave_job,
                     self.show_job, self.hover_job, self.rest_job, self.view_job, self.give_job, self.sight_job,
-                    self.restyle_job):
+                    self.restyle_job, self.tip_job):
             if job is not None:
                 self.window.after_cancel(job)
         # Without this every closed price window stayed in memory with all its widgets and pictures: Tcl still held
@@ -5394,9 +5764,11 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
             return
         self.shown = True
         window.deiconify()
-        self.looks.dress(window, caption=self.colors.bar)
+        self.looks.dress(window, caption=getattr(self.colors, self.HEAD_GROUND))
         if self.focus_on_show is not None:
             self._take_focus()
+        if self.CLOSE_ON_LEAVE and self.TAKES_FOCUS:
+            self.click_beside = ClickBeside(window, self.app, self._clicked_beside, caption=self._frame_insets()[1])
 
     def _take_focus(self):
         focus, forced = self.focus_on_show

@@ -344,7 +344,8 @@ HUD_SETTINGS = (
     "item_check_first", "item_check_empty_affixes",
     "item_check_more_filters", "item_check_key_default", "item_check_key_alt", "item_check_intro_seen",
     "item_check_close_on_leave", "item_check_heights", "item_check_exact_searches", "item_check_all_mods",
-    "item_check_mods_folded", "item_check_place", "currency_check_place", "item_check_ssf",
+    "item_check_mods_folded", "item_check_place", "currency_check_place", "item_check_width",
+    "currency_check_width", "columns_check_width", "trade_panel_width", "item_check_ssf",
     "experience_unlock",
     "runeshape_names",
 )

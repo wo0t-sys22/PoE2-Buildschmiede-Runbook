@@ -37,8 +37,9 @@ def league_title(leagues, chosen):
 class MarketViewMixin:
     """Methods of GuideWindow, kept apart to keep the HUD module readable."""
 
-    def _open_market_item_check(self, item_text=None, *, missed=False):
-        """missed: the key in game copied no item, and "Item prüfen" says so (open_trade_dialog)."""
+    def _open_market_item_check(self, item_text=None, *, missed=False, change=None):
+        """missed: the key in game copied no item, and "Item prüfen" says so; change: the item comes back from the
+        crafting workbench (open_trade_dialog)."""
         from poe2_item_actions_ui import open_trade_dialog
         from poe2_map_tips_ui import remember_waystone
 
@@ -46,7 +47,7 @@ class MarketViewMixin:
             # A copied Waystone tells the map card the tier of the next map (Fabi, 18.12.2026).
             remember_waystone(self.app, item_text)
         open_trade_dialog(self.window, self.theme, self.display_language, self.layout.px, self.app,
-                          item_text=item_text, missed=missed)
+                          item_text=item_text, missed=missed, change=change)
 
     def _market_item_check_tile(self, language):
         return ("Check item" if language == "en" else "Item prüfen", "lookup", None, self._open_market_item_check)

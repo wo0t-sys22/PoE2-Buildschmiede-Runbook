@@ -32,37 +32,37 @@ NEWS_PAGES = ("highlights", "price")
 # (art, a .png of images/options or a picture of the packs; glyph if it is missing; title; text), each text per language: de with the German client's names,
 # hybrid and en with the English ones (rulebook § 3).
 NEWS_POINTS = (
-    # v.2.3, from the release notes of 2.3.
-    ("topics/runbook-brand.png", "refresh",
-     {"de": "Updates mit einem Klick", "en": "One-click updates"},
-     {"de": "Mit dem Windows-Setup lädt das Runbook neue Versionen ab jetzt selbst. Klick auf „Aktualisieren“, es "
-            "installiert sie und startet neu.",
-      "en": "With the Windows setup, the Runbook now downloads new versions itself. Click “Update”: it installs them "
-            "and restarts."}),
+    # v.2.4, from the release notes of 2.4.
+    ("assets/items/bb10ceb119ad5aa2547e.webp", "lookup",
+     {"de": "Item-Finder", "en": "Item Finder"},
+     {"de": "Öffne ihn unter „Tools“ und klick an, was du suchst. Gute Mods stehen schon drin, der Snipe Mode sucht nur "
+            "richtig gute Items.",
+      "en": "Open it under “Tools” and click what you are looking for. Good mods are already filled in, Snipe Mode looks "
+            "for really good items only."}),
+    ("topic-handeln.png", "market",
+     {"de": "Preis-Check neu geordnet", "en": "A tidier price check"},
+     {"de": "Eine Zeile je Mod, vorn Präfix oder Suffix mit Tier. „Pseudo“ und „Basis-Item“ sind aufgebaut wie in Exiled "
+            "Exchange 2.",
+      "hybrid": "Eine Zeile je Mod, vorn Prefix oder Suffix mit Tier. „Pseudo“ und „Base Item“ sind aufgebaut wie in "
+                "Exiled Exchange 2.",
+      "en": "One line per mod, led by prefix or suffix and tier. “Pseudo” and “Base Item” are laid out as in Exiled "
+            "Exchange 2."}),
+    ("topics/runbook-brand.png", "tools",
+     {"de": "Trade-Seite direkt daneben", "en": "The trade site right beside it"},
+     {"de": "Unter Windows öffnet sich die Trade-Seite neben dem Preis-Check. Melde dich dort einmal an, dann geht auch "
+            "Weighted Sum.",
+      "en": "On Windows, the trade site opens beside the price check. Sign in there once and Weighted Sum works too."}),
     ("assets/items/e2f189d0e424fd6bc51b.webp", "tools",
-     {"de": "Neue Crafting-Werkbank", "en": "New crafting workbench"},
-     {"de": "Wähl ein Rezept oder dein Wunsch-Item und folge den Schritten. Im Preis-Check zeigt „Crafting“, was an "
-            "deinem Item noch geht.",
-      "en": "Pick a recipe or the item you want and follow the steps. In the price check, “Crafting” shows what your "
-            "item can still become."}),
-    ("topic-suchleisten.png", "lookup",
-     {"de": "Regex-Suche als Satz", "en": "Regex search as a sentence"},
-     {"de": "Klick zusammen, was du suchst, auch für deinen ganzen Build in einem Text. Beispiele zeigen, was im Spiel "
-            "aufleuchtet.",
-      "en": "Click together what you look for, even your whole build in one text. Examples show what lights up in "
-            "game."}),
-    ("topic-bosse.png", "boss",
-     {"de": "Bosse auf einen Blick", "en": "Bosses at a glance"},
-     {"de": "Der Boss-Guide zeigt zu den wichtigen Angriffen, was der Boss macht und was du machst. „Im Kampf“ kürzt "
-            "das auf wenige Wörter.",
-      "en": "For the attacks that matter, the boss guide shows what the boss does and what you do. “In the fight” cuts "
-            "that down to a few words."}),
-    ("topics/ritual.webp", "market",
-     {"de": "Preise für Rituale", "en": "Ritual prices"},
-     {"de": "Öffne beim Ritual das Fenster „Gaben“ und drück {key}. Dann steht an Omen und Uniques, was sie wert sind.",
-      "hybrid": "Öffne beim Ritual das Fenster „Favours“ und drück {key}. Dann steht an Omens und Uniques, was sie "
-                "wert sind.",
-      "en": "Open a Ritual's Favours and press {key}. Omens and uniques then show what they are worth."}),
+     {"de": "Was wäre das Item wert?", "en": "What would the item be worth?"},
+     {"de": "Ändere dein Item in der Crafting-Werkbank und klick auf „Preis prüfen“. So siehst du, was ein anderer Mod "
+            "bringt.",
+      "en": "Change your item in the crafting workbench and click “Check price”. That shows what another mod is worth."}),
+    ("topic-suche.png", "lookup",
+     {"de": "Basen zum Craften finden", "hybrid": "Bases zum Craften finden", "en": "Find bases to craft on"},
+     {"de": "Der Item-Finder sucht auch weiße und magische Basen, weiße nach Gegenstandsstufe, Runenplätzen und "
+            "Qualität.",
+      "hybrid": "Der Item-Finder sucht auch weiße und magische Bases, weiße nach Itemlevel, Runenplätzen und Qualität.",
+      "en": "The Item Finder also looks for white and magic bases, white ones by item level, sockets and quality."}),
 )
 
 

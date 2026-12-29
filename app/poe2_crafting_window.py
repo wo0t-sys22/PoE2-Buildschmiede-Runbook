@@ -22,13 +22,14 @@ from poe2_build_art import build_icon
 from poe2_build_import_interface_controls import Notice, PlanLooks, Pill, RoundCard
 from poe2_build_import_interface_inventory import _ScrollColumn
 from poe2_build_import_interface_workspace import chrome_family, plan_palette, schmiedeplan_theme
-from poe2_build_items import _display_line, _items, item_art_ref
+from poe2_build_items import _display_line, _items, display_lines, item_art_ref
 from poe2_build_values_ui import STAT_COLORS
 import poe2_crafting_engine as engine
 import poe2_crafting_finish as finish
 from poe2_crafting_guides import Guide
 from poe2_crafting_export import item_text
 from poe2_crafting_import import ImportProblem, read_item
+from poe2_crafting_recheck import recheck, veiled
 from poe2_language import pair_text
 import poe2_crafting_path as crafting
 import poe2_crafting_play as play
@@ -39,6 +40,7 @@ from poe2_overlay_layout import text_share
 from poe2_overlay_theme_art import mix_color
 from poe2_round_art import pill_image
 from poe2_sheet import HeadBar, Hint, ModeTrack, SearchField
+from poe2_ssf import ssf_mode
 from poe2_tool_dock import tool_window
 
 # The groups follow the trade site: shields, bucklers, foci and quivers (slot "off") are armour.
@@ -239,6 +241,9 @@ class BaseSection:
 
 
 class CraftingWindow:
+    # (item text, item) that last went to the price check from here.
+    sent = None
+
     def __init__(self, app):
         self.app = app
         self.language = app.language
@@ -400,6 +405,14 @@ class CraftingWindow:
             text += f" · T{wish['rank']}" + ("+" if wish.get("minimum") else "")
         return text, line
 
+    def source_word(self, source):
+        """"Entweiht" or "Jenseitig" for a wish that only such a modifier fulfils, else ""."""
+        return {"Desecrated Modifiers": self.text("Entweiht", "Desecrated", "Desecrated"),
+                "Otherworldly": self.text("Jenseitig", "Otherworldly", "Otherworldly")}.get(source, "")
+
+    def wish_kind(self, wish):
+        return self.source_word(crafting.wish_source(self.db, wish))
+
     def any_resistance(self, before=""):
         return before + self.text("Feuer-, Kälte- oder Blitzwiderstand", "Fire, Cold or Lightning Resistance",
                                   "Fire, Cold oder Lightning Resistance")
@@ -432,8 +445,9 @@ class CraftingWindow:
         facts = [f"T{tier['t']} · {self.level_name()} {tier['ilvl']}" if tier else "",
                  self.side_name(row["side"], one=True) if row["side"] else "", kind,
                  f"× {row['factor']:.2f}".replace(".", "." if self.language == "en" else ",") if row.get("factor") else ""]
-        text = " / ".join(shorten(self.line(line)) for line in lines) + (f" ({kind})" if kind else "")
-        return text, " / ".join(lines), ("\n".join(self.line(line) for line in lines), " · ".join(filter(None, facts)))
+        shown = display_lines(lines, self.language)
+        text = " / ".join(map(shorten, shown)) + (f" ({kind})" if kind else "")
+        return text, " / ".join(lines), ("\n".join(shown), " · ".join(filter(None, facts)))
 
     def side_name(self, side, one=False):
         if side == "prefix":
@@ -577,6 +591,11 @@ class CraftingWindow:
         self.expert_pill = Pill(self.tools, self.text("Expertenmodus", "Expert mode"), self.toggle_expert,
                                 looks=self.looks, ground=colors.shell, tone="selected" if self.expert else "plain")
         self.expert_pill.pack(side="right", padx=(0, px(4)))
+        # Back to the price check, or there for the first time (Fabi, 28.12.2026): what is it worth now?
+        self.check_pill = Pill(self.tools, self.text("Preis prüfen", "Check price"), self.check_price, looks=self.looks,
+                               ground=colors.shell)
+        if not ssf_mode(getattr(self.app, "prefs", None)):
+            self.check_pill.pack(side="right", padx=(0, px(12)))
         self.lay_tools(0)
         for sequence in ("<Control-v>", "<Control-V>"):
             self.window.bind(sequence, self.paste_shortcut)
@@ -1022,9 +1041,14 @@ class CraftingWindow:
             return
         self.take_item(result)
 
-    def take_item(self, result):
+    def take_item(self, result, back=False):
+        """back: it came from the price check, and the note says how to get back there."""
         # On an item not read for certain nothing says which modifier an Omen of Whittling takes.
-        item = result.item if result.exact else {**result.item, "vague": True}
+        item = {**result.item, **({} if result.exact else {"vague": True})}
+        if raw := getattr(result, "raw", ""):
+            item["source"] = raw
+            if result.seen:
+                item["seen"] = result.seen
         self.close_bases()
         # On the way in the game: a step that came good stays on the rail below, a miss leaves it the next one.
         if self.mode == "steps" and self.place() == "game" and self.item["base"] == item["base"]:
@@ -1049,10 +1073,11 @@ class CraftingWindow:
                   "rare": self.text("selten", "rare", "rare")}[item["rarity"]]
         count, state = len(item["mods"]), finish.state_name(self, item)
         state = f", {state if self.language == 'hybrid' else state.casefold()}" if state else ""
+        way = self.text(". Zurück geht es mit „Preis prüfen“.", ". “Check price” takes you back.") if back else ""
         self.change(item, self.text(f"Übernommen: {self.base_name(item['base'])}, {rarity}{state}, "
                                     f"{count} {'Mod' if count == 1 else 'Mods'}",
                                     f"Taken over: {self.base_name(item['base'])}, {rarity}{state}, "
-                                    f"{count} modifier{'' if count == 1 else 's'}"), unread=result.unread)
+                                    f"{count} modifier{'' if count == 1 else 's'}") + way, unread=result.unread)
 
     def crafted_on(self, item):
         """Whether the item read shows a craft since the last look at it: not the same item read once more, nor the one
@@ -1115,6 +1140,23 @@ class CraftingWindow:
         self.notify(self.text("Item kopiert. In Path of Building mit Strg+V einfügen.",
                               "Item copied. Paste it into Path of Building with Ctrl+V."))
 
+    def check_price(self):
+        """The item as it lies here in the price check: one copied in the game as that item with what changed on it, so
+        "Original" there leads back to its listings."""
+        guide = getattr(self.app, "current", None)
+        if not self.copyable() or guide is None:
+            return
+        change = recheck(self.item, self.db)
+        self.sent = change.raw, self.item
+        if change.changed and not veiled(change.raw) and not veiled(change.source):
+            guide._open_market_item_check(change.source, change=change)
+        else:
+            guide._open_market_item_check(change.raw)
+
+    def holds(self, raw):
+        """Whether the item of this text is the one that went to the price check from here and lies here still."""
+        return self.sent is not None and self.sent[0] == raw and self.sent[1] is self.item
+
     def copy_shortcut(self, event):
         # Ctrl+C in a text field copies its words as always.
         if isinstance(event.widget, (tk.Entry, ttk.Entry, tk.Text)):
@@ -1173,7 +1215,8 @@ class CraftingWindow:
         if self.mode in ("recipes", "steps"):
             self.under_way = self.mode == "steps"
         self.track.show("recipes" if self.mode == "steps" else self.mode)
-        self.copy_pill.button.state(["!disabled"] if self.copyable() else ["disabled"])
+        for pill in (self.copy_pill, self.check_pill):
+            pill.button.state(["!disabled"] if self.copyable() else ["disabled"])
         self.undo_pill.button.state(["!disabled"] if self.undo or not self.item and self.removed else ["disabled"])
         self.redo_pill.button.state(["!disabled"] if self.redo else ["disabled"])
         self.mark_selection()

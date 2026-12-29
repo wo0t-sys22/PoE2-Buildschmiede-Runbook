@@ -463,14 +463,11 @@ class _AffixView:
     def family_summary(self, family):
         level = family.get("max_level") or "—"
         weight = family.get("weight")
-        total = self.text("Gewichtssumme", "Total weight")
-        if weight is None:
-            weight = "—"
-        elif family.get("partial_weight"):
-            weight = f"≥{weight}"
+        if weight is not None:
+            weight = f'{self.text("Gewichtssumme", "Total weight")} {"≥" if family.get("partial_weight") else ""}{weight}'
         group = family.get("section", "")
         return " · ".join(filter(None, (group, f'{len(family["variants"])} {self.text("Varianten", "variants")}',
-                                        f"iLvl {level}", f"{total} {weight}")))
+                                        f"iLvl {level}", weight)))
 
     def select_result(self, ident):
         self.state.current = "" if self.state.current == ident else ident
@@ -504,11 +501,12 @@ class _AffixView:
         for variant in variants[page * VARIANTS_PER_PAGE:(page + 1) * VARIANTS_PER_PAGE]:
             tier = str(variant.get("tier") or "")
             tier = (tier if tier.startswith("T") else f"T{tier}") if tier else "—"
+            title = f'{tier} · iLvl {variant.get("level") or "—"}'
             weight = variant.get("weight")
-            if weight is None:
-                weight = self.text("Garantiert", "Guaranteed") if variant.get("guaranteed") else "—"
-            weight_label = self.text("Rollgewicht", "Roll weight")
-            title = f'{tier} · iLvl {variant.get("level") or "—"} · {weight_label} {weight}'
+            if weight is None and variant.get("guaranteed"):
+                weight = self.text("Garantiert", "Guaranteed")
+            if weight is not None:
+                title += f' · {self.text("Rollgewicht", "Roll weight")} {weight}'
             self.label(body, title, tone="gold")
             self.label(body, variant.get("name"), tone="muted", small=True)
             if profiles := variant.get("profiles"):

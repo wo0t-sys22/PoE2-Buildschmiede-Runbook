@@ -15,7 +15,7 @@ poe2_price_whatif's, the crafting suggestions poe2_price_recipes'.
 import tkinter as tk
 from types import SimpleNamespace
 
-from poe2_build_items import _display_line, item_card
+from poe2_build_items import display_lines, item_card
 from poe2_hud_icons import hud_icon
 from poe2_item_actions import _market_roll_text, trade_item, trade_league_name
 from poe2_overlay_controls import BRAND_SAND
@@ -29,7 +29,7 @@ DESECRATED = "#b8d77d"
 
 class WhatIfMixin:
     """The what-if of a TradeDialog. `whatif` is None for the item as it is, else SimpleNamespace(origin, removed,
-    inserted, recipe): the item as it was with its listings, the keys of its affixes taken off
+    inserted, recipe, changed): the item as it was with its listings, the keys of its affixes taken off
     (poe2_price_whatif.Affix.key), the poe2_price_whatif.Insert modifiers it got and the crafting Suggestion it shows,
     if any."""
     whatif = None
@@ -54,7 +54,8 @@ class WhatIfMixin:
             origin = SimpleNamespace(**vars(trial.original))
         else:
             origin = SimpleNamespace(raw=self.raw, gear=self.gear, listing=self.listing, card=self.card,
-                                     offers=list(self.offers), rates=self.offer_rates,
+                                     offers=list(self.offers), rates=self.offer_rates, cursor=self.next_cursor,
+                                     total=self.found_total, at=self.answered_at, left_out=self.left_out,
                                      assessment=getattr(self, "assessment", None),
                                      selection=self.selected_modifiers(), tolerance=self._tolerance_now(),
                                      spans=self._whatif_spans(), upgrades=getattr(self, "upgrades", ()),
@@ -90,7 +91,7 @@ class WhatIfMixin:
         trial = getattr(self, "trial", None)
         if self.whatif is None:
             self.whatif = SimpleNamespace(origin=self._whatif_snapshot(), removed=frozenset(), inserted=(),
-                                          recipe=None)
+                                          recipe=None, changed=None)
         if trial is not None:
             from poe2_price_whatif import GERMAN, Insert
 
@@ -102,25 +103,53 @@ class WhatIfMixin:
             insert = Insert(upgrade.side, "explicit", upgrade.tier, lines)
             self._whatif_set(self.whatif.removed, (*self.whatif.inserted, insert))
 
-    def _whatif_set(self, removed, inserted, *, fresh=(), recipe=None):
+    # What an item brings back from the crafting workbench (poe2_crafting_recheck.Recheck), until the check opens.
+    back = None
+    # The modifiers checked before any chosen by hand or in another view (_build_controls).
+    first_checks = None
+
+    def _open_changed(self, change, handover=None):
+        """An item back from the crafting workbench (Fabi, 28.12.2026): the item as it was copied, with the listings it
+        had, and on top what changed there. Searched as an item just copied. False when it does not read as an item."""
+        from poe2_price_whatif import item_affixes
+
+        self._take_over(handover)
+        # Checked as the view chooses, not by hand: then it chooses anew for the changed item.
+        chosen = {} if self.selected_modifiers() == self.first_checks else None
+        self._whatif_begin()
+        if change.base:
+            gear = self._copied_gear(change.base)
+            listing = trade_item(gear) if gear else None
+            if listing is not None:
+                self.whatif.changed = SimpleNamespace(raw=change.base, listing=listing,
+                                                      affixes=item_affixes(change.base, listing))
+        if not self._whatif_set(change.removed, change.inserted, fresh=change.inserted, selection=chosen):
+            self.whatif = None
+            return False
+        self._start_open_search(None)
+        return True
+
+    def _whatif_set(self, removed, inserted, *, fresh=(), recipe=None, selection=None):
         """Show the item without the `removed` affixes and with the `inserted` modifiers; `fresh` inserts start
-        checked. False when the changed text does not read as an item."""
+        checked, `selection` stands in for the checks of now. False when the changed text does not read as an item."""
         from poe2_price_whatif import changed_raw
 
         self._whatif_begin()
         state = self.whatif
         origin, added = state.origin, self._whatif_added()
         removed, inserted = frozenset(removed), tuple(inserted)
-        if not removed and not inserted:
+        if not removed and not inserted and state.changed is None:
             self._whatif_restore(added)
             return True
-        raw = changed_raw(origin.raw, origin.listing, origin.affixes, removed, inserted)
+        source = state.changed or origin
+        raw = changed_raw(source.raw, source.listing, source.affixes, removed, inserted)
         gear = self._copied_gear(raw) if raw else None
         listing = trade_item(gear) if gear else None
         if listing is None:
             self.window.bell()
             return False
-        selection, tolerance, spans = self.selected_modifiers(), self._tolerance_now(), self._whatif_spans()
+        selection = self.selected_modifiers() if selection is None else selection
+        tolerance, spans = self._tolerance_now(), self._whatif_spans()
         bounds = {**origin.bounds, **self._whatif_bounds()}
         state.removed, state.inserted, state.recipe = removed, inserted, recipe
         if getattr(self, "trial", None) is not None:
@@ -139,7 +168,7 @@ class WhatIfMixin:
         if getattr(self, "trial", None) is not None:
             self.trial = None
         if added:
-            state.removed, state.inserted, state.recipe = frozenset(), (), None
+            state.removed, state.inserted, state.recipe, state.changed = frozenset(), (), None, None
         else:
             self.whatif = None
             self.handed = origin.state
@@ -158,6 +187,11 @@ class WhatIfMixin:
             self.offers.append((offer, gear, card))
             self._draw_offer(offer, gear, card, "securable")
         self.found_with = origin.found_with
+        self.next_cursor = getattr(origin, "cursor", None)
+        self.found_total = getattr(origin, "total", None)
+        self.answered_at, self.left_out = getattr(origin, "at", None), getattr(origin, "left_out", False)
+        if self.next_cursor and self.SHOW_MORE:
+            self.more.pack(fill="x", pady=(self.px(5), 0))
         if hasattr(self, "searched"):
             self.searched = True
         if hasattr(self, "answered"):
@@ -171,6 +205,11 @@ class WhatIfMixin:
         opened = [fold.caption for fold in getattr(self, "folds", ()) if fold.shown]
         canvas = getattr(self, "canvas", None)
         first = canvas.yview()[0] if canvas is not None and canvas.winfo_exists() else None
+        if "pseudo" not in self._mod_lists():
+            # Only the item's own lines so far: a first total opens "Pseudo", as on an item just copied. Its check
+            # stood in a list nobody saw (Review 28.12.2026: life added to an amulet on the bench).
+            self.mod_list = None
+        self.pseudo_tab = False  # the changed item's own totals decide whether there is that list
         self.listing, self.gear, self.raw, self.card = listing, gear, raw, card
         self.selection = dict(selection)
         self._render_item()
@@ -207,8 +246,12 @@ class WhatIfMixin:
             from poe2_price_whatif import inserted_stats, row_stats
 
             stats = inserted_stats(fresh, listing.category)
+            # A checked total counts its lines already (an elemental resistance); a craft's own modifier is searched as
+            # it is.
+            counted = () if self.whatif is None or self.whatif.recipe else self._covered_rows()
             for controls in self.filter_rows:
-                if controls.side not in COMPUTED and row_stats(controls.modifier.id) & stats:
+                if (controls.side not in COMPUTED and row_stats(controls.modifier.id) & stats
+                        and not any(controls is other for other in counted)):
                     controls.checked.set(True)
         for fold in getattr(self, "folds", ()):
             if fold.caption in opened and not fold.shown:
@@ -222,7 +265,7 @@ class WhatIfMixin:
         state = self.whatif
         if state is None:
             return
-        if state.removed or state.inserted or any(controls.added for controls in self.filter_rows):
+        if state.removed or state.inserted or state.changed or any(controls.added for controls in self.filter_rows):
             self._whatif_paint_header()
             return
         origin = state.origin
@@ -277,10 +320,10 @@ class WhatIfMixin:
         targets = []
         for key in keys:
             affix = by_key[key]
-            side = self.text("Präfix" if affix.side == "Prefix" else "Suffix", affix.side or "")
-            tier = f" T{affix.tier}" if affix.tier else ""
-            targets.append((self.text(f"{side}{tier} entfernen", f"Remove {side.lower()}{tier}").strip(),
-                            (key,), ()))
+            # "P1", as the rows' tags write it.
+            side = self.text("Präfix" if affix.side == "Prefix" else "Suffix", (affix.side or "").lower())
+            place = f"{affix.side[0]}{affix.tier}" if affix.side and affix.tier else side
+            targets.append((self.text(f"{place} entfernen", f"Remove {place}").strip(), (key,), ()))
         for index in inserts:
             targets.append((self.text("Neuen Mod entfernen", "Remove new modifier"), (), (index,)))
         return targets
@@ -343,7 +386,7 @@ class WhatIfMixin:
             tile = tk.Frame(holder, bg=ground)
             tile.pack(fill="x", pady=px(1))
             self._row_start(tile, None, affix.tier if affix.tier else "", section.rows)
-            text = " / ".join(_display_line(line, self.language) for line in affix.lines)
+            text = " / ".join(display_lines(affix.lines, self.language))
             caption = self._label(tile, text, color=muted)
             caption.configure(font=(self.family, self.pt(section.rows.points), "overstrike"))
             caption.grid(row=0, column=2, sticky="ew")
@@ -362,15 +405,18 @@ class WhatIfMixin:
 
     def _whatif_mark_row(self, controls, tile):
         """A "neu" tag under a modifier the item does not have: added from the affix database or inserted."""
+        if self._whatif_new(controls):
+            self._whatif_tag(tile, self.text("neu", "new"), BRAND_SAND)
+
+    def _whatif_new(self, controls):
         if controls.side in COMPUTED:
-            return
+            return False
         new = controls.added
         if not new and self.whatif is not None and self.whatif.inserted:
             from poe2_price_whatif import inserted_stats, row_stats
 
             new = bool(row_stats(controls.modifier.id) & inserted_stats(self.whatif.inserted, self.listing.category))
-        if new:
-            self._whatif_tag(tile, self.text("neu", "new"), BRAND_SAND)
+        return new
 
     def _whatif_header(self, upper):
         """The place of the chip beside the item's name."""
@@ -448,7 +494,7 @@ class WhatIfMixin:
             return
         holder = getattr(self, "recipe_holder", None)
         if holder is None or not holder.winfo_exists():
-            holder = self.recipe_holder = tk.Frame(anchor.master, bg=self.panel)
+            holder = self.recipe_holder = tk.Frame(anchor.master, bg=anchor.cget("bg"))
             holder.pack(fill="x", after=anchor)
         state = self.whatif
         suggestions = () if getattr(self, "trial", None) is not None else self._whatif_suggestions()
@@ -456,44 +502,13 @@ class WhatIfMixin:
             suggestions = ()
         if state is not None and state.recipe is not None:
             suggestions = (state.recipe,)
-        drawn = self._recipe_text(suggestions) if suggestions else None
-        # Every answer redraws the Verdict; the card only when it says something else, as the free affix's.
-        key = (drawn[0], tuple(drawn[1]), tuple(label for label, _ in drawn[2])) if drawn else None
-        if key == getattr(self, "recipe_drawn", None) and (holder.winfo_children() or not drawn):
+        if not suggestions:
+            self._clear_proposal(holder)
             return
-        for child in holder.winfo_children():
-            child.destroy()
-        self.recipe_drawn = key
-        if not drawn:
-            return
-        caption, text, buttons = drawn
-        from poe2_build_import_interface_controls import Pill, RoundCard
-        from poe2_overlay_controls import FlowRow
-        from poe2_prose import prose_label
-
-        px = self.px
-        small, body_points = getattr(self, "SMALL", 9), getattr(self, "BODY", 10)
-        card = RoundCard(holder, self.looks, fill=self.tile, ground=self.panel, padx=14, pady=11)
-        card.pack(fill="x", pady=(px(12), 0))
-        body = card.body
-        ground = body.cget("bg")
-        self._label(body, caption, color=DESECRATED, points=small, bold=True).pack(fill="x")
-        for index, paragraph in enumerate(text):
-            label = prose_label(body, self.app, self.language, text=paragraph, bg=ground,
-                                fg=self.colors.muted if index else self.colors.text,
-                                font=(self.family, self.pt(body_points)))
-            label.pack(fill="x", pady=(px(3) if index == 0 else px(6), 0))
-            self._wrap(label)
-        row = FlowRow(body, bg=ground, gap=px(6))
-        row.pack(fill="x", pady=(px(8), 0))
-        for label, command in buttons:
-            # Later: the card is drawn anew with the changed item.
-            Pill(row, label, lambda command=command: self.window.after_idle(command), looks=self.looks, tone="card",
-                 size=small, padx=10, pady=3, ground=ground)
-        row.reflow()
+        self._draw_proposal(holder, *self._recipe_text(suggestions), color=DESECRATED)
 
     def _recipe_text(self, suggestions):
-        """(caption, paragraphs, [(button, command)]) of the Omen of Light card."""
+        """(title, what it is about, paragraphs, [(button, command)]) of the Omen of Light card."""
         from poe2_price_recipes import OMEN, suggestion_text
         from poe2_price_rules import price_short
         from poe2_price_verdict import _per_divine, currency_name
@@ -501,9 +516,10 @@ class WhatIfMixin:
         language = self.language
         first = suggestions[0]
         omen = currency_name(OMEN, language)
-        caption = self.terms(f"MIT {omen.upper()}", f"MIT {OMEN.upper()}", f"WITH {OMEN.upper()}")
+        title = self.terms(f"Mit {omen}", f"Mit {OMEN}", f"With {OMEN}")
+        caption = "" if self.whatif is not None else self.text("ein Mod gegen einen besseren", "a modifier for a better one")
         # The roll without its range: "+16% to Fire and Chaos Resistances".
-        removed = " / ".join(_display_line(_market_roll_text(line), language) for line in first.removed.lines)
+        removed = " / ".join(display_lines(map(_market_roll_text, first.removed.lines), language))
         rates = self._recipe_rates()
         per_divine = _per_divine(rates)
         cost = self._recipe_cost(first, rates)
@@ -516,7 +532,7 @@ class WhatIfMixin:
             now, before = getattr(self, "assessment", None), state.origin.assessment
             back = (self.text("Zurück zum Original", "Back to the original"), self._whatif_original)
             if now is None:
-                return caption, [self.text(f"Das Item mit „{line}“ statt „{removed}“.",
+                return title, caption, [self.text(f"Das Item mit „{line}“ statt „{removed}“.",
                                            f"The item with “{line}” instead of “{removed}”."),
                                  self.text(f"Ein Versuch: {tried}.", f"One try: {tried}.")], [back]
             worth = self._range_text(now)
@@ -536,7 +552,7 @@ class WhatIfMixin:
             notes.append(self.terms("Wie oft der Brunnen der Seelen den Mod anbietet, nennen die Spieldaten nicht.",
                                     "Wie oft der Well of Souls den Mod anbietet, nennen die Spieldaten nicht.",
                                     "The game data does not say how often the Well of Souls offers it."))
-            return caption, [text, " ".join(notes)], [back]
+            return title, caption, [text, " ".join(notes)], [back]
         wanted = ", ".join(f"„{' / '.join(item.german if language == 'de' else item.lines)}“"
                            if language != "en" else f"“{' / '.join(item.lines)}”" for item in suggestions)
         text = self.terms(f"Entweihen statt „{removed}“: Der Brunnen der Seelen kann {wanted} anbieten.",
@@ -545,7 +561,7 @@ class WhatIfMixin:
         buttons = [(self.text(f"Mit {suggestion_text(item, language)} suchen",
                               f"Search with {suggestion_text(item, language)}"),
                     lambda item=item: self._search_recipe(item)) for item in suggestions]
-        return caption, [text, self.text(f"Ein Versuch: {tried}.", f"One try: {tried}.")], buttons
+        return title, caption, [text, self.text(f"Ein Versuch: {tried}.", f"One try: {tried}.")], buttons
 
     @staticmethod
     def _recipe_cost(suggestion, rates):

@@ -6139,6 +6139,40 @@
       },
       "routeAliases": ["Verbotenen Schatz"]
     },
+    "act5.heresy": {
+      "role": "info",
+      "labels": {
+        "de": "Zeichen der Ketzerei",
+        "en": "Display of Heresy",
+        "hybrid": "Display of Heresy"
+      }
+    },
+    "act5.truths_hand": {
+      "role": "gold",
+      "labels": {
+        "de": "Hand der Wahrheit",
+        "en": "Truth's Hand",
+        "hybrid": "Truth's Hand"
+      }
+    },
+    "act5.ornate_reserves": {
+      "role": "info",
+      "labels": {
+        "de": "Verzierter Vorrat",
+        "en": "Ornate Reserves",
+        "hybrid": "Ornate Reserves"
+      },
+      "routeAliases": ["Verzierten Vorrat"]
+    },
+    "act5.tithings": {
+      "role": "optional",
+      "labels": {
+        "de": "Vergessene Verzehntungen",
+        "en": "Forgotten Tithings",
+        "hybrid": "Forgotten Tithings"
+      },
+      "routeAliases": ["Vergessenen Verzehntungen"]
+    },
     "act6.cocoon": {
       "role": "info",
       "labels": {

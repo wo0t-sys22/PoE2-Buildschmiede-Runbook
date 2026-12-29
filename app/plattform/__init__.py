@@ -63,6 +63,7 @@ class NativeOverlay(Protocol):
     def dpi_for_window(self, hwnd) -> int: ...  # 0: let Tk decide
     def pointer(self) -> tuple[int, int] | None: ...
     def mouse_button_held(self) -> bool: ...  # left or right button, also over window frames
+    def control_held(self) -> bool: ...  # Ctrl, whichever program has the keyboard
     # capture=True: screen recorders such as OBS's window capture list the window (HUD, speedrun timer).
     def set_click_mode(self, window, enabled, *, no_activate=False, alpha=255, owner=None,
                        capture=False) -> None: ...
@@ -80,6 +81,9 @@ class NativeOverlay(Protocol):
     def stack_below(self, window, target, rect) -> None: ...
     # The browser's window, of another process, directly below the HUD (poe2_browser_page; only on a colour key).
     def place_below(self, handle, window, rect) -> None: ...
+    # The process a window belongs to, None when unknown (poe2_trade_panel): in front, and at a point of the screen.
+    def front_pid(self) -> int | None: ...
+    def window_pid_at(self, point) -> int | None: ...
     def note_game(self) -> None: ...  # the game in front is the one return_to_game means
     def set_wheel_target(self, owner, rect, exclude=None, *, hover_window=None) -> None: ...
     def start_hotkeys(self, queue) -> None: ...
@@ -138,6 +142,7 @@ class NativeOverlay(Protocol):
     busy_hotkeys: frozenset  # actions whose key another program registered first: read as a fallback, both act on it
     # An opaque picture of the game, or of its part area (x, y, width, height), for read_game_lines; None: not in front.
     def capture_game_book(self, view, area=None): ...
+    def book_part(self, capture): ...  # Windows: the part of a capture_game_book picture the open book stands in
     # (text, x, y, w, h on screen) per line; NoTextRecognition where the system has none.
     def read_game_lines(self, capture) -> tuple[tuple[str, int, int, int, int], ...]: ...
     # The Atlas tree page takes the own tree over from the game's picture (poe2_atlas_import; Windows).
@@ -277,6 +282,15 @@ def panel_bitmap(width, height, pixels):
     header = struct.pack("<2sIHHI", b"BM", 54 + len(pixels), 0, 0, 54)
     return header + struct.pack("<IiiHHIIiiII", 40, width, -height, 1, 32, 0,
                                 len(pixels), 0, 0, 0, 0) + pixels
+
+
+def bitmap_left(bitmap, width):
+    """The left `width` pixels of a panel_bitmap, itself one; the same picture where it is no wider."""
+    wide, high = struct.unpack_from("<ii", bitmap, 18)
+    if width >= wide:
+        return bitmap
+    pixels = memoryview(bitmap)[54:]
+    return panel_bitmap(width, -high, b"".join(pixels[row:row + width * 4] for row in range(0, len(pixels), wide * 4)))
 
 
 @lru_cache(maxsize=1)

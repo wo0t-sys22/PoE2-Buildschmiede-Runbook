@@ -107,6 +107,7 @@ STATE_REMOVE, STATE_ADD = 0, 1  # _NET_WM_STATE client message
 FOCUS_EMPTY_ROUNDS = 5  # an empty _NET_ACTIVE_WINDOW for 0.1 s: a Wayland program is in front
 SINK_ROUNDS = 5  # with another program in front, the Runbook's windows are looked at again every 0.1 s
 ITEM_COPY_ANSWER = .6  # how long the game may take to answer a copy (s): X11 has no counter that would tell
+GAME_FORWARD_WAIT = .5  # how long the window manager may take to give the game the keyboard (s)
 
 
 def x_modifiers(flags):
@@ -164,6 +165,20 @@ def clip(monitor, work):
         return monitor
     area = max(monitor[0], work[0]), max(monitor[1], work[1]), min(monitor[2], work[2]), min(monitor[3], work[3])
     return area if area[0] < area[2] and area[1] < area[3] else monitor
+
+
+def own_edges(monitor, monitors, work):
+    """The common work area of several monitors, with the edges that are this monitor's own. _NET_WORKAREA names one
+    rectangle for all of them: beside a smaller monitor, the panel at its bottom would cut the larger one as well (Linux
+    Mint, 27.12.2026: the HUD stopped at the smaller monitor's bottom edge). A panel lies along the edge next to it."""
+    if work is None:
+        return None
+    edges = []
+    for side, sign in enumerate((1, 1, -1, -1)):
+        cuts = [cut for other in monitors if (cut := (work[side] - other[side]) * sign) > 0]
+        own = (work[side] - monitor[side]) * sign
+        edges.append(work[side] if own <= 0 or own == min(cuts) else monitor[side])
+    return tuple(edges)
 
 
 def loopback_listeners(tcp_table, inodes):
@@ -813,11 +828,17 @@ class LinuxOverlay:
         return None
 
     def mouse_button_held(self):
+        return self._pointer_mask(1 << 8 | 1 << 10)  # Button1Mask, Button3Mask
+
+    def control_held(self):
+        return self._pointer_mask(1 << 2)  # ControlMask
+
+    def _pointer_mask(self, wanted):
         root, child = c.c_ulong(), c.c_ulong()
         x, y, wx, wy, mask = c.c_int(), c.c_int(), c.c_int(), c.c_int(), c.c_uint()
         if self.x.query_pointer(self.display, self.root, c.byref(root), c.byref(child),
                                 c.byref(x), c.byref(y), c.byref(wx), c.byref(wy), c.byref(mask)):
-            return bool(mask.value & (1 << 8 | 1 << 10))  # Button1Mask, Button3Mask
+            return bool(mask.value & wanted)
         return False
 
     def _monitors(self):
@@ -854,11 +875,22 @@ class LinuxOverlay:
             if data:
                 self.x.free(data)
 
+    def _monitor_workarea(self, monitor):
+        """The monitor's own work area where the window manager names one each (Mutter, Muffin), or None."""
+        desktop = self._panel_property(self.root, b"_NET_CURRENT_DESKTOP", 32) or 0
+        values = self._property_list(self.root, b"_GTK_WORKAREAS_D%d" % desktop)
+        for x, y, width, height in zip(*[iter(values)] * 4):
+            area = x, y, x + width, y + height
+            if width and height and clip(monitor, area) == area:
+                return area
+        return None
+
     def work_area(self, *, rect=None, point=None, full_monitor=False):
-        monitor = monitor_for(self._monitors(), rect=rect, point=point)
+        monitors = self._monitors()
+        monitor = monitor_for(monitors, rect=rect, point=point)
         if monitor is None or full_monitor:
             return monitor
-        return clip(monitor, self._workarea())
+        return self._monitor_workarea(monitor) or clip(monitor, own_edges(monitor, monitors, self._workarea()))
 
     def display_bounds(self, window):
         x, y = window.winfo_rootx(), window.winfo_rooty()
@@ -1066,12 +1098,46 @@ class LinuxOverlay:
 
     def _focused_game_chat(self):
         view = self.game_panel_view()
-        if not view:
-            return None
-        window = view[0]
+        return view[0] if view and self._game_class(view[0]) else None
+
+    def _game_class(self, window):
         classes = self._panel_property(window, b"WM_CLASS", 8) or ""
-        if any(name.casefold() == "steam_app_2694490" or is_poe_executable(name) for name in classes.split("\0")):
-            return window
+        return any(name.casefold() == "steam_app_2694490" or is_poe_executable(name) for name in classes.split("\0"))
+
+    def _shown_games(self):
+        """The game's windows that are not minimised, also while another window has the keyboard."""
+        hidden = self.x.intern_atom(self.display, b"_NET_WM_STATE_HIDDEN", 1)
+        return [window for window in self._property_list(self.root, b"_NET_CLIENT_LIST_STACKING")
+                if self._front_kind(window, self.display) == "game" and self._game_class(window)
+                and not (hidden and hidden in self._property_list(window, b"_NET_WM_STATE"))]
+
+    def _item_copy_target(self):
+        """The game the item check copies from: the one in front, or, while a Runbook window holds the keyboard, the
+        game the last item came from (its price window is open) or the game under the mouse. The copy then brings the
+        game forward first. As WindowsOverlay._item_copy_target."""
+        if target := self._focused_game_chat():
+            return target
+        active = self._panel_property(self.root, b"_NET_ACTIVE_WINDOW", 32)
+        if not active or not self._own_window(active):
+            return None
+        games = self._shown_games()
+        if self.price_close_active and self.last_game in games:
+            return self.last_game
+        return self._window_under_mouse(games)
+
+    def _window_under_mouse(self, windows):
+        """The one of the windows the mouse is over, None beside them. The window manager may lay its frame around
+        them, so the way goes down from the root window."""
+        window = self.root
+        for _ in range(8 if windows else 0):
+            root, child = c.c_ulong(), c.c_ulong()
+            x, y, wx, wy, mask = c.c_int(), c.c_int(), c.c_int(), c.c_int(), c.c_uint()
+            if not self.x.query_pointer(self.display, window, c.byref(root), c.byref(child), c.byref(x), c.byref(y),
+                                        c.byref(wx), c.byref(wy), c.byref(mask)) or not child.value:
+                return None
+            window = child.value
+            if window in windows:
+                return window
         return None
 
     def _chat_keys_released(self, key):
@@ -1125,21 +1191,22 @@ class LinuxOverlay:
         """The price window of an item from the game closed while it held the keyboard: ask the window manager to
         give the game its keyboard back, as a taskbar click would."""
         game = self.last_game
-        if not game or self._focused_game_chat() == game:
-            return
-        atom = self.x.intern_atom(self.display, b"_NET_ACTIVE_WINDOW", 0)
+        if game and self._focused_game_chat() != game:
+            self._bring_forward(game, self.display, self.root)
+
+    def _bring_forward(self, window, display, root):
+        atom = self.x.intern_atom(display, b"_NET_ACTIVE_WINDOW", 0)
         if not atom:
             return
         event = XEvent()
         message = event.xclient
         message.type = CLIENT_MESSAGE
-        message.window = game
+        message.window = window
         message.message_type = atom
         message.format = 32
         message.data[:] = (2, 0, 0, 0, 0)  # source: pager
-        self.x.send_event(self.display, self.root, 0, SUBSTRUCTURE_REDIRECT_MASK | SUBSTRUCTURE_NOTIFY_MASK,
-                          c.byref(event))
-        self.x.flush(self.display)
+        self.x.send_event(display, root, 0, SUBSTRUCTURE_REDIRECT_MASK | SUBSTRUCTURE_NOTIFY_MASK, c.byref(event))
+        self.x.flush(display)
 
     def clipboard_sequence(self):
         return None  # X11 has no copy counter: the guide compares the copied text instead
@@ -1163,12 +1230,14 @@ class LinuxOverlay:
         self.last_game = target
         control = self.x.keysym_to_keycode(display, 0xFFE3)  # Control_L
         letter = self.x.keysym_to_keycode(display, 0x63)  # c
-        if control and letter:
-            # The game copies the item under the mouse on Ctrl+C.
-            self._fake_keys(target, display, root, grabbed, {(letter, CONTROL_MASK)},
-                            ((control, True), (letter, True), (letter, False), (control, False)))
+        if not (control and letter):
+            return False
+        # The game copies the item under the mouse on Ctrl+C.
+        return self._fake_keys(target, display, root, grabbed, {(letter, CONTROL_MASK)},
+                               ((control, True), (letter, True), (letter, False), (control, False)))
 
     def _fake_keys(self, target, display, root, grabbed, used, events):
+        """Whether the keys went out: only with the target in front."""
         # Some user bindings can match the keys we're generating. Keep them out of the
         # event sequence and restore the same passive grabs before releasing the X server.
         suspended = {ident: binding for ident, binding in grabbed.items() if binding in used}
@@ -1177,12 +1246,13 @@ class LinuxOverlay:
         try:
             # Use the connection holding the grab, since all other X clients are blocked here.
             if self._panel_property(root, b"_NET_ACTIVE_WINDOW", 32, display=display) != target:
-                return
+                return False
             if suspended:
                 self._ungrab(display, root, suspended)
                 released = True
             for key, down in events:
                 self.x.fake_key(display, key, down, 0)
+            return True
         finally:
             if released:
                 for keycode, mask in suspended.values():
@@ -1370,6 +1440,7 @@ class LinuxOverlay:
     def set_input_region(self, window, rectangles):
         """Mouse input only inside the rectangles (window coordinates); None: whole window."""
         self._shape(self._xid(window), SHAPE_INPUT, rectangles)
+        window.click_region = rectangles  # Tk finds the window under the pointer all the same (poe2_click_beside)
 
     def set_click_mode(self, window, enabled, *, no_activate=False, alpha=255, owner=None, capture=False):
         self.set_opacity(window, alpha)
@@ -1664,6 +1735,12 @@ class LinuxOverlay:
     def place_below(self, handle, window, rect):
         """Not used: without a colour key the HUD has no place for the browser's window, it opens the player's own."""
 
+    def front_pid(self):
+        return None  # only for the Trade site's window
+
+    def window_pid_at(self, point):
+        return None
+
     def note_game(self):
         pass  # only for the browser's page
 
@@ -1811,10 +1888,21 @@ class LinuxOverlay:
 
         def copy_item(target):
             nonlocal copied
-            self._copy_game_item(target, display, root, grabbed)
-            copied = time.monotonic() + ITEM_COPY_ANSWER
+            if self._panel_property(root, b"_NET_ACTIVE_WINDOW", 32, display=display) != target:
+                # A Runbook window holds the keyboard: the game comes forward again and takes the Ctrl+C.
+                self._bring_forward(target, display, root)
+                deadline = time.monotonic() + GAME_FORWARD_WAIT
+                while (self._panel_property(root, b"_NET_ACTIVE_WINDOW", 32, display=display) != target
+                       and time.monotonic() < deadline):
+                    time.sleep(.02)
+                # Keys right after the switch can get lost.
+                time.sleep(.05)
+            if self._copy_game_item(target, display, root, grabbed):
+                copied = time.monotonic() + ITEM_COPY_ANSWER
+            else:
+                item_copy.gave_up("no_game")
 
-        item_copy = ItemCopyHotkey(self._focused_game_chat, self._chat_keys_released, copy_item, self.item_copy_ready,
+        item_copy = ItemCopyHotkey(self._item_copy_target, self._chat_keys_released, copy_item, self.item_copy_ready,
                                    ITEM_COPY_WAIT, self._note_copy_failure)
         event = XEvent()
         close_grab = None  # Escape while a price window is open, see _sync_price_close

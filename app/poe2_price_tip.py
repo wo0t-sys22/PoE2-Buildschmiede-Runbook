@@ -42,14 +42,15 @@ class TipMixin:
         dot.bind("<Button-1>", lambda _event: self._show_tip(dot, tip))
         return dot
 
-    def _tip_later(self, widget, tip):
+    def _tip_later(self, widget, tip, above=None):
         self._hide_tip()
-        self.tip_job = self.window.after(TIP_DELAY, lambda: self._show_tip(widget, tip))
+        self.tip_job = self.window.after(TIP_DELAY, lambda: self._show_tip(widget, tip, above))
 
-    def _show_tip(self, widget, tip):
+    def _show_tip(self, widget, tip, above=None):
         """A tooltip as the HUD draws its own (poe2_term_tooltip) and the item filter's i does: a thin edge, the title
         in the accent colour, the text below, under the widget and inside the screen. It lets clicks through and
-        leaves the keyboard with the game."""
+        leaves the keyboard with the game. `above`: the row it stands on instead, so that the rows still to come and the
+        search button below them stay in sight."""
         if self.tip_job is not None:
             self.window.after_cancel(self.tip_job)
             self.tip_job = None
@@ -92,14 +93,15 @@ class TipMixin:
             window.body_label.pack(anchor="w", pady=(px(3), 0))
         window.update_idletasks()
         width, height = window.winfo_reqwidth(), window.winfo_reqheight()
-        x, y = widget.winfo_rootx(), widget.winfo_rooty() + widget.winfo_height() + px(6)
+        edge, gap = (widget, px(6)) if above is None else (above, 0)
+        x, y, over = widget.winfo_rootx(), edge.winfo_rooty() + edge.winfo_height() + gap, edge.winfo_rooty() - gap - height
         native = getattr(self.app, "native", None)
-        area = native.work_area(point=(x, y)) if native is not None else None
+        area = native.work_area(point=(x, y if above is None else edge.winfo_rooty())) if native is not None else None
         left, top, right, bottom = area or (0, 0, window.winfo_screenwidth(), window.winfo_screenheight())
         if x + width > right:
             x = max(left, widget.winfo_rootx() + widget.winfo_width() - width)
-        if y + height > bottom:
-            y = max(top, widget.winfo_rooty() - px(6) - height)
+        if y + height > bottom or above is not None and over >= top:
+            y = max(top, over)
         window.geometry(f"+{x}+{y}")
         window.deiconify()
         window.lift()

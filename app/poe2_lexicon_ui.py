@@ -1451,7 +1451,9 @@ def _render_article(window, language, message, row, button, link, pages, *, pict
                     weight, tags = variant.weight, variant.tags
                     names = (names_de or names_en) if de else (names_en or names_de)
                     name = " / ".join(names)
-                    suffix = text(f" · Rollgewicht {weight}", f" · Roll weight {weight}") if type(weight) is int else ""
+                    # 1 and 0 only say that it can roll, not how often.
+                    known = type(weight) is int and weight > 1
+                    suffix = text(f" · Rollgewicht {weight}", f" · Roll weight {weight}") if known else ""
                 else:
                     tier, level = variant.get("tier"), variant["level"]
                     source_name = public_name(variant["name"], variant["id"])

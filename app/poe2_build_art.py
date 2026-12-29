@@ -31,6 +31,8 @@ CAMPAIGN_PACK = PACK.with_name("poe2_campaign_art.zip")
 QUEST_PACK = PACK.with_name("poe2_quest_art.zip")
 # What the Atlas puts on a map: the client's icons of it (tools/build_map_content_lexicon.py).
 MAP_CONTENT_PACK = PACK.with_name("poe2_map_content_art.zip")
+# The Item-Finder's few large pictures of bases (tools/import_item_finder_art.py).
+FINDER_PACK = PACK.with_name("poe2_item_finder_art.zip")
 # Artwork of the switchable 1.0 preview (tools/import_preview.py); missing without app/preview.
 PREVIEW_PACK = PACK.parent / "preview" / "poe2-1.0-art.zip"
 # Symbols kept per Tk root. 256 were too few for a round through search, market, item check and planners: 475 were made
@@ -105,6 +107,11 @@ def _quest_pack():
 @lru_cache(maxsize=1)
 def _map_content_pack():
     return _read_pack(MAP_CONTENT_PACK)
+
+
+@lru_cache(maxsize=1)
+def _finder_pack():
+    return _read_pack(FINDER_PACK)
 
 
 @lru_cache(maxsize=1)
@@ -353,6 +360,8 @@ def _source(ref):
         read_pack = _quest_pack
     elif ref.startswith("mapcontent/"):
         read_pack = _map_content_pack
+    elif ref.startswith("finder/"):
+        read_pack = _finder_pack
     else:
         read_pack = _pack
     try:

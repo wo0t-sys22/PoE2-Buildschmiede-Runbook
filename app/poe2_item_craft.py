@@ -9,8 +9,9 @@ import math
 from pathlib import Path
 import re
 
+from poe2_crafting_engine import numbered, tier_wordings
 from poe2_build_items import (NUMBERS, RANGE, RARITY_HEADER, STATUS, TAGS, _display_line, _gear_data, _items,
-                              _parsed_source, _rolled, canonical_base, imported_runes, item_rarity)
+                              _parsed_source, _rolled, canonical_base, display_lines, imported_runes, item_rarity)
 
 
 LEVEL_LINE = re.compile(r"^(?:Item Level|Gegenstandsstufe):[ \t]*(\d+)[ \t]*(?=\r?$)", re.M | re.I)
@@ -41,6 +42,13 @@ def craftable(gear):
                    for key in keys if isinstance(key, str) and key)
 
 
+def _tiers(gear, family_id):
+    """{tier ID: [tier, item level]} of a family on the item's base: a profile may roll fewer than the family has."""
+    catalog = _catalog()
+    return (catalog.get("profileTiers", {}).get(_base(gear)[0], {}).get(family_id)
+            or catalog["families"].get(family_id, {}).get("tiers", {}))
+
+
 def affix_caps(gear):
     return tuple(_base(gear)[1:]) if craftable(gear) else (0, 0)
 
@@ -67,9 +75,8 @@ def set_item_level(gear, level):
     if not level:
         raise ValueError("invalid_level")
     if level < item_level(gear):
-        families = _catalog()["families"]
         for mod in equipped_affixes(gear, "en"):
-            tier = families.get(mod["family"], {}).get("tiers", {}).get(mod["tier"])
+            tier = _tiers(gear, mod["family"]).get(mod["tier"])
             if tier and tier[1] > level:
                 raise ValueError("invalid_level")
     gear["level"] = level
@@ -187,16 +194,18 @@ def _line_rule(line):
 
 
 def _shape(line):
-    return NUMBERS.sub("#", line).casefold()
+    return NUMBERS.sub("#", numbered(line)).casefold()
 
 
 @lru_cache(maxsize=24)
 def _profile_rules(profile, language="en"):
     rules = defaultdict(list)
     families, stats = _catalog()["families"], _gear_data()["tiers"]
+    fewer = _catalog().get("profileTiers", {}).get(profile, {})
     for family_id in _catalog()["profiles"].get(profile, ()):
-        for tier_id, lines in stats[family_id].items():
-            if lines:
+        # The texts also hold tiers that no longer roll, for older builds (tools/import_client_craft_pools.py).
+        for tier_id in fewer.get(family_id) or families[family_id]["tiers"]:
+            if lines := stats[family_id].get(tier_id):
                 if language == "de":
                     lines = [_display_line(line, "de") for line in lines]
                 rules[_shape(lines[0])].append((family_id, tier_id, lines, families[family_id]["source"]))
@@ -207,7 +216,7 @@ def _match(lines, rows):
     rolls = []
     for line, row in zip(lines, rows):
         pattern, bounds = _line_rule(line)
-        matched = pattern.fullmatch(row[2])
+        matched = next(filter(None, map(pattern.fullmatch, (numbered(row[2]), *tier_wordings(row[2])))), None)
         if not matched:
             return None
         values = [_number(n) for n in matched.groups()]
@@ -251,7 +260,7 @@ def _source_refs(gear):
 
 @lru_cache(maxsize=8192)
 def _label(lines, language):
-    return " / ".join(_display_line(line, language) for line in lines)
+    return " / ".join(display_lines(lines, language))
 
 
 def _entry(key, family_id, tier_id, rolls, lines, language, count=1):
@@ -266,9 +275,13 @@ def _identified_rows(gear, rows):
     refs = _source_refs(gear)
     pos = 0
     while pos < len(rows):
-        shape = _shape(rows[pos][2])
-        candidates = index.get(shape) or _profile_rules(profile, "de").get(shape, ())
-        count, family_id, tier_id, rolls = _raw_match(candidates, rows, pos, refs)
+        # The value may have turned the tier's words around: "Impales 1 time", "20% reduced Skill Effect Duration".
+        for line in (rows[pos][2], *tier_wordings(rows[pos][2])):
+            shape = _shape(line)
+            candidates = index.get(shape) or _profile_rules(profile, "de").get(shape, ())
+            count, family_id, tier_id, rolls = _raw_match(candidates, rows, pos, refs)
+            if family_id:
+                break
         segment = rows[pos:pos + count]
         if family_id:
             lines = _rolled(_gear_data()["tiers"][family_id][tier_id], rolls)
@@ -334,11 +347,31 @@ def _restriction(gear, family_id, occupied, previous):
 
 
 @lru_cache(maxsize=4096)
-def _tier_view(family_id, tier_id, language):
-    tier, level = _catalog()["families"][family_id]["tiers"][tier_id]
+def _tier_view(family_id, tier_id, tier, level, language):
     lines = _gear_data()["tiers"][family_id][tier_id]
     ranges = [pair for line in lines for pair in _line_rule(line)[1]]
     return {"id": tier_id, "tier": tier, "level": level, "ranges": ranges, "label": _label(tuple(lines), language)}
+
+
+@lru_cache(maxsize=24)
+def _family_names(profile):
+    """{family ID: name}. Where one list would show a name twice, the values tell them apart: "Maximum Life (10–159)" and
+    "Maximum Life (3–8%)" on amulets."""
+    families, texts = _catalog()["families"], _gear_data()["tiers"]
+    fewer = _catalog().get("profileTiers", {}).get(profile, {})
+    named = {ident: families[ident] for ident in _catalog()["profiles"][profile]}
+    counts = Counter((family["side"], family["source"], family["name"]) for family in named.values())
+    names = {}
+    for ident, family in named.items():
+        names[ident] = family["name"]
+        if counts[family["side"], family["source"], family["name"]] > 1:
+            lines = [" ".join(texts[ident][tier]) for tier in fewer.get(ident) or family["tiers"]]
+            rolls = [_line_rule(line)[1][0] for line in lines if RANGE.search(line)]
+            if rolls:
+                unit = "%" if RANGE.sub("#", lines[0]).partition("#")[2].startswith("%") else ""
+                low, high = min(low for low, _ in rolls), max(high for _, high in rolls)
+                names[ident] += f" ({low:g}–{high:g}{unit})"
+    return names
 
 
 def craft_choices(gear, side, language, replace_key=None):
@@ -351,9 +384,10 @@ def craft_choices(gear, side, language, replace_key=None):
         family = _catalog()["families"][family_id]
         if family["side"] != side or _restriction(gear, family_id, occupied, previous):
             continue
-        tiers = [_tier_view(family_id, key, language) for key, (_, req) in family["tiers"].items() if req <= level]
+        tiers = [_tier_view(family_id, key, tier, req, language)
+                 for key, (tier, req) in _tiers(gear, family_id).items() if req <= level]
         if tiers:
-            label = tiers[0]["label"] if language == "de" else family["name"]
+            label = tiers[0]["label"] if language == "de" else _family_names(_base(gear)[0])[family_id]
             out.append({"id": family_id, "label": label, "source": family["source"], "tiers": tiers})
     return out
 
@@ -403,11 +437,12 @@ def put_affix(gear, family_id, tier_id, rolls, replace_key=None):
         raise ValueError("invalid_affix")
     family = _catalog()["families"][family_id]
     tier_id = str(tier_id)
-    if tier_id not in family["tiers"] or family["tiers"][tier_id][1] > item_level(gear):
+    tiers = _tiers(gear, family_id)
+    if tier_id not in tiers or tiers[tier_id][1] > item_level(gear):
         raise ValueError("invalid_tier")
     if reason := _restriction(gear, family_id, occupied, previous):
         raise ValueError(reason)
-    ranges = _tier_view(family_id, tier_id, "en")["ranges"]
+    ranges = _tier_view(family_id, tier_id, *tiers[tier_id], "en")["ranges"]
     if not isinstance(rolls, (list, tuple)) or len(rolls) != len(ranges):
         raise ValueError("invalid_roll")
     values = []
@@ -434,7 +469,11 @@ def put_affix(gear, family_id, tier_id, rolls, replace_key=None):
         prefix = "".join("{" + tag + "}" for tag in kept)
         lines = _rolled(_gear_data()["tiers"][family_id][tier_id], values)
         if re.search(r"^Seltenheit:", raw, re.I | re.M):
-            lines = [_display_line(line, "de") for line in lines]
+            german = [_display_line(line, "de") for line in lines]
+            # The client leaves "Empowered Spells inflict Corrupted Blood on" in English. The next line has a German text of
+            # another mod: half and half, no reader knows the mod again.
+            if not any(shown == line for shown, line in zip(german, lines)):
+                lines = german
         _splice_raw(gear, start, count, [prefix + line for line in lines], family_id, tier_id)
     else:
         if gear.get("mods") is None:

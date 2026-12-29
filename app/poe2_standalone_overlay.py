@@ -66,8 +66,8 @@ from poe2_note_format import NoteFormat, tasks
 from poe2_notes import ImageViewer, NoteContent, NoteImages, NotesStore
 from poe2_overlay_controls import (
     BackgroundMirror, ClickTargets, FlowRow, GuideAreaTitle, GuideNotesText, InputRegion, RoundBar, RoundedSurface,
-    RoundButton, ScrollArrows, WHEEL_EVENTS, arc_rect_points, bind_split, children_in_view, defer_tk_finalizers,
-    free_unused_pictures, patch_badge, round_corners, round_off, set_command, split_patch, square_corners,
+    RoundButton, ScrollArrows, TouchpadWheel, WHEEL_EVENTS, arc_rect_points, bind_split, children_in_view,
+    defer_tk_finalizers, free_unused_pictures, patch_badge, round_corners, round_off, set_command, split_patch, square_corners,
 )
 from poe2_overlay_layout import HUD_MIN_SIZE, HUD_SIZE, ICON_BOOST, TEXT_SIZE_PREF, OverlayLayout, text_size
 from poe2_overlay_lookup import (
@@ -5318,6 +5318,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         # Closed windows really go now; when a worker thread collects them, the Tk thread still frees their pictures.
         defer_tk_finalizers(self.root)
         free_unused_pictures(self.root)
+        TouchpadWheel(self.root)
         # Windows asks programs to close before an update or a logoff (the setup's Restart Manager sends
         # WM_QUERYENDSESSION), and Tk passes that on as WM_SAVE_YOURSELF. Without a handler the Runbook agreed and kept
         # running, so the setup hung until it was quit by hand (Fabi, 19.12.2026).
@@ -5370,8 +5371,10 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self.lexicon_window = None
         self.regex_window = None
         self.anoint_window = None
+        self.item_finder = None
         self.browser = None  # the item filter's window (poe2_browser_window), from its first opening on
         self.browser_page = None  # and the same as a page of the HUD (poe2_browser_page)
+        self.trade_panel = None  # the Trade site beside the price check (poe2_trade_panel), from its first opening on
         self.atlas_planner = None
         self.current = None
         self.visible = False
@@ -5445,6 +5448,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         if self.prefs.get("card_background") == "glass":
             self.prefs["card_background"] = "translucent"
         self.prefs.pop("level_warnings", None)
+        self.prefs.pop("item_check_weighted_form", None)  # the answers of the former questions, by kind of item
         self.theme_name = self._preferred_profile_theme()
         self.theme = self._theme_for(self.theme_name)
         self.style_theme()
@@ -6110,7 +6114,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         package = (release.packages.get(platform) if release and not install_failed
                    and platform != "windows-setup" else None)
         webbrowser.open(package.url if package else
-                        f"{BRAND_URL}companion-hilfe/?sprache={self.language}#companion-download")
+                        f"{BRAND_URL}runbook/?bereich=download&sprache={self.language}#companion-download")
 
     def _install_companion_update(self, title, release, setup):
         if not IS_WINDOWS:
@@ -6649,6 +6653,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             self._restyle_lexicon_window()
             self._restyle_regex_window()
             self._restyle_anoint_window()
+            self._restyle_item_finder()
             self._restyle_runbook_window()
 
     @property
@@ -6669,6 +6674,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self._restyle_lexicon_window()
         self._restyle_regex_window()
         self._restyle_anoint_window()
+        self._restyle_item_finder()
         self._restyle_runbook_window()
         self._reopen_windows()
 
@@ -6788,6 +6794,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self._restyle_lexicon_window()
         self._restyle_regex_window()
         self._restyle_anoint_window()
+        self._restyle_item_finder()
         self._restyle_runbook_window()
 
     def _theme_for(self, name):
@@ -7315,7 +7322,8 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             return
         plan = self.build_import_interface
         for tool in (self.crafting_window, self.market_window, self.lexicon_window, self.regex_window,
-                     self.anoint_window, self.atlas_planner, getattr(getattr(self, "item_filter", None), "window", None)):
+                     self.anoint_window, self.item_finder, self.atlas_planner,
+                     getattr(getattr(self, "item_filter", None), "window", None)):
             if tool is not None and tool.window.winfo_exists() and is_docked(tool.window):
                 tool.close()
         if plan is not None and plan.window.winfo_exists() and is_docked(plan.window):
@@ -7420,6 +7428,26 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
     def _restyle_anoint_window(self):
         if self.anoint_window is not None:
             self.anoint_window.restyle()
+
+    def open_item_finder(self, search=None, lost=None):
+        """The Item-Finder; one that is open already comes to the front as it is, or with the search of the small one in the
+        price check (poe2_item_finder_mini) and what it goes without."""
+        from poe2_item_finder_window import ItemFinder
+
+        if self._misplaced(self.item_finder):
+            self.item_finder.close()
+        if self.item_finder is None or not self.item_finder.window.winfo_exists():
+            self.item_finder = ItemFinder(self)
+        if search is not None:
+            self.item_finder.reopen(search, lost)
+        window = self.item_finder.window
+        window.deiconify()
+        window.lift()
+        window.focus_force()
+
+    def _restyle_item_finder(self):
+        if self.item_finder is not None:
+            self.item_finder.restyle()
 
     def _restyle_regex_window(self):
         if self.regex_window is not None:
@@ -8081,7 +8109,8 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             window = self.price_windows[-1]
             if window.winfo_exists():
                 dialog = getattr(window, "trade_dialog", None)
-                dialog.close() if dialog is not None else window.destroy()
+                # step_back: what is open in the price check closes first (poe2_item_finder_mini).
+                (getattr(dialog, "step_back", None) or getattr(dialog, "close", window.destroy))()
                 return
             self.price_windows.pop()
 
@@ -8564,6 +8593,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             self._restyle_lexicon_window()
             self._restyle_regex_window()
             self._restyle_anoint_window()
+            self._restyle_item_finder()
             self._restyle_runbook_window()
             if self.atlas_planner is not None and self.atlas_planner.window.winfo_exists():
                 self.atlas_planner.set_language(language)
@@ -8730,6 +8760,10 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self.prefs.pop("menu_background", None)
         self.prefs.pop("hud_background", None)
         self.prefs.pop(TEXT_SIZE_PREF, None)
+        self.prefs.pop("item_check_width", None)
+        self.prefs.pop("currency_check_width", None)
+        self.prefs.pop("columns_check_width", None)
+        self.prefs.pop("trade_panel_width", None)
         self.prefs.pop("collapsed_town_tips", None)
         self.prefs.pop("campaign_context_tips", None)
         # Of the automatic reading of the screen, gone since 2.3.
@@ -8892,6 +8926,8 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         if self.browser is not None:
             self.browser_page.close()
             self.browser.close()
+        if self.trade_panel is not None:
+            self.trade_panel.end()
         self.current.close()
         self.root.destroy()
 

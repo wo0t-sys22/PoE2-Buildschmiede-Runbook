@@ -48,6 +48,7 @@ from plattform import NoTextRecognition
 from poe2_build_art import build_icon
 from poe2_build_import_interface_controls import PlanLooks, Pill, RoundCard
 from poe2_build_import_interface_workspace import plan_palette
+from poe2_click_beside import ClickBeside
 from poe2_hotkeys import (ITEM_CHECK_ACTION, ITEM_COPY_RETRY_LATEST, ITEM_COPY_RETRY_WAIT, ITEM_COPY_WAIT,
                           RUNESHAPE_ACTION, SECOND_RUNBOOK_ACTION, display_hotkey, price_key, reading_key,
                           runbook_key_does_all)
@@ -625,25 +626,31 @@ class RuneshapeReader:
         def work():
             # The rows are matched here, not in Tk's thread: the first reading loads the Lexicon's names (about a
             # second on Windows), and the market keys of the rows with it.
-            try:
-                lines = native.read_game_lines(capture)
-                lines = None if lines is None else tuple(lines)
-            except NoTextRecognition:
-                attempt.unread = "no_ocr"
-                result.put((None, ()))
-                return
-            except Exception:
-                logging.exception("Runenbuch: Texterkennung fehlgeschlagen.")
-                result.put((None, ()))
-                return
-            try:
-                rewards = read_book((BookLine(text, (x, y, width, height)) for text, x, y, width, height in lines or ()),
-                                    markets)
-                for reward in rewards:
-                    reward.market_key()
-            except Exception:
-                logging.exception("Runenbuch: Zeilen nicht erkannt.")
-                rewards = ()
+            # Windows reads the book alone first: the scene beside it leads its text recognition astray
+            # (windows.BOOK_SHARE). The whole of the same picture is read only where that shows no book.
+            part = getattr(native, "book_part", None)
+            lines, rewards = None, ()
+            for picture in (part, None) if callable(part) else (None,):
+                try:
+                    lines = native.read_game_lines(capture if picture is None else picture(capture))
+                    lines = None if lines is None else tuple(lines)
+                except NoTextRecognition:
+                    attempt.unread, lines = "no_ocr", None
+                    break
+                except Exception:
+                    logging.exception("Runenbuch: Texterkennung fehlgeschlagen.")
+                    lines = None
+                    break
+                try:
+                    rewards = read_book((BookLine(text, (x, y, width, height))
+                                         for text, x, y, width, height in lines or ()), markets)
+                    for reward in rewards:
+                        reward.market_key()
+                except Exception:
+                    logging.exception("Runenbuch: Zeilen nicht erkannt.")
+                    rewards = ()
+                if rewards:
+                    break
             result.put((lines, rewards))
 
         Thread(target=work, name="runeshape-ocr", daemon=True).start()
@@ -909,7 +916,9 @@ def clear_view(native, owner):
 
 
 class _PriceWindow:
-    """A borderless window over the game that leaves the keyboard with it. Escape closes it like a price window."""
+    """A borderless window over the game that leaves the keyboard with it. Escape closes it like a price window, and
+    with "Beim Klick daneben schließen" a click beside it."""
+    WATCHES_CLICKS = True
 
     def __init__(self, app, reader):
         self.app, self.reader = app, reader
@@ -1058,6 +1067,8 @@ class _PriceWindow:
         track = getattr(self.app, "track_price_window", None)
         if callable(track):
             track(window)
+        if self.WATCHES_CLICKS:
+            self.click_beside = ClickBeside(window, self.app, window.destroy)
 
     def wait_for_prices(self, loading, tries=PRICE_TRIES):
         if loading and self.price_tries < tries and self.window.winfo_exists():

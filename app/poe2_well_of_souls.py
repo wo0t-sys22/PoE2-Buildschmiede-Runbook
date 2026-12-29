@@ -18,7 +18,7 @@ from pathlib import Path
 import re
 
 import poe2_crafting_engine as engine
-from poe2_build_items import _display_line
+from poe2_build_items import display_lines
 from poe2_item_actions import _affix_template, _market_modifier, _stat_template, market_affix_side
 from poe2_lexicon import catalogue
 from poe2_trade_interest import desirable
@@ -336,7 +336,7 @@ def reveal_outlook(item, side, language="en", floor=0, breach=False):
 
     def shown(tier, share):
         lines = (german.get(str(tier["id"])) or (tuple(tier["de"]) if language == "de" and tier.get("de") else None)
-                 or tuple(_display_line(line, language) for line in tier["lines"]))
+                 or display_lines(tier["lines"], language))
         return {"t": tier["t"], "ilvl": tier["ilvl"], "weight": tier.get("weight") or 0, "share": share,
                 "lines": tuple(" ".join(line.split()) for line in lines), "id": str(tier["id"]),
                 "english": tuple(" ".join(line.split()) for line in tier["lines"])}

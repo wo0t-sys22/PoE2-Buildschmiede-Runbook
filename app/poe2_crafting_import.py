@@ -5,10 +5,14 @@ families: numbers stand in as "#", the tier whose ranges hold the values wins, a
 German lines are matched against the client's own German text of the tiers. An item of 0.5 keeps the modifiers of that
 time that nothing gives any more (engine.Bench.legacy). A corrupted, sanctified or mirrored item keeps that state, which
 locks it (engine.sealed); its values may lie outside their tiers, then the row holds them as "values". Enchantments of
-corruption and the number of sockets come along; what is in the sockets does not, the text shows only its effect.
+corruption and the number of sockets come along. What is in the sockets the text shows by its effect only: the augments
+that add up to those lines are put in (_socketed).
 """
 
 from dataclasses import dataclass, field
+from decimal import Decimal
+from functools import lru_cache
+from itertools import combinations_with_replacement
 import math
 import re
 
@@ -40,8 +44,8 @@ STATE_LINES = {"corrupted": ("corrupted",), "verderbt": ("corrupted",), "twice c
                "doppelt verderbt": ("corrupted", "twice"), "sanctified": ("sanctified",), "geheiligt": ("sanctified",),
                "mirrored": ("mirrored",), "gespiegelt": ("mirrored",)}
 PROPERTY = re.compile(r"^[A-ZÄÖÜ][\w' -]{1,40}: \S")
-# "Quality (Fire Modifiers): +20%": a catalyst's quality, already in the values the text shows. The German words are
-# those of the client's catalysts ("Feuermodifikatoren"); an unknown kind changes no value.
+# "Quality (Fire Modifiers): +20%": a catalyst's quality, already in the values the plain copy shows. The German words
+# are those of the client's catalysts ("Feuermodifikatoren"); an unknown kind changes no value.
 CATALYST_LINE = re.compile(r"^(?:Quality|Qualität) \((?P<kind>.+)\): \+?(?P<quality>\d+)%", re.I)
 CATALYST_WORDS = {"attribute": ("attribut",), "defences": ("defence", "verteidigung", "rüstung"), "chaos": ("chaos",),
                   "lightning": ("lightning", "blitz"), "life": ("life", "leben"), "minion": ("minion", "kreatur"),
@@ -80,6 +84,8 @@ class Imported:
     # adds up equal values.
     exact: bool = False
     places: list = field(default_factory=list)  # the text line (from 0) each modifier of the item begins on
+    raw: str = ""  # the text itself: the way back to the price check changes it (poe2_crafting_recheck)
+    seen: str = ""  # the text read here where that is not `raw`: the item has been on the workbench before
 
 
 def _plain_number(text):
@@ -93,7 +99,7 @@ def _kind(kinds):
 
 def _skeleton(text):
     """A line with its numbers as "#": the same for a tier line and for a rolled line of that tier."""
-    text = engine.RANGE.sub("#", text)
+    text = engine.RANGE.sub("#", engine.RADIUS.sub("", text))
     text = NUMBER.sub("#", text)
     text = re.sub(r"[+−-]#", "#", text)  # "+(120—139)" in a tier, "+125" on the item
     text = re.sub(r"\s*%", "%", text)
@@ -131,6 +137,10 @@ class _Lines:
         # The Runbook's own translation where the client's text is missing, and for texts copied before 1.0.
         for shape, found in older.items():
             self.by_shape.setdefault(shape, found)
+
+    def holds(self, text):
+        """Whether a tier of this one line has the value in its range."""
+        return any(_fit(lines, [text])[0] == 0 for *_, lines in self.by_shape.get((_skeleton(text),), ()))
 
     @staticmethod
     def add(shapes, ident, family, tier, lines):
@@ -317,8 +327,112 @@ def _hidden(item, entry):
     return True
 
 
+# A rune's second effect for druids: "Bonded: 5% increased maximum Mana"; the augments' own lines do not name it.
+BONDED = re.compile(r"^(?:Bonded|Verbunden):", re.I)
+# The runes that turn modifiers into those of another element: the item says "Forged by the Passion of Aldur" instead.
+TRANSFORMS = re.compile(r"\btransforms all .+ modifiers\b", re.I)
+
+
+def augment_text(name, lines):
+    """The lines of an augment as an item with it shows them."""
+    return [f"Forged by the {name}" if TRANSFORMS.search(line) else line for line in lines]
+
+
+PER = re.compile(r"\b(?:per|pro)\s+$", re.I)
+
+
+def _number(text):
+    return Decimal(text.replace(",", ".").replace("−", "-"))
+
+
+@lru_cache(maxsize=4096)
+def augment_effect(line):
+    """(what the line of an augment does, the same for both languages and any amount, the numbers that add up where an
+    item has two of it, as matches of NUMBER). The Trade site's own text tells them apart: two of "+# to Deflection
+    Rating per 10 maximum Runic Ward" give +6 per 10, not per 20. A line it does not know counts what stands behind
+    "per" as fixed."""
+    from poe2_item_actions import _market_modifier, trade_stat_name
+
+    numbers = list(NUMBER.finditer(line))
+    if found := _market_modifier("rune", line, ""):
+        text = trade_stat_name(found.id)
+        for own in NUMBER.finditer(text):
+            # A German line has them in another order.
+            same = [number for number in numbers if abs(_number(number.group())) == abs(_number(own.group()))]
+            percent = text[own.end():own.end() + 1] == "%"
+            if fixed := min(same, key=lambda number: line[number.end():].lstrip().startswith("%") != percent, default=None):
+                numbers.remove(fixed)
+        return (found.id, found.inverted), tuple(numbers)
+    fixed = [number for number in numbers if PER.search(line[:number.start()])]
+    return ((_skeleton(line), *(number.group() for number in fixed)),
+            tuple(number for number in numbers if number not in fixed))
+
+
+def _effect(line):
+    what, numbers = augment_effect(line)
+    return what, tuple(float(_number(number.group())) for number in numbers)
+
+
+def _added(effects):
+    """{effect: its numbers} of several augments together, as the item shows them; None where two do not add up."""
+    total = {}
+    for what, numbers in effects:
+        if what in total and len(total[what]) != len(numbers):
+            return None
+        total[what] = tuple(map(sum, zip(total[what], numbers))) if what in total else numbers
+    return total
+
+
+def _german(name, lines):
+    """An augment's lines as a German item shows them: its words, not the numbers' order, differ ("Alle 4 Sekunden
+    erhaltet Ihr für 2 Sekunden Wache in Höhe von 20%")."""
+    from poe2_item_actions import _rune_named
+    from poe2_lexicon_explain import augments
+
+    def own(texts, language):
+        return [" ".join(line.split()) for line in texts.get(language) or () if not BONDED.match(line)]
+
+    wanted = [" ".join(line.split()) for line in lines]
+    return next((german for texts in (augments().get(_rune_named(name)) or {}).values()
+                 if isinstance(texts, dict) and own(texts, "en") == wanted and (german := own(texts, "de"))), lines)
+
+
+@lru_cache(maxsize=512)
+def _augment_effects(base, german=False):
+    """((name, its effects), ...) of the augments the base's sockets can take."""
+    from poe2_item_craft import augment_choices
+
+    return tuple((name, tuple(map(_effect, _german(name, lines) if german and not any(map(TRANSFORMS.search, lines))
+                                  else augment_text(name, lines))))
+                 for name, lines in augment_choices({"base": base}).items() if lines)
+
+
+def _socketed(base, lines, sockets, german=False):
+    """The augments whose effects add up to the item's rune lines, () where none do. Where several sets do, one that
+    fills every socket with as few kinds as possible: the lines are the same."""
+    lines = [line for line in lines if not BONDED.match(line)]
+    wanted = _added(map(_effect, lines)) if sockets and lines else None
+    if not wanted:
+        return ()
+    fitting = [(name, effects) for name, effects in _augment_effects(base, german)
+               if all(what in wanted for what, _ in effects)]
+    for size in range(sockets, 0, -1):
+        for chosen in sorted(combinations_with_replacement(fitting, size), key=lambda each: len({name for name, _ in each})):
+            plain = [name for name, effects in chosen if not any(numbers for _what, numbers in effects)]
+            if len(set(plain)) < len(plain):
+                continue  # "Forged by the Passion of Aldur" stands there once, two of it would say no more
+            total = _added(effect for _name, effects in chosen for effect in effects)
+            if total is not None and total.keys() == wanted.keys() and all(
+                    len(total[what]) == len(numbers) and all(abs(one - other) < .01 for one, other in zip(total[what], numbers))
+                    for what, numbers in wanted.items()):
+                return tuple(name for name, _ in chosen)
+    return ()
+
+
 def read_item(raw, db=None, language=""):
     """The copied text as a workbench item; ImportProblem if it is none. Lines it cannot place come back in unread."""
+    from poe2_item_actions import RAISED_HEADER
+
     db = db or engine.bench()
     lines = [line.strip() for line in (raw or "").lstrip("\ufeff").splitlines()]
     start = next((index for index, line in enumerate(lines) if RARITY.match(line)), None)
@@ -352,7 +466,7 @@ def read_item(raw, db=None, language=""):
 
     # The modifier lines: everything after the item level that is no property, with the advanced headers as hints.
     level_index = next((index for index, line in enumerate(lines) if ITEM_LEVEL.match(line)), start + 1)
-    candidates, implicits, enchants, states, both = [], [], [], set(), set()
+    candidates, implicits, enchants, runes, states, both = [], [], [], [], set(), set()
     hint = None
     for number, line in enumerate(lines[level_index + 1:], level_index + 1):
         if not line or SEPARATOR.match(line):
@@ -365,6 +479,8 @@ def read_item(raw, db=None, language=""):
                     # "{ Corruption Enhancement … }", "{ Verderbnis-Verstärkung … }"
                     "enchant": any(word in ("enhancement", "verstärkung") for word in words),
                     "tier": int(header.group("tier")) if header.group("tier") else None,
+                    # "— 20% Increased": the values below are the rolls, without the catalyst's quality.
+                    "raised": bool(RAISED_HEADER.search(line)),
                     "implicit": any(word.startswith(("implicit", "implizit")) for word in words)}
             continue
         states.update(STATE_LINES.get(line.casefold(), ()))
@@ -382,15 +498,19 @@ def read_item(raw, db=None, language=""):
         kind = next((name for name in ("implicit", "enchant", "rune", "augmented", "mutated") if name in tags), "") or \
             _kind(tags | ({hint["kind"]} if hint else set()))
         kind = "enchant" if not kind and hint and hint["enchant"] else kind
-        text = ADVANCED_ROLL.sub("", text).strip()
+        text = engine.numbered(ADVANCED_ROLL.sub("", text).strip())
         if kind in ("implicit", "enchant", "rune", "augmented", "mutated") or (hint and hint["implicit"]):
             if kind == "enchant":
                 enchants.append(text)
             elif kind == "implicit" or not kind:
                 implicits.append(text)
+            elif kind == "rune":
+                runes.append(text)
             continue
         if kind == "fractured" and ("crafted" in tags or hint and hint["crafted"]):
             both.add(line)
+        if (_skeleton(text),) not in table.by_shape:
+            text = next((other for other in engine.tier_wordings(text) if table.holds(other)), text)
         candidates.append((text, kind, hint, line, number))
 
     veiled = [entry for entry in candidates if _hidden(item, entry)]
@@ -421,7 +541,7 @@ def read_item(raw, db=None, language=""):
                 ranked = []
                 for ident, family, tier, tier_lines in options:
                     texts = [entry[0] for entry in group]
-                    if engine.enhanced({"group": ident}, item, db):
+                    if engine.enhanced({"group": ident}, item, db) and not hint.get("raised"):
                         texts = [_lowered(text, engine.catalyst_quality(item)) for text in texts]
                     miss, rolls = _fit(tier_lines, texts)
                     if miss is None:
@@ -500,7 +620,9 @@ def read_item(raw, db=None, language=""):
     if match := next((match for line in lines if (match := SOCKETS.match(line))), None):
         if base.get("socketLimit"):
             item["sockets"] = min(match.group(1).upper().count("S"), base["socketLimit"])
+            if held := _socketed(key, runes, item["sockets"], german):
+                item["augments"] = [*held, *[""] * (item["sockets"] - len(held))]
     if states:
         item = engine.with_state(item, *states)
     exact = not (unread or either or doubtful) and all(entry[2] and entry[2]["side"] for entry in candidates)
-    return Imported(item, unread, hidden, either, exact, places)
+    return Imported(item, unread, hidden, either, exact, places, raw or "")

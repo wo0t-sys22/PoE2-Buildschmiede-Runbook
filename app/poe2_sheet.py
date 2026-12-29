@@ -436,7 +436,8 @@ class Sheet(LookCanvas):
     def text_sign(self, x, middle, name, tip, over):
         """The small picture of a currency behind the text that ends at x, with a tip of its own. It lies on a lighter
         disc: an omen is so dark that it would be lost on a card."""
-        ident, x, size = f"sign{len(self.tips)}", x + self.px(self.TEXT_SIGN - 14), self.px(28)
+        size = self.px(self.TEXT_SIGN - 8)
+        ident, x = f"sign{len(self.tips)}", x + self.px(self.TEXT_SIGN) - size / 2
         self.paint.disc(x, middle, size, mix_color(over, self.owner.palette.text, .16), over=over, tags=(ident,))
         art = money_art(name)
         self.paint.image(build_icon(self, art, size, zoom=1.25) if art else None, x, middle, tags=(ident,))
@@ -580,6 +581,10 @@ class KeptPlace:
 # Where a long German word may part: "Bewegungs-geschwindig-keit", "Fertigkeits-effektdauer"; the most common one on
 # an item also at its syllables, for large writing in the smallest window.
 _JOINTS = (re.compile(r"(?<=ungs|eits|ions|täts)(?=\w{4})"),
+           # The names of bases: "Kettenpanzer-handschuhe", also the client's own "RunengeschmiedeterAbgrund-Kürass".
+           re.compile(r"(?<=\w{4})(?=handschuh|schienen|schild|schwert|langschwert|langdolch|zertrümmer)|(?<=[a-zß])(?=[A-ZÄÖÜ])"),
+           # Modifiers: "Elementar-widerstände", "Lebens-regeneration".
+           re.compile(r"(?<=\w{4})(?=widerst[aä]nd|wiederher|fertigkeit|anforderung|infusion|regeneration)"),
            re.compile(r"(?<=\w{4})(?=[kh]eit)|(?<=Bewe)(?=gungs)|(?<=schwin)(?=digkeit)"))
 
 

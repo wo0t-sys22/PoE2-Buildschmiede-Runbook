@@ -443,7 +443,9 @@ def _profile_results(filters, words, language, keys):
                     variants = groups[group]
                     row = variants.get(signature)
                     if row is None:
-                        row = variants[signature] = _variant(ident or family, next(iter(name_choices), ""), stats, tags, level, tier, weight,
+                        # 1 and 0 are the client's "can roll" and "rolls no other way": how often, nobody knows.
+                        known = weight if type(weight) is int and weight > 1 else None
+                        row = variants[signature] = _variant(ident or family, next(iter(name_choices), ""), stats, tags, level, tier, known,
                                                             source=source, guaranteed=section_en.startswith("Liquid Emotions "))
                     association = (name, source)
                     if len(keys) > 1 and association not in row["profiles"]:

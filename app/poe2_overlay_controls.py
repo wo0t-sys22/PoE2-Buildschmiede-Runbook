@@ -254,6 +254,41 @@ def bind_wheel(widget, scroll):
     widget.bind("<Button-5>", lambda _: scroll(1))
 
 
+class TouchpadWheel:
+    """Tk 9 reports every turn of the wheel that is no whole notch as <TouchpadScroll>: two fingers on a touchpad, a fine
+    mouse wheel, a PC used from afar. No window of the Runbook listened to that, nothing scrolled (Fabi, 28.12.2026,
+    in the Item-Finder's list of bases over RDP). Here the small turns add up to notches of <MouseWheel>, for the
+    widget below the pointer and with the keys held, so that each window scrolls as with a mouse."""
+
+    NOTCH, PAUSE = 120, .5
+
+    def __init__(self, root):
+        self.root, self.rest, self.at = root, 0, 0.0
+        try:
+            for name in ("Text", "Listbox", "Scrollbar", "TScrollbar", "Treeview", "TCombobox", "TNotebook", "TSpinbox"):
+                root.unbind_class(name, "<TouchpadScroll>")  # Tk's own answer would come on top
+            root.bind_all("<TouchpadScroll>", self.scroll)
+        except tk.TclError:
+            pass  # Tk 8.6 (Linux) knows only the wheel
+
+    def turn(self, packed):
+        """The whole notches a small turn completes, as the delta of <MouseWheel>. `packed`: sideways << 16 | upwards."""
+        delta, now = (packed & 0xffff ^ 0x8000) - 0x8000, monotonic()
+        if now - self.at > self.PAUSE or delta * self.rest < 0:
+            self.rest = 0  # another turn, or back again
+        self.at, self.rest = now, self.rest + delta
+        whole = int(self.rest / self.NOTCH) * self.NOTCH
+        self.rest -= whole
+        return whole
+
+    def scroll(self, event):
+        if delta := self.turn(event.delta):
+            # By its path: the list of an open choice (ttk's combobox) is Tk's own, tkinter knows no widget for it.
+            self.root.tk.call("event", "generate", str(event.widget), "<MouseWheel>", "-delta", delta,
+                              "-state", event.state, "-x", event.x, "-y", event.y,
+                              "-rootx", event.x_root, "-rooty", event.y_root)
+
+
 def detail_variant(compact, detailed, *, default_compact, overrides, key):
     """Select an authored view and offer a switch only for two distinct views."""
     if not (compact and detailed):
@@ -945,6 +980,33 @@ def _clear_edge(button):
     if (image := str(button.cget("image"))) and (not button.cget("text") or str(button.cget("compound")) == "none"):
         return max(edge, (button.winfo_width() - button.tk.getint(button.tk.call("image", "width", image))) // 2)
     return edge
+
+
+def overwrite_on_click(field):
+    """The first click into a field with a number marks it: what one types takes its place (Fabi, 28.12.2026). A second
+    click sets the cursor, a drag marks what it covers, a double click all of it, "2,7" as well."""
+    slip = 4  # pixels a hand moves in a click
+
+    def mark(_event=None):
+        if not re.fullmatch(r"[\s\d.,+%-]*\d[\s\d.,+%-]*", field.get()):
+            return None
+        field.selection_range(0, "end")
+        field.icursor("end")
+        return "break"
+
+    def press(event):
+        field.fresh = event.x if field.focus_get() is not field else None
+
+    def release(event):
+        if field.fresh is not None and abs(event.x - field.fresh) <= slip:
+            mark()
+        field.fresh = None
+
+    field.fresh = None
+    field.bind("<Button-1>", press, add="+")
+    field.bind("<ButtonRelease-1>", release, add="+")
+    field.bind("<Double-Button-1>", mark, add="+")
+    return field
 
 
 def round_off(widget, radius, *, ground=None):

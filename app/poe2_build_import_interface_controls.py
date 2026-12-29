@@ -330,15 +330,15 @@ class PlanLooks:
             self.images[key] = glyph_photo(self.root, cover, color)
         return self.images[key]
 
-    def switch(self, ground, on):
+    def switch(self, ground, on, size=(34, 18)):
         colors = self.palette
         # On is the clear blue of the switches in the options.
         track = (colors.signal or mix_color(colors.field, colors.accent, .55)) if on else \
             mix_color(colors.field, colors.text, .14)
         knob = colors.accent if on else mix_color(colors.text, colors.field, .2)
-        key = ("switch", ground, on)
+        key = ("switch", ground, on, size)
         if key not in self.images:
-            self.images[key] = photo(self.root, switch_grid(self.px(34), self.px(18), track, knob, ground, on))
+            self.images[key] = photo(self.root, switch_grid(*map(self.px, size), track, knob, ground, on))
         return self.images[key]
 
     def edge_soft(self, fill):
@@ -416,7 +416,7 @@ class PlanLooks:
         self.style.configure(name, padding=(0, 0, px(38 if ends else 16), 0))
         return name
 
-    def _field_states(self, ground, segment=None, quiet=False):
+    def _field_states(self, ground, segment=None, quiet=False, faint=False):
         colors = self.palette
         fill = colors.field
         edge = self.edge_soft(fill)
@@ -427,7 +427,7 @@ class PlanLooks:
                                                        for share in (.35, .75)]
         hover, focus = (self.image(*state, ground, segment=segment)[0] for state in active)
         quiet_image, _ = self.image(mix_color(fill, ground, .5), mix_color(edge, ground, .5), ground, segment=segment)
-        return (normal, ("disabled", quiet_image), ("focus", focus), ("pressed", focus), ("hover", hover)), border
+        return (quiet_image if faint else normal, ("disabled", quiet_image), ("focus", focus), ("pressed", focus), ("hover", hover)), border
 
     def _text_colors(self, name, fill):
         colors = self.palette
@@ -439,13 +439,14 @@ class PlanLooks:
                        fieldbackground=[("!disabled", fill)], selectbackground=[("!disabled", selection)],
                        selectforeground=[("!disabled", colors.text)])
 
-    def entry(self, ground, *, quiet=False, segment=None):
-        key = ("entry", ground, quiet, segment)
+    def entry(self, ground, *, quiet=False, segment=None, faint=False):
+        """faint: half as far off its ground, for a value nobody asks for at the moment."""
+        key = ("entry", ground, quiet, segment, faint)
         if key in self.names:
             return self.names[key]
         name = self._name("") + ".Plan.TEntry"
         self.names[key] = name
-        states, border = self._field_states(ground, segment, quiet=quiet)
+        states, border = self._field_states(ground, segment, quiet=quiet, faint=faint)
         element = name.replace(".Plan.TEntry", ".field")
         self.style.element_create(element, "image", *states, border=border, padding=0, sticky="nsew",
                                   width=2 * border, height=2 * border)
@@ -697,10 +698,10 @@ class RoundCard(tk.Canvas):
 class Switch(tk.Frame):
     """An on/off switch with its label, bound to a BooleanVar."""
 
-    def __init__(self, parent, looks, text, variable, command=None, *, states=None):
+    def __init__(self, parent, looks, text, variable, command=None, *, states=None, size=(34, 18)):
         ground = ground_of(parent)
         super().__init__(parent, bg=ground)
-        self.looks, self.ground, self.variable, self.command = looks, ground, variable, command
+        self.looks, self.ground, self.variable, self.command, self.size = looks, ground, variable, command, size
         # Off and on words shown instead of a fixed label.
         self.states = states
         self.track = tk.Label(self, bg=ground, bd=0, cursor="hand2")
@@ -721,7 +722,7 @@ class Switch(tk.Frame):
 
     def draw(self):
         on = bool(self.variable.get())
-        self.track.configure(image=self.looks.switch(self.ground, on))
+        self.track.configure(image=self.looks.switch(self.ground, on, self.size))
         if self.states:
             self.label.configure(text=self.states[on], fg=self.looks.palette.accent if on else self.looks.palette.muted)
 

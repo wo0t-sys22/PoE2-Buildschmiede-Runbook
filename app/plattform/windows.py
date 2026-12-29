@@ -15,8 +15,8 @@ from threading import Event, Thread
 from types import SimpleNamespace
 
 from plattform import (CLIPBOARD_IMAGE_MAX_BYTES, CLIPBOARD_IMAGE_MAX_PIXELS, PNG_SIGNATURE, FocusGate,
-                        clipboard_image_files, clipboard_image_png, is_poe2_window, is_poe_executable, panel_bitmap,
-                        topmost_toplevels)
+                       bitmap_left, clipboard_image_files, clipboard_image_png, is_poe2_window, is_poe_executable,
+                       panel_bitmap, topmost_toplevels)
 from .windows_panel_ocr import WindowsPanelOCR
 from .windows_playstation import PlayStationPads
 from .windows_shell import CommandEvents, TrayIcon, set_jump_list
@@ -38,6 +38,11 @@ GUIDE_WINDOWS = LEGACY_WINDOW_TITLES | {APP_NAME, f"{APP_NAME} – Kampagne", f"
 TOOLTIP_CLASSES = frozenset({"MicrosoftWindowsTooltip", "tooltips_class32"})
 WINDOW_PIXELS_LIMIT = 3840 * 2160  # largest window the HUD's OBS browser source reads
 BOOK_MAX_WIDTH = 1920  # widest game picture the Runeshape book is read from (capture_game_book)
+# How wide the open Runeshape book stands at the game's left edge, by the game's height (it ends at .69). Read with the
+# scene beside it, Windows' text recognition took the picture for one turned by 24 degrees and read no more than a few
+# scraps: at 14 of 15 presses of a player (BS-RC3H, 28.12.2026), in 6 of 31 frames of Fabi's video of 20.12.2026. The
+# book alone was read upright in all 31, in a third of the time.
+BOOK_SHARE = .72
 # Hotkey id of Escape while a price window is open; the ids of the player's own shortcuts stay below it.
 PRICE_CLOSE_IDENT = 0xBFFF
 # "Overlays nur über PoE2 und Runbook": the hotkey thread names the window in front (FocusGate, focus_front), the Tk
@@ -965,6 +970,17 @@ class WindowsOverlay:
         if game and own and self.is_window(game) and not self.is_iconic(game):
             self.set_foreground(game)
 
+    def _pid_of(self, hwnd):
+        pid = w.DWORD()
+        return pid.value if hwnd and self.window_pid(hwnd, c.byref(pid)) else None
+
+    def front_pid(self):
+        return self._pid_of(self.foreground_window())
+
+    def window_pid_at(self, point):
+        """Of the window itself: the parts of a page belong to the engine's processes."""
+        return self._pid_of(self.ancestor(self.window_from_point(w.POINT(*point)), 2))  # GA_ROOT
+
     def _own_foreground(self, companion=False):
         pid = w.DWORD()
         hwnd = self.foreground_window()
@@ -1166,6 +1182,12 @@ class WindowsOverlay:
         out_w, out_h, data = frame
         return panel_bitmap(out_w, out_h, data), screen_x + left, screen_y + top, width / out_w
 
+    def book_part(self, capture):
+        """The left part of a capture_game_book picture, BOOK_SHARE of its height wide: the open book without the scene
+        beside it, for a reading of its own (read_game_lines)."""
+        bitmap, x, y, scale = capture
+        return bitmap_left(bitmap, round(abs(c.c_int.from_buffer_copy(bitmap, 22).value) * BOOK_SHARE)), x, y, scale
+
     def screen_drawn(self):
         """Waits until the desktop is drawn anew, twice to be sure (some 20 ms): a window just closed is then gone from
         the next picture of the game."""
@@ -1234,6 +1256,9 @@ class WindowsOverlay:
 
     def mouse_button_held(self):
         return any(self.key_state(key) & 0x8000 for key in (0x01, 0x02))  # VK_LBUTTON, VK_RBUTTON
+
+    def control_held(self):
+        return bool(self.key_state(0x11) & 0x8000)  # VK_CONTROL
 
     def _style(self, hwnd):
         c.set_last_error(0)

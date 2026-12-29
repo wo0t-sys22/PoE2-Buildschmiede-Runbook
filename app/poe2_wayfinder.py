@@ -57,7 +57,7 @@ _TOOLS = {
     "tablet": (("Tafel-Farming", "Tablet-Farming", "Tablet Farming"), "atlas_tablets",
                "atlas/tablet-generic.webp", "/endgame-atlas/tablet-farming/"),
     "companion": (_label("Buildschmiede Runbook", "Buildschmiede Runbook"), "quest",
-                  _RUNBOOK_ART, "/companion-hilfe/"),
+                  _RUNBOOK_ART, "/runbook/"),
 }
 
 

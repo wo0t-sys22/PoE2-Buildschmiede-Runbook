@@ -460,10 +460,11 @@ OPTIONS = (
             "then only searched once you click “Price”."),
        words="reiter tab zuerst start preis crafting karte", prefs=("item_check_first",)),
     _o("close_on_leave", "price", ("Beim Klick daneben schließen", "Close when clicking outside"),
-       "switch", tip=("Ein Klick neben das Fenster, etwa zurück ins Spiel, schließt es. Ohne diese Option "
-                      "schließen Escape und ×.", "A click beside the window, for example back into the game, closes "
-                      "it. Without this, Escape and × close it."),
-       words="preisfenster offen bleibt schließt zu klick daneben", prefs=("item_check_close_on_leave",),
+       "switch", tip=("Ein Klick neben das Fenster, etwa zurück ins Spiel, schließt es. Das gilt auch für "
+                      "Runenbuch, Ritual, Brunnen der Seelen und Stash-Wert. Ohne diese Option schließen Escape und ×.",
+                      "A click beside the window, for example back into the game, closes it. This also counts for the "
+                      "rune book, Ritual, the Well of Souls and the stash value. Without this, Escape and × close it."),
+       words="preisfenster offen bleibt schließt zu klick daneben runenbuch ritual brunnen well stash", prefs=("item_check_close_on_leave",),
        old=("price", "Fenster")),
     # Off unless switched on: players ran into GGG's trade lock, a third of the checks spent two searches (Fabi,
     # 21.12.2026). poe2_item_actions.EXACT_SEARCHES_PREF.

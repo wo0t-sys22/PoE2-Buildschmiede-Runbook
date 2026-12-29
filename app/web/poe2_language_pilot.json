@@ -22048,6 +22048,61 @@
               }
             }
           ]
+        },
+        {
+          "heading": "Optionale Ziele",
+          "tone": "optional",
+          "lines": [
+            {
+              "hybrid": "Optional: Such das Display of Heresy und besiege dort Truth's Hand, einen seltenen Gegner.",
+              "de": "Optional: Such das Zeichen der Ketzerei und besiege dort die Hand der Wahrheit, einen seltenen Gegner.",
+              "en": "Optional: Find the Display of Heresy and defeat Truth's Hand there, a rare enemy.",
+              "checkId": "run:a5-truths-hand",
+              "termRefs": {
+                "de": {
+                  "Optional": "term.optional",
+                  "Zeichen der Ketzerei": "act5.heresy",
+                  "Hand der Wahrheit": "act5.truths_hand",
+                  "seltenen Gegner": "monster.rare_enemy"
+                },
+                "en": {
+                  "Optional": "term.optional",
+                  "Display of Heresy": "act5.heresy",
+                  "Truth's Hand": "act5.truths_hand",
+                  "rare enemy": "monster.rare_enemy"
+                },
+                "hybrid": {
+                  "Optional": "term.optional",
+                  "Display of Heresy": "act5.heresy",
+                  "Truth's Hand": "act5.truths_hand",
+                  "seltenen Gegner": "monster.rare_enemy"
+                }
+              }
+            },
+            {
+              "hybrid": "Optional: Such die Ornate Reserves und hol dir dort die Forgotten Tithings. Das sind unbeaufsichtigte Spenden an den Orden.",
+              "de": "Optional: Such den Verzierten Vorrat und hol dir dort die Vergessenen Verzehntungen. Das sind unbeaufsichtigte Spenden an den Orden.",
+              "en": "Optional: Find the Ornate Reserves and take the Forgotten Tithings there. They are unattended donations to the Order.",
+              "checkId": "run:a5-tithings",
+              "termRefs": {
+                "de": {
+                  "Optional": "term.optional",
+                  "Verzierten Vorrat": "act5.ornate_reserves",
+                  "Vergessenen Verzehntungen": "act5.tithings"
+                },
+                "en": {
+                  "Optional": "term.optional",
+                  "Ornate Reserves": "act5.ornate_reserves",
+                  "Forgotten Tithings": "act5.tithings"
+                },
+                "hybrid": {
+                  "Optional": "term.optional",
+                  "Ornate Reserves": "act5.ornate_reserves",
+                  "Forgotten Tithings": "act5.tithings"
+                }
+              }
+            }
+          ]
         }
       ],
       "steps": [
@@ -22072,6 +22127,54 @@
               "Waypoint": "landmark.waypoint",
               "Nero, Pontifex of Utopia": "act5.nero",
               "Noble Terraces": "act5.terraces"
+            }
+          }
+        },
+        {
+          "section": "Optionale Ziele",
+          "hybrid": "Optional · Display of Heresy → Truth's Hand",
+          "de": "Optional · Zeichen der Ketzerei → Hand der Wahrheit",
+          "en": "Optional · Display of Heresy → Truth's Hand",
+          "checkId": "run:a5-truths-hand",
+          "termRefs": {
+            "de": {
+              "Optional": "term.optional",
+              "Zeichen der Ketzerei": "act5.heresy",
+              "Hand der Wahrheit": "act5.truths_hand"
+            },
+            "en": {
+              "Optional": "term.optional",
+              "Display of Heresy": "act5.heresy",
+              "Truth's Hand": "act5.truths_hand"
+            },
+            "hybrid": {
+              "Optional": "term.optional",
+              "Display of Heresy": "act5.heresy",
+              "Truth's Hand": "act5.truths_hand"
+            }
+          }
+        },
+        {
+          "section": "Optionale Ziele",
+          "hybrid": "Optional · Ornate Reserves → Forgotten Tithings",
+          "de": "Optional · Verzierter Vorrat → Vergessene Verzehntungen",
+          "en": "Optional · Ornate Reserves → Forgotten Tithings",
+          "checkId": "run:a5-tithings",
+          "termRefs": {
+            "de": {
+              "Optional": "term.optional",
+              "Verzierter Vorrat": "act5.ornate_reserves",
+              "Vergessene Verzehntungen": "act5.tithings"
+            },
+            "en": {
+              "Optional": "term.optional",
+              "Ornate Reserves": "act5.ornate_reserves",
+              "Forgotten Tithings": "act5.tithings"
+            },
+            "hybrid": {
+              "Optional": "term.optional",
+              "Ornate Reserves": "act5.ornate_reserves",
+              "Forgotten Tithings": "act5.tithings"
             }
           }
         }

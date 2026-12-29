@@ -444,6 +444,11 @@ def item_rarity(gear, record=None):
     return "unknown" if raw else "normal"
 
 
+# What stands before the modifiers of a Time-Lost Jewel.
+RADIUS_GRANTS = {"Small Passive Skills in Radius also grant ": "Kleine Passive Fertigkeiten im Radius gewähren auch ",
+                 "Notable Passive Skills in Radius also grant ": "Bedeutende Passive Fertigkeiten im Radius gewähren auch "}
+
+
 def _rolled(lines, rolls):
     values = iter(_array(rolls))
 
@@ -451,7 +456,15 @@ def _rolled(lines, rolls):
         value = next(values, None)
         return str(value) if type(value) in (int, float) else match[0]
 
-    return [RANGE.sub(replace, line) for line in lines if isinstance(line, str)]
+    return [_worded(RANGE.sub(replace, line)) for line in lines if isinstance(line, str)]
+
+
+def _worded(line):
+    if not re.search(r"^Legacy of |^Vermächtnis von |(?<!\S)-[\d.]+% |\b1 times\b", line):
+        return line
+    from poe2_crafting_engine import worded
+
+    return worded(line)
 
 
 def _interpolate(line, tags):
@@ -591,7 +604,7 @@ def _display_line(line, language):
         label = _items().get(tail, {}).get("de") or data["deNames"].get(tail, tail)
         return f"{PROPERTIES[key]}: {label}"
     if sep and key == "Bonded":
-        return "Gebunden: " + _display_line(tail, language)
+        return "Verbunden: " + _display_line(tail, language)  # the client's word
     if exact := data["deNames"].get(line) or STATUS.get(line):
         return exact
     values = [match[0] for match in NUMBERS.finditer(line)]
@@ -608,7 +621,36 @@ def _display_line(line, language):
         localized = re.sub(r"\+?#", substitute, template)
         if not inverted_stat(line, localized):
             return localized
-    return german_stat_translations().get(line) or translate_rolls(line, catalogue()["germanRollPatterns"]) or line
+    for english, german in RADIUS_GRANTS.items():
+        if line.startswith(english):
+            return german + _display_line(line[len(english):], language)
+    return (german_stat_translations().get(line) or translate_rolls(line, catalogue()["germanRollPatterns"])
+            or _turned_line(line) or line)
+
+
+def display_lines(lines, language):
+    """The lines of one or more modifiers. The client leaves "Empowered Spells inflict Corrupted Blood on" in English; what
+    follows belongs to that sentence and stays English with it."""
+    lines = tuple(lines)
+    shown = [_display_line(line, language) for line in lines]
+    for index, line in enumerate(lines[:-1]):
+        if LINE_KIND.sub("", line).endswith(" on") and shown[index] == line:
+            shown[index + 1] = lines[index + 1]
+    return tuple(shown)
+
+
+def _turned_line(line):
+    """The German of a line the client words only the other way round ("20% reduced Skill Effect Duration" of a modifier
+    of -30 to 50 % increased, "Impales 1 time"), or ""."""
+    if not re.search(r"\b1 time\b|\d% reduced\b", line):
+        return ""
+    from poe2_crafting_engine import tier_wordings
+
+    for other in tier_wordings(line):
+        german = _worded(_display_line(other, "de"))
+        if german != _worded(other) and not re.search(r"(?<!\S)-\d", german):
+            return german
+    return ""
 
 
 def item_card(gear, language, *, show_targets=False):
@@ -667,7 +709,7 @@ def item_card(gear, language, *, show_targets=False):
     section_names = SECTIONS
     if raw and gear.get("editedImport"):
         section_names = {**SECTIONS, "properties": ("Eigenschaften beim Import", "Imported properties")}
-    sections = tuple((labels[language == "en"], tuple(_display_line(line, language) for line in lines))
+    sections = tuple((labels[language == "en"], display_lines(lines, language))
                      for key, labels in section_names.items() if (lines := groups.get(key)))
     rarity = "unique" if unique and not raw else item_rarity(gear, record)
     explicit_name = _str(gear.get("sourceName"))

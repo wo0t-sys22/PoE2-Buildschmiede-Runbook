@@ -74,6 +74,10 @@ class SearchMemory:
         while len(self.items) > ITEMS:
             self.items.popitem(last=False)
 
+    def checks(self, raw, every):
+        """The modifiers an item was last checked with, also when its search is too old; {} for a new one."""
+        return dict(self.items.get(self._item(raw, every), ({},))[0])
+
     def item(self, raw, every):
         """(chosen modifiers, handover) of the item's last check, None without one of the last minutes."""
         selection, key, tolerance = self.items.get(self._item(raw, every), (None, None, None))
@@ -81,7 +85,8 @@ class SearchMemory:
         if found is None:
             return None
         return dict(selection), SimpleNamespace(criteria=found.criteria, offers=found.page.offers, rates=found.rates,
-                                                cursor=found.page.next_cursor, at=found.at, tolerance=tolerance)
+                                                cursor=found.page.next_cursor, at=found.at, tolerance=tolerance,
+                                                total=getattr(found.page, "total", None))
 
 
 def memory_of(app):

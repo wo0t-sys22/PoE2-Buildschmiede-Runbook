@@ -18,6 +18,7 @@ import os
 import tkinter.font as tkfont
 
 from poe2_build_import_interface_controls import RoundCard
+from poe2_click_beside import closes_beside, on_runbook
 from poe2_money import show_money
 from poe2_overlay_base import TRANSPARENT
 from poe2_overlay_theme_art import mix_color
@@ -75,6 +76,7 @@ def tag_text(offer, price, language):
 
 class RitualPrices(_PriceWindow):
     """The price tags over the open Ritual window."""
+    WATCHES_CLICKS = False  # it has its own eye on the mouse (watch)
 
     def __init__(self, app, reading, view, scanner):
         super().__init__(app, scanner)
@@ -97,6 +99,7 @@ class RitualPrices(_PriceWindow):
         self.show(*self.grid, through=True)
         native = getattr(app, "native", None)
         if all(callable(getattr(native, name, None)) for name in ("pointer", "mouse_button_held")):
+            self.held = bool(native.mouse_button_held())  # a button down since before is no click beside them
             self.watch()
 
     def start_mirror(self):
@@ -131,13 +134,23 @@ class RitualPrices(_PriceWindow):
             self.app.native.mirror_close(self.window)
 
     def watch(self):
-        """Closes the prices at a click on the window beside the grid. Clicks on the items keep them: nothing moves."""
+        """Closes the prices at a click on the window beside the grid, with "Beim Klick daneben schließen" anywhere
+        beside it. Clicks on the items keep them: nothing moves."""
         self.watch_job = None
-        native = self.app.native
-        if native.mouse_button_held() and self.beside_the_grid(native.pointer()):
+        native, before = self.app.native, self.held
+        self.held = bool(native.mouse_button_held())
+        if self.held and not before and (self.beside_the_grid(point := native.pointer()) or closes_beside(self.app)
+                                           and self.off_the_grid(point)):
             self.window.destroy()
             return
         self.watch_job = self.window.after(WATCH_MS, self.watch)
+
+    def off_the_grid(self, point):
+        """Anywhere beside the items, but on no window of the Runbook."""
+        if point is None or on_runbook(self.window, point):
+            return False
+        x, y, width, height = self.grid
+        return not (x <= point[0] < x + width and y <= point[1] < y + height)
 
     def beside_the_grid(self, point):
         if point is None:

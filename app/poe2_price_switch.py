@@ -40,6 +40,8 @@ class ViewSwitchMixin:
     retired = False
     give_job = None
     view_link = None
+    # {modifier: (checked, replaced)} from before "Alle Mods", None while it is not on. Every view hands it on.
+    every_saved = None
 
     # ---- the whole search, to hand on
 
@@ -59,6 +61,8 @@ class ViewSwitchMixin:
             corruptions=self.both_corruptions.get(), currency=self.currency,
             prices=(self.price_minimum.get(), self.price_maximum.get()), order=self.price_order.get(),
             free_slots=self.show_empty.get(), groups=(dict(self.group_shown), dict(self.group_checked)),
+            mod_list=self.mod_list,
+            pseudo_tab=self.pseudo_tab,
             league=self.league.get(), league_touched=self.league_touched)
 
     def _restore_search(self):
@@ -127,13 +131,14 @@ class ViewSwitchMixin:
         state.message = "" if message == self._initial_message() else message
         state.mode, state.whatif, state.logged = self.mode, self.whatif, getattr(self, "_logged", None)
         state.home = state.switched_from = None
+        state.every = self.every_saved
         return state
 
     def _original_state(self):
         """What the detailed view opened beside a what-if goes on with: the item as it is, with its listings."""
         origin = self.whatif.origin
         state = origin.state
-        for name in ("flight", "waiting", "whatif", "logged", "home", "switched_from"):
+        for name in ("flight", "waiting", "whatif", "logged", "home", "switched_from", "every"):
             setattr(state, name, None)
         state.found = SimpleNamespace(criteria=origin.found_with, offers=tuple(offer for offer, _, _ in origin.offers),
                                       rates=origin.rates, cursor=None) if origin.found_with is not None else None
@@ -151,6 +156,7 @@ class ViewSwitchMixin:
             return
         self.mode, self.mode_begun = state.mode, True
         self.group_shown, self.group_checked = map(dict, state.groups)
+        self.mod_list, self.pseudo_tab = state.mod_list, state.pseudo_tab
         self.home, self.switched_from = state.home, state.switched_from
         if state.whatif is not None:
             self.whatif = state.whatif
@@ -160,6 +166,9 @@ class ViewSwitchMixin:
     def take_on(self, state):
         """Go on where the view before stood: its listings, its running search, or the search it was about to start.
         Nothing is asked at GGG that the view before would not have asked."""
+        if state.every is not None:
+            self.every_saved = state.every
+            self._every_handed()
         if state.waiting is not None and self.mode == "craft":
             self.waiting_search = state.waiting
         elif state.found is not None and self._take_over(state.found):
@@ -185,6 +194,9 @@ class ViewSwitchMixin:
                     self._status(state.message)
                 self._offers_changed()
         self._finish_show()
+
+    def _every_handed(self):
+        """The choice before "Alle Mods" came along: a view without that button hands it on."""
 
     def _usual_market(self):
         """poe.ninja's price of a unique, if it is at hand."""

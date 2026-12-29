@@ -11,6 +11,7 @@ import tkinter as tk
 
 import poe2_crafting_catalogue as catalogue
 import poe2_crafting_engine as engine
+import poe2_crafting_path as crafting
 from poe2_atlas_looks import fit, linespace, measure, wrap_lines
 from poe2_crafting_tabs import bare, percent, shorten, tier_span
 from poe2_mod_icons import mod_icon, sign_icon
@@ -31,7 +32,6 @@ SOURCES = {
     "The Genesis Tree Minion": ("Genesis Tree · Minion",) * 3,
 }
 ORDER = list(SOURCES)
-WISHABLE = ("Base", "Essence", "Perfect Essence / Alloy")
 # The game's tags over a modifier; those of bosses and leagues are none a player looks for.
 TAGS = {
     "life": ("Leben", "Life", "#e58a85"), "mana": ("Mana", "Mana", "#7ea6e6"),
@@ -110,8 +110,9 @@ class ExpertPanel(Panel):
 
     def group(self, entry):
         """The window's wish for the same modifier."""
-        return next((group for group in self.owner.groups() if (group.side, group.label) == (entry.side, entry.label)),
-                    None) if entry.source in WISHABLE else None
+        source = entry.source if entry.source in crafting.APART else ""
+        return next((group for group in self.owner.groups() if (group.side, group.label, group.source)
+                     == (entry.side, entry.label, source)), None) if entry.source in crafting.WISH_SOURCES else None
 
     def find(self):
         self.query, self.open = self.search.get(), None

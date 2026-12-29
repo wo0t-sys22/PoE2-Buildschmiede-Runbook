@@ -13,6 +13,7 @@ A row is {"group", "tier", "t", "side", "kind", "rolls", "ignoresLevel"?, "pendi
     item "enchants": [{"tier", "rolls"}] the enchantments of corruption (Bench.corruption), "siphoned": True once a Vaal
         Siphoner did its work, "sockets": how many augment sockets, "augments": [name or ""] in them
     item "catalystQuality": the quality of "catalyst" when it is not CATALYST_QUALITY
+    item "source": the copied text it came from (poe2_crafting_recheck), "seen": the text read where that is another
     item "lock": the seed of Hinekora's Lock, foresee() shows what a currency item will do
     item "implicit": [rolls] of the base's implicit ranges, in the order of its text (implicit_fields)
     row "crafted": True on a fractured modifier that also counts as the item's one crafted modifier
@@ -116,6 +117,11 @@ NUMBER = re.compile(r"[+−-]?\d+(?:\.\d+)?")
 # An amulet whose skill differs from item to item lists all it can have, each behind a mark: "{variant:3}Grants Skill: …".
 SKILL_LINE = re.compile(r"^(?:\{variant:\d+\})?Grants Skill:")
 RANGE = re.compile(r"\(([+−-]?\d+(?:\.\d+)?)\s*(?:—|–|to|-)\s*([+−-]?\d+(?:\.\d+)?)\)", re.I)
+# What the item writes before the modifiers of a Time-Lost Jewel; the tiers leave it out.
+RADIUS = re.compile(r"^(?:(?:Small|Notable) Passive Skills in Radius also grant|"
+                    r"(?:Kleine|Bedeutende) Passive Fertigkeiten im Radius gewähren auch) (?=\S)", re.I)
+# "Legacy of (1—14)": the value is no number to the player, it picks one of the Mage's Legacies (Bench.legacies).
+LEGACY = re.compile(r"^(?P<text>Legacy of|Vermächtnis von) (?:(?P<value>\d+)|(?P<name>\w+))$", re.I)
 LIQUID_JEWEL = re.compile(r"^(?:Time-Lost )?(?:Ruby|Emerald|Sapphire|Diamond)$")
 ARMOUR = {"Body Armour", "Helmet", "Gloves", "Boots", "Shield", "Buckler", "Focus"}
 MARTIAL = {"Bow", "Crossbow", "Claw", "Dagger", "Flail", "Quarterstaff", "Spear", "Talisman", "One Hand Axe",
@@ -135,6 +141,8 @@ def bench():
 class Bench:
     def __init__(self, data):
         self.data = data
+        # {"en"/"de": the names of the Mage's Legacies in the order of the value} (tools/import_client_forgemarks.py).
+        self.legacies = data.get("mageLegacies") or {"en": (), "de": ()}
         self.bases = data["bases"]
         self.profiles = {name: tuple(ids) for name, ids in data["profiles"].items()}
         self.families = data["families"]
@@ -216,6 +224,45 @@ def roll_fields(tier):
     return fields
 
 
+def worded(line):
+    """A tier's line with its values as the item says it: "Legacy of 9" is "Legacy of Ruby", "-20% increased" of the one
+    range that goes below zero "20% reduced", "1 times" is "1 time". Other lines stay, also "Consumed +1 times": there the
+    client knows no other form (freeze_consumptions_+)."""
+    line = re.sub(r"(?<![+.,\d])1 times\b", "1 time", line)
+    for said, meant in TURNED:
+        line = re.sub(rf"(?<!\S)-([\d.]+)% {meant}\b", rf"\1% {said}", line)
+    match = LEGACY.match(line)
+    if match and match["value"]:
+        names = bench().legacies["de" if match["text"][0] in "Vv" else "en"]
+        if 0 < int(match["value"]) <= len(names):
+            return f"{match['text']} {names[int(match['value']) - 1]}"
+    return line
+
+
+def numbered(line):
+    """The other way round, for a line read from an item: "Legacy of Ruby" as "Legacy of 9"."""
+    match = LEGACY.match(line)
+    if match and match["name"]:
+        names = [name.casefold() for name in bench().legacies["de" if match["text"][0] in "Vv" else "en"]]
+        if match["name"].casefold() in names:
+            return f"{match['text']} {names.index(match['name'].casefold()) + 1}"
+    return line
+
+
+# (what the item writes, the tier's word for it) where a value turns the tier's words around.
+TURNED = (("reduced", "increased"), ("verringerte", "verlängerte"), ("verringerte", "erhöhte"))
+
+
+def tier_wordings(line):
+    """How a tier's text may put a line of an item that no tier words like that: "20% reduced" as "-20% increased",
+    "1 time" as "1 times"."""
+    if re.search(r"\b1 time\b", line):
+        yield re.sub(r"\b1 time\b", "1 times", line)
+    for said, meant in TURNED:
+        if re.search(rf"\d% {said}\b", line):
+            yield re.sub(rf"([\d.,]+)% {said}\b", rf"-\1% {meant}", line)
+
+
 def _plain(value):
     return str(int(value)) if float(value).is_integer() else str(value)
 
@@ -229,7 +276,7 @@ def rolled(lines, values):
         index += 1
         return _plain(value) if value is not None else match.group(0)
 
-    return [RANGE.sub(replace, line) for line in lines]
+    return [worded(RANGE.sub(replace, line)) for line in lines]
 
 
 def roll_field(field, rng):

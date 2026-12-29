@@ -25,9 +25,9 @@ The rules (Fabi, 17.12.2026; draft in Doku/ENTWURF_VERDICT_2026-12-17.html):
    Runbook always does. Fixed lines stay out, every copy has them: unique_selection, roll_bounds. A line that names
    the variant ("… as though it was Boots" on Darkness Enthroned) is checked as well: each variant has its own price.
 8. The Well of Souls (Fabi, 18.12.2026): the up to three offers for a hidden desecrated modifier are tried as a free
-   affix is, each rolled to the middle of its tier in place of the placeholder. The offer the listings value most
-   wins; before the search the one buyers of the class look for, then the one raising a searched total, then the
-   better tier.
+   affix is, each in place of the placeholder: with the values read from the window, else the middle of its tier. The
+   offer the listings value most wins; before the search the one buyers of the class look for, then the one raising a
+   searched total, then the better tier.
 9. What the night runs learned (Fabi, 19.12.2026; poe2_price_rules): a weapon of nearly one kind of damage compares by
    that kind's DPS (market_dps_choice), searched in a narrower span where its price rises steeply with it; two or more
    flat attack modifiers are searched together where a third one was found to raise the price; a free affix whose
@@ -40,18 +40,19 @@ The rules (Fabi, 17.12.2026; draft in Doku/ENTWURF_VERDICT_2026-12-17.html):
     Chaos with them. Prefix and suffix together (double rarity) are searched as the sum GGG indexes, the implicit
     beside it (GGG's Trade has no pseudo total of rarity), and the Verdict says so. Left out, rarity is a warning and
     the Verdict at best fair: rarity_reason.
-11. Three or more different resistances, chaos and those of implicit and rune lines counted, a line for two
-    resistances for both, are searched each by its line with its own span; total elemental resistance stays unchecked
-    (Fabi, 20.12.2026: a Lazuli Ring with 14 % lightning, 22 % fire and 35 % cold came to 1 Exalted by its "+71% total
-    Elemental Resistance", to 4-10 Exalted by its three lines). Fewer keep the total: market_separate_resistances.
-    One resistance of more than 75 %, all its lines summed, is searched by its own total, the elemental total
-    unchecked; from 66 % the Verdict suggests it, above 72 % it urges it (market_high_resistances): a single very high
-    resistance is rare, the total undervalues it. Both rules may hold at once: every resistance on its own, the high
-    one by its total.
+11. Elemental resistances are always searched by their total, never line by line, however many the item has (Fabi,
+    27.12.2026; from 20.12. on three different ones went each by its line). Chaos resistance keeps its line, always
+    searched beside two elemental ones. One
+    resistance of more than 75 %, all its lines summed, is searched by its own total as well, beside the elemental
+    one; from 66 % the Verdict suggests it, above 72 % it urges it (market_high_resistances): a single very high
+    resistance is rare, the total undervalues it.
 12. Against price fixers (L93, 23.12.2026): the listings of one seller at one price count once (_one_per_seller), and
     a unique whose listings start below half of poe.ninja's price is at best fair and says so (under_market).
 13. A magic item is searched by its own modifiers, never by a pseudo total (Fabi, 24.12.2026); its DPS or defences only
     set a lower end beside them (market_by_modifiers).
+14. How long the cheapest listings stand (Fabi, 28.12.2026): all of them put up within the hour sell well, all of them
+    up for hours or days find no buyer at that price (of one or two listings only that is said). The price stays what the listings say, but the Verdict names the
+    age first, is at best fair and no longer promises "Schnell weg" (standing).
 """
 
 from dataclasses import dataclass, field, replace
@@ -73,14 +74,14 @@ from poe2_crafting_import import ImportProblem, read_item
 from poe2_affinities import affinity_rank, is_affinity_stat
 from poe2_language import pair_text
 from poe2_item_actions import (ADVANCED_HEADER, AFFIX_LIMITS, CORRUPTION_STATES, DEFENCE_FILTERS, DEFENCE_LINES,
-                               DPS_BESIDE_SHARE, ELEMENTAL_TOTAL, PRESELECTED_TOTALS, TRADE_STATS, _gear_data,
+                               CHAOS_TOTAL, DPS_BESIDE_SHARE, PRESELECTED_TOTALS, TRADE_STATS, _gear_data,
                                _header_traits, _market_modifier,
                                _market_roll_text, _market_stat_patterns, _stat_template, market_affix_details,
-                               market_affix_slots, market_by_modifiers, market_default_filters, market_defence_covers,
-                               market_defence_filters, market_dps_beside, market_offered_totals,
+                               market_affix_slots, market_by_modifiers, market_covered, market_default_filters,
+                               market_defence_covers, market_defence_filters, market_dps_beside, market_offered_totals,
                                market_dps_choice, market_dps_covers, market_dps_shares, market_key_rows, market_pseudo_totals,
-                               market_alone_resistances, market_high_resistances, market_row_name, market_separate_resistances,
-                               market_summed_parts, market_summed_slots, market_without_elemental_total,
+                               market_alone_resistances, market_chaos_beside, market_high_resistances, market_row_name,
+                               market_summed_parts, market_summed_slots,
                                market_trade_bounds, market_trade_filters, market_weapon_filters, trade_item,
                                trade_stat_name, BOTH_WAYS, NO_BETTER, NO_WORSE, WEAPON_DPS_KEYS)
 from poe2_price_summary import listed_text, price_text, sale_prices, summarize_prices, unit_label
@@ -103,6 +104,11 @@ OUTLIERS = 2
 LURE_COMPARE = 3
 # From this many listings at the cheapest price the verdict calls it a price wall.
 WALL = 4
+# How long listings stand (rule 14), in seconds: of the AGED cheapest serious ones at least AGES with a known age, all
+# younger than FRESH or older than STALE; from AGES + 1 on one may differ. Fewer listings can only be old, and one
+# seller's goods put up just now say nothing about buyers.
+AGED, AGES = 5, 3
+FRESH, STALE = 3600, 8 * 3600
 # A unique's listings below this share of poe.ninja's price are at best fair (rule 12, under_market).
 UNDER_MARKET = .5
 # The tolerances a search too narrow for enough listings widens to, one step a click: a check starts at ±10 %
@@ -177,6 +183,13 @@ def quality_scaled(item):
             for row in market_defence_filters(item)}
 
 
+def _shared_chaos(total):
+    """Whether chaos resistance goes by its total here: an own line gives it together with an element, "+17% to Cold
+    and Chaos Resistances". The elemental total counts only half of that line, both totals the whole of it (Fabi's
+    gloves, 27.12.2026)."""
+    return any(len(parts) > 1 and not ident.startswith("rune.") for ident, parts in total.counted)
+
+
 def smart_selection(item):
     """The Verdict's search for an equipment item (rules 1 to 4), None for an item it leaves to the defaults."""
     if not smart_class(item):
@@ -192,16 +205,14 @@ def smart_selection(item):
     for row in market_defence_filters(item):
         chosen.append(row.id)
         covered.update(market_defence_covers(item, row.id))
-    # Three or more different resistances are searched each by its line, never by their sum; a resistance above
-    # 75 % by its own total (rule 11).
-    separate, alone = market_separate_resistances(item), market_alone_resistances(item)
-    without = market_without_elemental_total(item)
-    for total in market_offered_totals(item):
-        if (total.row.id in alone
-                or total.row.id in PRESELECTED_TOTALS and not (without and total.row.id == ELEMENTAL_TOTAL)):
-            chosen.append(total.row.id)
-            covered.update(total.covers)
-    chosen.extend(ident for ident in (*alone, *separate) if ident not in chosen and ident not in covered)
+    # Elemental resistances by their total, one above 75 % by its own as well (rule 11).
+    alone = market_alone_resistances(item)
+    totals = [total for total in market_offered_totals(item)
+              if total.row.id in alone or total.row.id in PRESELECTED_TOTALS]
+    chosen.extend(total.row.id for total in totals)
+    covered.update(market_covered(totals))
+    chosen.extend(ident for ident in (*alone, *market_chaos_beside(item))
+                  if ident not in chosen and ident not in covered)
     if market_by_modifiers(item):
         # A magic item by its own modifiers (rule 13).
         chosen.extend(row.id for row in market_default_filters(item) if row.selected)
@@ -224,6 +235,11 @@ def smart_selection(item):
             break
         if weight == 3 and score >= CHECK_SCORE:
             chosen.append(ident)
+    chaos = next((total for total in market_offered_totals(item) if total.row.id == CHAOS_TOTAL), None)
+    if chaos and chaos.row.id not in chosen and _shared_chaos(chaos) and any(map(chaos.takes, chosen)):
+        # A searched chaos resistance an element shares its line with goes by its total, as the element does.
+        covered.update(market_covered((*totals, chaos)))
+        chosen = [ident for ident in chosen if ident not in covered] + [chaos.row.id]
     if beside := market_dps_beside(item, DPS_BESIDE_SHARE):
         # Beside the total, not in place of a modifier: it takes none of the SEARCH_LIMIT values.
         chosen.append(beside)
@@ -868,30 +884,95 @@ class Assessment:
     level: str
     # How many listings each seller has at one price beyond the first: (3, 1) for four at one price and two at another.
     repeats: tuple = ()
+    # How long the cheapest listings stand: a Standing, None where their ages say nothing or are unknown.
+    standing: object = None
+
+    @property
+    def stale(self):
+        return self.standing is not None and not self.standing.fresh
 
 
-def _one_per_seller(prices, sellers):
-    """(prices, repeats) with the listings of one seller at one price as one: ten of the same dagger at 1 Exalted Orb
+@dataclass(frozen=True)
+class Standing:
+    """The cheapest listings by their age (rule 14): `fresh`, else stale; `seconds` the oldest of the fresh ones or the
+    youngest of the stale ones; `every` False where one of them differs; `count` how many they are."""
+    fresh: bool
+    seconds: float
+    every: bool
+    count: int
+
+
+def standing(ages, sellers=()):
+    """The Standing of the serious listings' ages in seconds, cheapest first; an unknown age is None. `sellers`: who
+    lists each, "" if unknown."""
+    known = [(age, seller) for age, seller in zip(ages[:AGED], sellers or repeat("")) if age is not None]
+    few = len(known) < AGES
+    if not known or few and len(known) < len(ages):
+        return None
+    for fresh in (False,) if few else (True, False):
+        fitting = [(age, seller) for age, seller in known if (age < FRESH if fresh else age >= STALE)]
+        if len(known) - len(fitting) > (len(known) > AGES):
+            continue
+        if fresh and len({seller for _age, seller in fitting}) == 1 and fitting[0][1]:
+            return None
+        found = [age for age, _seller in fitting]
+        return Standing(fresh, max(found) if fresh else min(found), len(found) == len(known), len(known))
+    return None
+
+
+def _since(found, german):
+    """"schon seit über 7 Stunden"."""
+    hours = int(found.seconds // 3600)
+    if german:
+        return "schon seit über " + (f"{hours} Stunden" if hours < 48 else f"{hours // 24} Tagen")
+    return "for over " + (f"{hours} hours" if hours < 48 else f"{hours // 24} days")
+
+
+def standing_sentence(found, language):
+    """What the age of the cheapest listings says about selling, "" without a Standing."""
+    if found is None:
+        return ""
+    german, one = language != "en", found.count == 1
+    most = ("Das günstigste Angebot" if german else "The cheapest listing") if one else ("Die günstigsten Angebote" if found.every else "Fast alle günstigen Angebote") if german else \
+        ("The cheapest listings" if found.every else "Nearly all cheap listings")
+    if found.fresh:
+        if found.seconds < 600:
+            return f"{most} sind erst wenige Minuten alt: Gute Chance, schnell zu verkaufen." if german else \
+                f"{most} are only minutes old: a good chance of a quick sale."
+        return f"{most} sind keine Stunde alt: Gute Chance, schnell zu verkaufen." if german else \
+            f"{most} are less than an hour old: a good chance of a quick sale."
+    since = _since(found, german)
+    return f"{most} {'steht' if one else 'stehen'} {since}: Ob es jemand kauft, ist zweifelhaft." \
+        if german else f"{most} {'has' if one else 'have'} been up {since}: it is doubtful that anyone buys."
+
+
+def _one_per_seller(prices, sellers, ages):
+    """(prices, repeats, ages, sellers) with the listings of one seller at one price as one: ten of the same dagger at 1 Exalted Orb
     are no price wall, and two lures of one seller are one lure (rule 12). `sellers` holds TradeOffer.seller of each
-    listing, "" if unknown."""
-    seen, kept = {}, []
-    for price, seller in zip(prices, sellers):
+    listing, "" if unknown; `ages` its age in seconds, of a seller's the oldest."""
+    seen, kept, stood, whose = {}, [], [], []
+    places = {}
+    for price, seller, age in zip(prices, sellers, ages):
         key = (seller, *price)
         if seller and key in seen:
             seen[key] += 1
+            stood[places[key]] = max((value for value in (stood[places[key]], age) if value is not None), default=None)
             continue
-        seen[key] = 0
+        seen[key], places[key] = 0, len(kept)
         kept.append(price)
-    return kept, tuple(count for count in seen.values() if count)
+        stood.append(age)
+        whose.append(seller)
+    return kept, tuple(count for count in seen.values() if count), stood, whose
 
 
-def assess(prices, rates=None, sellers=()):
+def assess(prices, rates=None, sellers=(), ages=()):
     """An Assessment of (amount, currency) per listing (rule 5), None without a usable price. `sellers`: who lists
-    each of them (_one_per_seller), left out where unknown."""
+    each of them (_one_per_seller), `ages`: for how many seconds (rule 14); left out where unknown."""
     listed = tuple(prices)
-    usable = [((float(amount), currency), seller) for (amount, currency), seller in zip(listed, sellers or repeat(""))
+    usable = [((float(amount), currency), seller, age) for (amount, currency), seller, age in
+              zip(listed, sellers or repeat(""), ages or repeat(None))
               if type(amount) in (int, float) and amount > 0 and currency]
-    prices, repeats = _one_per_seller(*zip(*usable)) if usable else ([], ())
+    prices, repeats, stood, whose = _one_per_seller(*zip(*usable)) if usable else ([], (), [], [])
     every = summarize_prices(prices, rates)
     if every is None:
         return None
@@ -911,7 +992,7 @@ def assess(prices, rates=None, sellers=()):
     else:
         level = "fair" if count >= FAIR and high <= WIDE * low else "unsure"
     return Assessment(summary, low, high, summary.next_price(), count, tuple(prices[index] for index in lures), level,
-                      repeats)
+                      repeats, standing(*([row[index] for index in known[len(lures):]] for row in (stood, whose))))
 
 
 def under_market(assessment, quote):
@@ -932,18 +1013,21 @@ def under_market_sentence(price, language):
 
 
 def verdict_sentences(assessment, language, rates=None, *, ranged=False):
-    """The verdict in a few sentences: lures first, then where the listings start and how many stand there. Every
+    """The verdict as a few sentences, a tuple: lures first, then where the listings start and how many stand there. Every
     price in them as a player lists it, a whole number of a currency (poe2_price_summary.sale_prices, Fabi's variant
     C, 20.12.2026). "Schnell weg" and "Mit Geduld" stand above the sentences and are not said again; a single price
     is. `ranged`: a range stands above instead (option "Spanne"), the sentences say which end sells fast as before.
-    `rates` as for assess."""
+    `rates` as for assess. How long the cheapest listings stand comes first (rule 14)."""
     def text(german, english):
         return english if language == "en" else german
 
     summary = assessment.summary
     quick, patient = sale_prices(assessment.low, assessment.high, summary.currency, rates)
     low = listed_text(quick, language)
-    parts = []
+    standing = assessment.standing
+    # The only listing: its age and its price are one sentence.
+    alone = assessment.level == "unsure" and assessment.count == 1 and standing is not None and not standing.fresh
+    parts = [age] if not alone and (age := standing_sentence(standing, language)) else []
     if outliers := assessment.outliers:
         amount, currency = outliers[0]
         lure = f"{price_text(amount, language, currency)} {unit_label(currency, language)}"
@@ -959,11 +1043,15 @@ def verdict_sentences(assessment, language, rates=None, *, ranged=False):
             text("Mehrere Angebote eines Verkäufers zum selben Preis zählen als eines.",
                  "Several listings of one seller at one price count as one.")
     if assessment.level == "unsure":
-        parts.append(text(f"Das einzige ähnliche Angebot steht für {low}.",
+        parts.append(text(f"Das einzige ähnliche Angebot steht für {low}, {_since(standing, True)}: Ob es jemand kauft, "
+                          "ist zweifelhaft.",
+                          f"The only similar listing has been up {_since(standing, False)} at {low}: it is doubtful that "
+                          "anyone buys.") if alone else
+                     text(f"Das einzige ähnliche Angebot steht für {low}.",
                           f"The only similar listing is at {low}.") if count == 1 else
                      text(f"Nur {count} ähnliche Angebote, das günstigste für {low}.",
                           f"Only {count} similar listings, the cheapest at {low}."))
-        return " ".join((*parts, same) if repeats else parts)
+        return (*parts, same) if repeats else tuple(parts)
     alike = summary.alike
     if outliers:
         first = text(f"Die übrigen {count} beginnen bei {low}", f"The other {count} start at {low}")
@@ -987,12 +1075,14 @@ def verdict_sentences(assessment, language, rates=None, *, ranged=False):
                           f"darunter an.", f"{alike} listings sit at {quick[0]}: to sell fast, list just below."))
         if ranged and slow is not None:
             parts.append(text(f"Für {slow} brauchst du Geduld.", f"At {slow} it takes patience."))
+    elif assessment.stale:
+        pass  # nothing here sells fast
     elif patient is None:
         parts.append(text(f"Für {quick[0]} geht es schnell weg.", f"At {quick[0]} it sells fast."))
     elif ranged:
         parts.append(text(f"Für {fast} geht es schnell weg, für {slow} brauchst du Geduld.",
                           f"At {fast} it sells fast, at {slow} it takes patience."))
-    return " ".join((*parts, same) if repeats else parts)
+    return (*parts, same) if repeats else tuple(parts)
 
 
 @dataclass(frozen=True)
@@ -1564,8 +1654,8 @@ def _without_veiled(raw, side):
 
 
 def well_picks(item, raw, offers):
-    """A WellPick for each offer, in their order: the item with the offer rolled to the middle of its tier in place
-    of the placeholder."""
+    """A WellPick for each offer, in their order: the item with the offer in place of the placeholder, with the values
+    read from the game's window, else rolled to the middle of its tier."""
     if not item or not raw or not offers:
         return ()
     db = engine.bench()
@@ -1578,6 +1668,8 @@ def well_picks(item, raw, offers):
         at = place if place is not None and _explicit_section(plain.split("\n")) is None else None
         bare = _parsed(plain) or item
         values = [field["value"] for field in engine.roll_fields({"lines": list(offer.english)})]
+        if len(offer.rolled) == len(values):
+            values = list(offer.rolled)
         lines = tuple(" ".join(line.split()) for line in engine.rolled(list(offer.english), values))
         german = german_tiers.get(offer.tier_id)
         german = (tuple(re.sub(r"(\d)\.(\d)", r"\1,\2", " ".join(line.split()))

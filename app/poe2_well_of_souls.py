@@ -29,7 +29,8 @@ VEILED = {"desecrated prefix": "prefix", "desecrated suffix": "suffix",
 SHOWN = 3
 # A roll range in either language, "(6-6.9)" or "(6—6,9)".
 RANGE = re.compile(r"\(([+-]?\d+(?:[.,]\d+)?)\s*[-–—]\s*([+-]?\d+(?:[.,]\d+)?)\)")
-# The data has no real spawn weight for the lich-bound desecrated rows, only a placeholder of 1.
+# The data has no real spawn weight for the lich-bound desecrated rows, only a placeholder of 1. Their part of the draw
+# is a guess (engine.reveal_weights), so they show no chance of their own.
 UNKNOWN_WEIGHT = 1
 
 
@@ -316,7 +317,7 @@ def reveal_outlook(item, side, language="en", floor=0, breach=False):
     draft = {"base": item.base, "level": item.item_level, "rarity": "rare", "mods": mods, "omens": [],
              "pending": None, "quality": 0}
     groups = defaultdict(list)
-    for row in engine._reveal_pool(draft, db, side, floor, False, breach=breach):
+    for row in engine.reveal_weights(engine._reveal_pool(draft, db, side, floor, False, breach=breach)):
         # A Breach modifier stays apart from a usual one of the same exclusion group: it is drawn from its own pool.
         key = db.family(row["group"])["group"]
         groups[f"breach:{key}" if row["source"] == BREACH_SOURCE else key].append(row)
@@ -343,10 +344,11 @@ def reveal_outlook(item, side, language="en", floor=0, breach=False):
 
     for key, weight, chance in zip(keys, weights, chances):
         rows = sorted(groups[key], key=lambda row: (row["tier"]["t"], -row["tier"]["ilvl"]))
-        unknown = all(row["tier"].get("weight") == UNKNOWN_WEIGHT for row in rows)
+        guessed = [row["source"] in engine.ABYSS or row["tier"].get("weight") == UNKNOWN_WEIGHT for row in rows]
+        unknown = all(guessed)
         # Which tier the offer rolls once the modifier is drawn: its weight within the group.
-        tiers = [dict(shown(row["tier"], None if unknown or not weight else (row["tier"].get("weight") or 0) / weight),
-                      family=row["group"]) for row in rows]
+        tiers = [dict(shown(row["tier"], None if unknown or not weight or row["source"] in engine.ABYSS
+                            else (row["tier"].get("weight") or 0) / weight), family=row["group"]) for row in rows]
         reached = {(row["group"], str(row["tier"]["id"])) for row in rows}
         above = {(tier["t"], str(tier["id"])): (ident, tier) for ident in dict.fromkeys(row["group"] for row in rows)
                  for tier in db.family(ident)["tiers"]

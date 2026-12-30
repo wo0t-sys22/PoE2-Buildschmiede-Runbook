@@ -100,8 +100,8 @@ class MarketViewMixin:
         before, after = previous[-1], key[-1]
         if before is None or after is None:
             return False
-        # (league options and source league, online, category, league, unit, query, show all)
-        return before[0][0] == after[0][0] and before[1:3] == after[1:3] and before[5:] == after[5:]
+        # (league options and source league, category, league, unit, query, show all)
+        return before[0][0] == after[0][0] and before[1] == after[1] and before[4:] == after[4:]
 
     def _poll_market(self):
         self.market_poll_job = None
@@ -127,7 +127,7 @@ class MarketViewMixin:
         if not waiting:
             return
         market, states, changed = self.app.market, {}, False
-        online = self.app.website_enabled and not self.content_hidden and self.window.winfo_ismapped()
+        online = not self.content_hidden and self.window.winfo_ismapped()
         leagues = market.get_leagues(online=online)
         chosen = "" if self.market_league_auto else self.market_league
         league, current = market_request(leagues, chosen)
@@ -211,7 +211,7 @@ class MarketViewMixin:
         """The price history of a search hit: a tap on its price, as on the graph of the market page."""
         if self.app.locked_mouse_passthrough:
             return None
-        history, _ = self.app.market.get_history(quote.category, snapshot, online=self.app.website_enabled)
+        history, _ = self.app.market.get_history(quote.category, snapshot, online=True)
         item, unit, price = quote.row, quote.unit, quote.value
         divine = next((row for row in snapshot.rows if row.name == "Divine Orb" and not row.variant), None)
         if len(hit_price(quote, "en")) > 1 and divine is not None:
@@ -356,7 +356,7 @@ class MarketViewMixin:
             self.update(self.app.state)
 
         def sync_prices():
-            self._market_view(online=self.app.website_enabled, refresh=True)
+            self._market_view(online=True, refresh=True)
             self.update(self.app.state)
 
         def toggle_all_prices():
@@ -528,8 +528,6 @@ class MarketViewMixin:
             snapshot, moment = state.snapshot, ""
             rates = {}
             stand = "Sync now" if english else "Jetzt synchronisieren"
-            if not self.app.website_enabled:
-                stand = "Reload cache" if english else "Cache neu laden"
             if snapshot is not None:
                 basis = max((unit for unit in MARKET_UNITS if snapshot.rate(unit)), key=snapshot.rate, default=None)
                 rates = {basis: 1, **dict(snapshot.reference_rates(basis))} if basis else {}
@@ -537,11 +535,11 @@ class MarketViewMixin:
                 today = abs(time() - snapshot.timestamp) < 24 * 3600
                 moment = updated.strftime("%H:%M" if today else "%m-%d" if english else "%d.%m.")
                 hourly = "Hourly price data" if english else "Stündliche Preisdaten"
-                cached = state.status == "cached" or not self.app.website_enabled
+                cached = state.status == "cached"
                 stand = " · ".join(filter(None, (
                     ("Price data " if english else "Preisstand ") + updated.strftime(
                         "%Y-%m-%d · %H:%M" if english else "%d.%m.%Y · %H:%M"),
-                    hourly if self.app.website_enabled else "", "Cache" if cached else "", stand)))
+                    hourly, "Cache" if cached else "", stand)))
             if sync_button.cget("text") != moment:
                 sync_button.configure(text=moment)
             for unit, button in unit_tiles.items():
@@ -652,8 +650,7 @@ class MarketViewMixin:
         if snapshot is None and state.status == "loading":
             panel = self._market_panel(parent)
             panel.pack(fill="x", pady=(px(4), 0))
-            label = ("Loading market prices…" if english else "Marktpreise werden geladen…") if self.app.website_enabled else (
-                "Loading cached prices…" if english else "Preis-Cache wird geladen…")
+            label = "Loading market prices…" if english else "Marktpreise werden geladen…"
             message = tk.Label(panel.body, text=label, bg=panel.fill, fg=theme.text, font=self.ui_font(10),
                                anchor="w", justify="left", width=1, padx=px(3), pady=px(5))
             message.pack(fill="x")
@@ -667,9 +664,7 @@ class MarketViewMixin:
                 text = "Exchange rate unavailable." if english else "Umrechnungskurs nicht verfügbar."
             self.notice_card(parent, text)
         detail = ""
-        if not self.app.website_enabled and snapshot is None:
-            status = "Website content is disabled in Settings." if english else "Website-Inhalte sind in den Optionen deaktiviert."
-        elif state.status == "unavailable":
+        if state.status == "unavailable":
             status = ("Market prices for this league are currently unavailable" if english else
                       "Marktpreise für diese Liga sind derzeit nicht verfügbar")
             # Why the last request failed, so a player can tell it (Sadred, 20.12.2026: only "nicht verfügbar").

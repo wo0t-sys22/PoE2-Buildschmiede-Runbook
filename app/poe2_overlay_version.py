@@ -11,8 +11,8 @@ APP_NAME = "Buildschmiede Runbook"
 LEGACY_APP_NAME = "PoE2 Ingame Guide"
 LEGACY_WINDOW_TITLES = {"Buildschmiede Companion (PoE2)",
                         f"{LEGACY_APP_NAME} – Kampagne", f"{LEGACY_APP_NAME} – Endgame & Atlas"}
-BUILD = 264
-VERSION = "2.4"
+BUILD = 265
+VERSION = "2.4.1"
 BUILD_LABEL = f"v.{VERSION}"
 # Shown only where people read the version (window title, options, news); feed, file names, AppImage, AUR,
 # User-Agent and /api/build keep BUILD_LABEL (Fabi, 19.12.2026: 2.0 as Beta "im Runbook"). "" for none.

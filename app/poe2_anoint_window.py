@@ -106,11 +106,11 @@ class AnointWindow(KeptPlace):
             return
         from poe2_device_strip import trade_league
 
-        online, waiting = getattr(self.app, "website_enabled", True) is True, False
+        waiting = False
         # The item check's league; the website has no prices for a private one, then those of the league it shows itself.
         for options in ({"league": trade_league(self.app)}, {"current": True}):
             try:
-                state = market.get("Delirium", online=online, **options)
+                state = market.get("Delirium", online=True, **options)
             except (OSError, ValueError):
                 continue
             waiting = state.status == "loading"

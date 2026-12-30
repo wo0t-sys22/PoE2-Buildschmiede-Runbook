@@ -115,7 +115,7 @@ def show_start(view):
         scene.pack(fill="x", pady=(0, px(10)))
     guide = getattr(app, "current", None)
     if (ssf_mode(getattr(app, "prefs", None)) or not hasattr(app, "open_market_window")
-            or not getattr(app, "website_enabled", True) or not getattr(guide, "market_listed", False)):
+            or not getattr(guide, "market_listed", False)):
         return parts
     market = tk.Frame(view.body, bg=view.colors.shell)
     view._label(market, view.text("Marktpreise", "Market prices"), bold=True).pack(anchor="w", pady=(px(2), px(6)))

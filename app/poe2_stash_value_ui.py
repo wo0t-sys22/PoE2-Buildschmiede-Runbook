@@ -402,8 +402,7 @@ class StashValueWindow(_PriceWindow):
         for category, snapshot in snapshots.items():
             if snapshot is None:
                 continue
-            history, busy = market.get_history(category, snapshot,
-                                               online=getattr(self.app, "website_enabled", True) is True)
+            history, busy = market.get_history(category, snapshot, online=True)
             loading |= bool(busy)
             if history is not None:
                 found[category] = history

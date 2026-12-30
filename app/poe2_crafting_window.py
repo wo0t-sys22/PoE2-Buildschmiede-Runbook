@@ -382,7 +382,7 @@ class CraftingWindow:
             return str(PLACEHOLDER + len(ranges) - 1)
 
         held = HELD.sub(hold, text)
-        translated = " / ".join(map(self.line, held.split(" / ")))  # a modifier of two lines
+        translated = " / ".join(display_lines(held.split(" / "), self.language))  # a modifier of two lines
         for index, value in enumerate(ranges):
             translated = translated.replace(str(PLACEHOLDER + index), value, 1)
         return translated
@@ -1417,11 +1417,10 @@ class CraftingWindow:
 
     def market_prices(self, market, **options):
         """(prices of a league, whether some are still on their way)"""
-        online = getattr(self.app, "website_enabled", True) is True
         snapshots, waiting = [], False
         for category in crafting.MARKETS:
             try:
-                state = market.get(category, online=online, **options)
+                state = market.get(category, online=True, **options)
             except (OSError, ValueError):
                 continue
             waiting = waiting or state.status == "loading"
@@ -1587,8 +1586,8 @@ class CraftingWindow:
         "232 Divine" for four plain modifiers helps nobody (Fabi, 26.12.2026)."""
         chips = []
         if not path.fresh and path.chance is not None and path.chance < 1:
-            chips.append({"text": self.text(f"klappt zu {percent(path.chance, self.language)}",
-                                            f"works in {percent(path.chance, self.language)}")})
+            chance = percent(path.chance, self.language, path.about)
+            chips.append({"text": self.text(f"klappt zu {chance}", f"works in {chance}")})
         return chips
 
     # Steps ----------------------------------------------------------------------------------------------------
@@ -1851,7 +1850,8 @@ class CraftingWindow:
         """What a step of a recipe says beside its materials: the chance of one try and its price."""
         chance = step.chance
         if not hasattr(step, "action"):  # a guide's (poe2_crafting_guides)
-            chips = [{"text": percent(chance, self.language) + self.text(" Chance", " chance")}] if chance and chance < 1 else []
+            chips = [{"text": percent(chance, self.language, step.about) + self.text(" Chance", " chance")}] if (
+                chance and chance < 1) else []
         else:
             chips = [chip for chip in self.step_chips(step)[:1]
                      if step.status != "prepare" and (step.status != "setup" or step.chance is not None)]

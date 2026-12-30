@@ -410,6 +410,12 @@ class ItemCopyHotkey(HideoutHotkey):
         self.gave_up("no_game")
         return False
 
+    def guide_looks(self):
+        """The guide reads the game's picture before it lets the copy go: the player's time to let go of the keys
+        starts only after that."""
+        if self.pending is not None and not self.ready.is_set():
+            self.pending = *self.pending[:2], monotonic() + self.wait
+
     def gave_up(self, reason):
         self.note(reason)
         logging.info("Item-Kopie: %s, nichts kopiert.", self.REASONS[reason])

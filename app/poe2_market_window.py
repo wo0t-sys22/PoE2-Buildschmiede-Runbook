@@ -509,7 +509,7 @@ class _Reader(MarketViewMixin):
 
 
 class MarketWindow(KeptPlace):
-    """app: root, market, website_enabled, language, theme, prefs and save_preferences of the Runbook."""
+    """app: root, market, language, theme, prefs and save_preferences of the Runbook."""
     place_key = "market_window"
 
     def __init__(self, app, category=None, league=None):
@@ -574,10 +574,6 @@ class MarketWindow(KeptPlace):
     @property
     def unit(self):
         return self.reader.market_unit
-
-    @property
-    def online(self):
-        return bool(getattr(self.app, "website_enabled", False))
 
     def text(self, de, en, hybrid=None):
         if self.language == "en":
@@ -660,7 +656,7 @@ class MarketWindow(KeptPlace):
         states, leagues, waits = {}, self.leagues, False
         for category in MARKET_TYPES if searching else (self.category,):
             wanted = category == self.category or category in self.markets
-            states[category], leagues = self.reader.state(category, online=self.online and wanted,
+            states[category], leagues = self.reader.state(category, online=wanted,
                                                           refresh=refresh and category == self.shown)
             waits |= states[category].status == "loading" or states[category].history_loading
         waits |= bool(self.app.market.leagues_pending)
@@ -691,7 +687,7 @@ class MarketWindow(KeptPlace):
         category, row = self.item
         batch = self.states[category].history
         return self.app.market.get_history_detail(batch.source(row.id) if batch is not None else category,
-                                                  snapshot.league_id, row.id, online=self.online)
+                                                  snapshot.league_id, row.id, online=True)
 
     def arrange(self):
         """The entries of the shelf and the chosen item, from the prices at hand."""
@@ -1012,15 +1008,12 @@ class MarketWindow(KeptPlace):
         if snapshot is None:
             return None
         taken = datetime.fromtimestamp(snapshot.timestamp)
-        old = state.status == "cached" or not self.online or time() - snapshot.timestamp > STALE
+        old = state.status == "cached" or time() - snapshot.timestamp > STALE
         today = taken.date() == datetime.now().date()
         when = taken.strftime("%H:%M" if today else self.text("%d.%m. %H:%M", "%b %d, %H:%M"))
         lines = [taken.strftime(self.text("%d.%m.%Y · %H:%M", "%Y-%m-%d · %H:%M")),
                  self.text("Stündliche Preisdaten", "Hourly price data")]
-        if not self.online:
-            lines[1] = self.text("Website-Inhalte sind in den Optionen deaktiviert.",
-                                 "Website content is disabled in Settings.")
-        elif old and state.status != "loading":
+        if old and state.status != "loading":
             lines[1] = self.text("Neuere Preise gibt es gerade nicht.", "There are no newer prices right now.")
             if state.problem:
                 lines.append(state.problem[self.language == "en"])
@@ -1111,9 +1104,7 @@ class MarketWindow(KeptPlace):
         y = sheet.words(width / 2, y + px(136), text, 18, "bold", align="center", width=width)
         state = self.states.get(self.category)
         if kind == "prices":
-            why = (self.text("Website-Inhalte sind in den Optionen deaktiviert.",
-                             "Website content is disabled in Settings.") if not self.online
-                   else state.problem[self.language == "en"] if state and state.problem
+            why = (state.problem[self.language == "en"] if state and state.problem
                    else self.text("Marktpreise für diese Liga sind derzeit nicht verfügbar",
                                   "Market prices for this league are currently unavailable"))
             chip = {"text": self.text("Warum?", "Why?"), "tip": ("", why)}

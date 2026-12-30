@@ -165,9 +165,9 @@ class AtlasPlannerWindow:
     # Prices of today --------------------------------------------------------------------------------------------
     def refresh_market(self):
         """The prices of today of the shown strategy's tablets: read in the background once a day per league
-        (poe2_tablet_market), only while the Runbook may go online; the page shows them once they are there."""
+        (poe2_tablet_market); the page shows them once they are there."""
         entry = self.entry()
-        if entry is None or self.market_job or not getattr(self.app, "website_enabled", False):
+        if entry is None or self.market_job:
             return
         from poe2_tablet_market import cache_path, refresh
         from poe2_tablets import load_tablets

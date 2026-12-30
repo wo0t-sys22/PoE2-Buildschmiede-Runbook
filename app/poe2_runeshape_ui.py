@@ -30,6 +30,10 @@ needs the key again.
 The key is the Runbook key (runbook_key): in game the item under the mouse is copied first, the reading starts a moment
 later. A copied item wins and this press's reading stops; without one the reading goes on, and its notes wait for that
 answer. Only a key of its own for the book (poe2_hotkeys.OWN_BOOK_KEY) reads without a copy.
+
+After the controller (native.controller_last, Windows) the key looks for the book before anything goes to the game
+(_look_first): PoE2 1.0 seems to turn to its keyboard interface with the Ctrl+C and to lay its windows anew, the open
+book among them. A book there shows its prices and the game gets no Ctrl+C; without one the press goes on as above.
 """
 
 from __future__ import annotations
@@ -60,7 +64,7 @@ from poe2_overlay_theme_art import mix_color
 from poe2_price_summary import price_text, shown_quote
 from poe2_round_art import disc_icon
 from poe2_runeshape import (BOOK_MARKETS, ROW_DRIFT, BookLine, GemPrices, best_row, book_area,
-                            book_grid, book_overview, column_layout, column_lines, column_place,
+                            book_grid, book_overview, certain_book, column_layout, column_lines, column_place,
                             column_price, column_unit, gem_item_text, plausible_reading, read_book, reading_offset,
                             reward_quote, row_drift, settled_reading, shorten)
 
@@ -140,6 +144,14 @@ def _pictures(reasons):
     return ", ".join(f"{count}× {MISSED[reason]}" for reason, count in counts.items())
 
 
+def _key_press(item=None, copies=True, looked=""):
+    """A press of the Runbook key (RuneshapeReader.shared). item: its copy's answer, None while there is none. late:
+    the notes no longer wait for the copy. held: the keys were held for too long, or still are. before: the item text of
+    before, where the same item copied again cannot be told from none (_item_before). copies: the game was asked for an
+    item. went_on: the player did something else since. looked: what the look before the copy saw, for the log."""
+    return SimpleNamespace(item=item, late=False, held=False, before="", copies=copies, went_on=False, looked=looked)
+
+
 class RuneshapeReader:
     """What the hotkey does: the book's prices beside it, or a note why not."""
 
@@ -179,8 +191,10 @@ class RuneshapeReader:
         # The Runbook key's press whose reading waits for the copy (shared), and its job.
         self.waiting = None
         self.start_job = None
+        # The look for the book before the copy (_look_first): how the press goes on without one, and whether it is there.
+        self.first = None
 
-    def runbook_key(self, check):
+    def runbook_key(self, check, looked=""):
         """The Runbook key, pressed in game: one key for everything (Fabi, 26.12.2026). The item under the mouse is
         copied first: check(on_item) (the overlay's check_hovered_item) hands on_item the copied text, or nothing. The
         book, the Well of Souls, the Ritual window or the stash tab is read a moment after the copy was sent
@@ -191,15 +205,16 @@ class RuneshapeReader:
         item. At the Well of Souls nothing stops: the item opens the well's helper, the reading fills its offers.
         Without an item (or with a copied text that is none, no "Rarity:" in it) no empty price check opens; the
         reading goes on and its notes, held until then, show. The game gets a second Ctrl+C only once the reading found
-        nothing either (_copy_again): over an open book, Ritual window, stash tab or well one press sends one."""
+        nothing either (_copy_again): over an open book, Ritual window, stash tab or well one press sends one.
+
+        After the controller the book comes before all of this (_look_first); looked: what that look saw without one."""
         from poe2_build_items import RARITY_HEADER
         from poe2_item_actions_ui import at_the_well
 
         self._drop_start()
-        # late: the notes no longer wait for the copy. held: the keys were held for too long, or still are. before:
-        # the item text of before, where the same item copied again cannot be told from none (_item_before). copies:
-        # the game was asked for an item. went_on: the player did something else since.
-        shared = SimpleNamespace(item=None, late=False, held=False, before="", copies=True, went_on=False)
+        if not looked and self._look_first(check):
+            return
+        shared = _key_press(looked=looked)
 
         def on_item(item_text=None):
             if shared.item is not None:
@@ -233,7 +248,7 @@ class RuneshapeReader:
         """The Runbook key without a game that could copy an item: another program or the Runbook itself is in front.
         What is open in the game behind it is read; without a game the note says what the key does there."""
         self._drop_start()
-        shared = SimpleNamespace(item=False, late=False, held=False, before="", copies=False, went_on=False)
+        shared = _key_press(item=False, copies=False)
         native = self.app.native
         try:
             view = getattr(native, "game_book_view", native.game_panel_view)()
@@ -245,6 +260,66 @@ class RuneshapeReader:
         self.cancel()
         self.shared = shared
         self.show_hint("no_game", program=self._front_program(), busy=self._key_busy())
+
+    def _look_first(self, check):
+        """After the controller the Runbook key looks for the open book before the game gets anything from it (a player,
+        28.12.2026: since the copy goes first, 14 of 15 presses over the book read nothing). A book shows its prices, and
+        this press sends no Ctrl+C at all. Without one the press starts over with the copy (_look_over); the native layer
+        sends none where the player went on meanwhile. Only the book goes before an item under the mouse, not the stash,
+        the Ritual window or the Well of Souls. True while this press is the look's."""
+        from poe2_item_actions_ui import at_the_well
+
+        native, stash = getattr(self.app, "native", None), self.stash
+        running = self.first is not None and (self.reading or self.retry_job is not None)
+        if (getattr(native, "controller_last", None) is not True or getattr(self.app, "current", None) is None
+                or not getattr(native, "runeshape_reading", False) or at_the_well()
+                # The Ritual window is open and being read: no book is there.
+                or stash is not None and stash.busy is True and stash.ritual_open is True):
+            if running:
+                self.first = None  # this press copies
+                self.cancel()
+            return False
+        if running:
+            # Pressed again: the look goes on for this press, the note shows the key was heard.
+            self.first.check, self.first.presses = check, self._copy_presses()
+            native.item_copy_look("drop" if self.first.found else "look")
+            self._show_progress()
+            return True
+        drop_copy = getattr(self.app, "drop_item_copy", None)
+        if callable(drop_copy):
+            drop_copy()  # an earlier press still waits for its item: this one looks and copies anew
+        clear_view(native, self)
+        if self.reading or self.retry_job is not None or self.book_held:
+            if stash is not None:
+                clear_view(native, stash)
+            self.cancel()  # an earlier press, still being answered or its tab's value still there
+        self._fresh(_key_press(item=False, copies=False))
+        if stash is not None:
+            stash.unknown_tab = ""  # the earlier press's (_other_tab)
+        native.item_copy_look("look")
+        self.first = SimpleNamespace(check=check, found=False, presses=self._copy_presses())
+        self._read_book()
+        return True
+
+    def _copy_presses(self):
+        """How many presses of a key that copies an item the native layer has seen, one still on its way here as well."""
+        return getattr(self.app.native, "item_copy_presses", 0)
+
+    def _drop_look(self):
+        """The look before the copy ends without an answer: its press sends no Ctrl+C any more."""
+        first, self.first = self.first, None
+        if first is not None and not first.found and first.presses == self._copy_presses():
+            self.app.native.item_copy_look("drop")
+
+    def _look_over(self, reason, lines):
+        """The look before the copy saw no book: the press goes on with the copy. Where the key was pressed again just
+        now, that press looks and copies: this one's copy would go out in the middle of its look."""
+        first, self.first, self.shared = self.first, None, None
+        self._stop_progress()
+        if first.presses != self._copy_presses():
+            return
+        check = first.check
+        self.runbook_key(check, f"Controller, erster Blick ohne Strg+C: {MISSED[reason]}, {len(lines or ())} Textzeilen")
 
     def _start_reading(self, shared, unsent, pressed, sent=None):
         """Starts the reading of the Runbook key's press COPY_LEAD_MS after the game got its Ctrl+C, or HELD_READ_MS
@@ -352,6 +427,7 @@ class RuneshapeReader:
         self.reading, self.attempt, self.again = False, None, False
         self.book_held, self.book_pending = False, None
         self.shared, self.held_note = None, None
+        self._drop_look()
         if self.stash is not None:
             self.stash.stop()
         self.close()
@@ -375,6 +451,7 @@ class RuneshapeReader:
         if self.reading or self.retry_job is not None:
             # Pressed again while the book is read: that reading goes on, and where it finds no book the next picture
             # is read at once. The note shows the key was heard.
+            self._drop_look()
             self.shared = shared
             self.again = True
             self._show_progress()
@@ -387,12 +464,15 @@ class RuneshapeReader:
         """Whether a press takes a single picture of the game (Linux), none on its own after it."""
         return getattr(getattr(self.app, "native", None), "one_picture_per_press", False) is True
 
-    def _press(self, stash, shared):
-        app = self.app
-        # A picture still read for an earlier press no longer counts.
+    def _fresh(self, shared):
+        """A new press: a picture still read for an earlier one no longer counts."""
         self.generation += 1
         self.book_held, self.book_pending = False, None
-        self.shared, self.held_note, self.progress_held = shared, None, False
+        self.shared, self.held_note, self.progress_held, self.first = shared, None, False, None
+
+    def _press(self, stash, shared):
+        app = self.app
+        self._fresh(shared)
         if stash:
             if self.stash is None:
                 from poe2_stash_value_ui import StashScanner
@@ -416,11 +496,14 @@ class RuneshapeReader:
         if not (native and getattr(native, "runeshape_reading", False)):
             self._nothing(lambda: self.show_overview("off"))
             return
+        self._read_book()
+
+    def _read_book(self):
         # unread: why a picture could not be read, set in the reading's thread.
         self.attempt = SimpleNamespace(started=time.monotonic(), pictures=0, reasons=[], lines=None, view=None,
                                        unread="error", held=0)
         self.again = False
-        self.progress_job = app.root.after(PROGRESS_MS, self._progress_due)
+        self.progress_job = self.app.root.after(PROGRESS_MS, self._progress_due)
         self._try()
 
     def _try(self):
@@ -445,7 +528,11 @@ class RuneshapeReader:
         self._read(capture, self._first_reading)
 
     def _missed(self, reason, lines=None):
-        """A picture without the book: the next one, or, once the press has used its pictures, a note why not."""
+        """A picture without the book: the next one, or, once the press has used its pictures, a note why not. The look
+        before the copy takes a single one."""
+        if self.first is not None:
+            self._look_over(reason, lines)
+            return
         attempt = self.attempt
         attempt.reasons.append(reason)
         if lines:
@@ -549,13 +636,16 @@ class RuneshapeReader:
         lines = attempt.lines or ()
         seen = " | ".join(str(line[0])[:40] for line in lines[:4])
         key = display_hotkey(reading_key(self.app, True), False)
+        last = {True: "Controller", False: "Maus/Tastatur"}.get(getattr(self.app.native, "controller_last", None),
+                                                                "unbekannt")
         if self.shared is not None:
             key += " (Runbook-Taste)"
+            last = self.shared.looked or last
         logging.info("Runenbuch: %s ohne Preise – %s; %d Bilder in %d ms (%s); Spielfenster %s; vorn %s; Taste %s; "
-                     "Texterkennung %s; %d Textzeilen: %s.", key, MISSED[reason], attempt.pictures,
+                     "zuletzt benutzt: %s; Texterkennung %s; %d Textzeilen: %s.", key, MISSED[reason], attempt.pictures,
                      (time.monotonic() - attempt.started) * 1000, _pictures(attempt.reasons), window,
                      self._front_program() or "unbekannt", "auch von einem anderen Programm belegt" if busy else "frei",
-                     "bereit" if self.answered else "noch nie gelesen", len(lines), seen or "–")
+                     last, "bereit" if self.answered else "noch nie gelesen", len(lines), seen or "–")
 
     def _leave_to_stash(self):
         """The press is the stash tab's: no prices of a book, no second Ctrl+C."""
@@ -622,6 +712,9 @@ class RuneshapeReader:
         result = queue.Queue(maxsize=1)
         markets = self._book_markets()
         attempt = self.attempt
+        # The look before the copy asks for a certain book. It reads the whole picture too: the log of that player has the
+        # book 1028 px further right at times, past the book's part (27.12.2026).
+        looking = self.first is not None and not self.first.found
 
         def work():
             # The rows are matched here, not in Tk's thread: the first reading loads the Lexicon's names (about a
@@ -644,6 +737,8 @@ class RuneshapeReader:
                 try:
                     rewards = read_book((BookLine(text, (x, y, width, height))
                                          for text, x, y, width, height in lines or ()), markets)
+                    if looking and not certain_book(rewards, lambda box: native.line_ground(capture, box)):
+                        rewards = ()
                     for reward in rewards:
                         reward.market_key()
                 except Exception:
@@ -662,11 +757,10 @@ class RuneshapeReader:
         market = getattr(self.app, "market", None)
         if market is None:
             return {}
-        online = getattr(self.app, "website_enabled", True) is True
         found = {}
         for category in BOOK_MARKETS:
             try:
-                snapshot = market.get(category, online=online, current=True).snapshot
+                snapshot = market.get(category, online=True, current=True).snapshot
             except (OSError, ValueError):
                 continue
             if snapshot is not None:
@@ -698,6 +792,11 @@ class RuneshapeReader:
         if not rewards:
             self._missed(self.attempt.unread if lines is None else "not_found", lines)
             return
+        if self.first is not None:
+            self.first.found = True
+            self.app.native.item_copy_look("drop")
+            if self.stash is not None:
+                self.stash.close()  # an earlier press's, as its scan would have closed it
         self._copy_again("drop")
         attempt = self.attempt
         if attempt is not None and attempt.pictures > 1:
@@ -978,10 +1077,9 @@ class _PriceWindow:
         snapshots, loading = {}, False
         if market is None:
             return snapshots, loading
-        online = getattr(self.app, "website_enabled", True) is True
         for category in set(categories):
             try:
-                state = market.get(category, online=online, current=True)
+                state = market.get(category, online=True, current=True)
             except (OSError, ValueError):
                 continue
             snapshots[category] = state.snapshot
@@ -1283,7 +1381,7 @@ class BookPrices(_PriceWindow):
         if not gems:
             return {}
         prices = self.reader.gem_prices()
-        if not self.asked and getattr(self.app, "website_enabled", True) is True:
+        if not self.asked:
             league, rates = self.gem_rates(snapshots)
             if rates:
                 prices.ask(gems, league, rates)
@@ -1364,8 +1462,7 @@ class BookPrices(_PriceWindow):
             self.layer = layer
             self.cells = cells
             self.fit(bodies)
-        online = getattr(self.app, "website_enabled", True) is True
-        if loading and self.price_tries < PRICE_TRIES or waiting or gems and online and not self.asked:
+        if loading and self.price_tries < PRICE_TRIES or waiting or gems and not self.asked:
             self.wait_for_prices(True, GEM_TRIES)
 
     def fit(self, bodies):

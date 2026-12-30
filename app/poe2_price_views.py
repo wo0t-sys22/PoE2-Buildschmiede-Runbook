@@ -30,7 +30,8 @@ from poe2_build_art import build_icon
 from poe2_build_items import item_card
 from poe2_experience import kept_price_view
 from poe2_hud_icons import hud_icon
-from poe2_item_actions import (ATTRIBUTE_BASES, BASE_RARITIES, BOTH_WAYS, NO_BETTER, NO_WORSE, listing_age, listing_seconds,
+from poe2_item_actions import (ATTRIBUTE_BASES, BASE_RARITIES, BOTH_WAYS, DEFAULT_WAY, NO_BETTER, NO_WORSE, WIDE_WAYS,
+                               listing_age, listing_seconds,
                                market_archetype, market_archetype_first, market_base_pair, market_exceptional,
                                market_high_resistances, market_own_base, market_socket_limit, trade_item,
                                trade_league_name)
@@ -266,10 +267,11 @@ class PriceView(TradeDialog):
         return parts
 
     def _tolerance_part(self):
-        """"± 20 %" or "− 10 %" where the tolerance is not the usual one, else ""."""
+        """"Toleranz 20 %" or "− 10 %" where the tolerance is not the usual one, else ""."""
         percent = self.tolerance.get().strip() or DEFAULT_TOLERANCE
-        return "" if (percent, self.tolerance_way) == (DEFAULT_TOLERANCE, BOTH_WAYS) else \
-            f"{self._way_sign()} {percent} %"
+        if self.tolerance_way == DEFAULT_WAY:
+            return "" if percent == DEFAULT_TOLERANCE else self.text(f"Toleranz {percent} %", f"tolerance {percent}%")
+        return f"{self._way_sign()} {percent} %"
 
     def _refine_summary(self):
         chosen = sum(controls.checked.get() for controls in self.filter_rows)
@@ -387,7 +389,7 @@ class PriceView(TradeDialog):
         finally:
             self.search_starting = False
         if self.tablet_row is not None and self.request_job is None:
-            # The search did not start (no league, website content off): the tablet's chips go by what stands.
+            # The search did not start (no league): the tablet's chips go by what stands.
             self._offers_changed()
 
     def _offer_error(self, code, wait=None):
@@ -1014,7 +1016,7 @@ class MarketView(PriceView):
             return None, False
         try:
             history, loading = market.get_history(self.market_quote[0].category, snapshot,
-                                                  online=getattr(self.app, "website_enabled", True))
+                                                  online=True)
         except (TypeError, ValueError):
             # A market without a history (a test's or a preview's) shows none.
             return None, False
@@ -1068,7 +1070,7 @@ class MarketView(PriceView):
         ident = quote.row.id
         try:
             detail, loading = market.get_history_detail(history.source(ident), history.league_id, ident,
-                                                        online=getattr(self.app, "website_enabled", True))
+                                                        online=True)
         except (TypeError, ValueError):
             return (), False
         if detail is None or not detail.newest:
@@ -1521,7 +1523,7 @@ class SaleView(PriceView):
                 controls.checked.set(controls.modifier.id in self.smart.checked)
                 controls.replaced = ()
                 # A value whose price rises steeply is searched in the narrower span a night run found (rule 9).
-                # Only one narrower than the window's: at ±5 % a learned ±5 % is the usual span, no other.
+                # Only one narrower than the window's: at 5 % a learned 5 % is the usual span, no other.
                 learned = self._learned_span(controls.modifier.id)
                 # A unique's fixed roll stays fixed (_check_rolls): the span waits behind its padlock.
                 if learned is not None and not controls.tolerance.get().strip() and controls.saved_bounds is None:
@@ -1644,7 +1646,7 @@ class SaleView(PriceView):
             return None
         if (roll := self.rolls.get(controls.modifier.id)) is not None and roll.perfect:
             return None
-        if self.tolerance_way != BOTH_WAYS and (self._free_bounds(controls, percent="0")
+        if self.tolerance_way not in WIDE_WAYS and (self._free_bounds(controls, percent="0")
                                                 == self._free_bounds(controls, percent="100")):
             # Without worse items a unique's roll or a tablet's line has the own value as its only end.
             return None
@@ -1653,7 +1655,7 @@ class SaleView(PriceView):
 
     def _learned_span(self, ident):
         """The span a night run learned for the filter `ident` (rule 9) as the rules give it, only where it is
-        narrower than the window's tolerance: with the check's ±5 % a learned ±5 % is no narrower span; None
+        narrower than the window's tolerance: with the check's 5 % a learned 5 % is no narrower span; None
         otherwise."""
         learned = getattr(self.smart, "tolerances", {}).get(ident) if self.smart else None
         if learned is None:
@@ -2014,7 +2016,7 @@ class SaleView(PriceView):
         if widest <= self.SURE_TOLERANCE:
             return None
         shown = f"{widest:g}" if self.language == "en" else f"{widest:g}".replace(".", ",")
-        sign = self._way_sign()
+        sign = self._way_word()
         return Reason("missing", self.text(f"Toleranz {sign}{shown} %: Die Werte der Angebote weichen stärker ab.",
                                            f"Tolerance {sign}{shown}%: the listings' values differ more."))
 
@@ -2024,7 +2026,7 @@ class SaleView(PriceView):
         hand, small counts, and a unique's rolls without worse ones, which are searched like that anyway
         (_check_rolls)."""
         way = self.tolerance_way
-        if way == BOTH_WAYS or not any(
+        if way in WIDE_WAYS or not any(
                 controls.checked.get() and controls.saved_bounds is None and not controls.manual_bounds
                 and not (way == NO_WORSE and controls.modifier.id in self.rolls)
                 and self._free_bounds(controls) != self._free_bounds(controls, way=BOTH_WAYS)
@@ -2138,7 +2140,7 @@ class SaleView(PriceView):
         """What a way to loosen says on its button; `search` names the search as well."""
         by_id = {controls.modifier.id: controls for controls in self.filter_rows}
         # The way stays when the search widens, and the button says so.
-        sign = "" if self.tolerance_way == BOTH_WAYS else self._way_sign()
+        sign = self._way_word()
         names = [self._chip_name(by_id[ident], value=False).removeprefix("Σ ")
                  for ident in choice.idents if ident in by_id]
         name = names[0] if len(names) == 1 else ""
@@ -2583,7 +2585,7 @@ class _RefineRow:
             fold.refresh()
 
     def _tolerance_part(self):
-        """The search line names the tolerance already ("Toleranz ±10 %")."""
+        """The search line names the tolerance already ("Toleranz 10 %")."""
         return ""
 
     def _toggle_slots(self):
@@ -2760,7 +2762,7 @@ class _ItemSale(SaleView):
         if market is None or not league or not rates.get("Divine Orb"):
             return rates or None
         try:
-            state = market.get("Abyss", online=getattr(self.app, "website_enabled", True), league=league)
+            state = market.get("Abyss", online=True, league=league)
             abyss = market_exchange_rates(state.snapshot, league)
         except (ValueError, AttributeError):
             abyss = {}
@@ -2935,8 +2937,8 @@ class _ItemSale(SaleView):
         self.card = item_card(gear, self.language)
         self._render_item()
         self._set_tolerance(tolerance)
-        # The rows' own spans as they were, loosened or typed: else the trial searches ±5 % where the original
-        # searched ±20, and back at the original its listings stand beside a ±5 the row says (second review).
+        # The rows' own spans as they were, loosened or typed: else the trial searches 5 % where the original
+        # searched 20, and back at the original its listings stand beside a 5 the row says (second review).
         for controls in self.filter_rows:
             span = (spans or {}).get(controls.modifier.id)
             if (span is None or span == controls.tolerance.get().strip() or controls.saved_bounds is not None
@@ -2997,9 +2999,9 @@ class FoldedSale(_RefineRow, _ItemSale):
         if chosen:
             parts.append(self.text(f"{chosen} Werte" if chosen != 1 else "1 Wert",
                                    f"{chosen} values" if chosen != 1 else "1 value"))
-            tolerance, sign = self.tolerance.get().strip(), self._way_sign()
-            # A row's own tolerance (learned at night or set by hand) counts as well: else the summary says ±10 %
-            # while the reason above says ±3 % (screenshot, 19.12.2026).
+            tolerance, sign = self.tolerance.get().strip(), self._way_word()
+            # A row's own tolerance (learned at night or set by hand) counts as well: else the summary says 10 %
+            # while the reason above says 3 % (screenshot, 19.12.2026).
             numbers = sorted({span for controls in self.filter_rows
                               if controls.checked.get() and (span := self._span_of(controls)) is not None})
 

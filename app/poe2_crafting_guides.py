@@ -24,6 +24,7 @@ class GuideStep:
     chance: float | None = 1  # of one try
     average: float = 1  # how often it is done on average until the item is finished
     price: float | None = None  # of one try, in Exalted Orbs
+    about: bool = False  # the chance is only about right: a bone's, as nobody knows how often the Abyss comes
 
     @property
     def cost(self):
@@ -135,7 +136,7 @@ def forge_chance(item, db, wishes):
 
 def reveal_chance(item, db, side, wish, floor=0, options=3):
     """How likely the Well of Souls offers the wish among its three modifiers, each of another kind."""
-    families = _by_family(engine._reveal_pool(item, db, side, floor, False), db, wish)
+    families = _by_family(engine.reveal_weights(engine._reveal_pool(item, db, side, floor, False)), db, wish)
 
     def miss(left, draws):
         total = sum(left[key][0] for key in left)
@@ -227,7 +228,7 @@ def _double_fracture(guide, db, prices):
                   ("Entweih das Item und deck am Brunnen der Seelen auf. Der Mod kommt sicher als Präfix, Treffer ist Wille.",
                    "Desecrate the item and reveal it at the Well of Souls. It is a prefix for certain, a hit is Spirit.",
                    "Entweih das Item und deck am Well of Souls auf. Der Mod kommt sicher als Prefix, Treffer ist Spirit."),
-                  hit, 1),
+                  hit, 1, about=True),
         GuideStep((filler,),
                   ("Daneben? Das hier ersetzt den entweihten Mod, denn die anderen Präfixe sind brüchig und bleiben. Ein Omen des Lichts brauchst du nicht.",
                    "Missed? This replaces the desecrated modifier, as the other prefixes are locked. No Omen of Light needed.",
@@ -237,7 +238,7 @@ def _double_fracture(guide, db, prices):
                   ("Entweih wieder auf Präfix. Weg geht nur der Lückenfüller. Wiederhol die letzten beiden Schritte bis zum Treffer.",
                    "Desecrate a prefix again. Only the filler can go. Repeat the last two steps until it hits.",
                    "Entweih wieder auf Prefix. Weg geht nur der Lückenfüller. Wiederhol die letzten beiden Schritte bis zum Treffer."),
-                  hit, 1 / hit - 1),
+                  hit, 1 / hit - 1, about=True),
     ]
 
 

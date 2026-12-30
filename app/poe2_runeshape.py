@@ -792,6 +792,33 @@ def read_book(lines, snapshots=None):
     return sorted((*rewards, *other_rows(rewards, rest)), key=lambda reward: reward.line.box[1])
 
 
+# The book writes black on pale paper (143 to 184 of 255), a tooltip and most loot light on black (48 at most). Some item
+# filters give valuable loot a bright label too (130 to 248), but that ends right above and below the name, where the
+# paper goes on (80 to 152). Measured on two books and 229 pictures of Fabi's maps, 29.12.2026.
+PAPER, PAPER_BESIDE = 110, 70
+FLUSH_EDGE = .5  # how far a row's right edge may be off the others', in heights: .12 at most in the books read so far
+
+
+def certain_book(rewards, ground):
+    """Whether read_book's rows are the book's for sure, and not the tooltip of the item under the mouse ("Orb of
+    Alchemy", a merchant's price "1x Exalted Orb") or stacks on the ground ("3x Regal Orb"): on paper two rows flush
+    right of each other, or one with paper above and below it too. ground: how bright it is behind a box (left, top,
+    width, height)."""
+    rows = [reward for reward in rewards if (reward.counted and not reward.unsure or reward.kind not in ("item", "other"))
+            and ground(reward.line.box) >= PAPER]
+    edges = sorted(reward.line.box[0] + reward.line.box[2] for reward in rows)
+    if len(rows) > 1 and min(right - left for left, right in zip(edges, edges[1:])) <= FLUSH_EDGE * median(
+            reward.line.box[3] for reward in rows):
+        return True
+
+    def paper_beside(box):
+        left, top, width, height = box
+        return all(ground((left, round(top + way * height), width, max(1, height // 2))) >= PAPER_BESIDE
+                   for way in (-1.4, 1.9))
+
+    return any(paper_beside(reward.line.box) for reward in rows)
+
+
 # A line the Runbook cannot price is a row of the book where it stands like one (Fabi, 20.12.2026: every row of the
 # book gets its row in the column, "Unique Jewellery" a dash): at most OTHER_EDGE of a row's writing off the rows'
 # right edge, OTHER_HEIGHT times as high, a row's distance from the rows read (ROW_NEAR), and in an unbroken run of

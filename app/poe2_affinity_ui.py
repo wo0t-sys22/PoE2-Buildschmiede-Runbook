@@ -459,10 +459,9 @@ class AffinityPopup(_Looks):
         for column, (tag, rows) in enumerate(examples):
             card = self.card(self.examples, fill=selected if self.example_on(rows) else colors.card, padx=10, pady=8)
             card.grid(row=1, column=column, sticky="nsew", padx=(0 if column == 0 else px(4), 0))
-            if self.online():
-                price = tk.Frame(card.body, bg=card.body.cget("bg"))
-                price.pack(side="bottom", anchor="w", pady=(px(4), 0))
-                self.example_prices[self.example_key(rows)] = [price, False, card]
+            price = tk.Frame(card.body, bg=card.body.cget("bg"))
+            price.pack(side="bottom", anchor="w", pady=(px(4), 0))
+            self.example_prices[self.example_key(rows)] = [price, False, card]
             self.label(card.body, tag_word(tag, self.language), points=11, weight="bold", wrap=wrap, fill="x")
             for row in rows:
                 self.label(card.body, f"{TIER_WORDS[row['tier']]} {short_name(row)}", color=colors.muted, points=10,
@@ -826,9 +825,6 @@ class AffinityPopup(_Looks):
     def price_state(self, key=None):
         return prices_of(self.app).price(key or self.price_key())
 
-    def online(self):
-        return getattr(self.app, "website_enabled", True) is True
-
     def wanted_keys(self):
         """The prices the pop-up shows: the choice's first, on "Frei wählen" the examples' after it."""
         keys = [self.price_key()]
@@ -866,9 +862,6 @@ class AffinityPopup(_Looks):
         self.trade_button = self.pill(self.footer, self.t("trade"), self.open_trade, tone="primary", size=11,
                                       padx=14, pady=5)
         self.trade_button.pack(side="right")
-        self.footer_shown = None
-        if not self.online():
-            return
         price = tk.Frame(self.footer, bg=colors.shell)
         price.pack(side="left", pady=(px(4), 0))
         state = self.price_state()
@@ -878,17 +871,14 @@ class AffinityPopup(_Looks):
 
     def show_prices(self):
         """Draws the prices anew where they changed: the footer's and the examples'."""
-        if self.online():
-            state = self.price_state()
-            if self.footer_shown != (self.price_key(), state[:2] if state else None):
-                self.fill_footer()
+        state = self.price_state()
+        if self.footer_shown != (self.price_key(), state[:2] if state else None):
+            self.fill_footer()
         self.update_example_prices()
 
     def ask_price(self):
         """The prices a moment after the last click, through the price check's limits: the choice's, on "Frei
         wählen" also the examples' (they hold an hour like every price)."""
-        if not self.online():
-            return
         if self.price_job is not None:
             self.window.after_cancel(self.price_job)
         self.price_job = self.window.after(PRICE_DELAY, self._ask_now)

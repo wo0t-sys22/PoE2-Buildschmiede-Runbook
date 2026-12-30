@@ -329,8 +329,8 @@ class FarmPage:
         return tablets_today(self.league)
 
     def _refresh_market(self):
-        """The tablets' prices of today: the day's reading of the strategy's budgets once (poe2_tablet_market), only
-        while the Runbook may go online; the page renders again when they are there."""
+        """The tablets' prices of today: the day's reading of the strategy's budgets once (poe2_tablet_market);
+        the page renders again when they are there."""
         if not self._can_check():
             return
         from poe2_tablet_market import cache_path, refresh
@@ -555,7 +555,7 @@ class FarmPage:
 
     def _can_check(self):
         app = getattr(self.panel, "app", None)
-        return app is not None and bool(getattr(app, "website_enabled", True)) and not self.data.get("unpriced")
+        return app is not None and not self.data.get("unpriced")
 
     def _check_price(self, index):
         """GGG's cheapest listings like the own tablet, on the click of its button: one worker checks the clicked
@@ -699,11 +699,12 @@ def _trade_price(raw, league, market):
         from types import SimpleNamespace
 
         from poe2_build_interchange import _pob_item
-        from poe2_item_actions import fetch_trade_offers, market_default_filters, market_search_payload, trade_item
+        from poe2_item_actions import (DEFAULT_WAY, fetch_trade_offers, market_default_filters, market_search_payload,
+                                       trade_item)
         from poe2_market import market_exchange_rates
         item = trade_item(_pob_item(SimpleNamespace(text=raw)))
         selected = {row.id for row in market_default_filters(item) if row.selected}
-        payload = market_search_payload(item, selected, status="securable")
+        payload = market_search_payload(item, selected, way=DEFAULT_WAY, status="securable")
         rates = None
         if market is not None:
             try:

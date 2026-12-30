@@ -97,7 +97,15 @@ class NativeOverlay(Protocol):
     controller_hotkeys: bool  # controller combinations (poe2_hotkeys.PAD_KEY) work as hotkeys; Windows only
     def controller_buttons(self) -> int | None: ...  # held controller buttons for the options, None: no controller
     game_chat_hotkey: bool  # keys can be sent to the focused game (/hideout, item copy)
+    # Whether the controller was used last as the latest hotkey was pressed: since its last button or stick the mouse
+    # did not move. None: this backend reads no controller (Linux).
+    controller_last: bool | None
     def allow_item_copy(self) -> None: ...  # the guide noted the clipboard: send the game's Ctrl+C now
+    # Before allow_item_copy, only where controller_last is True: "look", the guide looks for the Runeshape book first,
+    # however long that takes, and a player who went on meanwhile gets no late Ctrl+C ("went_on" below); "drop", the
+    # book is there, this press sends none.
+    def item_copy_look(self, word) -> None: ...
+    item_copy_presses: int  # presses of the keys that copy an item, counted before the guide hears of one
     def clipboard_sequence(self) -> int | None: ...  # changes with every copy, None: compare the text
     # A second Ctrl+C, where the game missed the first (Windows), is sent by itself. The Runbook key also reads the
     # game's picture and has a say, once per press after allow_item_copy: "hold", not before the reading found
@@ -143,6 +151,8 @@ class NativeOverlay(Protocol):
     # An opaque picture of the game, or of its part area (x, y, width, height), for read_game_lines; None: not in front.
     def capture_game_book(self, view, area=None): ...
     def book_part(self, capture): ...  # Windows: the part of a capture_game_book picture the open book stands in
+    # Windows: how bright (0 to 255) a capture_game_book picture is behind a line of read_game_lines, box on screen.
+    def line_ground(self, capture, box) -> int: ...
     # (text, x, y, w, h on screen) per line; NoTextRecognition where the system has none.
     def read_game_lines(self, capture) -> tuple[tuple[str, int, int, int, int], ...]: ...
     # The Atlas tree page takes the own tree over from the game's picture (poe2_atlas_import; Windows).
@@ -291,6 +301,17 @@ def bitmap_left(bitmap, width):
         return bitmap
     pixels = memoryview(bitmap)[54:]
     return panel_bitmap(width, -high, b"".join(pixels[row:row + width * 4] for row in range(0, len(pixels), wide * 4)))
+
+
+def bitmap_ground(bitmap, left, top, width, height):
+    """How bright (0 to 255) the ground of a line of text is in a panel_bitmap: the middle one of the brightnesses in its
+    box, most of which is ground."""
+    wide, high = struct.unpack_from("<ii", bitmap, 18)
+    columns = range(max(0, left), min(wide, left + width), max(1, width // 60))
+    rows = range(max(0, top), min(-high, top + height), max(1, height // 12))
+    pixels = memoryview(bitmap)[54:]
+    seen = sorted(sum(pixels[at:at + 3]) // 3 for row in rows for at in (4 * (row * wide + column) for column in columns))
+    return seen[len(seen) // 2] if seen else 0
 
 
 @lru_cache(maxsize=1)

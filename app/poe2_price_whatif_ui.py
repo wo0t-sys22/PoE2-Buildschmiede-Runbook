@@ -478,7 +478,7 @@ class WhatIfMixin:
         if market is None or not league or not rates.get("Divine Orb") or OMEN in rates:
             return rates or None
         try:
-            state = market.get("Abyss", online=getattr(self.app, "website_enabled", True), league=league)
+            state = market.get("Abyss", online=True, league=league)
             abyss = market_exchange_rates(state.snapshot, league)
         except (ValueError, AttributeError):
             abyss = {}

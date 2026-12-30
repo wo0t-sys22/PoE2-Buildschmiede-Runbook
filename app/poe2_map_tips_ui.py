@@ -340,7 +340,6 @@ def price_lookup(view):
     market = getattr(view.app, "market", None)
     if market is None:
         return None
-    online = getattr(view.app, "website_enabled", True) is True
     snapshots = {}
 
     def price_of(name):
@@ -349,7 +348,7 @@ def price_lookup(view):
             return None
         if category not in snapshots:
             try:
-                state = market.get(category, online=online, current=True)
+                state = market.get(category, online=True, current=True)
             except (OSError, ValueError):
                 state = None
             snapshots[category] = state.snapshot if state else None

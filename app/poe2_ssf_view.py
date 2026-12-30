@@ -479,7 +479,7 @@ class CraftCard(CraftWords):
     def price(self, names):
         """What the craft costs, "" in SSF mode and while the market has not answered."""
         market = getattr(self.app, "market", None)
-        if self.dialog.SSF or market is None or not getattr(self.app, "website_enabled", True):
+        if self.dialog.SSF or market is None:
             return ""
         from poe2_item_actions import trade_league_name
 

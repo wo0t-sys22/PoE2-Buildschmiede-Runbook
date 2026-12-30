@@ -24,7 +24,7 @@ from poe2_build_import_interface_controls import PlanMenu, RoundCard, Switch, gr
 from poe2_build_import_interface_workspace import plan_palette
 from poe2_build_items import RANGE, display_lines
 from poe2_hud_icons import hud_icon
-from poe2_item_actions import (BOTH_WAYS, _market_roll_text, less_is_better, listing_age, market_affix_choices,
+from poe2_item_actions import (DEFAULT_WAY, _market_roll_text, less_is_better, listing_age, market_affix_choices,
                                market_sockets, market_summed_parts, market_tier_ladder, market_trade_bounds,
                                market_unmatched_lines)
 from poe2_item_actions_ui import TradeDialog, _plan_theme
@@ -2006,7 +2006,7 @@ class DetailMixin(OrderMixin, WeightedFormMixin):
         self.mods_tabs = Tabs(self, head, self._pick_tab)
         tolerance, self.head_tolerance = self._tolerance_field(head)
         word, way, _entry, percent = tolerance.winfo_children()
-        word.destroy()  # "± 10 %" needs no word before it
+        word.destroy()  # "≥ 10 %" needs no word before it
         way.pack_configure(padx=(0, px(4)))
         percent.configure(font=(self.family, self.pt(FIELD_POINTS)))
         self.head_way = way.button
@@ -2054,7 +2054,7 @@ class DetailMixin(OrderMixin, WeightedFormMixin):
     def lay_out_ahead(self):
         if self.KEEPS_MODS:
             # Neither shown nor asked for before an item comes.
-            self.tolerance, self.tolerance_way = tk.StringVar(self.window), BOTH_WAYS
+            self.tolerance, self.tolerance_way = tk.StringVar(self.window), DEFAULT_WAY
             self.way_buttons, self.way_labels = [], []
             self._make_mods(self.form).pack(fill="x")
             self._stock_rows()

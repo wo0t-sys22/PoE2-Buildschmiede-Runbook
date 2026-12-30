@@ -968,7 +968,7 @@ class StepsTab(Tab):
         name = owner.material_name(step.names[-1]) if step.names else ""
         buttons = [(owner.text(f"{name} benutzen", f"Use {name}") if name else owner.text("Mod aufdecken", "Reveal it"),
                     owner.roll, "main")]
-        # A desecrated or otherworldly modifier hardly ever comes: no weight says how rarely, so no rolling for one.
+        # How often a desecrated or otherworldly modifier comes is a guess: the tries it takes would tell nothing.
         apart = step.wishes and all(crafting.wish_source(owner.db, wish) for wish in step.wishes)
         if not owner.certain(step) and step.status != "setup" and not apart:
             buttons.append((owner.text("Würfeln, bis es klappt", "Roll until it hits"), lambda: owner.roll(until=True),
@@ -1606,12 +1606,14 @@ class BenchTab(Tab):
             return sheet.chips(0, width, y, [chip]) + px(8) if chip else y
         kind, found, _about = owner.outcomes(action)
         if not found:
-            chip = finish.estimate_chip(owner, action)
+            chip = finish.level_chip(owner, action) if kind == "abyss" else finish.estimate_chip(owner, action)
             return sheet.chips(0, width, y, [chip]) if chip else y
         title = (owner.text("Was gehen kann", "What may go") if kind == "lose" else
+                 owner.text("Mögliche Abgrund-Mods", "Possible Abyss modifiers", "Mögliche Abyss-Mods") if kind == "abyss" else
                  owner.text("Das kommt", "This comes") if len(found) == 1 else
                  owner.text("Was kommen kann", "What may come"))
-        y = self.draw_title(sheet, width, y, title, finish.estimate_chip(owner, action))
+        chip = finish.usual_chip(owner) if kind == "abyss" else finish.estimate_chip(owner, action)
+        y = self.draw_title(sheet, width, y, title, chip)
         most = max((share or 0 for *_, share in found), default=0) or 1
         limit = 10
         for _side, line, share in found[:limit]:
@@ -1632,9 +1634,12 @@ class BenchTab(Tab):
         return sheet.words(0, y, title, 11, "bold", fill=self.owner.palette.muted) + sheet.px(6)
 
     def draw_outcome(self, sheet, width, y, icon, text, share, most, bad):
-        """One thing that can happen as a line, its chance as a bar and a number; returns the bottom."""
-        px, colors = sheet.px, self.owner.palette
-        middle, right = y + px(17), width
+        """One thing that can happen, whole, its chance as a bar and a number; returns the bottom."""
+        px, colors, font = sheet.px, self.owner.palette, sheet.font(11)
+        lines = wrap_lines(sheet, font, text, width - px(32) - (0 if share is None else px(52) + px(62) + px(10)))
+        step = round(linespace(sheet, font) * 1.1)
+        high = px(34) + (len(lines) - 1) * step
+        middle, right = y + high / 2, width
         sheet.paint.image(icon, px(12), middle)
         if share is not None:
             number = percent(share, self.owner.language, column=True)
@@ -1646,12 +1651,11 @@ class BenchTab(Tab):
             sheet.paint.box(right, middle - px(4), right + bar, middle + px(4), px(4), track)
             sheet.paint.box(right, middle - px(4), right + max(px(8), bar * share / most), middle + px(4), px(4),
                             BAD if bad else BAR, over=track)
-            right -= px(10)
         sheet.said.append(text)
-        font = sheet.font(11)
-        sheet.create_text(px(32), round(middle), text=fit(sheet, font, text, right - px(32)), anchor="w", fill=colors.text,
-                          font=font)
-        return y + px(34)
+        for index, line in enumerate(lines):
+            sheet.create_text(px(32), round(middle + (index - (len(lines) - 1) / 2) * step), text=line, anchor="w",
+                              fill=colors.text, font=font)
+        return y + high
 
     def draw_foot(self, sheet, width):
         owner = self.owner

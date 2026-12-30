@@ -37,7 +37,7 @@ EXALTED, CHAOS, DIVINE = "Exalted Orb", "Chaos Orb", "Divine Orb"
 BUDGETS = ("cheap", "balanced", "best")
 # Modifiers that come another way than all others, and whose chance the community does not know: a wish of their own, also
 # where a rolled one says the same ("Exposure Effect" on a Ring).
-APART = ("Desecrated Modifiers", "Otherworldly")
+APART = engine.ABYSS
 # The families a wish may be met by: rolled, by an essence, by a perfect essence or an alloy.
 WISH_SOURCES = ("Base", "Essence", "Perfect Essence / Alloy", *APART)
 MARKETS = ("Currency", "Essences", "Ritual", "Abyss", "Verisium")
@@ -321,6 +321,11 @@ class CraftPath:
         return product
 
     @property
+    def about(self):
+        """Whether the chance is only about right, as that of one step is."""
+        return any(step.about for step in self.steps)
+
+    @property
     def cost(self):
         """What the way costs on average (module text), None without every price and chance."""
         total, starts = 0, 1
@@ -443,30 +448,35 @@ def _miss(groups, first=None):
     return min(1, max(0, missed))
 
 
+def _hides(item, db, action):
+    """([(side, the item without the hidden modifier)], floor) of a bone or of UNVEIL; without any side where the bone
+    has nothing to do or fills the whole item (Omen of Putrefaction)."""
+    if action.name == UNVEIL:
+        return _hidden(item), 0
+    plan = engine._bone_plan(item, db, engine._base(item, db), action.name, action.rule)
+    return (plan["branches"](), plan["floor"]) if plan and "branches" in plan else ([], 0)
+
+
 def _offered(item, db, action, wishes, echo=False):
     """odds() of a bone: that one of its three offers fulfils a wish, `echo` with a second look at three others. The
-    weights are those the simulator and the Well of Souls helper draw by; a modifier without one hardly comes there, so
-    the guess lets it count like the others on average. The chance stays None where one of those has to come, or where
-    many of what the base rolls have none (UNKNOWN_SHARE): the others would look like certain."""
-    base = engine._base(item, db)
-    if action.name == UNVEIL:
-        plan = {"branches": lambda: _hidden(item), "floor": 0}
-    else:
-        plan = engine._bone_plan(item, db, base, action.name, action.rule) if base and not action.rule.get("all") else None
-    if not plan:
+    weights are those the simulator and the Well of Souls helper draw by (engine.reveal_weights); for the guess a tier
+    without one counts like the others on average. The chance stays None where one of those or a modifier of the Abyss
+    has to come, or where many of what the base rolls have none (UNKNOWN_SHARE): the others would look like certain."""
+    hides, floor = _hides(item, db, action) if engine._base(item, db) else ([], 0)
+    if not hides:
         return None, True, 0
     special, shown, guessed, sure = action.rule.get("abyssTag") or "", [], [], True
-    for side, draft in plan["branches"]():
-        rows = engine._reveal_pool(draft, db, side, plan["floor"], action.name.startswith("Altered "))
-        known = [row["tier"]["weight"] for row in rows if row["tier"].get("rollWeight")]
+    for side, draft in hides:
+        rows = engine.reveal_weights(engine._reveal_pool(draft, db, side, floor, action.name.startswith("Altered ")))
+        rolled = [row["tier"] for row in rows if row["source"] == "Base"]
+        known = [tier["weight"] for tier in rolled if tier.get("rollWeight")]
         average = sum(known) / len(known) if known else 1
-        rolled = [row["tier"] for row in rows if db.family(row["group"])["source"] == "Base"]
         few = sum(not tier.get("rollWeight") for tier in rolled) <= UNKNOWN_SHARE * len(rolled)
         for found, unknown in ((shown, None), (guessed, average)):
             groups, tagged = {}, {}
             for row in rows:
                 tier, ident = row["tier"], row["group"]
-                weight = tier["weight"] if unknown is None or tier.get("rollWeight") else unknown
+                weight = unknown if unknown and row["source"] == "Base" and not tier.get("rollWeight") else tier["weight"]
                 share = max((engine._fraction(tier, wish) or 0 for wish in wishes
                              if ident in (wish.get("ids") or [wish["id"]]) and engine.tier_eligible(tier, wish)), default=0)
                 sure = sure and not (share and not (few and tier.get("rollWeight")))
@@ -506,7 +516,8 @@ def unveil(item, db):
 
 def outcomes(item, db, action):
     """What a craft can do, for the workbench's "Was kommen kann": ("add" or "lose", [(side, English line with "#",
-    share of 0–1 or None)], about), the likeliest first. Empty where only the material's own text says it."""
+    share of 0–1 or None)], about), the likeliest first. Empty where only the material's own text says it. A bone names
+    what only it can bring ("abyss")."""
     if action.outcomes:
         found = []
         for out in action.outcomes:
@@ -519,6 +530,8 @@ def outcomes(item, db, action):
         rows = engine.eligible_removals(item, db, action.rule)
         count = min(len(rows), (action.rule or {}).get("count") or 1)
         return "lose", [(row["side"], " / ".join(engine.row_lines(row, db)), count / len(rows)) for row in rows], False
+    if action.step == "bone":
+        return "abyss", _abyss(item, db, action), False
     if action.step not in ("transmute", "augment", "regal", "exalt", "chaos", "alchemy"):
         return "add", [], False
     try:
@@ -543,6 +556,37 @@ def outcomes(item, db, action):
     order = {key: share for key, (share, _known) in shares.items()}
     found.sort(key=lambda row: -order[row[0], row[1]])
     return "add", found, True
+
+
+def _abyss_rows(item, db, action, level=None):
+    """(side, row) of the modifiers of the Abyss a bone can bring, those of an item of a higher level on demand."""
+    if action.rule.get("all"):  # the Omen of Putrefaction empties the item first
+        bare = {**item, "mods": [row for row in item["mods"] if row["kind"] == "fractured"]}
+        hides, floor = [(side, bare) for side in action.sides], action.min_level
+    else:
+        hides, floor = _hides(item, db, action)
+    for side, draft in hides:
+        for row in engine._reveal_pool({**draft, "level": level or draft["level"]}, db, side, floor,
+                                       action.name.startswith("Altered ")):
+            if row["source"] in APART:
+                yield side, row
+
+
+def _abyss(item, db, action):
+    """outcomes() of a bone: the modifiers of the Abyss it can bring, without a share, as nobody knows it. First those
+    this very craft is for: of the lich its omen calls, of another world with an Altered bone."""
+    special, found = action.rule.get("abyssTag") or "", {}
+    for side, row in _abyss_rows(item, db, action):
+        key = side, " / ".join(generic(line) for line in row["tier"]["lines"])
+        first = special in row["tags"] if special else row["source"] == "Otherworldly"
+        found[key] = found.get(key) or first
+    return [(side, line, None) for side, line in sorted(found, key=lambda key: not found[key])]
+
+
+def abyss_level(item, db, action):
+    """From which item level on a bone brings modifiers of the Abyss, None where it does on this item or never."""
+    first = min((row["tier"]["ilvl"] for _side, row in _abyss_rows(item, db, action, 100)), default=0)
+    return first if first > item["level"] else None
 
 
 def _candidates(item, db, wishes, plan):
@@ -796,11 +840,7 @@ def _fulfil(item, db, entry, wish, keep, rng):
 
 def _revealed(item, db, action, wish, keep, rng):
     """The item with the wish as its desecrated modifier, as the best of the three offers."""
-    if action.name == UNVEIL:
-        branches, floor = _hidden(item), 0
-    else:
-        plan = engine._bone_plan(item, db, engine._base(item, db), action.name, action.rule)
-        branches, floor = (plan["branches"](), plan["floor"]) if plan and "branches" in plan else ((), 0)
+    branches, floor = _hides(item, db, action)
     ids = wish.get("ids") or [wish["id"]]
     for side, draft in sorted(branches, key=lambda each: -sum(row in each[1]["mods"] for row in keep)):
         rows = [row for row in engine._reveal_pool(draft, db, side, floor, action.name.startswith("Altered "))

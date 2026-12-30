@@ -13,7 +13,9 @@ keeps the smooth edges: its mirror window has real partial transparency.
 
 from __future__ import annotations
 
+from array import array
 from collections import OrderedDict
+from functools import lru_cache
 from itertools import islice
 import math
 import re
@@ -104,44 +106,69 @@ def solid(color):
     return color if isinstance(color, str) and len(color) == 7 and color.startswith("#") else None
 
 
+@lru_cache(maxsize=256)
+def _quarter(count, radius, width, soft):
+    """The upper left quarter of a disc as count rows of count pixels: (clear ones, ((share of the fill, cover), …)
+    along the edge, plain ones). Its colours do not matter to it, so the many colours of a few shapes share it: a
+    window's first page paints up to a hundred corners (night run 30.12.2026). width None: no edge."""
+    rows = []
+    for y in range(count):
+        clear, mixed, plain = 0, [], 0
+        for x in range(count):
+            distance = math.hypot(radius - x - .5, radius - y - .5)
+            outer = _clamp(radius - distance + soft)
+            if not outer:
+                clear += 1
+                continue
+            inner = outer if width is None else _clamp(radius - width - distance + soft)
+            if inner == outer == 1:
+                plain = count - x  # and so is the rest of the row, nearer to the middle
+                break
+            mixed.append((inner / outer, outer))
+        rows.append((clear, tuple(mixed), plain))
+    return tuple(rows)
+
+
+def _quarter_rows(count, radius, fill, edge, width, soft):
+    """The rows of _quarter as RGBA bytes."""
+    inside, rim, painted = _rgb(fill), _rgb(edge or fill), {}
+    plain, rows = bytes((*inside, 255)), []
+    for clear, mixed, rest in _quarter(count, radius, width if edge else None, soft):
+        for part in mixed:
+            if part not in painted:
+                pixel = bytearray(4)
+                _put(pixel, 0, _blend(inside, rim, part[0]), part[1])
+                painted[part] = bytes(pixel)
+        rows.append(bytes(4 * clear) + b"".join([painted[part] for part in mixed]) + plain * rest)
+    return rows
+
+
+def _mirrored(row):
+    """The pixels of a row from the right to the left."""
+    return array("I", row)[::-1].tobytes()
+
+
+def _disc_rows(size, fill, edge, width):
+    """A quarter of the disc is worked out, the rest is its mirror."""
+    half = [row + _mirrored(row[:size // 2 * 4])
+            for row in _quarter_rows((size + 1) // 2, size / 2, fill, edge, width, 0)]
+    return half + half[:size // 2][::-1]
+
+
 def corner(master, radius, fill, edge=None, width=1, which="nw"):
     """One corner of a rounded box: a quarter disc, its edge `width` pixels wide."""
     def paint():
-        inside, rim = _rgb(fill), _rgb(edge or fill)
-        pixels = bytearray(radius * radius * 4)
-        for y in range(radius):
-            for x in range(radius):
-                distance = math.hypot(radius - x - .5, radius - y - .5)
-                outer = _clamp(radius - distance + .5)
-                if not outer:
-                    continue
-                inner = _clamp(radius - width - distance + .5) if edge else outer
-                colour = _blend(inside, rim, inner / outer)
-                column = radius - 1 - x if which in ("ne", "se") else x
-                row = radius - 1 - y if which in ("sw", "se") else y
-                _put(pixels, (row * radius + column) * 4, colour, outer)
-        return radius, pixels
+        rows = _quarter_rows(radius, radius, fill, edge, width, .5)
+        if which in ("ne", "se"):
+            rows = [_mirrored(row) for row in rows]
+        return radius, b"".join(rows[::-1] if which in ("sw", "se") else rows)
     return _cached(master, ("corner", radius, fill, edge, width, which), paint)
 
 
 def disc(master, size, fill, edge=None, width=1):
-    """A filled disc with an optional ring at its edge. A quarter of it is worked out, the rest is its mirror."""
-    def paint():
-        inside, rim = _rgb(fill), _rgb(edge or fill)
-        radius, half, rows = size / 2, (size + 1) // 2, []
-        for y in range(half):
-            row = bytearray(size * 4)
-            for x in range(half):
-                distance = math.hypot(x + .5 - radius, y + .5 - radius)
-                outer = _clamp(radius - distance)
-                if not outer:
-                    continue
-                inner = _clamp(radius - width - distance) if edge else outer
-                _put(row, x * 4, _blend(inside, rim, inner / outer), outer)
-                row[(size - 1 - x) * 4:(size - x) * 4] = row[x * 4:x * 4 + 4]
-            rows.append(bytes(row))
-        return size, b"".join(rows + rows[:size // 2][::-1])
-    return _cached(master, ("disc", size, fill, edge, width), paint)
+    """A filled disc with an optional ring at its edge."""
+    return _cached(master, ("disc", size, fill, edge, width),
+                   lambda: (size, b"".join(_disc_rows(size, fill, edge, width))))
 
 
 def ring(master, size, stroke, parts, track=None, gap=0.0):
@@ -534,25 +561,24 @@ def arrow_disc(master, size, direction, fill, edge, ink, *, horizontal=False, ma
     width = size + margin
 
     def paint():
-        inside, rim, mark = _rgb(fill), _rgb(edge), _rgb(ink)
-        radius = size / 2
+        mark, radius = _rgb(ink), size / 2
         stroke = max(1.6, size / 11)
         half_width, half_height = size * .19, size * .095
         centre = radius + direction * size * .015
         apex = (radius, centre + direction * half_height)
         left, right = ((radius + side * half_width, centre - direction * half_height) for side in (-1, 1))
-        pixels = bytearray(width * size * 4)
-        for y in range(size):
-            for x in range(size):
-                px, py = (y + .5, x + .5) if horizontal else (x + .5, y + .5)
-                distance = math.hypot(px - radius, py - radius)
-                outer = _clamp(radius - distance)
-                if not outer:
-                    continue
-                color = _blend(inside, rim, _clamp(radius - 1 - distance) / outer)
-                line = min(_segment_distance(px, py, left, apex), _segment_distance(px, py, apex, right))
-                color = _blend(mark, color, _clamp(stroke / 2 - line + .5))
-                _put(pixels, (y * width + x) * 4, color, outer)
+        pixels = bytearray(b"".join(row + bytes(4 * margin) for row in _disc_rows(size, fill, edge, 1)))
+        # Only pixels this near to the chevron have some of it.
+        reach = stroke / 2 + .5
+        across = range(max(0, int(left[0] - reach - .5)), min(size, math.ceil(right[0] + reach + .5)))
+        along = range(max(0, int(min(left[1], apex[1]) - reach - .5)),
+                      min(size, math.ceil(max(left[1], apex[1]) + reach + .5)))
+        for b in along:
+            for a in across:
+                line = min(_segment_distance(a + .5, b + .5, left, apex), _segment_distance(a + .5, b + .5, apex, right))
+                share, at = _clamp(stroke / 2 - line + .5), 4 * (a * width + b if horizontal else b * width + a)
+                if share and any(pixels[at:at + 4]):
+                    pixels[at:at + 3] = bytes(_blend(mark, tuple(pixels[at:at + 3]), share))
         return width, pixels
 
     return _cached(master, ("arrow", size, direction, fill, edge, ink, horizontal, margin), paint)
@@ -591,28 +617,24 @@ def pill_image(master, width, height, fill, edge=None, stroke=1):
     def paint():
         inside, rim = _rgb(fill), _rgb(edge or fill)
         radius = height / 2
-        pixels = bytearray(width * height * 4)
         # A pixel's colour follows from its distance to the capsule's middle line alone: worked out once per
-        # distance. Along the straight part a row has one distance, so a chip's 2000 or so pixels need about a
-        # tenth of the blends (night run 22.12.2026: the first Well helper painted 15000 pixels in Python).
-        painted = {}
-        for y in range(height):
-            for x in range(width):
-                cx = min(max(x + .5, radius), width - radius)
-                distance = math.hypot(x + .5 - cx, y + .5 - radius)
-                pixel = painted.get(distance, False)
-                if pixel is False:
-                    outer = _clamp(radius - distance)
+        # distance (night run 22.12.2026: the first Well helper painted 15000 pixels in Python). Both ends, and the
+        # upper and the lower half, have the same distances; along the straight part a row has a single one.
+        columns = [abs(x + .5 - min(max(x + .5, radius), width - radius)) for x in range(width)]
+        beside, painted, rows = set(columns), {}, []
+        for y in range((height + 1) // 2):
+            row = {}
+            for across in beside:
+                distance = math.hypot(across, y + .5 - radius)
+                if distance not in painted:
+                    pixel, outer = bytearray(4), _clamp(radius - distance)
                     if outer:
                         inner = _clamp(radius - stroke - distance) if edge else outer
-                        _put(pixels, (y * width + x) * 4, _blend(inside, rim, inner / outer), outer)
-                        pixel = bytes(pixels[(y * width + x) * 4:(y * width + x) * 4 + 4])
-                    else:
-                        pixel = None
-                    painted[distance] = pixel
-                elif pixel is not None:
-                    pixels[(y * width + x) * 4:(y * width + x) * 4 + 4] = pixel
-        return width, pixels
+                        _put(pixel, 0, _blend(inside, rim, inner / outer), outer)
+                    painted[distance] = bytes(pixel)
+                row[across] = painted[distance]
+            rows.append(b"".join([row[across] for across in columns]))
+        return width, b"".join(rows + rows[:height // 2][::-1])
 
     return _cached(master, ("pill", width, height, fill, edge, stroke), paint)
 

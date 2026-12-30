@@ -11,7 +11,7 @@ from struct import pack
 from tkinter import PhotoImage
 from zlib import compress
 
-from poe2_hud_icons import SHAPES, _chunk, circle, hud_icon, svg_path
+from poe2_hud_icons import SHAPES, _alpha_mask, _chunk, circle, hud_icon, svg_path
 
 FILLED = {
     "heart": svg_path("M12 20.5C5 15.5 2.6 12 2.6 8.6C2.6 5.8 4.7 3.8 7.2 3.8C9.2 3.8 11 4.9 12 6.8"
@@ -31,8 +31,13 @@ FILLED = {
     # A place on the map; its hole falls out of the even and odd crossings.
     "pin": (*svg_path("M12 1.8C7.4 1.8 4 5.2 4 9.6C4 15 12 22.4 12 22.4C12 22.4 20 15 20 9.6C20 5.2 16.6 1.8 12 1.8Z"),
             *circle(12, 9.6, 3.1)),
+    # The website's Ko-fi cup (brands/support-tasse.svg), its two fills; the line "cup" lies between them.
+    "cup_body": svg_path("M3 9h14v5a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"),
+    "cup_heart": svg_path("M10 7 6.8 4.1A1.8 1.8 0 0 1 9.4 1.6l.6.6.6-.6a1.8 1.8 0 0 1 2.6 2.5z"),
 }
+CUP = ("cup_body", "#ad6744"), ("cup", "#f6ca83"), ("cup_heart", "#ef866e")
 SHAPES.update({
+    "cup": svg_path("M3 9h14v5a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4zM17 10h2a2 2 0 0 1 0 4h-2M2 21h16"),
     "mod_snow": svg_path("M12 2.5V21.5M3.8 7.2L20.2 16.8M20.2 7.2L3.8 16.8M9.4 4.4L12 6.8L14.6 4.4"
                          "M9.4 19.6L12 17.2L14.6 19.6"),
     "mod_speed": svg_path("M2.5 7.5H10M1.5 12H20M2.5 16.5H10M14 6L20.5 12L14 18"),
@@ -114,14 +119,42 @@ def _coverage(name, size, steps=4):
 @lru_cache(maxsize=256)
 def _filled(name, size, color):
     rgb, alpha = bytes.fromhex(color.removeprefix("#")), _coverage(name, size)
+    return _png(size, [(*rgb, opacity) for opacity in alpha])
+
+
+def _png(size, colors):
     pixels = bytearray()
     for row in range(size):
         pixels.append(0)
-        for opacity in alpha[row * size:(row + 1) * size]:
-            pixels.extend((*rgb, opacity))
+        for color in colors[row * size:(row + 1) * size]:
+            pixels.extend(color)
     png = (b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
            + _chunk(b"IDAT", compress(bytes(pixels))) + _chunk(b"IEND", b""))
     return b64encode(png).decode("ascii")
+
+
+@lru_cache(maxsize=16)
+def _layered(layers, size):
+    """Signs of several colours on top of each other, the last one uppermost."""
+    result = [(0.0, 0.0, 0.0, 0.0)] * (size * size)
+    for name, color in layers:
+        rgb = bytes.fromhex(color.removeprefix("#"))
+        for index, opacity in enumerate(_coverage(name, size) if name in FILLED else _alpha_mask(name, size)):
+            if opacity:
+                over, (*below, under) = opacity / 255, result[index]
+                share = over + under * (1 - over)
+                result[index] = (*((new * over + old * under * (1 - over)) / share for new, old in zip(rgb, below)), share)
+    return _png(size, [(round(red), round(green), round(blue), round(255 * share))
+                       for red, green, blue, share in result])
+
+
+def cup_icon(master, size):
+    """The Ko-fi cup with its heart, kept per Tk root."""
+    cache = master._root().__dict__.setdefault("_mod_icons", {})
+    key = CUP, size
+    if key not in cache:
+        cache[key] = PhotoImage(master=master._root(), data=_layered(CUP, size), format="png")
+    return cache[key]
 
 
 def sign_icon(master, name, size, color):

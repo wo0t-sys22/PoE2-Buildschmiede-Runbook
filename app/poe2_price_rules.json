@@ -1,10 +1,10 @@
 {
- "checked": "2026-12-24",
+ "checked": "2026-12-30",
  "league": "Conquerors of Wraeclast",
- "exalted_per_divine": 309.2,
- "chaos_per_divine": 25.54,
+ "exalted_per_divine": 379.8,
+ "chaos_per_divine": 15.87,
  "method": "Nachtlauf tools/preis_rechenkern.py: Suchpaare über die Trade-API, je Suche die zehn billigsten Sofortkauf-Angebote in Exalted/Divine; Boden ohne Lockpreise (poe2_price_verdict.assess), in Divine Orbs.",
- "probes": 630,
+ "probes": 756,
  "rules": [
   {
    "kind": "dps",
@@ -13,10 +13,10 @@
    "against": "dps",
    "value": 360,
    "floor": 5.0,
-   "floor_against": 0.02911,
+   "floor_against": 0.0237,
    "count": 10,
    "count_against": 9,
-   "factor": 171.79,
+   "factor": 211.0,
    "confidence": "hoch",
    "checked": "2026-12-21"
   },
@@ -27,10 +27,10 @@
    "against": "dps",
    "value": 380,
    "floor": 12.0,
-   "floor_against": 0.01294,
+   "floor_against": 0.01053,
    "count": 10,
    "count_against": 10,
-   "factor": 927.64,
+   "factor": 1139.38,
    "confidence": "hoch",
    "checked": "2026-12-22"
   },
@@ -111,10 +111,10 @@
    "against": "dps",
    "value": 630,
    "floor": 1.0,
-   "floor_against": 0.1617,
+   "floor_against": 0.1316,
    "count": 9,
    "count_against": 10,
-   "factor": 6.18,
+   "factor": 7.6,
    "confidence": "hoch",
    "checked": "2026-12-22"
   },
@@ -125,10 +125,10 @@
    "against": "dps",
    "value": 640,
    "floor": 1.0,
-   "floor_against": 0.3687,
+   "floor_against": 0.3002,
    "count": 10,
    "count_against": 10,
-   "factor": 2.71,
+   "factor": 3.33,
    "confidence": "hoch",
    "checked": "2026-12-21"
   },
@@ -195,10 +195,10 @@
    "against": "dps",
    "value": 380,
    "floor": 2.0,
-   "floor_against": 0.009702,
+   "floor_against": 0.007899,
    "count": 10,
    "count_against": 10,
-   "factor": 206.14,
+   "factor": 253.2,
    "confidence": "hoch",
    "checked": "2026-12-22"
   },
@@ -293,10 +293,10 @@
    "against": "dps",
    "value": 450,
    "floor": 2.0,
-   "floor_against": 0.3234,
+   "floor_against": 0.2633,
    "count": 10,
    "count_against": 10,
-   "factor": 6.18,
+   "factor": 7.6,
    "confidence": "hoch",
    "checked": "2026-12-22"
   },
@@ -307,10 +307,10 @@
    "against": "dps",
    "value": 460,
    "floor": 1.0,
-   "floor_against": 0.2911,
+   "floor_against": 0.237,
    "count": 10,
    "count_against": 10,
-   "factor": 3.44,
+   "factor": 4.22,
    "confidence": "hoch",
    "checked": "2026-12-23"
   },
@@ -349,10 +349,10 @@
    "against": "dps",
    "value": 450,
    "floor": 1.0,
-   "floor_against": 0.06468,
+   "floor_against": 0.05266,
    "count": 10,
    "count_against": 10,
-   "factor": 15.46,
+   "factor": 18.99,
    "confidence": "hoch",
    "checked": "2026-12-22"
   },
@@ -363,10 +363,10 @@
    "against": "dps",
    "value": 460,
    "floor": 1.0,
-   "floor_against": 0.06468,
+   "floor_against": 0.05266,
    "count": 9,
    "count_against": 10,
-   "factor": 15.46,
+   "factor": 18.99,
    "confidence": "hoch",
    "checked": "2026-12-24"
   },
@@ -404,8 +404,8 @@
    "stat": "pdps",
    "against": "dps",
    "value": 300,
-   "floor": 0.003234,
-   "floor_against": 0.003234,
+   "floor": 0.002633,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -418,8 +418,8 @@
    "stat": "pdps",
    "against": "dps",
    "value": 350,
-   "floor": 0.003234,
-   "floor_against": 0.003234,
+   "floor": 0.002633,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -432,8 +432,8 @@
    "stat": "edps",
    "against": "dps",
    "value": 350,
-   "floor": 0.01617,
-   "floor_against": 0.003234,
+   "floor": 0.01316,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 5.0,
@@ -447,10 +447,10 @@
    "against": "dps",
    "value": 420,
    "floor": 1.0,
-   "floor_against": 0.003234,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
-   "factor": 309.21,
+   "factor": 379.79,
    "confidence": "hoch",
    "checked": "2026-12-19"
   },
@@ -460,8 +460,8 @@
    "stat": "pdps",
    "against": "dps",
    "value": 430,
-   "floor": 0.08085,
-   "floor_against": 0.006468,
+   "floor": 0.06582,
+   "floor_against": 0.005266,
    "count": 10,
    "count_against": 10,
    "factor": 12.5,
@@ -475,10 +475,10 @@
    "against": "dps",
    "value": 450,
    "floor": 2.0,
-   "floor_against": 0.003234,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
-   "factor": 618.43,
+   "factor": 759.59,
    "confidence": "hoch",
    "checked": "2026-12-22"
   },
@@ -489,10 +489,10 @@
    "against": "dps",
    "value": 470,
    "floor": 1.0,
-   "floor_against": 0.009702,
+   "floor_against": 0.007899,
    "count": 9,
    "count_against": 9,
-   "factor": 103.07,
+   "factor": 126.6,
    "confidence": "mittel",
    "checked": "2026-12-22"
   },
@@ -503,10 +503,10 @@
    "against": "dps",
    "value": 500,
    "floor": 1.0,
-   "floor_against": 0.01617,
+   "floor_against": 0.01316,
    "count": 10,
    "count_against": 10,
-   "factor": 61.84,
+   "factor": 75.96,
    "confidence": "mittel",
    "checked": "2026-12-24"
   },
@@ -537,6 +537,48 @@
    "factor": 3.57,
    "confidence": "mittel",
    "checked": "2026-12-22"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.talisman",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 370,
+   "floor": 0.002633,
+   "floor_against": 0.002633,
+   "count": 20,
+   "count_against": 20,
+   "factor": 1.0,
+   "confidence": "mittel",
+   "checked": "2026-12-30"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.talisman",
+   "stat": "edps",
+   "against": "dps",
+   "value": 400,
+   "floor": 0.007899,
+   "floor_against": 0.002633,
+   "count": 20,
+   "count_against": 20,
+   "factor": 3.0,
+   "confidence": "mittel",
+   "checked": "2026-12-30"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.talisman",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 530,
+   "floor": 0.1316,
+   "floor_against": 0.002633,
+   "count": 18,
+   "count_against": 20,
+   "factor": 50.0,
+   "confidence": "mittel",
+   "checked": "2026-12-30"
   },
   {
    "kind": "dps",
@@ -643,10 +685,10 @@
    "against": "dps",
    "value": 400,
    "floor": 1.0,
-   "floor_against": 0.003234,
+   "floor_against": 0.002633,
    "count": 9,
    "count_against": 10,
-   "factor": 309.21,
+   "factor": 379.79,
    "confidence": "hoch",
    "checked": "2026-12-24"
   },
@@ -656,8 +698,8 @@
    "stat": "pdps",
    "against": "dps",
    "value": 430,
-   "floor": 0.003234,
-   "floor_against": 0.003234,
+   "floor": 0.002633,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -670,8 +712,8 @@
    "stat": "pdps",
    "against": "dps",
    "value": 440,
-   "floor": 0.003234,
-   "floor_against": 0.003234,
+   "floor": 0.002633,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -685,10 +727,10 @@
    "against": "dps",
    "value": 570,
    "floor": 30.0,
-   "floor_against": 0.009702,
+   "floor_against": 0.007899,
    "count": 9,
    "count_against": 10,
-   "factor": 3092.15,
+   "factor": 3797.95,
    "confidence": "hoch",
    "checked": "2026-12-19"
   },
@@ -699,10 +741,10 @@
    "against": "dps",
    "value": 620,
    "floor": 1.0,
-   "floor_against": 0.01617,
+   "floor_against": 0.01316,
    "count": 10,
    "count_against": 10,
-   "factor": 61.84,
+   "factor": 75.96,
    "confidence": "mittel",
    "checked": "2026-12-19"
   },
@@ -713,10 +755,10 @@
    "against": "dps",
    "value": 620,
    "floor": 1.0,
-   "floor_against": 0.01617,
+   "floor_against": 0.01316,
    "count": 10,
    "count_against": 9,
-   "factor": 61.84,
+   "factor": 75.96,
    "confidence": "mittel",
    "checked": "2026-12-24"
   },
@@ -727,10 +769,10 @@
    "against": "dps",
    "value": 640,
    "floor": 55.0,
-   "floor_against": 0.04851,
+   "floor_against": 0.0395,
    "count": 10,
    "count_against": 10,
-   "factor": 1133.79,
+   "factor": 1392.58,
    "confidence": "hoch",
    "checked": "2026-12-22"
   },
@@ -741,10 +783,10 @@
    "against": "dps",
    "value": 670,
    "floor": 2.0,
-   "floor_against": 0.1617,
+   "floor_against": 0.1316,
    "count": 10,
    "count_against": 10,
-   "factor": 12.37,
+   "factor": 15.19,
    "confidence": "mittel",
    "checked": "2026-12-22"
   },
@@ -858,11 +900,11 @@
    "value": 430,
    "value_high": 670,
    "floor": 25.0,
-   "floor_against": 0.08085,
+   "floor_against": 0.06582,
    "count": 10,
    "count_against": 10,
-   "per10": 3.43,
-   "factor": 309.21,
+   "per10": 3.58,
+   "factor": 379.82,
    "confidence": "hoch",
    "checked": "2026-12-22"
   },
@@ -918,13 +960,13 @@
    "value": 5,
    "low": 254,
    "high": 1350,
-   "median": 1.12,
-   "median_usual": 1.34,
+   "median": 1.17,
+   "median_usual": 1.35,
    "count": 168,
    "listings": 175,
    "close": 0.66,
    "confidence": "hoch",
-   "checked": "2026-12-24"
+   "checked": "2026-12-30"
   },
   {
    "kind": "tolerance",
@@ -939,7 +981,7 @@
    "listings": 190,
    "close": 0.57,
    "confidence": "hoch",
-   "checked": "2026-12-24"
+   "checked": "2026-12-30"
   },
   {
    "kind": "tolerance",
@@ -948,13 +990,13 @@
    "value": 3,
    "low": 380,
    "high": 969,
-   "median": 1.12,
+   "median": 1.13,
    "median_usual": 1.67,
    "count": 230,
    "listings": 240,
    "close": 0.79,
    "confidence": "hoch",
-   "checked": "2026-12-24"
+   "checked": "2026-12-30"
   },
   {
    "kind": "tolerance",
@@ -964,12 +1006,12 @@
    "low": 342,
    "high": 936,
    "median": 1.31,
-   "median_usual": 1.8,
+   "median_usual": 1.77,
    "count": 117,
    "listings": 121,
    "close": 0.62,
    "confidence": "hoch",
-   "checked": "2026-12-24"
+   "checked": "2026-12-30"
   },
   {
    "kind": "tolerance",
@@ -978,13 +1020,13 @@
    "value": 3,
    "low": 450,
    "high": 902,
-   "median": 1.2,
+   "median": 1.17,
    "median_usual": 1.33,
    "count": 101,
    "listings": 111,
-   "close": 0.72,
+   "close": 0.7,
    "confidence": "hoch",
-   "checked": "2026-12-24"
+   "checked": "2026-12-30"
   },
   {
    "kind": "tolerance",
@@ -999,7 +1041,7 @@
    "listings": 331,
    "close": 0.63,
    "confidence": "hoch",
-   "checked": "2026-12-24"
+   "checked": "2026-12-30"
   },
   {
    "kind": "tolerance",
@@ -1012,9 +1054,9 @@
    "median_usual": 2.0,
    "count": 123,
    "listings": 132,
-   "close": 0.82,
+   "close": 0.81,
    "confidence": "hoch",
-   "checked": "2026-12-24"
+   "checked": "2026-12-30"
   },
   {
    "kind": "tolerance",
@@ -1023,13 +1065,13 @@
    "value": 3,
    "low": 423,
    "high": 1641,
-   "median": 1.35,
-   "median_usual": 2.39,
+   "median": 1.32,
+   "median_usual": 2.36,
    "count": 270,
    "listings": 282,
    "close": 0.53,
    "confidence": "hoch",
-   "checked": "2026-12-24"
+   "checked": "2026-12-30"
   },
   {
    "kind": "flat",
@@ -1041,8 +1083,8 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.006468,
-   "floor_against": 0.003234,
+   "floor": 0.005266,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 2.0,
@@ -1059,8 +1101,8 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.194,
-   "floor_against": 0.006468,
+   "floor": 0.158,
+   "floor_against": 0.005266,
    "count": 10,
    "count_against": 10,
    "factor": 30.0,
@@ -1077,8 +1119,8 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003234,
-   "floor_against": 0.003234,
+   "floor": 0.002633,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -1095,8 +1137,8 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003234,
-   "floor_against": 0.003234,
+   "floor": 0.002633,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -1113,8 +1155,8 @@
     "explicit.stat_1754445556": 17.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003234,
-   "floor_against": 0.003234,
+   "floor": 0.002633,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -1131,8 +1173,8 @@
     "explicit.stat_1754445556": 17.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003234,
-   "floor_against": 0.003234,
+   "floor": 0.002633,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -1150,8 +1192,8 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003234,
-   "floor_against": 0.006468,
+   "floor": 0.002633,
+   "floor_against": 0.005266,
    "count": 10,
    "count_against": 10,
    "factor": 0.5,
@@ -1169,8 +1211,8 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003234,
-   "floor_against": 0.003234,
+   "floor": 0.002633,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -1188,8 +1230,8 @@
     "explicit.stat_1754445556": 17.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003234,
-   "floor_against": 0.003234,
+   "floor": 0.002633,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -1200,8 +1242,8 @@
    "kind": "flat-any",
    "category": "accessory.ring",
    "have": 1,
-   "floor": 0.003234,
-   "floor_against": 0.003234,
+   "floor": 0.002633,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -1212,8 +1254,8 @@
    "kind": "flat-any",
    "category": "accessory.ring",
    "have": 2,
-   "floor": 0.003234,
-   "floor_against": 0.003234,
+   "floor": 0.002633,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -1225,8 +1267,8 @@
    "category": "accessory.ring",
    "have": 2,
    "open": true,
-   "floor": 0.003234,
-   "floor_against": 0.003234,
+   "floor": 0.002633,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -1237,8 +1279,8 @@
    "kind": "sockets",
    "category": "weapon.bow",
    "have": 2,
-   "floor": 0.006468,
-   "floor_against": 0.003234,
+   "floor": 0.005266,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 2.0,
@@ -1249,8 +1291,8 @@
    "kind": "sockets",
    "category": "weapon.crossbow",
    "have": 2,
-   "floor": 0.003234,
-   "floor_against": 0.003234,
+   "floor": 0.002633,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -1272,10 +1314,10 @@
    ],
    "need_against": [],
    "floor": 1.0,
-   "floor_against": 0.003234,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
-   "factor": 154.61,
+   "factor": 189.9,
    "confidence": "hoch",
    "checked": "2026-12-22"
   },
@@ -1291,13 +1333,75 @@
     }
    ],
    "need_against": [],
-   "floor": 0.09702,
-   "floor_against": 0.003234,
+   "floor": 0.07899,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 15.0,
    "confidence": "hoch",
    "checked": "2026-12-22"
+  },
+  {
+   "kind": "kombi",
+   "category": "accessory.amulet",
+   "step": "minion3-leben",
+   "against": "minion3",
+   "need": [
+    {
+     "id": "explicit.stat_2162097452",
+     "min": 3
+    },
+    {
+     "id": "pseudo.pseudo_total_life",
+     "min": 100
+    }
+   ],
+   "need_against": [
+    {
+     "id": "explicit.stat_2162097452",
+     "min": 3
+    }
+   ],
+   "floor": 0.1316,
+   "floor_against": 0.07899,
+   "count": 9,
+   "count_against": 10,
+   "factor": 1.67,
+   "confidence": "niedrig",
+   "checked": "2026-12-27",
+   "held_out": 2,
+   "contrary": 0
+  },
+  {
+   "kind": "kombi",
+   "category": "accessory.amulet",
+   "step": "minion3-spirit-t1",
+   "against": "minion3",
+   "need": [
+    {
+     "id": "explicit.stat_2162097452",
+     "min": 3
+    },
+    {
+     "id": "explicit.stat_3981240776",
+     "min": 47
+    }
+   ],
+   "need_against": [
+    {
+     "id": "explicit.stat_2162097452",
+     "min": 3
+    }
+   ],
+   "floor": 8.0,
+   "floor_against": 0.07899,
+   "count": 10,
+   "count_against": 10,
+   "factor": 101.28,
+   "confidence": "hoch",
+   "checked": "2026-12-27",
+   "held_out": 0,
+   "contrary": 0
   },
   {
    "kind": "kombi",
@@ -1312,12 +1416,65 @@
    ],
    "need_against": [],
    "floor": 1.0,
-   "floor_against": 0.003234,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
-   "factor": 154.61,
+   "factor": 189.9,
    "confidence": "hoch",
    "checked": "2026-12-22"
+  },
+  {
+   "kind": "kombi",
+   "category": "accessory.amulet",
+   "step": "spell3-spirit-t1",
+   "against": "spirit-t1",
+   "need": [
+    {
+     "id": "explicit.stat_124131830",
+     "min": 3
+    },
+    {
+     "id": "explicit.stat_3981240776",
+     "min": 47
+    }
+   ],
+   "need_against": [
+    {
+     "id": "explicit.stat_3981240776",
+     "min": 47
+    }
+   ],
+   "floor": 12.0,
+   "floor_against": 0.01053,
+   "count": 10,
+   "count_against": 10,
+   "factor": 1139.38,
+   "confidence": "hoch",
+   "checked": "2026-12-27",
+   "held_out": 0,
+   "contrary": 0
+  },
+  {
+   "kind": "kombi",
+   "category": "accessory.amulet",
+   "step": "spirit-t1",
+   "against": "alle",
+   "need": [
+    {
+     "id": "explicit.stat_3981240776",
+     "min": 47
+    }
+   ],
+   "need_against": [],
+   "floor": 0.01053,
+   "floor_against": 0.002633,
+   "count": 10,
+   "count_against": 10,
+   "factor": 2.0,
+   "confidence": "niedrig",
+   "checked": "2026-12-27",
+   "held_out": 14,
+   "contrary": 4
   },
   {
    "kind": "kombi",
@@ -1340,8 +1497,8 @@
      "min": 120
     }
    ],
-   "floor": 0.01617,
-   "floor_against": 0.003234,
+   "floor": 0.01316,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 2.5,
@@ -1374,10 +1531,10 @@
     }
    ],
    "floor": 1.0,
-   "floor_against": 0.01617,
+   "floor_against": 0.01316,
    "count": 10,
    "count_against": 10,
-   "factor": 61.84,
+   "factor": 75.96,
    "confidence": "hoch",
    "checked": "2026-12-22"
   },
@@ -1402,8 +1559,8 @@
      "min": 24
     }
    ],
-   "floor": 0.06468,
-   "floor_against": 0.003234,
+   "floor": 0.05266,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 10.0,
@@ -1450,10 +1607,10 @@
     }
    ],
    "floor": 1.0,
-   "floor_against": 0.003234,
+   "floor_against": 0.002633,
    "count": 9,
    "count_against": 10,
-   "factor": 154.61,
+   "factor": 189.9,
    "confidence": "hoch",
    "checked": "2026-12-22"
   },
@@ -1482,8 +1639,8 @@
      "min": 62
     }
    ],
-   "floor": 0.1617,
-   "floor_against": 0.003234,
+   "floor": 0.1316,
+   "floor_against": 0.002633,
    "count": 9,
    "count_against": 10,
    "factor": 25.0,
@@ -1511,8 +1668,8 @@
      "min": 20
     }
    ],
-   "floor": 0.01617,
-   "floor_against": 0.003234,
+   "floor": 0.01316,
+   "floor_against": 0.002633,
    "count": 9,
    "count_against": 10,
    "factor": 2.5,
@@ -1548,8 +1705,8 @@
      "min": 62
     }
    ],
-   "floor": 0.01617,
-   "floor_against": 0.003234,
+   "floor": 0.01316,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 2.5,
@@ -1581,13 +1738,126 @@
      "min": 35
     }
    ],
-   "floor": 0.3881,
-   "floor_against": 0.006468,
+   "floor": 0.316,
+   "floor_against": 0.005266,
    "count": 10,
    "count_against": 10,
    "factor": 60.0,
    "confidence": "hoch",
    "checked": "2026-12-22"
+  },
+  {
+   "kind": "kombi",
+   "category": "armour.boots",
+   "step": "ms30-res2-chaos",
+   "against": "ms-res2",
+   "need": [
+    {
+     "id": "pseudo.pseudo_increased_movement_speed",
+     "min": 30
+    },
+    {
+     "id": "pseudo.pseudo_total_elemental_resistance",
+     "min": 62
+    },
+    {
+     "id": "explicit.stat_2923486259",
+     "min": 16
+    }
+   ],
+   "need_against": [
+    {
+     "id": "pseudo.pseudo_increased_movement_speed",
+     "min": 25
+    },
+    {
+     "id": "pseudo.pseudo_total_elemental_resistance",
+     "min": 62
+    }
+   ],
+   "floor": 0.4476,
+   "floor_against": 0.002633,
+   "count": 18,
+   "count_against": 10,
+   "factor": 85.0,
+   "confidence": "hoch",
+   "checked": "2026-12-30",
+   "held_out": 0,
+   "contrary": 0
+  },
+  {
+   "kind": "kombi",
+   "category": "armour.boots",
+   "step": "ms30-res3",
+   "against": "ms-res2",
+   "need": [
+    {
+     "id": "pseudo.pseudo_increased_movement_speed",
+     "min": 30
+    },
+    {
+     "id": "pseudo.pseudo_total_elemental_resistance",
+     "min": 93
+    }
+   ],
+   "need_against": [
+    {
+     "id": "pseudo.pseudo_increased_movement_speed",
+     "min": 25
+    },
+    {
+     "id": "pseudo.pseudo_total_elemental_resistance",
+     "min": 62
+    }
+   ],
+   "floor": 0.06582,
+   "floor_against": 0.002633,
+   "count": 20,
+   "count_against": 10,
+   "factor": 12.5,
+   "confidence": "hoch",
+   "checked": "2026-12-30",
+   "held_out": 1,
+   "contrary": 0
+  },
+  {
+   "kind": "kombi",
+   "category": "armour.boots",
+   "step": "ms30-res3-leben",
+   "against": "ms30-res3",
+   "need": [
+    {
+     "id": "pseudo.pseudo_increased_movement_speed",
+     "min": 30
+    },
+    {
+     "id": "pseudo.pseudo_total_elemental_resistance",
+     "min": 93
+    },
+    {
+     "id": "pseudo.pseudo_total_life",
+     "min": 100
+    }
+   ],
+   "need_against": [
+    {
+     "id": "pseudo.pseudo_increased_movement_speed",
+     "min": 30
+    },
+    {
+     "id": "pseudo.pseudo_total_elemental_resistance",
+     "min": 93
+    }
+   ],
+   "floor": 1.0,
+   "floor_against": 0.06582,
+   "count": 20,
+   "count_against": 20,
+   "factor": 15.19,
+   "confidence": "hoch",
+   "checked": "2026-12-30",
+   "held_out": 0,
+   "contrary": 0
   },
   {
    "kind": "kombi",
@@ -1610,8 +1880,8 @@
      "min": 19
     }
    ],
-   "floor": 0.6468,
-   "floor_against": 0.003234,
+   "floor": 0.5266,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 100.0,
@@ -1657,8 +1927,8 @@
      }
     }
    ],
-   "floor": 0.3234,
-   "floor_against": 0.003234,
+   "floor": 0.2633,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 50.0,
@@ -1686,13 +1956,137 @@
      "min": 2
     }
    ],
-   "floor": 0.01617,
-   "floor_against": 0.003234,
+   "floor": 0.01316,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 2.5,
    "confidence": "hoch",
    "checked": "2026-12-22"
+  },
+  {
+   "kind": "kombi",
+   "category": "armour.quiver",
+   "step": "bogen-flat2-as",
+   "against": "flat2-as",
+   "need": [
+    {
+     "id": "explicit.stat_1241625305",
+     "min": 31
+    },
+    {
+     "id": "explicit.stat_681332047",
+     "min": 8
+    },
+    {
+     "count": 2,
+     "of": {
+      "explicit.stat_4067062424": 14.5,
+      "explicit.stat_1573130764": 16.0,
+      "explicit.stat_1754445556": 17.0,
+      "explicit.stat_3032590688": 10.5
+     }
+    }
+   ],
+   "need_against": [
+    {
+     "id": "explicit.stat_681332047",
+     "min": 8
+    },
+    {
+     "count": 2,
+     "of": {
+      "explicit.stat_4067062424": 14.5,
+      "explicit.stat_1573130764": 16.0,
+      "explicit.stat_1754445556": 17.0,
+      "explicit.stat_3032590688": 10.5
+     }
+    }
+   ],
+   "floor": 0.01053,
+   "floor_against": 0.002633,
+   "count": 19,
+   "count_against": 10,
+   "factor": 2.0,
+   "confidence": "niedrig",
+   "checked": "2026-12-30",
+   "held_out": 0,
+   "contrary": 0
+  },
+  {
+   "kind": "kombi",
+   "category": "armour.quiver",
+   "step": "projektil-bogen",
+   "against": "projektil",
+   "need": [
+    {
+     "id": "explicit.stat_1202301673",
+     "min": 1
+    },
+    {
+     "id": "explicit.stat_1241625305",
+     "min": 31
+    }
+   ],
+   "need_against": [
+    {
+     "id": "explicit.stat_1202301673",
+     "min": 1
+    }
+   ],
+   "floor": 0.01316,
+   "floor_against": 0.002633,
+   "count": 20,
+   "count_against": 20,
+   "factor": 2.5,
+   "confidence": "niedrig",
+   "checked": "2026-12-30",
+   "held_out": 0,
+   "contrary": 0
+  },
+  {
+   "kind": "kombi",
+   "category": "armour.quiver",
+   "step": "projektil-bogen-flat1",
+   "against": "projektil-bogen",
+   "need": [
+    {
+     "id": "explicit.stat_1202301673",
+     "min": 1
+    },
+    {
+     "id": "explicit.stat_1241625305",
+     "min": 31
+    },
+    {
+     "count": 1,
+     "of": {
+      "explicit.stat_4067062424": 14.5,
+      "explicit.stat_1573130764": 16.0,
+      "explicit.stat_1754445556": 17.0,
+      "explicit.stat_3032590688": 10.5
+     }
+    }
+   ],
+   "need_against": [
+    {
+     "id": "explicit.stat_1202301673",
+     "min": 1
+    },
+    {
+     "id": "explicit.stat_1241625305",
+     "min": 31
+    }
+   ],
+   "floor": 0.0395,
+   "floor_against": 0.01316,
+   "count": 19,
+   "count_against": 20,
+   "factor": 3.0,
+   "confidence": "hoch",
+   "checked": "2026-12-30",
+   "held_out": 0,
+   "contrary": 0
   },
   {
    "kind": "kombi",
@@ -1715,13 +2109,185 @@
      "min": 8
     }
    ],
-   "floor": 0.1294,
-   "floor_against": 0.003234,
+   "floor": 0.1053,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 20.0,
    "confidence": "hoch",
    "checked": "2026-12-24"
+  },
+  {
+   "kind": "kombi",
+   "category": "weapon.sceptre",
+   "step": "minion4",
+   "against": "alle",
+   "need": [
+    {
+     "id": "explicit.stat_2162097452",
+     "min": 4
+    }
+   ],
+   "need_against": [],
+   "floor": 0.01316,
+   "floor_against": 0.002633,
+   "count": 10,
+   "count_against": 20,
+   "factor": 2.5,
+   "confidence": "niedrig",
+   "checked": "2026-12-27",
+   "held_out": 0,
+   "contrary": 0
+  },
+  {
+   "kind": "kombi",
+   "category": "weapon.sceptre",
+   "step": "spirit-doppelt",
+   "against": "spirit-t3",
+   "need": [
+    {
+     "count": 1,
+     "of": {
+      "explicit.stat_1416406066": 78,
+      "explicit.stat_3984865854": 78
+     }
+    }
+   ],
+   "need_against": [
+    {
+     "count": 1,
+     "of": {
+      "explicit.stat_1416406066": 51,
+      "explicit.stat_3984865854": 51
+     }
+    }
+   ],
+   "floor": 0.2633,
+   "floor_against": 0.002633,
+   "count": 10,
+   "count_against": 10,
+   "factor": 50.0,
+   "confidence": "hoch",
+   "checked": "2026-12-27",
+   "held_out": 0,
+   "contrary": 0
+  },
+  {
+   "kind": "kombi",
+   "category": "weapon.sceptre",
+   "step": "spirit-doppelt-minion3",
+   "against": "spirit-doppelt",
+   "need": [
+    {
+     "id": "explicit.stat_2162097452",
+     "min": 3
+    },
+    {
+     "count": 1,
+     "of": {
+      "explicit.stat_1416406066": 78,
+      "explicit.stat_3984865854": 78
+     }
+    }
+   ],
+   "need_against": [
+    {
+     "count": 1,
+     "of": {
+      "explicit.stat_1416406066": 78,
+      "explicit.stat_3984865854": 78
+     }
+    }
+   ],
+   "floor": 2.0,
+   "floor_against": 0.2633,
+   "count": 10,
+   "count_against": 10,
+   "factor": 7.6,
+   "confidence": "hoch",
+   "checked": "2026-12-27",
+   "held_out": 0,
+   "contrary": 0
+  },
+  {
+   "kind": "kombi",
+   "category": "weapon.sceptre",
+   "step": "spirit-doppelt-tempo-t1",
+   "against": "spirit-doppelt",
+   "need": [
+    {
+     "id": "explicit.stat_1998951374",
+     "min": 14
+    },
+    {
+     "count": 1,
+     "of": {
+      "explicit.stat_1416406066": 78,
+      "explicit.stat_3984865854": 78
+     }
+    }
+   ],
+   "need_against": [
+    {
+     "count": 1,
+     "of": {
+      "explicit.stat_1416406066": 78,
+      "explicit.stat_3984865854": 78
+     }
+    }
+   ],
+   "floor": 0.5266,
+   "floor_against": 0.2633,
+   "count": 10,
+   "count_against": 10,
+   "factor": 2.0,
+   "confidence": "niedrig",
+   "checked": "2026-12-27",
+   "held_out": 0,
+   "contrary": 0
+  },
+  {
+   "kind": "kombi",
+   "category": "weapon.staff",
+   "step": "element5-cast",
+   "against": "element5",
+   "need": [
+    {
+     "id": "explicit.stat_2891184298",
+     "min": 34
+    },
+    {
+     "count": 1,
+     "of": {
+      "explicit.stat_591105508": 5,
+      "explicit.stat_2254480358": 5,
+      "explicit.stat_1545858329": 5,
+      "explicit.stat_4226189338": 5,
+      "explicit.stat_1600707273": 5
+     }
+    }
+   ],
+   "need_against": [
+    {
+     "count": 1,
+     "of": {
+      "explicit.stat_591105508": 5,
+      "explicit.stat_2254480358": 5,
+      "explicit.stat_1545858329": 5,
+      "explicit.stat_4226189338": 5,
+      "explicit.stat_1600707273": 5
+     }
+    }
+   ],
+   "floor": 0.01316,
+   "floor_against": 0.005266,
+   "count": 19,
+   "count_against": 20,
+   "factor": 2.5,
+   "confidence": "niedrig",
+   "checked": "2026-12-30",
+   "held_out": 0,
+   "contrary": 2
   },
   {
    "kind": "kombi",
@@ -1740,8 +2306,8 @@
      "min": 2
     }
    ],
-   "floor": 0.06791,
-   "floor_against": 0.003234,
+   "floor": 0.05529,
+   "floor_against": 0.002633,
    "count": 10,
    "count_against": 10,
    "factor": 10.5,
@@ -1769,8 +2335,8 @@
      "min": 4
     }
    ],
-   "floor": 0.7115,
-   "floor_against": 0.06791,
+   "floor": 0.5793,
+   "floor_against": 0.05529,
    "count": 10,
    "count_against": 10,
    "factor": 10.48,
@@ -1799,10 +2365,10 @@
     }
    ],
    "floor": 1.0,
-   "floor_against": 0.003234,
+   "floor_against": 0.002633,
    "count": 9,
    "count_against": 10,
-   "factor": 154.61,
+   "factor": 189.9,
    "confidence": "hoch",
    "checked": "2026-12-22"
   },
@@ -1811,7 +2377,7 @@
    "category": "",
    "key": "brunnen/heart/identifiziert",
    "about": "Heart of the Well, identifiziert (Endgame-Seite des Brunnens)",
-   "floor": 0.6468,
+   "floor": 0.5266,
    "count": 10,
    "total": 100,
    "confidence": "hoch",
@@ -1822,7 +2388,7 @@
    "category": "",
    "key": "brunnen/heart/unidentifiziert",
    "about": "Heart of the Well, nicht identifiziert (Endgame-Seite des Brunnens)",
-   "floor": 2.231,
+   "floor": 1.817,
    "count": 10,
    "total": 100,
    "confidence": "hoch",

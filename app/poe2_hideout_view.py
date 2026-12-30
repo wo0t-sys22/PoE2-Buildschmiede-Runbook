@@ -564,22 +564,21 @@ class HideoutViewMixin:
         """(report, status) of the currency market: status loading, offline or ready."""
         from poe2_market import market_active_league
 
-        online = self.app.website_enabled
         market = self.app.market
-        leagues = market.get_leagues(online=online)
+        leagues = market.get_leagues(online=True)
         active = market_active_league(leagues)
-        state = market.get(CURRENCY, online=online, league=active.id if active else "", current=True,
+        state = market.get(CURRENCY, online=True, league=active.id if active else "", current=True,
                            unit=EXALTED)
         if state.snapshot is None:
             loading = state.status == "loading" or market.leagues_pending
             # Without a connection the store tries again every few minutes. The page keeps saying so meanwhile: "Preise
             # werden geladen" is a line shorter, and the HUD jumped there and back at each try (26.12.2026).
-            if loading and getattr(self, "hideout_offline", None) == online:
+            if loading and getattr(self, "hideout_offline", False):
                 return None, "offline"
-            self.hideout_offline = None if loading else online
+            self.hideout_offline = not loading
             return None, "loading" if loading else "offline"
-        self.hideout_offline = None
-        history, loading = market.get_history(CURRENCY, state.snapshot, online=online)
+        self.hideout_offline = False
+        history, loading = market.get_history(CURRENCY, state.snapshot, online=True)
         report = market_report(state.snapshot, history, self.app.language)
         if (state.status == "loading" or loading) and getattr(self, "hideout_poll_job", None) is None \
                 and self.window.winfo_ismapped() and not self.content_hidden:

@@ -46,7 +46,8 @@ CLASS_NAMES = {
     "armour.chest": ("Körperrüstungen", "Body Armours"), "armour.focus": ("Fokusse", "Foci"),
     "weapon.wand": ("Zauberstäbe", "Wands"), "weapon.staff": ("Stäbe", "Staves"),
     "jewel": ("Juwelen", "Jewels"), "armour.shield": ("Schilde", "Shields"),
-    "armour.buckler": ("Faustschilde", "Bucklers"),
+    "armour.buckler": ("Faustschilde", "Bucklers"), "weapon.talisman": ("Talismane", "Talismans"),
+    "weapon.sceptre": ("Zepter", "Sceptres"),
 }
 DPS_NAMES = {"pdps": ("Phys-DPS", "physical DPS"), "edps": ("Ele-DPS", "elemental DPS"),
              "dps": ("Gesamt-DPS", "total DPS")}
@@ -396,6 +397,8 @@ def _one_need(need, language):
         return f"“{text}”" if english else f"„{text}“"
     count, of = need.get("count", 1), need.get("of") or {}
     if of and set(of) <= FLAT_ATTACK:
+        if count == 1:
+            return "one good flat attack modifier" if english else "einem guten Flat-Angriffsmod"
         return f"{count} good flat attack modifiers" if english else f"{count} guten Flat-Angriffsmods"
     first = next(iter(of.items()), None)
     if first is None:

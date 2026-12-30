@@ -253,7 +253,7 @@ class MarketHistoryWindow:
         if self.item is None:
             return None, False
         return self.app.market.get_history_detail(self.source, self.league, self.item.id,
-                                                  online=self.app.website_enabled)
+                                                  online=True)
 
     def refresh(self):
         if self.poll_job is not None:
@@ -314,9 +314,6 @@ class MarketHistoryWindow:
         if len(series) < 2:
             if loading:
                 message = self.text("Preisverlauf wird geladen …", "Loading price history …")
-            elif not self.app.website_enabled:
-                message = self.text("Website-Inhalte sind in den Optionen deaktiviert.",
-                                    "Website content is disabled in Settings.")
             elif self.batch is None or not self.batch.items:
                 message = self.text("Für diese Liga liegt noch kein Preisverlauf vor.",
                                     "There is no price history for this league yet.")
@@ -420,7 +417,7 @@ class MarketHistoryWindow:
                          "Hourly prices from poe.ninja, collected by buildschmiede.de.")
         if loading and self.hours > ROW_HOURS:
             note += self.text(" Zwei Wochen werden geladen …", " Loading two weeks …")
-        elif not loading and self.hours > ROW_HOURS and not known and self.app.website_enabled:
+        elif not loading and self.hours > ROW_HOURS and not known:
             note += self.text(" Ältere Preise sind gerade nicht erreichbar.", " Older prices are not available right now.")
         self.note.configure(text=note)
 

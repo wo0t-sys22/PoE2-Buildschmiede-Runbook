@@ -13,6 +13,7 @@ import re
 
 from poe2_atlas_looks import linespace, wrap_lines
 import poe2_crafting_engine as engine
+import poe2_crafting_path as crafting
 from poe2_build_art import build_icon
 from poe2_build_items import _items
 from poe2_mod_icons import sign_icon
@@ -323,6 +324,29 @@ def estimate_chip(owner, action):
     return {"text": title, "tone": "dim", "tip": (title, owner.text(
         f"GGG nennt dazu keine Zahlen. Diese hier sind eine Schätzung der Community{source}.",
         f"GGG gives no numbers for this. These are an estimate of the community{source}."))}
+
+
+def usual_chip(owner):
+    """Beside the modifiers of the Abyss a bone can bring: what else its three offers hold."""
+    title = owner.text("und normale Mods", "and base modifiers")
+    return {"text": title, "tone": "dim", "tip": (title, owner.text(
+        "Du bekommst drei Mods zur Wahl. Auch normale Mods der Base sind dabei. Wie oft ein Abgrund-Mod kommt, ist nicht "
+        "bekannt.",
+        "You get three modifiers to choose from. The usual ones of the base are among them. How often one of the Abyss "
+        "comes is not known.",
+        "Du bekommst drei Mods zur Wahl. Auch normale Mods der Base sind dabei. Wie oft ein Abyss-Mod kommt, ist nicht "
+        "bekannt."))}
+
+
+def level_chip(owner, action):
+    """Of a bone that brings none of the Abyss to this item: from which item level on one does."""
+    level = crafting.abyss_level(owner.item, owner.db, action)
+    if not level:
+        return None
+    title = owner.text(f"Abgrund-Mods ab Gegenstandsstufe {level}", f"Abyss modifiers from item level {level}",
+                       f"Abyss-Mods ab Itemlevel {level}")
+    return {"text": title, "tone": "dim", "tip": (title, owner.text(
+        "Auf diesem Item bringt der Knochen nur normale Mods.", "On this item the bone brings base modifiers only."))}
 
 
 def enchantments_chip(owner, action):

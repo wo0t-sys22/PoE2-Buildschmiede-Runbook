@@ -50,7 +50,7 @@ from poe2_endgame_atlas_ui import ATLAS_TAB_ALIASES, ATLAS_TABS, EndgamePanel
 from poe2_experience import (DEFAULT_GUIDE_MODE, EXPERIENCE_LEVELS, EXTRAS, EXTRAS_ON, FOCUS_MODES, UNLOCK_MARK,
                              chosen_extras, chosen_hud_tabs, experience_allows, extra_on, focus_detail_mode, hud_tab_on,
                              moved_price_view, saved_experience, unlocked_experience)
-from poe2_feedback import feedback_url
+from poe2_feedback import SUPPORT_URL, feedback_url
 from poe2_focus_route import GEONOR, act_one_focus_area, focus_view, focus_zone_key
 from poe2_farm_steps import whole_words, word_pieces
 from poe2_gif import AnimatedGif, preview_size
@@ -4328,8 +4328,7 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
         build_phase_mode = self.companion.automatic_stage(build, level, build_campaign_section)[1] if build else None
         market = None
         if section == "lookup" and self.lookup_category == "market" and self.market_type:
-            online = self.app.website_enabled
-            load_online = online and not self.content_hidden and self.window.winfo_ismapped()
+            load_online = not self.content_hidden and self.window.winfo_ismapped()
             market = self._market_view(online=load_online)
         article_uses_mode = self.lookup_category == "lexicon" and self.lookup_entry is not None
         # The Well of Souls in the endgame shows its own page (poe2_well_endgame_view, Fabi's L124/L130).
@@ -4365,7 +4364,7 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
                server.get_location_status().get("area_id") if section == "quest" and (place or self.app.in_endgame_map) else None,
                # The hideout's block, its facts and the market stand it shows (Fabi's L25, 18.12.2026).
                self.hideout_key(zone) if section == "quest" and uses_route and not book else None, well_page,
-               (market[1:], online, self.market_type, self.market_league, self.market_unit, self.market_query,
+               (market[1:], self.market_type, self.market_league, self.market_unit, self.market_query,
                 self.market_show_all)
                if market is not None else None)
         if (not force and market is not None and key != self.last_content and self._market_switch_only(key)
@@ -5561,6 +5560,9 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
 
     @property
     def website_enabled(self):
+        """The option "Lexikon und Builds von buildschmiede.de laden": glossary, builds, tips and the counts of the map
+        reports. Prices and Trade searches never go by it (Fabi, 30.12.2026: a player had switched it off and no item
+        search worked any more)."""
         return self.prefs.get("website_content", True) is True
 
     @property
@@ -7993,10 +7995,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         """Let the game copy the item under the mouse and open it in "Item prüfen" (or hand it to on_item, without an
         item when the game copied none). Without a copy counter (X11) an unchanged clipboard counts as nothing
         copied: the same item copied twice in a row looks just like a copy the game missed."""
-        if self.item_copy_job is not None:
-            # Pressed again while waiting: the new press starts over, its copy must not wait in vain.
-            self.root.after_cancel(self.item_copy_job)
-            self.item_copy_job = None
+        self.drop_item_copy()  # pressed again while waiting: the new press starts over, its copy must not wait in vain
         # The game was in front: the price window that opens hands the keyboard back to it when it closes.
         self.price_from_game = True
         # The clipboard stays untouched: its copy counter (or its text) tells the fresh copy apart.
@@ -8004,6 +8003,12 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         previous = self._clipboard_text()
         self.native.allow_item_copy()
         self._await_copied_item(sequence, previous, time.monotonic() + 1, on_item)
+
+    def drop_item_copy(self):
+        """Nobody waits any more for the item of the last check."""
+        if self.item_copy_job is not None:
+            self.root.after_cancel(self.item_copy_job)
+            self.item_copy_job = None
 
     def _clipboard_text(self):
         try:
@@ -8144,7 +8149,8 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             native.set_price_close(False)
             if self.price_return:
                 native.return_to_game()
-        self.price_from_game = self.price_return = False
+        # A note that closed as the next item check began (poe2_runeshape_ui._look_over): that one is from the game.
+        self.price_from_game, self.price_return = self.item_copy_job is not None, False
         if self.price_spare is not None:
             self.price_spare.prepare()
 
@@ -8551,6 +8557,9 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
 
     def open_feedback(self):
         webbrowser.open(feedback_url(self.language))
+
+    def open_support(self):
+        webbrowser.open(SUPPORT_URL)
 
     def pick_client_log(self):
         path = filedialog.askopenfilename(parent=self.settings, title=ui_text("PoE2-Spiel-Log auswählen", self.language),

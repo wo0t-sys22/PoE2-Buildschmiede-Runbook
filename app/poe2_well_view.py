@@ -1292,12 +1292,6 @@ class WellView(FoldedSale):
     def _estimate(self):
         if self.estimate is not None or self.request_job is not None or not self.picks or self.guessed:
             return
-        if not getattr(self.app, "website_enabled", True):
-            self.estimate_error = self.text("Die Preise brauchen die Website-Inhalte (Optionen).",
-                                            "The prices need website content (settings).")
-            self._draw_advice()
-            self._draw_estimate_button()
-            return
         queue = [pick for pick in self.picks if pick.upgrade is not None and pick.offer not in self.estimates]
         if not queue:
             return

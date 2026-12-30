@@ -493,9 +493,9 @@ OPTIONS = (
     # Website und Stream -------------------------------------------------------------------------------------------
     _o("website", "website",
        ("Lexikon und Builds von buildschmiede.de laden", "Load glossary and builds from buildschmiede.de"),
-       "switch", tip=("Neue Builds erscheinen nach dem nächsten Start. Ohne diese Option laden auch "
-                      "Marktpreise und der Preis-Check nichts.", "New builds appear after the next start. Without "
-                      "this, market prices and the price check load nothing either."),
+       "switch", tip=("Neue Builds erscheinen nach dem nächsten Start. Preis-Check und Marktpreise laufen "
+                      "auch ohne diese Option.", "New builds appear after the next start. The price check and market "
+                      "prices work without this option too."),
        words="website lexikon builds online laden", prefs=("website_content",),
        old=("website", "Website-Inhalte"), needs=("campaign_tools",)),
     _o("tooltips", "website",

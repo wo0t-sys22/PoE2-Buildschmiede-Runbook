@@ -76,8 +76,7 @@ def example_history(language):
 
 
 class _ExampleApp:
-    """The Runbook as an example sees it: its look and settings, but no website, market or saving."""
-    website_enabled = False
+    """The Runbook as an example sees it: its look and settings, but no market or saving."""
     market = None
 
     def __init__(self, app):
@@ -102,6 +101,7 @@ class _Example:
     # The tutorial explains the price; its example has no crafting card behind a switch.
     SHOWS_MODES = False
     KEEPS_PLACE = False
+    ASKS_LEAGUES = False
     # Called by the view's "Ausführlich" button: the tutorial shows the detailed view in its place.
     on_detailed = None
     fitted = None

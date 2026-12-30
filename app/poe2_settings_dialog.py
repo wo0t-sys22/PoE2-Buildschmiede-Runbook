@@ -26,6 +26,7 @@ from poe2_hotkeys import (HIDEOUT_ACTION, HUD_HOTKEYS, ITEM_CHECK_ACTION, MODIFI
                           OWN_BOOK_KEY, RUNESHAPE_ACTION, PadCapture, display_hotkey, hotkey_binding, pad_text,
                           pressed_hotkey, runbook_key_does_all)
 from poe2_hud_icons import hud_icon
+from poe2_mod_icons import cup_icon
 from poe2_language import pair_text, ui_text, without_well
 from poe2_overlay_base import (
     CARD_ACCENTS, CARD_BACKGROUNDS, DEFAULT_FONT_STYLE, DEFAULT_THEME, FONT_STYLES,
@@ -102,6 +103,8 @@ BUILD_HELP = (
 )
 SHOW_BUILD = ("Im Spiel zeigen", "Show in game")
 OPTIONS_NAME = ("Optionen", "Settings")
+SUPPORT_HINT = ("Website und Runbook sind kostenlos. Wenn du magst, hilf freiwillig über Ko-fi.",
+                "The website and the Runbook are free. If you like, you can help out on Ko-fi.")
 # The views shown as pictures, each with a few words (Fabi's draft of 24.12.2026); the others stand in the row below.
 PRICE_CARDS = {
     "verdict": ("Empfohlen: Verkaufspreis", "Recommended: the price"),
@@ -3027,12 +3030,18 @@ class SettingsDialogMixin:
             (("Feedback geben ↗", "Send feedback ↗"), self.open_feedback, "selected"),
             (("Problem melden", "Report a problem"), lambda: open_problem_report(self, dialog), "quit"),
             (("Einstellungen zurücksetzen", "Reset settings"), self.reset_options, "plain"),
+            (("Unterstützen ↗", "Support us ↗"), self.open_support, "plain"),
             (("Runbook beenden", "Quit Runbook"), self.close, "quit")]
         footer_flow = FlowRow(footer, bg=self.theme.panel, gap=px(8))
         for value, command, tone in footer_buttons:
             last = command == self.close
             button = plan_button(footer if last else footer_flow, tone, "shell", bold=tone == "selected",
                                  command=command, padding=(px(14), px(5)), textvariable=caption(value))
+            if command == self.open_support:
+                support = button  # with the cup of the website's Ko-fi button (Fabi, 30.12.2026)
+                support.configure(compound="left")
+                support.bind("<Enter>", lambda _event: show_explanation(support, word(SUPPORT_HINT)), add="+")
+                support.bind("<Leave>", lambda _event: nav_hint.place_forget(), add="+")
             if last:
                 button.pack(side="right", anchor="ne", padx=(px(24), 0))
                 beside_scroll.append(button)
@@ -3461,6 +3470,7 @@ class SettingsDialogMixin:
             for widget in (dialog, bar, *bar.winfo_children(), body, home, tile_grid, viewport, sheet, search_view,
                            footer, footer_flow):
                 widget.configure(bg=shell)
+            support.configure(image=cup_icon(dialog, fpx(15.5)))
             nav_hint.configure(bg=theme.field_color, fg=text, highlightbackground=theme.field_color,
                                highlightcolor=theme.field_color, font=(family, -fpx(12.5)))
             hero.apply(plan["look"], theme.field_color)

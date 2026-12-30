@@ -111,7 +111,7 @@ AGED, AGES = 5, 3
 FRESH, STALE = 3600, 8 * 3600
 # A unique's listings below this share of poe.ninja's price are at best fair (rule 12, under_market).
 UNDER_MARKET = .5
-# The tolerances a search too narrow for enough listings widens to, one step a click: a check starts at ±10 %
+# The tolerances a search too narrow for enough listings widens to, one step a click: a check starts at 10 %
 # (poe2_item_actions_ui.DEFAULT_TOLERANCE, Fabi 21.12.2026), then 20; a learned narrower span (rule 9) goes to 10 first.
 TOLERANCE_STEPS = (10, 20)
 # How much a filter is worth keeping when the search has to loosen: totals that carry the price last.
@@ -555,8 +555,14 @@ class Roll:
 
 # Stats of uniques buyers want low, as GGG counts them: "You take 5% of damage from Blocked Hits" (Svalinn: up to 5 %
 # sells for 3 Divine Orbs, 16-20 % for half a one, 25.12.2026) and the duration of Poison and Bleeding on you
-# (Yriel's Fostering). Not every turned line belongs here: "reduced Attack Speed" is searched the usual way.
-LESS_IS_BETTER = frozenset({"stat_2905515354", "stat_3301100256", "stat_1692879867"})
+# (Yriel's Fostering), the Charges per use (Olroth's Resolve, Opportunity), the enemies that surround (Constricting
+# Command), Critical Hits against you while Chilled (Berek's Grip), Detonation Time (Caged Mammoth), the Cooldown
+# (Temporalis: -2 seconds), the wait between two Charges (Hateforge) and what enemies gain (Evergrasping Ring): their
+# better copies were left out of the search (29.12.2026). Not every turned line belongs here: "reduced Attack Speed" is
+# searched the usual way, as are costs a build may want to be high (Indigon, Scold's Bridle).
+LESS_IS_BETTER = frozenset({"stat_2905515354", "stat_3301100256", "stat_1692879867", "stat_388617051",
+                            "stat_2267564181", "stat_3923947492", "stat_113503923", "stat_396200591",
+                            "stat_2284588585", "stat_1224838456"})
 
 
 def _mean(values):
@@ -1106,7 +1112,7 @@ def loosen_choices(rows, tolerance, widen=True):
         current = float(str(tolerance).replace(",", "."))
     except ValueError:
         current = TOLERANCE_STEPS[0]
-    # The next step above the narrowest span: ±5 % offers 10, ±10 offers 20; a learned ±3 % offers 10 as well. Only
+    # The next step above the narrowest span: 5 % offers 10, 10 offers 20; a learned 3 % offers 10 as well. Only
     # fixed values checked (a unique's rolls, Fabi 21.12.2026): a wider tolerance would change nothing.
     wider = next((step for step in TOLERANCE_STEPS if step > current), None)
     if wider is not None and widen and any(checked and not fixed for _, checked, fixed, _ in rows):
@@ -1516,7 +1522,7 @@ def _offers_hit(pool, db, good):
 def desecrate_chances(item, stats, side=""):
     """((bone, chance) ...) for each Abyss bone that desecrates the rare item: the chance that the Well of Souls
     offers at least one of `stats` (trade stat ids) at tier GOOD_TIER or better among its three, by the weights of the
-    crafting bench (game data). Without `side` the bone picks one of the open sides at random; "prefix" or "suffix"
+    crafting bench. Without `side` the bone picks one of the open sides at random; "prefix" or "suffix"
     as an omen of Sinistral or Dextral Necromancy limits it. () where no bone applies."""
     if not item or not item.item_level or item.rarity != "rare":
         return ()
@@ -1543,7 +1549,7 @@ def desecrate_chances(item, stats, side=""):
         plan = engine._bone_plan(draft, db, base, name, {"addSide": side} if side else {})
         if plan is None or plan["removesExisting"] or item.item_level < plan["minLevel"]:
             continue
-        chances = [_offers_hit(engine._reveal_pool(draft, db, open_side, floor, False), db, good)
+        chances = [_offers_hit(engine.reveal_weights(engine._reveal_pool(draft, db, open_side, floor, False)), db, good)
                    for open_side in plan["sides"]]
         if chances and all(chance is not None for chance in chances):
             found.append((name, sum(chances) / len(chances)))
@@ -1580,8 +1586,7 @@ def desecrate_text(item, upgrade, language, rates=None):
     if english:
         side = "prefixes" if upgrade.side == "Prefix" else "suffixes"
         text = (f"Desecrating: among the Well of Souls' three offers a good flat attack modifier comes with {parts}"
-                + (f" (with an omen for {side} only {omen}%)" if plain_differs else "") + " by the weights of the "
-                "game data.")
+                + (f" (with an omen for {side} only {omen}%)" if plain_differs else "") + ", an estimate.")
         if worths:
             paying = [name for name, value, cost in worths if value > cost]
             text += (" On average per bone (by the cheapest listings): " + ", ".join(
@@ -1594,8 +1599,7 @@ def desecrate_text(item, upgrade, language, rates=None):
     # no name needs an ending.
     verb, well = ("Entweihen", "Brunnen der Seelen") if language == "de" else ("Desecrate", "Well of Souls")
     text = (f"{verb}: Der {well} bietet drei Mods an. Chance, dass ein guter Flat-Angriffsmod dabei ist: {parts}"
-            + (f" (mit Omen nur für {side}: {omen} %)" if plain_differs else "") + ", nach den Gewichten der "
-            "Spieldaten.")
+            + (f" (mit Omen nur für {side}: {omen} %)" if plain_differs else "") + ", geschätzt.")
     if worths:
         paying = [name for name, value, cost in worths if value > cost]
         text += (" Im Mittel je Knochen (nach den billigsten Angeboten): " + ", ".join(

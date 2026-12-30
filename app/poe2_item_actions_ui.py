@@ -24,9 +24,9 @@ from poe2_click_beside import ClickBeside, closes_beside
 from poe2_hud_icons import hud_icon
 from poe2_item_actions import (BASE_LEVEL_CLASSES, BASE_RARITIES, CORRUPTION_STATES, EXACT_SEARCHES_PREF,
                                GEM_RARITY,
-                               BOTH_WAYS, EXPLICIT_GROUPS, NO_BETTER, NO_WORSE, TOLERANCE_SIGNS, TOLERANCE_WAYS,
-                               TradeFilter, TradeOfferError, crafter_url, less_is_better, market_lifted, summed_stat,
-                               fetch_trade_offers, market_corruption_scope,
+                               BOTH_WAYS, DEFAULT_WAY, EXPLICIT_GROUPS, NO_BETTER, OPEN_END, TOLERANCE_SIGNS, TOLERANCE_WAYS,
+                               TradeFilter, TradeOfferError, WIDE_WAYS, crafter_url, less_is_better, market_lifted,
+                               summed_stat, fetch_trade_offers, market_corruption_scope,
                                item_clipboard_text, listing_age, listing_time,
                                market_affix_choices, market_affix_details, market_affix_limits,
                                market_affix_slots,
@@ -72,11 +72,11 @@ from poe2_website_content import TIMEOUT as WEBSITE_TIMEOUT
 from plattform import IS_WINDOWS, place_window, window_origin
 
 SAMPLES = tuple((step + .5) / 4 for step in range(4))
-# The tolerance a check starts with, ± percent around each value. Back to ±10 % (Fabi, 21.12.2026): at ±5 % too many
+# The tolerance a check starts with, in percent of each value. Back to 10 % (Fabi, 21.12.2026): at ±5 % too many
 # checks found too few listings and came out unsure. Before (20.12.2026) his Tasalian Focus came out at 4-5 Divine Orbs
 # with ±10 %, at 22-25 with its Energy Shield as the minimum; a unique's rolls search the own value anyway
 # (_check_rolls). Too few listings at ±10 % offer 20 (poe2_price_verdict.loosen_choices); nothing keeps a typed value
-# beyond its window but the item's last search (poe2_search_memory). The same goes for its way (BOTH_WAYS).
+# beyond its window but the item's last search (poe2_search_memory). The same goes for its way (DEFAULT_WAY).
 DEFAULT_TOLERANCE = "10"
 
 
@@ -241,9 +241,9 @@ def open_trade_dialog(parent, theme, language, px, app=None, *, listing=None, ca
 
 
 def market_item(app, listing, raw):
-    """True for an item the market prices may know by its name (currency, runes, essences, omens …), as long as
-    the Runbook may load them: the price check shows their price instead of searching the Trade."""
-    if getattr(app, "market", None) is None or not getattr(app, "website_enabled", True):
+    """True for an item the market prices may know by its name (currency, runes, essences, omens …): the
+    price check shows their price instead of searching the Trade."""
+    if getattr(app, "market", None) is None:
         return False
     lookup = market_price_lookup(listing, raw)
     return bool(lookup) and market_item_key(*lookup[:2]) is not None
@@ -941,6 +941,8 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     # line that says what it is worth (_usual_price; Fabi, the same evening). Currency keeps its rate everywhere: GGG's
     # Trade lists none.
     SHOWS_PRICES = False
+    # The examples of the tutorial ask GGG for nothing, its league list included.
+    ASKS_LEAGUES = True
     # The mouse resting this long (ms) on a search button searches; the click right after it, within REST_GRACE
     # seconds of the answer, is the same wish and asks nothing again.
     SEARCH_REST, REST_GRACE = 250, 2
@@ -1194,8 +1196,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self.previous_league = trade_league_name(prefs.get("item_trade_league"))
         # The first league of GGG's list when the league was saved; a new season puts its own league first.
         self.previous_season = trade_league_name(prefs.get("item_trade_season"))
-        self.available, pending = trade_leagues.snapshot(
-            refresh=not self.spare and bool(getattr(self.app, "website_enabled", True)))
+        self.available, pending = trade_leagues.snapshot(refresh=self.ASKS_LEAGUES and not self.spare)
         season_league = None if pending else self._retire_previous_league()
         item_league = trade_league_name(self.listing.league) if self.listing else None
         return (item_league or self.previous_league or season_league or (self.available or ("Standard",))[0]), pending
@@ -2241,7 +2242,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         limit = trade_limit_state()
         return (self.listing is not None and self.found_with is None and self.request_job is None
                 and not self.open_search_waits and not self._exchange_item()
-                and getattr(self.app, "website_enabled", True) and not (limit is not None and limit.wait))
+                and not (limit is not None and limit.wait))
 
     def _rest_search(self):
         self.rest_job = None
@@ -2346,7 +2347,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         exchange = exchange_only(key)
         if not exchange and not self.SHOWS_PRICES and not self._usual_price():
             return False
-        if market is None or key is None or not league or not getattr(self.app, "website_enabled", True):
+        if market is None or key is None or not league:
             return self._no_exchange_price() if exchange else False
         try:
             # Chaos Orbs need the league's currency prices beside the category's own.
@@ -2383,12 +2384,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         exchange = ("Währung wird nur im Währungstausch gehandelt, die Trade-Suche findet sie nicht.",
                     "Währung wird nur über die Currency Exchange gehandelt, die Trade-Suche findet sie nicht.",
                     "Currency trades only at the Currency Exchange; the Trade search does not find it.")
-        if not getattr(self.app, "website_enabled", True):
-            reason = ("Kein Kurs: Website-Inhalte sind in den Optionen ausgeschaltet, und nur sie bringen die Kurse.",
-                      "Kein Kurs: Website-Inhalte sind in den Optionen ausgeschaltet, und nur sie bringen die Kurse.",
-                      "No rate: website content is turned off in settings, and only it brings the rates.")
-            retry = ("", "", "")
-        elif not trade_league_name(self.league.get()):
+        if not trade_league_name(self.league.get()):
             reason = ("Kein Kurs: Wähle oben eine Liga.",) * 2 + ("No rate: pick a league above.",)
             retry = ("", "", "")
         elif snapshot is None:
@@ -2741,7 +2737,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self._take_rarity()
         self.listed = tk.StringVar(self.window, value=self._choice_label(self.LISTED[0]))
         self.tolerance = tk.StringVar(self.window, value=DEFAULT_TOLERANCE)
-        self.tolerance_way, self.way_buttons, self.way_labels = BOTH_WAYS, [], []
+        self.tolerance_way, self.way_buttons, self.way_labels = DEFAULT_WAY, [], []
         self.currency = ""
         self.price_minimum = tk.StringVar(self.window)
         self.price_maximum = tk.StringVar(self.window)
@@ -2824,7 +2820,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         tones["fold-button-open"] = (self.active, self.active, text, hover)
 
     def _tolerance_field(self, parent):
-        """"Toleranz [±] [10] %" in a row of its own in `parent`: (row, entry). Every field is the window's one
+        """"Toleranz [≥] [10] %" in a row of its own in `parent`: (row, entry). Every field is the window's one
         tolerance, the sign its way (_way_button)."""
         px, muted = self.px, self.colors.muted
         row = tk.Frame(parent, bg=self.panel)
@@ -2848,7 +2844,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
 
     def _way_button(self, parent):
         """The sign before the percent as a small round button in the field's colour, as high as the field beside it:
-        a click goes on from ± to − to + (Fabi's choice C, 26.12.2026). Blue while one side is left out."""
+        a click goes on from ≥ to ± to − to + (Fabi's choice C, 26.12.2026). Blue while it is not the usual way."""
         tones, text = self.looks.palette.tones, self.colors.text
         for tone, fill in (("way", self.field), ("way-set", self.active)):
             tones[tone] = (fill, fill, text, mix_color(fill, text, .1))
@@ -2866,15 +2862,23 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     def _way_sign(self):
         return TOLERANCE_SIGNS[self.tolerance_way]
 
+    def _way_word(self):
+        """The sign before a percentage in a text, "" for the usual way: "Toleranz 20 %", "Toleranz ±20 %"."""
+        return "" if self.tolerance_way == DEFAULT_WAY else self._way_sign()
+
+    def _way_caption(self):
+        """Above a row's own percentage: "Toleranz %", or "± %" once the way is another."""
+        return f"{self._way_word() or self.text('Toleranz', 'Tolerance')} %"
+
     def _paint_ways(self):
         """Every sign of the window's tolerance: the buttons, and the rows' own fields (_bounds_panel)."""
         self.way_buttons[:] = [button for button in self.way_buttons if button.winfo_exists()]
         self.way_labels[:] = [label for label in self.way_labels if label.winfo_exists()]
-        tone = "way" if self.tolerance_way == BOTH_WAYS else "way-set"
+        tone = "way" if self.tolerance_way == DEFAULT_WAY else "way-set"
         for button in self.way_buttons:
             button.configure(text=self._way_sign(), style=self.looks.button(tone, ground_of(button.master), size=self.BODY))
         for label in self.way_labels:
-            label.configure(text=f"{self._way_sign()} %")
+            label.configure(text=self._way_caption())
 
     def _way_tip(self):
         """(title, text) of the button: what the search shows now, with the numbers of a value of 100."""
@@ -2884,17 +2888,23 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         percent = float(typed.replace(",", ".")) if self._valid_tolerance(typed) else float(DEFAULT_TOLERANCE)
         low, high = (self._number(100 + side * percent) for side in (-1, 1))
         if self.tolerance_way == BOTH_WAYS:
-            return (self.text("Beide Richtungen", "Both ways"),
-                    self.text(f"Zeigt schlechtere und bessere Items: Bei 100 sucht es {low} bis {high}. Ein Klick "
-                              "blendet die besseren aus.",
-                              f"Shows worse and better items: 100 searches {low} to {high}. A click hides the better "
-                              "ones.") + wheel)
+            return (self.text("Nur ähnliche", "Similar ones only"),
+                    self.text(f"Zeigt etwas schlechtere und etwas bessere Items: Bei 100 sucht es {low} bis {high}. "
+                              "Ein Klick blendet die besseren aus.",
+                              f"Shows slightly worse and slightly better items: 100 searches {low} to {high}. A click "
+                              "hides the better ones.") + wheel)
         reverse = self.text(" Ist bei einem Mod weniger besser, gilt es andersherum.",
                             " Where less is better on a modifier, it works the other way round.")
         if any(controls.checked.get() and controls.saved_bounds is not None for controls in self.filter_rows):
             reverse += self.text(" Werte mit geschlossenem Schloss bleiben, wie sie sind.",
                                  " Values behind a closed padlock stay as they are.")
         reverse += wheel
+        if self.tolerance_way == OPEN_END:
+            return (self.text("Bessere immer dabei", "Better ones included"),
+                    self.text(f"Zeigt etwas schlechtere und alle besseren Items: Bei 100 sucht es ab {low}. Ein Klick "
+                              "begrenzt die Suche auch nach oben.",
+                              f"Shows slightly worse and all better items: 100 searches from {low} on. A click limits "
+                              "the better ones as well.") + reverse)
         if self.tolerance_way == NO_BETTER:
             return (self.text("Keine besseren", "No better ones"),
                     self.text(f"Zeigt nur gleich gute und schlechtere Items: Bei 100 sucht es {low} bis 100.",
@@ -4274,7 +4284,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         fields = tk.Frame(bounds.body, bg=self.colors.rail)
         fields.pack(fill="x", pady=(px(8) if ladder else 0, 0))
         if "|" not in row.id:
-            for label, variable in (("Min", lo), ("Max", hi), (f"{self._way_sign()} %", override)):
+            for label, variable in (("Min", lo), ("Max", hi), (self._way_caption(), override)):
                 if variable is override and (row.well or not (lo.get() or hi.get())):
                     continue
                 if variable is not override and self.BOUNDS_IN_ROW and not row.well:
@@ -4449,10 +4459,12 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         if (roll := self.rolls.get(row.id)) is not None:
             from poe2_price_verdict import roll_bounds
 
-            if way != BOTH_WAYS and less_is_better(row):
+            if way not in WIDE_WAYS and less_is_better(row):
                 roll = replace(roll, less=True)
             bounds = roll_bounds(roll, percent, way)
-            return market_lifted(row, bounds, way) if summed_stat(row.id) in self.lifted else bounds
+            if summed_stat(row.id) in self.lifted:
+                return (None, bounds[1]) if roll.less else (bounds[0], None)
+            return bounds
         if row.id in self.open_enchants:
             return None, None
         if (tile := self.veiled_pools.get(row.well)) is not None:
@@ -4468,7 +4480,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     def _frees(self, controls):
         """Whether opening the padlock of a row searches wider: with NO_WORSE a unique's roll starts at the own value
         either way."""
-        if self.tolerance_way == BOTH_WAYS:
+        if self.tolerance_way in WIDE_WAYS:
             return True
         bounds = self._free_bounds(controls)
         return bounds is not None and tuple(map(self._number, bounds)) != (controls.minimum.get(),
@@ -4515,10 +4527,13 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self._query_changed()
 
     def _write_lock(self, controls):
-        """The row's own value behind the padlock, only as the least where more counts (_lift_bounds)."""
+        """The row's own value behind the padlock, only as the end of the worse side where more counts
+        (_lift_bounds)."""
         value = self._number(controls.roll)
-        least = controls.modifier.at_least or summed_stat(controls.modifier.id) in self.lifted
-        self._write_bounds(controls, value, "" if least else value)
+        bounds = value, value
+        if controls.modifier.at_least or summed_stat(controls.modifier.id) in self.lifted:
+            bounds = ("", value) if less_is_better(controls.modifier) else (value, "")
+        self._write_bounds(controls, *bounds)
 
     def _bounds_text(self, controls):
         lower, upper = controls.minimum.get(), controls.maximum.get()
@@ -4978,10 +4993,6 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self._market_alone(False)
         if cursor is None:
             self._open_offers()
-        if not getattr(self.app, "website_enabled", True):
-            self._status(self.text("Website-Inhalte sind in den Optionen ausgeschaltet.",
-                                   "Website content is turned off in settings."))
-            return
         try:
             league, query = self._criteria()
         except ValueError as error:
@@ -5128,7 +5139,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         if market is None or not league:
             return None
         try:
-            state = market.get("Currency", online=getattr(self.app, "website_enabled", True), league=league)
+            state = market.get("Currency", online=True, league=league)
         except ValueError:
             return None
         return market_exchange_rates(state.snapshot, league) or None

@@ -644,6 +644,8 @@ def frame_origin(window):
 class LinuxOverlay:
     color_key = False  # X11 has no colour key for Tk windows: opaque HUD, input region instead
     controller_hotkeys = False  # not yet: controller combinations stay saved but unused (evdev would read them)
+    controller_last = None  # no controller is read, see controller_hotkeys
+    item_copy_presses = 0  # not counted: only the look after a controller asks (controller_last)
     price_close_active = False  # a price window is open: Escape in game closes it, see set_price_close
     last_game = None  # the game window the last item check copied from
     # (overlays, keys): only over and in PoE2 and the Runbook, see set_focus_rules. Off until the HUD sets them.
@@ -1180,6 +1182,9 @@ class LinuxOverlay:
 
     def allow_item_copy(self):
         self.item_copy_ready.set()
+
+    def item_copy_look(self, word):
+        pass  # the guide looks first only after a controller, see controller_last
 
     def item_copy_retry(self, word):
         pass  # one Ctrl+C per press: X11 has no copy counter that would tell a missed one

@@ -85,7 +85,9 @@ def _cover(x, y, box, radii):
 
 def _axis_samples(count, low, high, radii):
     """For each pixel along one axis, its four sample points as (in range, first half, {radius: squared distance
-    to the straight part of the edge}): the parts of _inside that depend on that axis alone."""
+    to the straight part of the edge}): the parts of _inside that depend on that axis alone. With them the pixel as a
+    whole: whether some and whether all points are in range, the half they share or None, and {radius: (least, most)}
+    of the squares."""
     middle, rows = (low + high) / 2, []
     for pixel in range(count):
         row = []
@@ -93,7 +95,11 @@ def _axis_samples(count, low, high, radii):
             point = pixel + step
             row.append((low <= point <= high, point < middle,
                         {radius: (point - min(max(point, low + radius), high - radius)) ** 2 for radius in radii}))
-        rows.append(row)
+        halves = {first for _, first, _ in row}
+        spans = {radius: (min(squares), max(squares)) for radius in radii
+                 for squares in [[square[radius] for _, _, square in row]]}
+        rows.append((row, any(inside for inside, _, _ in row), all(inside for inside, _, _ in row),
+                     halves.pop() if len(halves) == 1 else None, spans))
     return rows
 
 
@@ -101,13 +107,26 @@ def _axis_samples(count, low, high, radii):
 def _cover_grid(width, height, box, radii):
     """_cover for every pixel of a width × height grid, with the same arithmetic but without a call per sample.
     Cached: the surfaces of a window share a few shapes in many colours (the first price check drew 46 surfaces
-    from about a dozen shapes)."""
+    from about a dozen shapes). Only pixels the round edge runs through are looked at point by point."""
     left, top, right, bottom = box
     columns, lines = _axis_samples(width, left, right, set(radii)), _axis_samples(height, top, bottom, set(radii))
     grid = []
-    for line in lines:
+    for line, line_in, line_full, upper_half, line_spans in lines:
         row = []
-        for column in columns:
+        for column, column_in, column_full, first_half, column_spans in columns:
+            if not (line_in and column_in):
+                row.append(0.0)
+                continue
+            if upper_half is not None and first_half is not None:
+                radius = (radii[0] if upper_half else radii[3]) if first_half else (
+                    radii[1] if upper_half else radii[2])
+                (x_least, x_most), (y_least, y_most) = column_spans[radius], line_spans[radius]
+                if line_full and column_full and (radius <= 0 or x_most + y_most <= radius * radius):
+                    row.append(1.0)
+                    continue
+                if radius > 0 and x_least + y_least > radius * radius:
+                    row.append(0.0)
+                    continue
             hits = 0
             for y_in, upper, y_square in line:
                 if not y_in:
@@ -167,9 +186,17 @@ def chevron_cover(width, height, size, direction="down", shift=0):
     left, top = (width - shift - size) / 2 + shift, (height - size) / 2
     points = tuple((left + x * size, top + y * size) for x, y in points)
     half = max(.65, size * .075)
-    return tuple(tuple(sum(min(_segment_distance(x + dx, y + dy, points[0], points[1]),
-                               _segment_distance(x + dx, y + dy, points[1], points[2])) <= half
-                           for dx in SAMPLES for dy in SAMPLES) / 16 for x in range(width)) for y in range(height))
+
+    def away(x, y):
+        return min(_segment_distance(x, y, points[0], points[1]), _segment_distance(x, y, points[1], points[2]))
+
+    def covered(x, y):
+        # Every sample lies within .54 of the pixel's middle: most pixels are plainly beside the chevron.
+        if not half - .6 <= (middle := away(x + .5, y + .5)) <= half + .6:
+            return float(middle < half)
+        return sum(away(x + dx, y + dy) <= half for dx in SAMPLES for dy in SAMPLES) / 16
+
+    return tuple(tuple(covered(x, y) for x in range(width)) for y in range(height))
 
 
 @lru_cache(maxsize=None)

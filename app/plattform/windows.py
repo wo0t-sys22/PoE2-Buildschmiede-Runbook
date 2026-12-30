@@ -15,8 +15,8 @@ from threading import Event, Thread
 from types import SimpleNamespace
 
 from plattform import (CLIPBOARD_IMAGE_MAX_BYTES, CLIPBOARD_IMAGE_MAX_PIXELS, PNG_SIGNATURE, FocusGate,
-                       bitmap_left, clipboard_image_files, clipboard_image_png, is_poe2_window, is_poe_executable,
-                       panel_bitmap, topmost_toplevels)
+                       bitmap_ground, bitmap_left, clipboard_image_files, clipboard_image_png, is_poe2_window,
+                       is_poe_executable, panel_bitmap, topmost_toplevels)
 from .windows_panel_ocr import WindowsPanelOCR
 from .windows_playstation import PlayStationPads
 from .windows_shell import CommandEvents, TrayIcon, set_jump_list
@@ -45,6 +45,9 @@ BOOK_MAX_WIDTH = 1920  # widest game picture the Runeshape book is read from (ca
 BOOK_SHARE = .72
 # Hotkey id of Escape while a price window is open; the ids of the player's own shortcuts stay below it.
 PRICE_CLOSE_IDENT = 0xBFFF
+# How long buttons or a stick held without a change count as the controller in use (s, controller_last): a pad on the
+# desk may lie on its trigger.
+PAD_IN_USE = 1.0
 # "Overlays nur über PoE2 und Runbook": the hotkey thread names the window in front (FocusGate, focus_front), the Tk
 # thread that owns the windows lays them every OVERLAY_ROUND_MS (_keep_overlays): z-order only, and synchronous, so
 # every round starts from the order Windows really has.
@@ -221,6 +224,11 @@ class PlayerWatch:
         self.held = {key for key, state in self._keys() if state & 0x8000}
         self.buttons, self.stick = overlay.pad_buttons, overlay.pad_stick
 
+    @classmethod
+    def moved(cls, start, point):
+        """Whether the mouse went further than a hand shakes, also where one of the two places is unknown."""
+        return start is None or point is None or max(abs(now - then) for now, then in zip(point, start)) > cls.REACH
+
     def _keys(self):
         # All of them in each round, so a key's "pressed since the last look" is from this watch's time.
         return [(key, self.overlay.key_state(key)) for key in range(1, 255)]
@@ -228,9 +236,7 @@ class PlayerWatch:
     def look(self, *, copying=False):
         """True once the player went on: another item, a click, a key, a controller button or stick, another window.
         copying: the Runbook holds its own Ctrl and C right now."""
-        point = self.overlay.pointer()
-        moved = self.start is None or point is None or max(
-            abs(now - then) for now, then in zip(point, self.start)) > self.REACH
+        moved = self.moved(self.start, self.overlay.pointer())
         down = set()
         for key, state in self._keys():
             if copying and key in self.OWN_KEYS:
@@ -239,7 +245,9 @@ class PlayerWatch:
                 down.add(key)
             elif state & 1 and key not in self.held and key not in self.OWN_KEYS:
                 down.add(key)  # pressed and let go between two looks
-        buttons, stick = self.overlay.pad_buttons, self.overlay.pad_stick
+        # Only where the controller was used last: a pad beside the mouse that lies on its trigger is no hand on it.
+        used = self.overlay.controller_last
+        buttons, stick = used and self.overlay.pad_buttons, used and self.overlay.pad_stick
         self.went_on = (self.went_on or moved or self.overlay.foreground_window() != self.target
                         or bool(down - self.held) or bool(buttons & ~self.buttons) or stick and not self.stick)
         self.held &= down
@@ -285,6 +293,7 @@ class WindowsOverlay:
     copy_rescues = 0
     pad_buttons = 0
     pad_stick = False  # as read with pad_buttons
+    controller_last = False  # as of the latest hotkey: the mouse did not move since the controller's last button or stick
     # (overlays, keys): only over and in PoE2 and the Runbook, see set_focus_rules. Off until the HUD sets them.
     focus_rules = (False, False)
     # (PoE2 or the Runbook in front, the window in front) as the hotkey thread last saw it; 0: none, a switch under way.
@@ -940,10 +949,15 @@ class WindowsOverlay:
                 self.register(None, ident, 0x4000, 0x0D)  # MOD_NOREPEAT
 
     copy_retry = "send"  # what item_copy_retry said last
+    copy_look = None  # what item_copy_look said for the latest press
+    item_copy_presses = 0  # of the keys that copy an item, counted before the guide hears of the press
 
     def allow_item_copy(self):
         self.copy_retry = "send"
         self.item_copy_ready.set()
+
+    def item_copy_look(self, word):
+        self.copy_look = word
 
     def item_copy_retry(self, word):
         self.copy_retry = word
@@ -1187,6 +1201,13 @@ class WindowsOverlay:
         beside it, for a reading of its own (read_game_lines)."""
         bitmap, x, y, scale = capture
         return bitmap_left(bitmap, round(abs(c.c_int.from_buffer_copy(bitmap, 22).value) * BOOK_SHARE)), x, y, scale
+
+    def line_ground(self, capture, box):
+        """How bright (0 to 255) a capture_game_book picture is behind the box (left, top, width, height) on screen."""
+        bitmap, x, y, scale = capture
+        left, top, width, height = box
+        return bitmap_ground(bitmap, round((left - x) / scale), round((top - y) / scale), round(width / scale),
+                             round(height / scale))
 
     def screen_drawn(self):
         """Waits until the desktop is drawn anew, twice to be sure (some 20 ms): a window just closed is then gone from
@@ -1495,6 +1516,10 @@ class WindowsOverlay:
         item_copy = ItemCopyHotkey(self._item_copy_target, self._chat_keys_released, copy_item, self.item_copy_ready,
                                    ITEM_COPY_WAIT, self._note_copy_failure)
         pads, pad_presses = None, PadPresses()
+        # Where the mouse stood as the controller was last used, None once it moved (controller_last). press_watch: what
+        # the player does since a key that copies an item, pressed after the controller (item_copy_look).
+        pad_point = press_watch = None
+        pad_changed = 0.0  # when the buttons or the stick last changed
         # Escape while a price window is open: "hotkey" registered, "polled" when another program holds it.
         close_key, close_down = None, True
         # Only over and in PoE2 and the Runbook (set_focus_rules): keys_on says whether the registrations are with
@@ -1503,11 +1528,15 @@ class WindowsOverlay:
         lost = set()  # keys another program registered while the Runbook's were away, see _resume_hotkeys
 
         def notify(action, key):
-            nonlocal copy_check
+            nonlocal copy_check, press_watch
+            self.controller_last = pad_point is not None
+            self.item_copy_presses += action in ITEM_COPY_ACTIONS
             if action == HIDEOUT_ACTION:
                 hideout.press(key)
             elif action in ITEM_COPY_ACTIONS and item_copy.press(key):
                 copy_check = None  # the press before gets no second Ctrl+C any more
+                self.copy_look = None
+                press_watch = PlayerWatch(self, self.foreground_window()) if self.controller_last else None
                 self.item_copy_state = self.item_copy_waiting = True
                 # In game the item under the mouse comes along: the guide notes the clipboard, then the game copies.
                 queue.put(ITEM_COPY_ACTIONS[action])
@@ -1527,8 +1556,10 @@ class WindowsOverlay:
                         self.unhook_mouse(hook)
                         hook = None
                 overlays_rule, keys_rule = self.focus_rules
-                if overlays_rule or keys_rule:
+                copies = any(action in bindings for action in ITEM_COPY_ACTIONS)
+                if overlays_rule or keys_rule or copies:
                     gate.update(self.foreground_window())
+                if overlays_rule or keys_rule:
                     self.focus_front = gate.active, gate.front
                 # Keys act only with PoE2 or the Runbook in front; elsewhere they belong to the program in front.
                 keys_live = gate.active or not keys_rule
@@ -1561,17 +1592,25 @@ class WindowsOverlay:
                     keys_on = keys_live
                 pad_masks = {action: key & PAD_MASK for action, (_, key) in fallback.items() if key >= PAD_KEY}
                 closing = self.price_close_active
-                if pad_masks or closing:
-                    # An open price window reads the controller too: B closes it.
+                if pad_point is not None and PlayerWatch.moved(pad_point, self.pointer()):
+                    pad_point = None
+                if pad_masks or closing or copies and gate.game:
+                    # An open price window reads the controller too: B closes it. In game it is read for controller_last:
+                    # 0.02 ms a round, 0.2 ms where every RESCAN seconds the empty slots are asked (29.12.2026).
                     pads = pads or ControllerReader()
                     last_pad, self.pad_buttons = self.pad_buttons, pads.buttons() or 0
-                    self.pad_stick = pads.stick is True
+                    last_stick, self.pad_stick = self.pad_stick, pads.stick is True
+                    if (last_pad, last_stick) != (self.pad_buttons, self.pad_stick):
+                        pad_changed = time.monotonic()
+                    if copies and (self.pad_buttons or self.pad_stick) and (
+                            time.monotonic() - pad_changed < PAD_IN_USE):
+                        pad_point = self.pointer()
                     for action in pad_presses.update(pad_masks, self.pad_buttons):
                         if keys_live:
                             notify(action, fallback[action][1])
                     if closing and keys_live and pad_close_pressed(last_pad, self.pad_buttons, pad_masks):
                         queue.put(PRICE_CLOSE_ACTION)
-                elif self.pad_buttons or pad_presses.masks:
+                elif self.pad_buttons or self.pad_stick or pad_presses.masks:
                     # Without controller bindings the last read buttons would hold a keyboard item check back.
                     self.pad_buttons, self.pad_stick, pad_presses = 0, False, PadPresses()
                 for ident, (mods, key) in fallback.items():
@@ -1610,6 +1649,16 @@ class WindowsOverlay:
                 else:
                     hideout.pending = None
                 if any(action in bindings for action in ITEM_COPY_ACTIONS):
+                    if item_copy.pending is not None and press_watch is not None:
+                        went_on = press_watch.look()
+                        if self.copy_look == "drop":
+                            item_copy.pending = None
+                        elif self.copy_look == "look" and went_on:
+                            # A Ctrl+C this late would turn the game to its keyboard interface in the middle of a fight.
+                            item_copy.pending = None
+                            self._note_copy_failure("went_on")
+                        elif self.copy_look == "look":
+                            item_copy.guide_looks()
                     item_copy.poll()
                 else:
                     item_copy.pending = None

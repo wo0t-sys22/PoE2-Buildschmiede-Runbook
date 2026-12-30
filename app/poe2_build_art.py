@@ -233,52 +233,85 @@ def _weigh(line, positions, length):
     return b"".join(parts)
 
 
-def _weigh_square(lanes, source, positions):
-    """A square of four 32-bit lanes per pixel in the target size, column by column: the first two lanes of every
-    pixel and the last two."""
-    target, wide = len(positions), 16 * source
-    rows = memoryview(_weigh(lambda y: lanes[y * wide:(y + 1) * wide], positions, wide)).cast("Q")
-    return [_weigh(lambda x: rows[2 * x + pair::2 * source].tobytes(), positions, 8 * target) for pair in (0, 1)]
+def _weigh_area(lanes, across, down):
+    """An area of four 32-bit lanes per pixel in the target size, column by column: the first two lanes of every pixel
+    and the last two. across and down are the _positions of its columns and rows."""
+    wide, high = 16 * (across[-1][1] + 1), 8 * len(down)
+    rows = memoryview(_weigh(lambda y: lanes[y * wide:(y + 1) * wide], down, wide)).cast("Q")
+    return [_weigh(lambda x: rows[2 * x + pair::wide // 8].tobytes(), across, high) for pair in (0, 1)]
+
+
+def _drawn_part(blank, positions):
+    """What the target lines with something of the picture in them need: (first source line, one past the last, their
+    positions from there on, first target line). blank(line): whether a source line is empty."""
+    drawn = [line for line in range(positions[-1][1] + 1) if not blank(line)]
+    kept = [n for n, (first, second, _) in enumerate(positions) if drawn and second >= drawn[0] and first <= drawn[-1]]
+    if not kept:
+        return None
+    top, part = kept[0], positions[kept[0]:kept[-1] + 1]
+    start = part[0][0]
+    return start, part[-1][1] + 1, [(first - start, second - start, share) for first, second, share in part], top
 
 
 def _resize(pixels, source, target):
     """Bilinear interpolation with premultiplied alpha, from a filtered mip.
 
     Pixel by pixel this was the largest single cost of the big windows (night run 24.12.2026). Whole rows and columns are
-    weighted at once instead, to the bit the same picture: where all four source pixels are opaque their colours are
-    mixed as they are, and only the pixels along soft edges are divided by their alpha one at a time."""
-    pixels, positions, count = bytes(pixels), _positions(source, target), target * target
-    alpha = pixels[3::4]
-    lanes = bytearray(16 * source * source)
-    for k in range(4):
-        lanes[4 * k::16] = pixels[k::4]
-    mixed = [int.from_bytes(pair, "little") for pair in _weigh_square(lanes, source, positions)]
+    weighted at once instead, to the bit the same picture: where all four source pixels are opaque a colour is 255 times
+    the mix of theirs, so a whole plane is divided at once, and only the pixels along soft edges are divided by their
+    alpha one at a time. The clear margin of an item's picture, half of it and more for a narrow one, stays out of all
+    that (night run 30.12.2026)."""
+    pixels, positions, result = bytes(pixels), _positions(source, target), bytearray(4 * target * target)
+    alpha, clear = pixels[3::4], bytes(source)
+    rows = _drawn_part(lambda y: alpha[y * source:(y + 1) * source] == clear, positions)
+    columns = rows and _drawn_part(lambda x: alpha[x::source] == clear, positions)
+    if not columns:
+        return result
+    (y0, y1, down, top), (x0, x1, across, left) = rows, columns
+    if (x1 - x0) * (y1 - y0) < source * source:
+        pixels = b"".join([pixels[4 * (y * source + x0):4 * (y * source + x1)] for y in range(y0, y1)])
+        alpha = pixels[3::4]
+    height, count = len(down), len(across) * len(down)
+    lanes = bytearray(4 * len(pixels))
+    lanes[12::16] = alpha
+    if whole := alpha.count(255) == len(alpha):
+        for k in range(3):
+            lanes[4 * k::16] = pixels[k::4]
+    else:
+        values = memoryview(lanes).cast("I")
+        for k in range(3):
+            values[k::4] = array("I", map(mul, pixels[k::4], alpha))
+    pairs = _weigh_area(lanes, across, down)
+    mixed = [int.from_bytes(pair, "little") for pair in pairs]
     half = int.from_bytes(b"\0\x80\0\0" * (2 * count), "little")
-    rounded = [(pair + half).to_bytes(8 * count, "little") for pair in mixed]
-    planes = [rounded[0][2::8], rounded[0][6::8], rounded[1][2::8], rounded[1][6::8]]
-    if alpha.count(255) < len(alpha):
+    shades = (pairs[1] if whole else (mixed[1] + half).to_bytes(8 * count, "little"))[6::8]
+    if not whole:
         # A lane of the mixed alpha is 0 where nothing is drawn and 255 · 65536 between opaque pixels. One more reaches
         # the fourth byte of the lane from there on.
         def reaches(least):
             step = int.from_bytes((0x1000000 - least).to_bytes(4, "little") * (2 * count), "little")
-            return int.from_bytes((mixed[1] + step).to_bytes(8 * count, "little")[7::8], "little")
+            return (mixed[1] + step).to_bytes(8 * count, "little")[7::8]
         drawn, opaque = reaches(1), reaches(255 * 65536)
-        planes[:3] = [(int.from_bytes(plane, "little") & drawn * 255).to_bytes(count, "little") for plane in planes[:3]]
-        soft = (drawn ^ opaque).to_bytes(count, "little")
+        cover = bytearray(8 * count)
+        for k in range(8):
+            cover[k::8] = opaque
+        plain = int.from_bytes(cover, "little") * 255
+        mixed = [(pair & plain) // 255 for pair in mixed]
+    rounded = [(pair + half).to_bytes(8 * count, "little") for pair in mixed]
+    planes = [rounded[0][2::8], rounded[0][6::8], rounded[1][2::8], shades]
+    if not whole:
+        soft = (int.from_bytes(drawn, "little") ^ int.from_bytes(opaque, "little")).to_bytes(count, "little")
         if any(soft):
-            values = memoryview(lanes).cast("I")
-            for k in range(3):
-                values[k::4] = array("I", map(mul, pixels[k::4], alpha))
-            first, second = (memoryview(pair).cast("I") for pair in _weigh_square(lanes, source, positions))
-            spots, covers = list(compress(range(count), soft)), list(compress(second[1::2], soft))
-            for k, plane in enumerate((first[::2], first[1::2], second[::2])):
-                planes[k] = done = bytearray(planes[k])
-                for spot, value, cover in zip(spots, compress(plane, soft), covers):
-                    done[spot] = (value + (cover >> 1)) // cover
-    result = bytearray(4 * count)
+            first, second = (memoryview(pair).cast("I") for pair in pairs)
+            red, green, blue = planes[:3] = [bytearray(plane) for plane in planes[:3]]
+            for spot, r, g, b, share in zip(compress(range(count), soft), *(
+                    compress(plane, soft) for plane in (first[::2], first[1::2], second[::2], second[1::2]))):
+                even = share >> 1
+                red[spot], green[spot], blue[spot] = (r + even) // share, (g + even) // share, (b + even) // share
+    start, stop, step = 4 * (top * target + left), 4 * (top + height) * target, 4 * target
     for k, plane in enumerate(planes):
-        for x in range(target):
-            result[4 * x + k::4 * target] = plane[x * target:(x + 1) * target]
+        for x in range(len(across)):
+            result[start + 4 * x + k:stop:step] = plane[x * height:(x + 1) * height]
     return result
 
 
@@ -335,8 +368,10 @@ def _crop_middle(pixels, source, side):
 
 def _clip_circle(pixels, size):
     """Round artwork the way the website clips it: Tk cannot clip images itself."""
-    result = bytearray(pixels)
-    result[3::4] = bytes(alpha * cover // 255 for alpha, cover in zip(result[3::4], _circle_mask(size)))
+    result, mask = bytearray(pixels), _circle_mask(size)
+    alphas = result[3::4]
+    result[3::4] = mask if alphas.count(255) == len(alphas) else bytes(
+        alpha * cover // 255 for alpha, cover in zip(alphas, mask))
     return result
 
 

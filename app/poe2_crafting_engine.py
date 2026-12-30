@@ -1092,8 +1092,30 @@ def _reveal_pool(item, db, side, floor, altered, breach=False):
     return pool
 
 
+ABYSS = ("Desecrated Modifiers", "Otherworldly")
+
+
+def reveal_weights(pool):
+    """The rows of _reveal_pool with the weights they are drawn by. The data has only a 1 for a modifier of the Abyss,
+    so none ever came (a viewer, 29.12.2026). How often one does is not known: here it counts as much as an ordinary
+    modifier on average, split among its tiers. That fits Fabi's reveals best (18.–28.12.2026, 9 of 23 offers)."""
+    usual, tiers = {}, {}
+    for row in pool:
+        if row["source"] in ABYSS:
+            tiers[row["group"]] = tiers.get(row["group"], 0) + 1
+        elif row["source"] == "Base":
+            weight, known = usual.get(row["group"], (0, False))
+            usual[row["group"]] = weight + row["tier"]["weight"], known or bool(row["tier"].get("rollWeight"))
+    weights = [weight for weight, known in usual.values() if known] or [weight for weight, _known in usual.values()]
+    if not tiers or not weights:
+        return pool
+    average = sum(weights) / len(weights)
+    return [{**row, "tier": {**row["tier"], "weight": average / tiers[row["group"]]}} if row["source"] in ABYSS else row
+            for row in pool]
+
+
 def _generate_reveal(item, db, side, floor, special, altered, rng):
-    pool = _reveal_pool(item, db, side, floor, altered)
+    pool = reveal_weights(_reveal_pool(item, db, side, floor, altered))
     result = []
     for index in range(3):
         if not pool:

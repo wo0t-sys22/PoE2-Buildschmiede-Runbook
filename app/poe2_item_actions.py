@@ -2662,9 +2662,15 @@ def _rolled_numbers(ident, numbers):
 
 
 # Which way the tolerance opens a value (Fabi, 26.12.2026: "zeig mir keine besseren oder zeig mir keine schlechteren
-# Items an"), and its sign on the button.
-BOTH_WAYS, NO_BETTER, NO_WORSE = TOLERANCE_WAYS = "both", "down", "up"
-TOLERANCE_SIGNS = {BOTH_WAYS: "±", NO_BETTER: "−", NO_WORSE: "+"}
+# Items an"), and its sign on the button. A check starts with OPEN_END, the tolerance on the worse side and no end on
+# the better one, as Exiled Exchange 2 does (Fabi, 29.12.2026, after a report: ±10 % around 30 % Movement Speed hid the
+# cheaper boots with 35 %). A better item for less money is a price to know, and it pulls the cheapest listing down,
+# not up: of 2893 stored rare listings 75 % found three alike instead of 52 %, as close to what they ask as before.
+OPEN_END, BOTH_WAYS, NO_BETTER, NO_WORSE = TOLERANCE_WAYS = "open", "both", "down", "up"
+TOLERANCE_SIGNS = {OPEN_END: "≥", BOTH_WAYS: "±", NO_BETTER: "−", NO_WORSE: "+"}
+DEFAULT_WAY = OPEN_END
+# With these the tolerance reaches to worse items and better ones show as well: the price stands on both sides.
+WIDE_WAYS = OPEN_END, BOTH_WAYS
 
 # GGG's texts of the stats that help the player by falling, counted as GGG counts them: "25% reduced Charges per use" is
 # -25 of "#% increased Charges per use" and better than -20, "-10 Physical Damage taken" better than -5. Everything else
@@ -2683,6 +2689,8 @@ FALLING = re.compile(
     r"Melee Skills have #% increased Detonation Time|Require # additional enemies to be Surrounded|"
     r"(?:Attacks|Non-Channelling Spells) cost an additional #% .+|"
     r"Lose # (?!.* to gain).+|Lose #% (?:of maximum )?Life .+|You lose #% of maximum Energy Shield per second|"
+    r"Skills have # seconds to Cooldown|Gain .+, no more than once every # seconds|"
+    r"Enemies in your Presence Gain #% of .+|"
     r"Take #% of Mana Costs .+|You take #% of damage from Blocked Hits.*|#% of Damage taken bypasses Energy Shield|"
     r"#% less (?:Armour, Evasion and Energy Shield|Damage|Mana Regeneration Rate|Movement (?:and Skill )?Speed.*|Spirit|"
     r"maximum (?:Life|Mana)|minimum Physical Attack Damage)|Your base Energy Shield Recharge Delay is # second)",
@@ -2714,9 +2722,10 @@ def market_lifted(row, bounds, way=BOTH_WAYS):
 
 
 def market_trade_bounds(row, tolerance=10, way=BOTH_WAYS):
-    """Apply the website's symmetric tolerance, rounded inward to the displayed precision. With a `way` the item's own
-    value is the end on one side: NO_BETTER leaves better items out, NO_WORSE worse ones, whichever side that is for the
-    stat (less_is_better). A printed range has no own value and stays as it is."""
+    """Apply the website's symmetric tolerance, rounded inward to the displayed precision. OPEN_END drops the end that
+    better items pass. With the other ways the item's own value is the end on one side: NO_BETTER leaves better items
+    out, NO_WORSE worse ones. Which side that is depends on the stat (less_is_better). A printed range has no own value:
+    only OPEN_END changes it."""
     if "|" in row.id:
         return None, None
     percent = _market_number(tolerance)
@@ -2729,7 +2738,8 @@ def market_trade_bounds(row, tolerance=10, way=BOTH_WAYS):
         lower, upper = map(Decimal, ranges[0])
         if row.inverted:
             lower, upper = -upper, -lower
-        return _market_json_number(lower), None if row.at_least else _market_json_number(upper)
+        bounds = _market_json_number(lower), None if row.at_least else _market_json_number(upper)
+        return market_lifted(row, bounds, way) if way == OPEN_END else bounds
     numbers = NUMERIC.findall(printed)
     if not getattr(row, "at_least", False) or "#" in trade_stat_name(row.id):
         numbers = _rolled_numbers(row.id, numbers)
@@ -2742,8 +2752,10 @@ def market_trade_bounds(row, tolerance=10, way=BOTH_WAYS):
     precision = Decimal(1).scaleb(-places)
     delta = abs(roll) * percent / 100
     minimum = (roll - delta).quantize(precision, rounding=ROUND_CEILING)
+    maximum = (roll + delta).quantize(precision, rounding=ROUND_FLOOR)
+    if way == OPEN_END:
+        return market_lifted(row, (_market_json_number(minimum), _market_json_number(maximum)), way)
     if way != BOTH_WAYS:
-        maximum = (roll + delta).quantize(precision, rounding=ROUND_FLOOR)
         # The own value itself stays in the search, also a mean of several numbers.
         own_low, own_high = (roll.quantize(precision, rounding=each) for each in (ROUND_FLOOR, ROUND_CEILING))
         falls = less_is_better(row)
@@ -2753,7 +2765,6 @@ def market_trade_bounds(row, tolerance=10, way=BOTH_WAYS):
         return tuple(None if value is None else _market_json_number(value) for value in (lower, upper))
     if row.at_least:
         return _market_json_number(minimum), None
-    maximum = (roll + delta).quantize(precision, rounding=ROUND_FLOOR)
     return _market_json_number(minimum), _market_json_number(maximum)
 
 

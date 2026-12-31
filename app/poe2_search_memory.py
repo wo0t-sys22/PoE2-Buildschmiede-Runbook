@@ -65,11 +65,11 @@ class SearchMemory:
     def _item(raw, variant):
         return "\n".join(line.rstrip() for line in raw.strip().splitlines()), variant
 
-    def keep_item(self, raw, every, selection, criteria, variant, tolerance=None):
+    def keep_item(self, raw, every, selection, criteria, variant, tolerance=None, listed=None):
         """The search an item was last checked with: its chosen modifiers, the search itself and the tolerance it was
-        set up with (percent, way). `every`: whether the check took every modifier, a changed option starts anew."""
+        set up with (percent, way). `listed`: the open list of its modifiers. `every`: whether the check took every modifier, a changed option starts anew."""
         item = self._item(raw, every)
-        self.items[item] = dict(selection), self._key(criteria, variant), tolerance
+        self.items[item] = dict(selection), self._key(criteria, variant), tolerance, listed
         self.items.move_to_end(item)
         while len(self.items) > ITEMS:
             self.items.popitem(last=False)
@@ -78,9 +78,13 @@ class SearchMemory:
         """The modifiers an item was last checked with, also when its search is too old; {} for a new one."""
         return dict(self.items.get(self._item(raw, every), ({},))[0])
 
+    def listed(self, raw, every):
+        """The list of modifiers ("pseudo", "base") that was open at the item's last check, None for a new one."""
+        return self.items.get(self._item(raw or "", every), (None,))[-1]
+
     def item(self, raw, every):
         """(chosen modifiers, handover) of the item's last check, None without one of the last minutes."""
-        selection, key, tolerance = self.items.get(self._item(raw, every), (None, None, None))
+        selection, key, tolerance, _ = self.items.get(self._item(raw, every), (None,) * 4)
         found = self._fresh(key) if key is not None else None
         if found is None:
             return None

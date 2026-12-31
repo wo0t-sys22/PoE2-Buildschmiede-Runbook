@@ -288,6 +288,7 @@ HUD_ICON_ART = {
     "market_delirium": ("currency/currency-ca0fecf26ea18398.webp", "currency"),
     "market_catalyst": ("currency/currency-1005958fc29dfa40.webp", "currency"),
     "market_verisium": ("currency/c38030320871c705ace4808d9cb37d876ee426dcc7bad720b62403cb163aa364.webp", "currency"),
+    "market_forgemark": ("currency/9cb91b832c6ca6e991a343caf64407576c34f2c4fdf49d783c736ea4f9a7c827.webp", "currency"),
 }
 ATLAS_SLOT_ART = {
     "weapon": "weapon", "body": "body_armour", "helmet": "helmet",

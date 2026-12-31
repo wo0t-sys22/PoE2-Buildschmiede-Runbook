@@ -48,13 +48,14 @@ from poe2_atlas_tree import PREFERENCE as ATLAS_TREE_PREFERENCE
 from poe2_atlas_tree_ui import TREE_TONE as ATLAS_TREE_TONE
 from poe2_endgame_atlas_ui import ATLAS_TAB_ALIASES, ATLAS_TABS, EndgamePanel
 from poe2_experience import (DEFAULT_GUIDE_MODE, EXPERIENCE_LEVELS, EXTRAS, EXTRAS_ON, FOCUS_MODES, UNLOCK_MARK,
-                             chosen_extras, chosen_hud_tabs, experience_allows, extra_on, focus_detail_mode, hud_tab_on,
+                             capsules_on, chosen_extras, chosen_hud_tabs, experience_allows, extra_on, focus_detail_mode, hud_tab_on,
                              moved_price_view, saved_experience, unlocked_experience)
 from poe2_feedback import SUPPORT_URL, feedback_url
 from poe2_focus_route import GEONOR, act_one_focus_area, focus_view, focus_zone_key
 from poe2_farm_steps import whole_words, word_pieces
 from poe2_gif import AnimatedGif, preview_size
 from poe2_hud_bubble import DIAMETER as BUBBLE_DIAMETER, HudBubble
+from poe2_hud_capsules import CapsuleCard, ClockCapsule, LevelCapsule, TimeCapsule, clock_text, widest_time
 from poe2_hud_icons import hud_icon
 from poe2_round_art import (check_box, check_box_image, disc, disc_icon, fold_disc, progress_ring, set_hard_edges,
                             spaced)
@@ -79,7 +80,7 @@ from poe2_overlay_theme_art import (
     paint_rule, status_color,
 )
 from poe2_regex_ui import RegexState
-from poe2_second_character import with_account_unlocks
+from poe2_second_character import answered_characters, saved_steps, steps_of_another, with_account_unlocks
 from poe2_speedrun import area_segment, elapsed as timer_elapsed
 from poe2_speedrun_hud import SpeedrunHUD
 from poe2_lexicon import league_guides, lineage_sources, merge_published_lexicon
@@ -1032,16 +1033,12 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
 
         self.telemetry = tk.Frame(self.shell, bg=self.hud_bg)
         self.telemetry.columnconfigure(0, weight=1)
-        self.speedrun_clock = tk.Button(
-            self.shell, bg=self.hud_bg, activebackground=self.hud_bg,
-            fg=self.theme.accent, activeforeground=self.theme.accent, anchor="e",
-            font=self.ui_font(9, "bold"), padx=4, pady=2, bd=0, highlightthickness=0,
-            relief="flat", cursor="hand2", command=self.app.toggle_speedrun_details,
-        )
-        self.boss_metric = tk.Label(self.telemetry, bg=self.hud_bg, fg=self.theme.accent, anchor="e",
-                                    font=self.ui_font(9, "bold"), padx=4, pady=2)
-        self.level_status = tk.Label(self.telemetry, bg=self.hud_bg, anchor="w", width=1,
-                                     font=self.ui_font(9, "bold"), padx=4, pady=2)
+        # Its row comes on top of the usual height: the longest farm steps fill all of that at 1080 lines.
+        self.layout.extra_height = lambda: self.telemetry.winfo_reqheight() if self.telemetry.winfo_manager() else 0
+        self.speedrun_clock = ClockCapsule(self.shell, toggle=self.app.toggle_speedrun_clock,
+                                           details=self.app.toggle_speedrun_details)
+        self.boss_metric = TimeCapsule(self.telemetry)
+        self.level_status = LevelCapsule(self.telemetry)
         self.feedback = tk.Label(self.shell, bg=self.theme.control, fg=self.theme.accent, font=self.ui_font(9), padx=5, pady=2)
         self.feedback.bind("<Configure>", self._fit_lock_reminder)
         # A newer version of the guide being played waits here until the player takes it over.
@@ -1077,7 +1074,7 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
         self.objective_focus_detail_key = None
         self.objective_alternate_token = None
         self.objective_town_view = False
-        self.objective_level = tk.Label(self.objective_bar, anchor="w", bd=0, highlightthickness=0)
+        self.objective_level = LevelCapsule(self.objective_bar)
         self._drag_target(self.objective_level, "move")
         self._drag_target(self.objective_bar, "move")
         self._drag_target(self.objective_text, "move")
@@ -1319,7 +1316,7 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
             # So does what a build's line, its phase and its topics shorten there (Fabi, 22.12.2026: "welcher Build
             # offen ist").
             return () if self.app.locked_mouse_passthrough else (
-                *tool_hints, *self.companion.build_hints(), *self.beginner_hints())
+                *self._capsule_hints(), *tool_hints, *self.companion.build_hints(), *self.beginner_hints())
         english = self.display_language == "en"
         extra_actions = tuple((button, button.cget("text")) for button in
                               (self.companion.build_close_button, self.companion.build_blueprint_button)
@@ -1338,7 +1335,7 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
             (self.lock_button, ("Spielansicht sperren", "Lock in-game view")[english]),
             (self.vertical_reader_close, ("Ansicht schließen", "Close view")[english]),
             (self.vertical_reader_expand, self._reader_height_hint()[english]),
-            (self.speedrun_clock, ("Timer-Details ein- oder ausblenden", "Toggle timer details")[english]),
+            *self._capsule_hints(),
             *((button, button.cget("text")) for button in
               (self.lookup_search, self.lookup_hide, self.lookup_home, self.lookup_back)),
             # Hints of the page itself, such as the eye that hides a tip (poe2_well_endgame_view).
@@ -1352,6 +1349,12 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
             *self.page_tab_hints,
             *((button, HUD_TABS[name][english]) for name, button in self.tabs.items()),
         )
+
+    def _capsule_hints(self):
+        """The cards of the level and the clock, each with its button to hide it (Fabi, 30.12.2026)."""
+        return tuple((widget, CapsuleCard(self, kind, widget)) for widget, kind in (
+            (self.speedrun_clock, "timer"), (self.level_status, "level"), (self.objective_level, "level"))
+            if widget.winfo_viewable())
 
     def _layout_controls(self):
         buttons = self._nav_buttons()
@@ -1606,10 +1609,6 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
             self._style_desktop_frame()
         self._style_chrome()
         self._style_notes()
-        self.speedrun_clock.configure(fg=theme.accent, activeforeground=theme.accent, disabledforeground=theme.accent,
-                                      font=self.ui_font(9, "bold"))
-        self.boss_metric.configure(fg=theme.accent, font=self.ui_font(9, "bold"))
-        self.level_status.configure(font=self.ui_font(9, "bold"))
         self.feedback.configure(bg=theme.control, fg=theme.accent, font=self.ui_font(9))
         self.guide_update_bar.configure(bg=theme.control)
         self.guide_update_text.configure(bg=theme.control, fg=theme.accent, font=self.ui_font(9))
@@ -2529,15 +2528,15 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
                 title_limit = max(title_limit, max(map(font.measure, title.split() or [""])))
             clock = self.speedrun_clock
             show_clock = (not self.content_hidden and self.app.timer_visible and self.allows("timers")
-                          and bool(clock.cget("text")))
+                          and bool(clock.text))
             title_width = max(1, min(font.measure(title) + gap, title_limit + gap))
             if show_clock:
-                # Reserve the same width for the running and paused markers and changing digits.
-                clock_font = self.ui_font(min(9, round(900 / self.layout.text_scale)), "bold")
-                clock.configure(bg=self.menu_surface, activebackground=self.menu_surface, font=clock_font,
-                                anchor="w" if compact_title else "center", padx=size(2), pady=0)
-                clock_width = max(clock_font.measure("▶ 88:88:88") + size(5), clock.winfo_reqwidth())
-                title_width = max(1, min(end - start, max(title_width, clock_width)))
+                self._show_vertical_clock(clock.text, clock.running)
+                clock_width = int(clock.cget("width"))
+                # Room for the hours from the start, so the bar beside it does not move in a long run.
+                clock_room = clock_width + max(0, clock.font.measure(widest_time("0:00:00", clock.font))
+                                               - clock.font.measure(widest_time(clock.text, clock.font)))
+                title_width = max(1, min(end - start, max(title_width, clock_room)))
             menu_end = start + title_width if compact_title else menu_span
             self.header.configure(bg=self.hud_bg)
             self.header.delete("all")
@@ -2557,7 +2556,8 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
             if show_clock:
                 if clock.winfo_manager() == "grid":
                     clock.grid_forget()
-                clock.place(in_=self.header, x=title_x, anchor="nw", width=title_width)
+                clock.place(in_=self.header, x=title_x if compact_title else title_x + (title_width - clock_width) // 2,
+                            anchor="nw")
             else:
                 clock.place_forget()
             if show_objective:
@@ -3686,10 +3686,12 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
         """The least and the most the HUD's window may be tall where it stands."""
         layout = self.layout
         _, top, _, bottom = layout._work_area(layout.x, layout.y, layout.width, layout.height)
-        maximum = min(self.height_limit(), bottom - top)
+        maximum = min(self.height_limit() + layout.extra_height(), bottom - top)
         minimum = min(maximum, layout.px(HUD_MIN_SIZE[1] * layout.scale / 100))
         preferred = self.app.prefs.get(HUD_HEIGHT_LIMIT, maximum)
-        limit = min(maximum, max(minimum, preferred)) if type(preferred) is int else maximum
+        # Saved with the slider at its end: as tall as it gets, the row of level and time included.
+        own = type(preferred) is int and preferred < self.height_limit()
+        limit = min(maximum, max(minimum, preferred)) if own else maximum
         return minimum, max(minimum, min(limit, bottom - layout.y))
 
     def fit_height(self, wanted):
@@ -4156,10 +4158,9 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
         self._sync_objective_bar()
         if self.vertical_hud:
             clock = self.speedrun_clock
-            label = "" if self.content_hidden else self._speedrun_clock_text(state)
-            if label != clock.cget("text"):
-                clock.configure(text=label)
-            if bool(label) != (clock.winfo_manager() == "place"):
+            label, running = ("", False) if self.content_hidden else self._speedrun_clock_state(state)
+            resized = self._show_vertical_clock(label, running)
+            if resized or bool(label) != (clock.winfo_manager() == "place"):
                 self._draw_header()
         progress = state.get("progress", {})
         zone = str(progress.get("currentAct", "") or "")
@@ -5141,53 +5142,57 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
         entry.select_range(0, "end")
         self._schedule_targets()
 
-    def _speedrun_clock_text(self, state):
+    def _speedrun_clock_state(self, state):
+        """(the time as text, whether it runs); no text without the clock."""
         visible = self.welcome_sample.timer_visible if self.welcome_sample else self.app.timer_visible
         if not self.allows("timers") or not visible:
-            return ""
+            return "", False
         clock = server.timer_snapshot(state)
-        marker = "▶" if clock["status"] == "live" else "Ⅱ"
-        return f"{marker} {format_time(timer_elapsed(clock, time.time()))}"
+        return clock_text(timer_elapsed(clock, time.time())), clock["status"] == "live"
+
+    def _show_vertical_clock(self, text, running):
+        """The clock under the area's name of the vertical HUD. Whether its size changed."""
+        clock = self.speedrun_clock
+        if not text:
+            clock.text = ""
+            return False
+        font = self.ui_font(min(9, round(900 / self.layout.text_scale)), "bold")
+        return clock.show(text, running, theme=self.theme, font=font, px=self.layout.px, ground=self.menu_surface)
 
     def _update_metrics(self, state, level_check):
         if self.content_hidden:
             return
-        clock_text = "" if self.vertical_hud else self._speedrun_clock_text(state)
+        px = self.layout.content_px
+        font = self.ui_font(10 if self.desktop_mode else 9, "bold")
+        look = dict(theme=self.theme, font=font, px=px, ground=self.hud_bg)
+        time_text, running = ("", False) if self.vertical_hud else self._speedrun_clock_state(state)
         boss_text = ""
         if not self.welcome_sample and self.allows("timers") and self.app.boss_seconds is not None:
             seconds = time.monotonic() - self.app.boss_started if self.app.boss_started else self.app.boss_seconds
-            boss_text = f"Boss {format_time(seconds)}"
-        if clock_text:
-            self.speedrun_clock.configure(bg=self.hud_bg, activebackground=self.hud_bg, font=self.ui_font(9, "bold"),
-                                          anchor="e", padx=4, pady=2)
-        for column, (widget, text) in enumerate(((self.speedrun_clock, clock_text), (self.boss_metric, boss_text)), 1):
+            boss_text = f"Boss {clock_text(seconds)}"
+        gap, reserved = px(6), 0
+        # The clock keeps its place at the edge when a boss fight starts beside it.
+        for column, widget, text, live in ((2, self.speedrun_clock, time_text, running),
+                                           (1, self.boss_metric, boss_text, bool(self.app.boss_started))):
             if text:
-                widget.configure(text=text)
+                widget.show(text, live, **look)
+                reserved += int(widget.cget("width")) + gap
                 if not widget.winfo_manager():
-                    widget.grid(in_=self.telemetry, row=0, column=column, sticky="e")
+                    widget.grid(in_=self.telemetry, row=0, column=column, sticky="e", padx=(gap, 0), pady=(0, px(4)))
             elif widget.winfo_manager() == "grid":
                 widget.grid_remove()
 
-        badge = self.focus_mode or self.desktop_mode
         compare = self._can_compare_level(level_check)
         show_level = (self.active_guide_tab not in {"build", "lookup"}
-                      and (badge or self.allows("campaign_tools")) and self._show_level(level_check, compare))
+                      and self._show_level(level_check, compare))
         if show_level:
-            font = self.ui_font(10 if self.desktop_mode else 9, "bold")
-            reserved = sum(widget.winfo_reqwidth() for widget, text in
-                           ((self.speedrun_clock, clock_text), (self.boss_metric, boss_text)) if text)
             width = (self.window.winfo_width() if self.desktop_mode else self.layout.width) - reserved - self.layout.px(12)
-            if badge:
-                self._style_level_badge(self.level_status, level_check, compare, width, self.hud_bg, font)
-                self.level_status.grid(row=0, column=0, sticky="w", pady=(0, self.layout.px(3)))
-            else:
-                text, color = self._level_text(level_check, compare, max(1, width - 8), font)
-                self.level_status.configure(text=text, fg=color, bg=self.hud_bg, font=font, width=1, padx=4, pady=2)
-                self.level_status.grid(row=0, column=0, sticky="ew", pady=0)
+            self.level_status.show(level_check, compare, language=self.display_language, width=width, **look)
+            self.level_status.grid(row=0, column=0, sticky="w", pady=(0, px(4)))
         elif self.level_status.winfo_manager():
             self.level_status.grid_remove()
 
-        if clock_text or boss_text or show_level:
+        if time_text or boss_text or show_level:
             if not self.telemetry.winfo_manager():
                 self.telemetry.grid(row=self._hud_row(4), column=0, sticky="ew")
         elif self.telemetry.winfo_manager():
@@ -5205,55 +5210,12 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
         compare = self._can_compare_level(check)
         if self._show_level(check, compare):
             px = self.layout.px
-            font = self.ui_font(9, "bold")
-            self._style_level_badge(self.objective_level, check, compare,
-                                    self.objective_bar.winfo_width() - 2 * px(OBJECTIVE_INSET), surface, font)
+            self.objective_level.show(check, compare, theme=self.theme, language=self.display_language,
+                                      font=self.ui_font(9, "bold"), px=px, ground=surface,
+                                      width=self.objective_bar.winfo_width() - 2 * px(OBJECTIVE_INSET))
             self.objective_level.grid(row=0, column=0, sticky="w", pady=(0, px(2)))
         else:
             self.objective_level.grid_remove()
-
-    def _style_level_badge(self, label, check, compare, width, surface, font):
-        px = self.layout.px
-        text, color = self._level_text(check, compare, max(1, width - 2 * px(7)), font, badge=True)
-        if self.card_background == "opaque":
-            surface = mix_color(self.theme.control, color, .16 if color != self.theme.text else .06)
-        label.configure(text=text, fg=color, bg=surface, font=font, width=0, padx=px(7), pady=px(2))
-
-    def _level_text(self, check, compare, max_width, font, *, badge=False):
-        level = check.get("characterLevel")
-        level_label = "Stufe" if self.display_language == "de" else "Lv"
-        prefix = f"{level_label} {level if level is not None else '—'}"
-        if not compare:
-            return prefix, self.theme.text
-        en = self.display_language == "en"
-        area = check["areaLevel"]
-        area = area if area is not None else "—"
-        base = f"{prefix} · {'Area' if en else 'Gebiet'} {area}"
-        severity = check.get("severity")
-        if not severity:
-            if level is None:
-                detail = "Waiting for level-up" if en else "Warte auf Level-up"
-            else:
-                detail = "Waiting for area level" if en else "Warte auf Gebietsstufe"
-            text = f"{base} · {detail}"
-            return (text if font.measure(text) <= max_width else base), self.theme.text
-
-        names = {"in_range": ("Im Levelbereich", "In range"), "under": ("Unterlevelt", "Underleveled"),
-                 "over": ("Überlevelt", "Overleveled")}
-        colors = {"green": SUCCESS, "amber": QUEST, "red": HUD_COLLAPSED_RED}
-        color = status_color(self.theme, colors[severity])
-        status = check["status"]
-        xp = f"≈{check['xpMultiplier']:.0%} XP"
-        sign = {"in_range": "✓", "under": "↓", "over": "↑"}[status]
-        status_label = f"{sign} {names[status][en]}" if badge else names[status][en]
-        text = f"{base} · {status_label} · {xp}"
-        if font.measure(text) > max_width:
-            compact_levels = f"{prefix}/{area} · {status_label} · {xp}"
-            if badge and font.measure(compact_levels) <= max_width:
-                return compact_levels, color
-            short = f"{prefix}/{area} {sign} · {xp}" if badge else f"{level}/{area} {sign} · {xp}"
-            text = short if font.measure(short) <= max_width or not badge else f"{sign} {xp}"
-        return text, color
 
     def toggle_content(self, *, automatic=False):
         """Temporarily hide the navigation and content while keeping the quick controls."""
@@ -5355,6 +5317,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         # whose fresh checklist the HUD's update line offers.
         self.new_character_seen = 0
         self.new_character_offer = None
+        self.character_seen = None  # (name, level, area level) looked at last, see offer_new_checklist
         self.mode = self.state["guideMode"]
         if self.mode == "modern":
             # Until Fabi's PC has shown that the start with Modern is safe (22.12.2026: it hung there twice), the
@@ -5421,7 +5384,8 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         if self.prefs.get("campaign_live_tracker", self.prefs.get("campaign_focus_mode")) is True:
             self.mode = self.state["guideMode"] = server.save_guide_mode("focus")
             self.save_preferences(campaign_live_tracker=False)
-        unlock = {**unlocked_experience(self.prefs), **moved_price_view(self.prefs)}
+        unlock = {**unlocked_experience(self.prefs), **moved_price_view(self.prefs),
+                  **capsules_on(self.prefs)}
         if unlock:
             self.save_preferences(**unlock)
         self.experience_level = saved_experience(self.prefs)
@@ -5454,7 +5418,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self.checklist_enabled = self.prefs.get("checklist_enabled", "Checkliste" not in self.prefs.get("hidden_sections", []))
         language = self.prefs.get("language")
         self.language = language if isinstance(language, str) and language in LANGUAGES else "hybrid"
-        self.timer_visible = self.prefs.get("timer") is True
+        self.timer_visible = self.prefs.get("timer") is not False
         self.speedrun_details_open = False
         self.speedrun_hud = None
         # (x, y) of the round Runbook button the HUD is folded into, None while it is open; see set_hud_minimized.
@@ -6957,7 +6921,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
                 {"action": "new", "character": self.checklist["character"], "runId": self.checklist["runId"]}))
         except (OSError, ValueError):
             return False
-        self.new_character_offer = None
+        self.keep_checklist()
         self.current.refresh_guide()
         return True
 
@@ -6968,24 +6932,41 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
                    "Eine neue Checkliste für den aktiven Charakter starten? Der bisherige Run bleibt gespeichert.")
         if not self.ask(title, message, parent=dialog, accept="Start new" if english else "Neu starten"):
             return
+        self._fresh_checklist(title, dialog)
+
+    def _fresh_checklist(self, title, dialog):
         if not self.new_checklist_run():
+            english = self.language == "en"
             self.inform(title, "Could not start a new checklist." if english else
                         "Die neue Checkliste konnte nicht gestartet werden.", parent=dialog)
 
     def offer_new_checklist(self, status):
         """A character that reached level 2 is new (server._announce_new_character): offer it a fresh checklist in
-        the HUD's update line while the saved run holds ticks. Nothing starts fresh on its own (Fabi, 20.12.2026)."""
+        the HUD's update line while the saved run holds ticks. One made without the Runbook is asked once, when the
+        ticks cannot be its own. Nothing starts fresh on its own (Fabi, 20.12.2026)."""
         announced = status.get("new_character")
-        if not announced or announced[0] == self.new_character_seen:
+        if announced and announced[0] != self.new_character_seen:
+            self.new_character_seen = announced[0]
+            if saved_steps(server.checklist_snapshot(self.state)["checked"]):
+                self.new_character_offer = announced[1]
+                return
+        name = status.get("character_name")
+        seen = name, status.get("character_level"), status.get("area_level")
+        if not name or self.new_character_offer or seen == self.character_seen:
             return
-        self.new_character_seen = announced[0]
-        saved = server.checklist_snapshot(self.state)["checked"]
-        if any(not key.startswith("setup:") for key in saved):
-            self.new_character_offer = announced[1]
+        self.character_seen = seen
+        if name not in answered_characters(self.prefs) and steps_of_another(
+                *seen[1:], server.checklist_snapshot(self.state)["checked"]):
+            self.new_character_offer = name
 
     def keep_checklist(self):
-        """The answer "keep" to the offer of a fresh checklist."""
+        """Whether to start fresh is answered, for the character offered and the one being played for good."""
+        names = [name for name in dict.fromkeys((self.new_character_offer, server.get_location_status()["character_name"]))
+                 if name]
         self.new_character_offer = None
+        known = answered_characters(self.prefs)
+        if not set(names) <= set(known):
+            self.save_preferences(checklist_characters=[*(name for name in known if name not in names), *names][-30:])
 
     def toggle_mode(self):
         modes = tuple(MODE_LABELS)
@@ -7804,7 +7785,9 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             return
         delay = hud_stream.IDLE_MS
         if hud_stream.STREAM.wanted():
-            delay = hud_stream.FRAME_MS
+            timer = self.speedrun_hud
+            delay = hud_stream.STREAM.pace = (
+                hud_stream.TIMER_MS if timer is not None and timer.running else hud_stream.FRAME_MS)
             try:
                 hud_stream.STREAM.publish(*self._stream_frame())
             except (OSError, tk.TclError):
@@ -7824,7 +7807,8 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         Besides the HUD these are the windows over the game: price check, Well of Souls, item filter, rune book
         and stash value prices, tooltips and everything else the Runbook shows there (on Dom's stream of 18.12.2026
         the viewers saw the HUD, but not his price check). A window is (key, rect, layers). Each window is read on its
-        own, so the stream never holds the screen below it. With the HUD hidden, the monitor of the lowest window.
+        own, so the stream never holds the screen below it. With the HUD hidden, the monitor of the lowest window; the speedrun
+        timer stays open then and may stand on another screen than the game, so it only counts when it is alone.
         """
         guide, native = self.current, self.native
         capture = getattr(native, "window_pixels", None)
@@ -7833,11 +7817,12 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         translucent = tuple(sorted(self.translucent_colors().items()))
         hud = self._stream_hud_layers(guide, capture, translucent)
         monitor = native.display_bounds(guide.window) if hud else None
-        windows = []
+        timer = getattr(self.speedrun_hud, "window", None)
+        shots = []
         for window in self._stream_toplevels(guide):
             if window is guide.window:
                 if hud:
-                    windows.append((hud_stream.HUD, hud[-1][:4], hud))
+                    shots.append((window, None, None, None))
                 continue
             try:
                 alpha = native.window_alpha(window)
@@ -7847,12 +7832,18 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             except (OSError, tk.TclError):
                 logging.debug("Fenster %s für OBS nicht lesbar", window, exc_info=True)
                 continue
-            if not shot:
+            if shot:
+                shots.append((window, shot, alpha, bounds))
+        if monitor is None and shots:
+            monitor = next((bounds for window, _, _, bounds in shots if window is not timer), shots[0][3])
+        windows = []
+        for window, shot, alpha, _ in shots:
+            if shot is None:
+                windows.append((hud_stream.HUD, hud[-1][:4], hud))
                 continue
             x, y, width, height = shot[:4]
-            left, top, right, bottom = bounds
+            left, top, right, bottom = monitor
             if x < right and x + width > left and y < bottom and y + height > top:
-                monitor = bounds
                 windows.append((str(window), shot[:4], ((*shot, alpha, translucent),)))
         if hud and not any(key == hud_stream.HUD for key, _, _ in windows):
             windows.insert(0, (hud_stream.HUD, hud[-1][:4], hud))
@@ -7924,12 +7915,13 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
                     self.hotkey_capture(self.keys[option_action(action)])
                     continue
                 if action == 1:
-                    self.toggle_visibility()
+                    self.visibility_key()
                 elif action == 2:
                     self.toggle_click_mode()
                 elif action == 3:
                     self.close()
-                    return
+                    if self.closed:
+                        return
                 elif action == 4:
                     self.recover()
                 elif action == 5:
@@ -7988,8 +7980,11 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             pass
         except (OSError, tk.TclError):
             logging.exception("Runbook-Tastenkürzel fehlgeschlagen.")
-        if not self.closed:
-            self.hotkey_job = self.root.after(35, self.poll_hotkeys)
+        finally:
+            # Whatever went wrong with one key, the next ones act: without the next round all keys were dead until a
+            # restart (30.12.2026).
+            if not self.closed:
+                self.hotkey_job = self.root.after(35, self.poll_hotkeys)
 
     def check_hovered_item(self, on_item=None):
         """Let the game copy the item under the mouse and open it in "Item prüfen" (or hand it to on_item, without an
@@ -8044,7 +8039,10 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
                 # The player clicks, writes or walks by now: a note, no window that takes the keyboard.
                 self._runeshape_reader().no_item()
                 return
-            self.current._open_market_item_check(missed="held" if failure == "held" else True)
+            from poe2_runeshape_ui import after_controller
+
+            pad = failure is None and after_controller(self)
+            self.current._open_market_item_check(missed="held" if failure == "held" else "controller" if pad else True)
 
     def _browser(self):
         if self.browser is None:
@@ -8300,7 +8298,8 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
 
     def set_hud_minimized(self, position):
         """position (x, y): fold the HUD into the round Runbook button there; None: open it again in its old size
-        and place. Kept over a restart. The visibility and lock hotkeys keep working on the button's HUD."""
+        and place. Kept over a restart. F8 opens the HUD from there (visibility_key), the lock hotkey keeps working on
+        the button's HUD."""
         if position is not None and self.second_monitor_mode:
             return
         self.minimized_at = tuple(int(value) for value in position) if position is not None else None
@@ -8339,6 +8338,23 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         elif self.hud_visible:
             self.current._fold_into_bubble()
 
+    def visibility_key(self):
+        """F8 shows the HUD itself whenever it is not on screen, else it hides it. Folded into the round Runbook button
+        it only hid and showed that button (Fabi, 30.12.2026: "Im Mini Modus scheint F8 zum Zurückholen nicht zu
+        gehen"). With the welcome, the tutorial or the news open the HUD follows them anyway."""
+        if self.welcome is not None:
+            return
+        in_taskbar = self.second_monitor_mode and self.current.window.state() == "iconic"
+        if self.hud_visible and not in_taskbar:
+            self.toggle_visibility()
+            return
+        self._expand_hud()
+        if not self.visible:
+            self.toggle_visibility()
+        if self.auto_hidden_for_context:
+            # Hidden by hand first, then a town or map that hides it too: one press is enough.
+            self._restore_context_visibility()
+
     def toggle_visibility(self):
         if self.visible and self.auto_hidden_for_context:
             self._restore_context_visibility()
@@ -8366,6 +8382,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             self.minimized_at = None
             self.save_preferences(hud_minimized=None)
         self.visible = True
+        self._sync_hub_content(server.get_location_status())
         if self.auto_hidden_for_context:
             self._restore_context_visibility()
         self._sync_hud_visibility()
@@ -8468,6 +8485,22 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         if self.current is not None:
             self.current.live_tracker_context = None
             self.current.refresh_guide()
+
+    def switch_second_character(self, enabled, dialog):
+        """The switch in the options. The ticks of the first character stay until one asks for a fresh checklist
+        (report BS-7E8C, 30.12.2026: the second one saw them all as done)."""
+        self.set_second_character(enabled)
+        if not enabled or not saved_steps(server.checklist_snapshot(self.state)["checked"]):
+            return
+        english = self.language == "en"
+        title = "New run checklist" if english else "Neue Run-Checkliste"
+        if self.ask(title, "Start the checklist over for your second character? The old ticks stay saved." if english else
+                    "Checkliste für deinen zweiten Charakter neu beginnen? Die alten Haken bleiben gespeichert.",
+                    parent=dialog, accept="Start fresh" if english else "Neu beginnen",
+                    cancel="Keep ticks" if english else "Haken behalten"):
+            self._fresh_checklist(title, dialog)
+        else:
+            self.keep_checklist()
 
     def set_late_act_guides(self, enabled):
         self.save_preferences(late_act_guides=bool(enabled))
@@ -8618,6 +8651,11 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self.current.update(self.state)
         self._refresh_speedrun_hud()
 
+    def toggle_speedrun_clock(self):
+        """The round button of the clock: its own sign shows what runs, a message below would only move the page."""
+        server.run_timer("toggle")
+        self.sync_state()
+
     def toggle_speedrun_details(self):
         self.set_speedrun_details(not self.speedrun_details_open)
 
@@ -8625,9 +8663,24 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self.speedrun_details_open = enabled and self.timer_visible and self.allows("timers")
         self._refresh_speedrun_hud()
 
+    @property
+    def speedrun_compact(self):
+        """The timer window shows only the digits."""
+        return self.prefs.get("speedrun_compact") is True
+
+    def set_speedrun_compact(self, compact):
+        self.save_preferences(speedrun_compact=compact)
+        if self.settings_open():
+            self.settings.timer_view.set("compact" if compact else "full")
+            self.settings.sync_option("timer_view")
+        self._refresh_speedrun_hud()
+
     def _refresh_speedrun_hud(self):
-        visible = (self.hud_visible and self.speedrun_details_open and self.timer_visible and self.allows("timers")
-                   and not self.current.content_hidden)
+        """The open timer window stays when the HUD goes, whatever hides it: F8, the eye, the round Runbook button or
+        the options for towns and maps (Fabi, 30.12.2026: nobody should need the HUD open just to see the timer). Its
+        own cross closes it."""
+        visible = (self.speedrun_details_open and self.timer_visible and self.allows("timers")
+                   and self.welcome is None)
         if not visible:
             if self.speedrun_hud is not None:
                 self.speedrun_hud.hide()
@@ -8639,10 +8692,12 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
 
     @property
     def level_visible(self):
-        return self.prefs.get("level_visible") is True
+        return self.prefs.get("level_visible") is not False
 
     def set_level_visible(self, enabled):
         self.save_preferences(level_visible=enabled)
+        if self.settings_open():
+            self.settings.level_visible.set(enabled)
         self.current.update(self.state)
 
     def set_manual_level(self, level):
@@ -8786,7 +8841,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self.save_preferences(hotkeys=self.keys, language="hybrid", hidden_sections=[], checklist_enabled=True,
                               theme=DEFAULT_THEME, beginner_theme=DEFAULT_THEME, font_style=DEFAULT_FONT_STYLE,
                               red_green_aid=False,
-                              auto_boss=True, timer=False, level_visible=False, transparency=0,
+                              auto_boss=True, timer=True, speedrun_compact=False, level_visible=True, transparency=0,
                               collapse_in_hubs=False, hide_in_hubs=False, mouse_passthrough_when_locked=False,
                               endgame_map_visibility="collapse",
                               card_background=background, beginner_card_background=background,
@@ -8798,7 +8853,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
                               hidden_hud_quick=[], hud_quick_visible=True, hud_icon_labels=False,
                               favorites_enabled=False)
         self._sync_profile_theme()
-        self.language, self.checklist_enabled, self.auto_boss, self.timer_visible = "hybrid", True, True, False
+        self.language, self.checklist_enabled, self.auto_boss, self.timer_visible = "hybrid", True, True, True
         self.speedrun_details_open = False
         self._sync_automatic_collapse()
         self._sync_hub_content(server.get_location_status())

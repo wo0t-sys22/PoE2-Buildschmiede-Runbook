@@ -59,6 +59,7 @@ class OverlayLayout:
         self.native = native
         self.fonts = {}
         self.gesture = None
+        self.extra_height = lambda: 0  # pixels the HUD may be taller than height_limit
         self.scale = 100
         self.detailed_zoom_initialized = False
         self.dpi = 96
@@ -454,7 +455,7 @@ class OverlayLayout:
                          self._width_limit(left, right, bottom - top))
         monitor_rect = (monitor_x, monitor_y, monitor_x + monitor_width, monitor_y + monitor_height)
         self.height = min(max(height, self.px(min_height * self.scale / 100)), bottom - top,
-                          self.height_limit(monitor_rect))
+                          self.height_limit(monitor_rect) + self.extra_height())
         if self.collapsed_height is not None:
             self.height = min(self.collapsed_height, bottom - top)
         self.x = min(max(x, left), right - self.width)

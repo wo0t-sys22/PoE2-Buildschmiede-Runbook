@@ -79,6 +79,18 @@ def moved_price_view(prefs):
     return {"item_check_view": kept} if kept and kept != view else {}
 
 
+# 30.12.2026 (Fabi: "Ja, einmal an"): level and speedrun timer are on by default. The welcome had saved "off" for nearly
+# every profile, chosen or not, so both come on once; what a player hides afterwards stays hidden.
+CAPSULES_MARK = "2026-12-30"
+
+
+def capsules_on(prefs):
+    """The one-time switching on of the level and the speedrun timer: the preferences to save, or {}."""
+    if prefs.get("hud_capsules_on") == CAPSULES_MARK:
+        return {}
+    return {"level_visible": True, "timer": True, "hud_capsules_on": CAPSULES_MARK}
+
+
 def saved_experience(prefs):
     default = "maps" if prefs.get("welcome_setup_completed") is True else "first_steps"
     value = prefs.get("experience_level")

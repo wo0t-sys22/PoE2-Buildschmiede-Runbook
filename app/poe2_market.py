@@ -43,6 +43,7 @@ MARKET_TYPES = {
     "Delirium": ("Flüssige Emotionen", "Liquid Emotions", "Liquid Emotions"),
     "Breach": ("Katalysatoren", "Catalysts", "Catalysts"),
     "Verisium": ("Verisium", "Verisium", "Verisium"),
+    "Forgemarks": ("Schmiede- und Blutspuren", "Forgemarks & Bloodmarks", "Forgemarks & Bloodmarks"),
     "PrecursorTablets": ("Wegbereitertafeln", "Precursor Tablets", "Precursor Tablets"),
     "UniqueTablets": ("Einzigartige Tafeln", "Unique Tablets", "Unique Tablets"),
 }
@@ -54,6 +55,7 @@ MARKET_START_TYPES = ("Currency", "Ritual", "Fragments", "LineageSupportGems", "
 SHORT_NAMES = {
     "LineageSupportGems": ("Abstammung", "Lineage Gems", "Lineage Gems"),
     "Delirium": ("Emotionen", "Emotions", "Emotions"),
+    "Forgemarks": ("Schmiedespuren", "Forgemarks", "Forgemarks"),
     "PrecursorTablets": ("Tafeln", "Tablets", "Tablets"),
 }
 TABLET_TYPES = {"PrecursorTablets", "UniqueTablets"}
@@ -71,7 +73,7 @@ MARKET_ICONS = {
     "Runes": "market_rune", "SoulCores": "market_soul_core", "Essences": "market_essence",
     "UncutGems": "market_uncut", "Abyss": "market_abyss", "Idols": "market_idol",
     "Expedition": "market_expedition", "Delirium": "market_delirium", "Breach": "market_catalyst",
-    "Verisium": "market_verisium", "PrecursorTablets": "atlas_tablets", "UniqueTablets": "atlas_tablets",
+    "Verisium": "market_verisium", "Forgemarks": "market_forgemark", "PrecursorTablets": "atlas_tablets", "UniqueTablets": "atlas_tablets",
 }
 MARKET_SEARCH_SCOPES = {
     "Currency": ("currency",),
@@ -88,6 +90,7 @@ MARKET_SEARCH_SCOPES = {
     "Delirium": ("currency", "delirium", "liquid-emotion"),
     "Breach": ("currency", "breach", "catalyst"),
     "Verisium": ("currency", "expedition", "verisium"),
+    "Forgemarks": ("currency",),
     "PrecursorTablets": ("item", "tablet", "precursor-tablet", "endgame"),
     "UniqueTablets": ("item", "tablet", "unique", "unique-tablet", "endgame"),
 }
@@ -140,6 +143,13 @@ FEATURED = {
         "Liquid Verisium", "Verisium", "Revered Starlit Ore", "Venerable Starlit Ore", "Transcendent Alloy",
         "The Runefather's Alloy", "The Runebinder's Alloy", "Olroth's Crest of the Sun", "Vorana's Crest of the Scythe",
         "Uhtred's Crest of the Chalice", "Medved's Crest of the Circle",
+    ),
+    # All of them, the most valuable first (poe.ninja, 30.12.2026): the catalogue files them under Currency, so this
+    # list also says what belongs here (_offline_rows).
+    "Forgemarks": (
+        "Sovereign Iron", "Eternal Gold", "Undying Hide", "Auric Gold", "Sanguine Iron", "Bloodvial of Komaki",
+        "Bloodvial of Eldra", "Raw Bloodstone", "Incurable Hide", "Sanguar Oil", "Bloodvial of Sevira",
+        "Bloodvial of Rithva", "Sanguar Resin", "Vermilion Gold", "Sanguar Thread", "Crimson Iron", "Scarlet Hide",
     ),
     "PrecursorTablets": (),
     "UniqueTablets": (),
@@ -319,6 +329,17 @@ class MarketState:
 
 
 MARKET_LOG = logging.getLogger("poe2.market")
+# What fetch_problem says where the website knows no prices for the category in this league.
+NO_PRICES = "die Website hat für diese Liga keine Preise", "the website has no prices for this league"
+
+
+def not_listed_yet(category, state):
+    """Whether the website does not know the category yet, new in 2.4.2: its items show "–", no note that the league
+    has no prices. After a restart the store still waits with the next request and names no reason."""
+    return (category == "Forgemarks" and state.snapshot is None and state.status != "loading"
+            and state.problem in ((), NO_PRICES))
+
+
 # The league list's place among the reasons of failed requests (MarketStore.problems).
 LEAGUE_LIST = ("Ligenliste", "alle Ligen")
 
@@ -330,7 +351,7 @@ def fetch_problem(error):
         return problem
     text = str(error)
     if text == "Market data is unavailable":
-        return "die Website hat für diese Liga keine Preise", "the website has no prices for this league"
+        return NO_PRICES
     if text == "Market snapshot has no newer prices":
         return "die Website hat keine neueren Preise", "the website has no newer prices"
     return "Antwort ohne gültige Preise", "answer without valid prices"
@@ -487,11 +508,18 @@ def _market_catalogue():
     return {search_text(item["name"]): item for item in (*items, *gems)}
 
 
+@lru_cache(maxsize=1)
+def _hidden_items():
+    """Currency the Lexicon hides; the market can trade it nonetheless (Soul Core of Vizoma, 30.12.2026)."""
+    return {search_text(item["name"]): item for item in catalogue()["items"]
+            if item.get("kind") == "currency" and not lexicon_item_available(item)}
+
+
 def market_unit_art(name, *, source=""):
     key = search_text(name)
     if artwork := market_item_art_ref(key, source):
         return artwork
-    item = _market_catalogue().get(key, {})
+    item = _market_catalogue().get(key) or _hidden_items().get(key, {})
     return item.get("imageLocal") or item.get("icon", "")
 
 
@@ -560,7 +588,10 @@ def with_borrowed_rows(category, snapshot, snapshots):
 
 
 def _offline_rows(category, highlights):
+    marks = {search_text(name) for name in FEATURED["Forgemarks"]}
     for name, item in _market_catalogue().items():
+        if name in marks and category != "Forgemarks":
+            continue
         if item.get("kind") == "tablet" and category != "PrecursorTablets":
             continue
         family = item.get("currencyFamily")
@@ -668,7 +699,7 @@ FILED_ELSEWHERE = {
     **dict.fromkeys(("simulacrum", "raven s reflection", "shattered triskelion", "the triskelion reforged",
                      "head of the king"), "Fragments"),
     **dict.fromkeys(("raven touched shard", "guatelitzi s thesis", "citaqualotl s thesis", "jiquani s thesis",
-                     "quipolatl s thesis"), "SoulCores"),
+                     "quipolatl s thesis", "soul core of vizoma"), "SoulCores"),
     # Atziri's Temple (the stored prices, 25.12.2026): they lay in the Currency tab without a price.
     **dict.fromkeys(("vaal cultivation orb", "architect s orb", "orb of extraction", "crystallised corruption",
                      "core destabiliser", "ancient infuser", "vaal arcanist s infuser", "vaal armourer s infuser",
@@ -692,7 +723,7 @@ def market_item_key(name, level=None):
 # The markets whose items players trade only at the Currency Exchange: GGG's Trade search lists none of them. A price
 # check of a Divine Orb whose market price did not come searched it anyway and found "Keine Angebote" (Sadred,
 # 20.12.2026). Such an item never goes on to that search; without a market price the check says why.
-EXCHANGE_ONLY = frozenset({"Currency"})
+EXCHANGE_ONLY = frozenset({"Currency", "Forgemarks"})
 
 
 def exchange_only(key):

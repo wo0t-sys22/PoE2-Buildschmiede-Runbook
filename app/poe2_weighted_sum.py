@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from poe2_item_actions import (PSEUDO_TOTALS, _affix_index, _affix_template, _pseudo_line, _roll_bounds, less_is_better,
                                market_defence_filters, market_pseudo_totals, market_summed_filter, market_trade_bounds,
-                               market_trade_filters, market_weapon_filters, trade_item)
+                               market_trade_filters, market_twins, market_weapon_filters, trade_item)
 
 PERFECT = 100
 # The best single modifier each total is measured by: all elemental resistances count as one, so any of them will do.
@@ -39,6 +39,8 @@ class Weight:
     own: Decimal
     # DPS and defences: GGG's weighted sum cannot count them, only the Runbook.
     here_only: bool = False
+    # The same stat as the other kind, where "Pseudo" finds either (market_twins).
+    twin: str = ""
 
 
 def _best_roll(base, templates):
@@ -58,10 +60,10 @@ def _filter_id(row):
     return market_summed_filter(row) or row.id
 
 
-def item_weights(item, selected, extra=()):
+def item_weights(item, selected, extra=(), across=False):
     """The checked rows a sum can count, best roll = 100 points. A row without a number, one that is better the lower it
     is and one of several possible stats stay out; they are asked for as they are. extra: rows of modifiers the player
-    added, which the item itself need not have."""
+    added, which the item itself need not have. across: listings with the other kind of a line count, too."""
     selected, found = set(selected), {}
     chosen = [total for total in market_pseudo_totals(item) if total.row.id in selected]
     # A line or a smaller total beside the total that holds it would count twice.
@@ -89,8 +91,10 @@ def item_weights(item, selected, extra=()):
     # A point of a stat is worth the same as an implicit and as a modifier.
     stats = {weight.id.partition(".")[2]: weight.weight for weight in found.values()
              if weight.id.startswith("explicit.")}
+    twins = market_twins(item, extra) if across else {}
     return tuple(Weight(weight.id, weight.row, stats.get(weight.id.partition(".")[2], weight.weight)
-                        if weight.id.startswith("implicit.") else weight.weight, weight.own, weight.here_only)
+                        if weight.id.startswith("implicit.") else weight.weight, weight.own, weight.here_only,
+                        twins.get(weight.id, ""))
                  for weight in found.values())
 
 
@@ -114,7 +118,8 @@ def _values(item):
 
 def _points(item, weights):
     values = _values(item)
-    return sum((values.get(weight.id, 0) * Decimal(str(weight.weight)) for weight in weights), Decimal(0))
+    return sum(((values.get(weight.id, 0) + values.get(weight.twin, 0)) * Decimal(str(weight.weight))
+                for weight in weights), Decimal(0))
 
 
 def item_score(item, weights):

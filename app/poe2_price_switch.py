@@ -42,6 +42,7 @@ class ViewSwitchMixin:
     view_link = None
     # {modifier: (checked, replaced)} from before "Alle Mods", None while it is not on. Every view hands it on.
     every_saved = None
+    every_seen = "base", (), None  # (list, what it had shown, its `turned`) as every modifier was checked
 
     # ---- the whole search, to hand on
 
@@ -131,7 +132,7 @@ class ViewSwitchMixin:
         state.message = "" if message == self._initial_message() else message
         state.mode, state.whatif, state.logged = self.mode, self.whatif, getattr(self, "_logged", None)
         state.home = state.switched_from = None
-        state.every = self.every_saved
+        state.every, state.every_seen = self.every_saved, self.every_seen
         return state
 
     def _original_state(self):
@@ -167,7 +168,7 @@ class ViewSwitchMixin:
         """Go on where the view before stood: its listings, its running search, or the search it was about to start.
         Nothing is asked at GGG that the view before would not have asked."""
         if state.every is not None:
-            self.every_saved = state.every
+            self.every_saved, self.every_seen = state.every, state.every_seen
             self._every_handed()
         if state.waiting is not None and self.mode == "craft":
             self.waiting_search = state.waiting

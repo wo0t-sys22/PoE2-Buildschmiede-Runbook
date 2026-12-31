@@ -1,6 +1,6 @@
 """Shared controls and the clickable areas of a guide that lets other mouse input through."""
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from functools import lru_cache
 import logging
 import math
@@ -11,11 +11,11 @@ from time import monotonic
 import tkinter as tk
 from tkinter import font as tkfont, ttk
 
-from plattform import (IS_WINDOWS, drops_title_bar, forget_title_bar, hide_title_bar, in_window_procedure, move_with_mouse,
-                       title_double_click)
+from plattform import (IS_WINDOWS, drops_title_bar, forget_title_bar, hide_title_bar, in_window_procedure,
+                       keep_children_drawn, move_with_mouse, title_double_click)
 from poe2_build_import_interface_controls import bind_split, ground_of, photo, surface_grid, switch_grid  # noqa: F401
 from poe2_overlay_theme_art import mix_color
-from poe2_round_art import arrow_disc, as_font, corner, disc, draw_box, safe_inset, solid, split_pill
+from poe2_round_art import arrow_disc, as_font, corner, disc, draw_box, safe_inset, smooth_edges, solid, split_pill
 
 
 # _tkinter's flags for one event: the windows' own and idle work, without waiting. Timers and the queues of other
@@ -913,13 +913,16 @@ def _round_corners(widget, radius, fill, ground, edge, lit, focus, corners=("nw"
     if marks is None:
         marks = widget.round_marks = [tk.Label(widget, bd=0, padx=0, pady=0, highlightthickness=0, takefocus=False)
                                       for _ in range(4)]
+        if isinstance(widget, (tk.Button, tk.Label)):
+            keep_children_drawn(widget)
 
         def paint(colour=None):
             colour = colour or (widget.round_lit if widget.round_hover and widget.round_lit else widget.round_fill)
             focused = widget.round_focus and widget.focus_get() is widget
             for mark, which in zip(widget.round_marks, ("nw", "ne", "se", "sw")):
-                mark.image = corner(widget, widget.round_radius, colour,
-                                    widget.round_focus if focused else widget.round_edge, 1, which)
+                with smooth_edges() if getattr(widget, "round_smooth", False) else nullcontext():
+                    mark.image = corner(widget, widget.round_radius, colour,
+                                        widget.round_focus if focused else widget.round_edge, 1, which)
                 mark.configure(image=mark.image, bg=widget.round_ground, cursor=widget.cget("cursor"))
 
         def hover(inside):
@@ -1009,12 +1012,13 @@ def overwrite_on_click(field):
     return field
 
 
-def round_off(widget, radius, *, ground=None):
+def round_off(widget, radius, *, ground=None, smooth=False):
     """Rounds a flat button or frame where it stands (Fabi, 22.12.2026, L289: no square buttons and frames). Its fill,
     its ring and the fill under the pointer are read once it has its size, so a caller may style it after this call.
     The corners of a button or a chip end where its words begin (23.12.2026: "Evasion Rating" lost the edges of its
     first and last letter in the price check). What has a picture of its own (a pill), or neither fill nor ring,
-    stays as it is, and round_corners takes over from here for good. widget.round_again() reads the colours again."""
+    stays as it is, and round_corners takes over from here for good. widget.round_again() reads the colours again.
+    smooth: the ground is solid also in the see-through HUD windows, so the corners keep their half tones there."""
     def colour(option):
         return "#%02x%02x%02x" % tuple(part // 257 for part in widget.winfo_rgb(widget.cget(option)))
 
@@ -1046,6 +1050,7 @@ def round_off(widget, radius, *, ground=None):
         for mark in widget.round_marks:
             mark.lift()
 
+    widget.round_smooth = smooth
     widget.round_own, widget.round_base, widget.round_look, widget.round_again = True, None, None, fit
     # As a tag of its own: many callers bind <Configure> of their button anew for the line breaks of its label.
     root = widget._root()
@@ -1072,9 +1077,9 @@ def round_picker(box, radius):
 class RoundButton(tk.Button):
     """A flat button with round corners that follow its colours (round_off)."""
 
-    def __init__(self, parent, *, radius, ground=None, **options):
+    def __init__(self, parent, *, radius, ground=None, smooth=False, **options):
         super().__init__(parent, **options)
-        round_off(self, radius, ground=ground)
+        round_off(self, radius, ground=ground, smooth=smooth)
 
     def configure(self, cnf=None, **options):
         result = super().configure(cnf, **options)

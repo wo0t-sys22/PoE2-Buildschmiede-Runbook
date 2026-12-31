@@ -46,6 +46,9 @@ RUNESHAPE_ACTION = 23
 RUNBOOK_KEYS_BEFORE = {ITEM_CHECK_ACTION: "Alt+E", RUNESHAPE_ACTION: "Alt+R"}
 # Folds the HUD into its round Runbook button and opens it again from there; no key until the player sets one.
 BUBBLE_ACTION = 24
+# These bring the HUD back, so they act with any program in front, also under "Tasten nur in PoE2 und Runbook" (Fabi,
+# 30.12.2026: hidden with F8 over the desktop, F8 did not bring it back). See acts_everywhere.
+HUD_RETURN_ACTIONS = (1, 4)
 # The item filter: FilterBlade in a window over the HUD (poe2_browser_window; Fabi, 27.12.2026). The key opened the
 # Runbook's own filter tools before (poe2_item_filter_ui), 31 was its copied item.
 ITEM_FILTER_ACTION = 30
@@ -310,6 +313,14 @@ def pressed_hotkey(keysym, char, modifiers, english=False, *, virtual_key=None):
         return None
     order = [MODIFIER_NAMES[mod][english] for mod in ("ctrl", "alt", "shift", "win") if mod in modifiers]
     return "+".join([*order, name])
+
+
+def acts_everywhere(action, binding):
+    """Whether a key keeps acting while another program is in front: only the keys that bring the HUD back, and only
+    where they type nothing there, so F1 to F24 or with Ctrl, Alt or Win (Ctrl+Alt is AltGr, which types)."""
+    modifiers, key = binding
+    return action in HUD_RETURN_ACTIONS and key < PAD_KEY and (
+        0x70 <= key <= 0x87 or bool(modifiers & 8) or modifiers & 3 in (1, 2))
 
 
 class HotkeyRegistrationError(ValueError):

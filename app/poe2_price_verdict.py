@@ -287,7 +287,8 @@ PSEUDO_OF_LINE = {"pseudo.pseudo_increased_movement_speed": "explicit.stat_22505
 
 def kombi_values(item):
     """The item's values by Trade filter id, lines and pseudo totals, and of each total the lines that, all checked,
-    search it as well ({id: value}, {total: {line ids}}): what a combination rule of a night run reads."""
+    search it as well ({id: value}, {total: {line ids}}): what a combination rule of a night run reads. No rune among
+    them: the check never searches one by itself, and nothing the player left out is missing then."""
     values, lines = {}, {}
     for row in market_trade_filters(item):
         if (value := _row_value(row)) is not None:
@@ -295,7 +296,7 @@ def kombi_values(item):
     for total in market_pseudo_totals(item):
         if (value := _row_value(total.row)) is not None:
             values[total.row.id] = value
-            lines[total.row.id] = set(total.covers)
+            lines[total.row.id] = {ident for ident in total.covers if not ident.startswith("rune.")} or set(total.covers)
     for pseudo, line in PSEUDO_OF_LINE.items():
         if pseudo not in values and line in values:
             values[pseudo] = values[line]

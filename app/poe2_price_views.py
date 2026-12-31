@@ -45,7 +45,7 @@ from poe2_overlay_controls import FlowRow, brand_icon, round_off
 from poe2_overlay_theme_art import mix_color
 from poe2_price_detail import Chip, DetailMixin, DetailView, HeadRow
 from poe2_prose import prose_label
-from poe2_pseudo_list import covered_lines
+from poe2_pseudo_list import OwnLines, covered_lines
 from poe2_round_art import pill_image
 import poe2_price_log as price_log
 from poe2_price_summary import (count_text, listed_text, price_text, sale_prices, sale_range, short_label, shown_quote,
@@ -1510,13 +1510,13 @@ class SaleView(PriceView):
     # ---- the search Verdict chooses
 
     def _build_controls(self):
-        chosen, self.selection = self.selection, {}
+        chosen, self.selection, listed = self.selection, {}, self.mod_list
         self.smart = smart_selection(self.listing)
         super()._build_controls()
         if self.smart is None:
             # A unique whose lines roll compares by its rolls, not only by its name (rule 7); the base checked them.
             self.smart = self.unique_choice
-        self.selection = chosen
+        self.selection, self.mod_list = chosen, listed
         if self.smart is not None:
             rows = {controls.modifier.id: controls for controls in self.filter_rows}
             for controls in self.filter_rows:
@@ -1538,6 +1538,7 @@ class SaleView(PriceView):
                     controls.replaced = tuple(rows[ident] for ident in controls.counts
                                               if ident in covered and ident in rows and controls.takes(ident))
         self._check_every_modifier()
+        self._start_on_list()
         # The item's lines the Verdict searches on its own: one of them left out makes the price at best fair
         # (_left_out_reason).
         self.default_lines = frozenset(controls.modifier.id for controls in self.filter_rows
@@ -2920,7 +2921,7 @@ class _ItemSale(SaleView):
             return
         original, self.trial = self.trial.original, None
         self.upgrades = original.upgrades
-        self.handed = original.state
+        self.handed, self.mod_list = original.state, original.state.mod_list
         self._swap_item(original.raw, original.gear, original.listing, original.selection, original.tolerance,
                         original.spans)
         self.found_with = original.found_with
@@ -3579,7 +3580,7 @@ class VerdictView(DetailMixin, _ItemSale):
             "elemental resistances undervalues it. A click adds it to the search as a value of its own."))
 
 
-class _SmallWindow(SaleView):
+class _SmallWindow(OwnLines, SaleView):
     """A view that opens beside the mouse instead of in the middle of the screen: the Verdict's price in small, then
     only the cheapest few listings. Quick look and sidebar share head, distances and buttons (Fabi, 25.12.2026)."""
     SHOW_MORE = False

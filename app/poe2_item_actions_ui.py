@@ -23,7 +23,7 @@ from poe2_hotkeys import display_hotkey, price_key
 from poe2_click_beside import ClickBeside, closes_beside
 from poe2_hud_icons import hud_icon
 from poe2_item_actions import (BASE_LEVEL_CLASSES, BASE_RARITIES, CORRUPTION_STATES, EXACT_SEARCHES_PREF,
-                               GEM_RARITY,
+                               GEM_RARITY, _market_number,
                                BOTH_WAYS, DEFAULT_WAY, EXPLICIT_GROUPS, NO_BETTER, OPEN_END, TOLERANCE_SIGNS, TOLERANCE_WAYS,
                                TradeFilter, TradeOfferError, WIDE_WAYS, crafter_url, less_is_better, market_lifted,
                                summed_stat, fetch_trade_offers, market_corruption_scope,
@@ -39,13 +39,14 @@ from poe2_item_actions import (BASE_LEVEL_CLASSES, BASE_RARITIES, CORRUPTION_STA
                                market_defence_filters, market_defence_covers,
                                market_tier_ladder, market_tier_of, market_trade_bases, market_trade_bounds,
                                market_trade_filters, market_trade_unmatched, market_unmatched_lines,
-                               market_exceptional, market_level_bounds, market_runes, market_sockets, market_trade_url,
+                               market_exceptional, market_extra_sockets, market_level_bounds, market_runes, market_sockets, market_trade_url,
+                               market_twin, market_twins,
                                item_levels, market_price_lookup, takes_every_modifier, trade_closed, trade_item,
                                trade_league_name, trade_leagues,
                                trade_limit_state, trade_search_rules, warm_trade_tables, TradeOfferPage)
 from poe2_language import pair_text, span_text
 from poe2_market import (exchange_only, market_art, market_exchange_rates, market_item_key, market_quote, market_unique_key,
-                         market_unit_art)
+                         market_unit_art, not_listed_yet)
 from poe2_item_source_ui import SOURCE_ROW, SourceMixin
 from poe2_money import money_text, show_money
 from poe2_price_modes import ModeMixin
@@ -160,9 +161,9 @@ def open_trade_dialog(parent, theme, language, px, app=None, *, listing=None, ca
     `selection` carries the checked modifiers over from a small view to the full one, `handover` its listings; `state`
     the whole search and how far it has come (ViewSwitchMixin).
     `change`: what the crafting workbench did to the item of `item_text` (poe2_crafting_recheck.Recheck).
-    `missed`: the key in game copied no item ("held": its keys were held for too long). The window waits empty and says
-    so; an open one still showing the item before makes way for it (HotteMaxx, 20.12.2026: at a vendor every press
-    showed the item checked before)."""
+    `missed`: the key in game copied no item ("held": its keys were held for too long, "controller": it was pressed
+    after the controller). The window waits empty and says so; an open one still showing the item before makes way for
+    it (HotteMaxx, 20.12.2026: at a vendor every press showed the item checked before)."""
     from poe2_price_views import view_class
 
     # An item that still hides a desecrated modifier opens the detailed window, whatever view the options name for
@@ -445,10 +446,14 @@ class _ModifierControls:
 
 
 def _limit_duration(seconds, language):
-    """"8 s", "4:12 Min." / "4:12 min" for a countdown."""
+    """"8 s", "4:12 Min." / "4:12 min", "5 Std. 12 Min." / "5 h 12 min" for a countdown."""
     seconds = max(0, math.ceil(seconds))
     if seconds < 60:
         return f"{seconds} s"
+    if seconds >= 3600:
+        hours, minutes = seconds // 3600, seconds % 3600 // 60
+        text = f"{hours} " + ("h" if language == "en" else "Std.")
+        return text + (f" {minutes} " + ("min" if language == "en" else "Min.") if minutes else "")
     return f"{seconds // 60}:{seconds % 60:02d} " + ("min" if language == "en" else "Min.")
 
 
@@ -1528,8 +1533,11 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
             tone = "danger"
         elif state and state.near:
             usage, free = _limit_usage(state, self.language), _limit_duration(state.free_in, self.language)
-            text = _sentence(self.text(f"Trade-Limit fast erreicht: {usage} genutzt, ganz frei in {free}",
-                                       f"Trade limit almost reached: {usage} used, fully clear in {free}"))
+            # Full after GGG's lock is over: a click may ask again, GGG may lock again.
+            full = state.used >= state.allowed
+            text = _sentence(self.text(
+                f"Trade-Limit {'ausgeschöpft' if full else 'fast erreicht'}: {usage} genutzt, ganz frei in {free}",
+                f"Trade limit {'used up' if full else 'almost reached'}: {usage} used, fully clear in {free}"))
             tone = "warning"
         else:
             if self.limit_box is not None and self.limit_box.winfo_exists():
@@ -1936,7 +1944,8 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     def copy_missed(self, why=True):
         """The key in game copied no new item (HotteMaxx, 20.12.2026: at a vendor the game missed nine of ten
         copies). The window waits for one and says why; the clipboard still holds the item before. why "held": the
-        keys were not let go in time, the game never got the copy."""
+        keys were not let go in time, the game never got the copy. "controller": see after_controller
+        (poe2_runeshape_ui)."""
         if not self.importbox.winfo_manager():
             self._toggle_import()
         key = display_hotkey(price_key(self.app), self.language == "en")
@@ -1944,6 +1953,13 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
             self.import_message.configure(text=self.text(
                 f"Taste zu lange gehalten. Maus über das Item halten, {key or 'die Taste'} kurz drücken und loslassen.",
                 f"Key held too long. Hover the item, press {key or 'the key'} briefly and let go."))
+            return
+        if why == "controller":
+            self.import_message.configure(text=self.text(
+                "Kein neues Item kopiert. Mit dem Controller klappt das noch nicht immer. Beweg die Maus auf das Item "
+                f"und drück {key or 'die Taste'} nochmal.",
+                "No new item copied. This does not always work with the controller yet. Move the mouse over the item "
+                f"and press {key or 'the key'} again."))
             return
         self.import_message.configure(text=self.text(
             f"Kein neues Item kopiert. Maus über das Item halten und {key or 'die Taste'} nochmal drücken. "
@@ -2206,7 +2222,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
                 or getattr(self, "trial", None) is not None or veiled_sides(self.listing)):
             return
         memory.keep_item(self.raw, takes_every_modifier(getattr(self.app, "prefs", None)), self.selected_modifiers(),
-                         self.found_with, self._search_variant(self.offer_rates), self._tolerance_now())
+                         self.found_with, self._search_variant(self.offer_rates), self._tolerance_now(), self.mod_list)
 
     def _age_note(self, sentence=False):
         """How old the remembered listings on screen are."""
@@ -2238,11 +2254,11 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
 
     def _rest_searches(self):
         """Whether resting on the button starts a search: not for the listings shown already, not while one runs or
-        GGG's limit is reached. A click still searches again or says why not."""
+        GGG's limit is reached or its last count was full. A click still searches again or says why not."""
         limit = trade_limit_state()
         return (self.listing is not None and self.found_with is None and self.request_job is None
                 and not self.open_search_waits and not self._exchange_item()
-                and not (limit is not None and limit.wait))
+                and not (limit is not None and (limit.wait or limit.allowed and limit.used >= limit.allowed)))
 
     def _rest_search(self):
         self.rest_job = None
@@ -2300,11 +2316,16 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         return lookup, market_item_key(*lookup[:2]) if lookup else None
 
     def _exceptional_unique(self):
-        """Whether the item is a unique with a socket more than its base can have (market_exceptional). poe.ninja
-        prices the usual copy: cephblub's Constricting Command with two sockets was worth about 100 Divine Orbs and
-        showed a few Chaos Orbs (21.12.2026). Such a unique goes to GGG's Trade, by its sockets."""
-        return self.listing is not None and bool(self.listing.unique) \
-            and bool({"name", "sockets"} & set(market_exceptional(self.listing, self.raw or "")))
+        """Whether the item is a unique with a socket more than its base can have, from an Exceptional base or a
+        corruption (_extra_sockets). poe.ninja prices the usual copy: cephblub's Constricting Command with two sockets
+        was worth about 100 Divine Orbs and showed a few Chaos Orbs (21.12.2026). Such a unique goes to GGG's Trade,
+        by its sockets."""
+        return self.listing is not None and bool(self.listing.unique) and self._extra_sockets()
+
+    def _extra_sockets(self):
+        """Whether the item is an Exceptional one, or a corruption gave it a socket beyond its base's."""
+        raw = self.raw or ""
+        return bool(market_exceptional(self.listing, raw)) or market_extra_sockets(self.listing, raw)
 
     def _trade_lines(self):
         """Filter ids of the lines a unique is always searched by instead of poe.ninja's price (unique_trade_lines)."""
@@ -2326,11 +2347,22 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
                              f"For this unique {named} makes the price, which poe.ninja does not tell apart. It is "
                              "searched at GGG instead, with that modifier.")
         sockets = self.listing.sockets or 0
+        checked, lower, _ = self.trait_filters["sockets"]
+        if least := checked.get() and lower.get().strip():
+            searched = self.text(f"Gesucht wird deshalb bei GGG, ab {least} Sockeln.",
+                                 f"It is searched at GGG instead, with at least {least} sockets.")
+        else:
+            searched = self.text("Die Sockel stehen nicht in der Suche, der Preis kann zu tief liegen.",
+                                 "The sockets are not in the search, the price may be too low.")
+        if not market_exceptional(self.listing, self.raw or ""):
+            return self.text(f"Mit {sockets} Sockeln ist dieses Unique oft viel mehr wert als der Preis von poe.ninja, "
+                             f"der die Sockel nicht kennt. {searched}",
+                             f"With {sockets} sockets this unique is often worth far more than poe.ninja's price, which "
+                             f"does not know the sockets. {searched}")
         return self.text(f"Außergewöhnlich: Mit {sockets} Sockeln ist dieses Unique oft viel mehr wert als der Preis "
-                         f"von poe.ninja, der nur gewöhnliche Stücke kennt. Gesucht wird deshalb bei GGG, ab {sockets} "
-                         "Sockeln.",
+                         f"von poe.ninja, der nur gewöhnliche Stücke kennt. {searched}",
                          f"Exceptional: with {sockets} sockets this unique is often worth far more than poe.ninja's "
-                         f"price of the usual copy. It is searched at GGG instead, with at least {sockets} sockets.")
+                         f"price of the usual copy. {searched}")
 
     def _exchange_item(self):
         """Whether the item trades only at the Currency Exchange (exchange_only): GGG's Trade lists none."""
@@ -2387,7 +2419,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         if not trade_league_name(self.league.get()):
             reason = ("Kein Kurs: Wähle oben eine Liga.",) * 2 + ("No rate: pick a league above.",)
             retry = ("", "", "")
-        elif snapshot is None:
+        elif snapshot is None and not (state is not None and not_listed_yet(self._market_key()[1][0], state)):
             why = (f" ({problem[0]})", f" ({problem[1]})") if problem else ("", "")
             reason = (f"Gerade kein Kurs: Die Marktpreise der Website kamen nicht an{why[0]}.",) * 2 + (
                 f"No rate right now: the website's market prices did not arrive{why[1]}.",)
@@ -3124,15 +3156,16 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
 
     def _sockets_price(self):
         """Whether the sockets make the price: a base (normal or magic gear) sells by its sockets, and an Exceptional
-        item by the sockets it has beyond its base's. Fabi (18.12.2026): an Exceptional Trarthan Cannon with three
-        sockets came out at 1 Exalted without the filter, at 18-20 with "Sockel (3)" checked."""
+        or corrupted item by the sockets it has beyond its base's. Fabi (18.12.2026): an Exceptional Trarthan Cannon
+        with three sockets came out at 1 Exalted without the filter, at 18-20 with "Sockel (3)" checked."""
         if self.listing.unique:
             return self._exceptional_unique()
         if self.listing.rarity in BASE_RARITIES and (self.listing.category or "").startswith(BASE_LEVEL_CLASSES):
             return True
         # "Exceptional <base>" (ClientStrings ExceptionalItem) in the name or base line, or a rare with a socket more
-        # than its class can have: Fabi's Tasalian Focus with two (20.12.2026) carried no such word.
-        return bool({"name", "sockets"} & set(market_exceptional(self.listing, self.raw)))
+        # than its class can have: Fabi's Tasalian Focus with two (20.12.2026) carried no such word. A corruption's
+        # socket counts the same.
+        return self._extra_sockets()
 
     def _base_value(self):
         labels = [label for _, label in self.base_values]
@@ -3459,6 +3492,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
                 self._stand_in(controls)
         self._check_rolls()
         self._check_every_modifier()
+        self._start_on_list()
         self.first_checks = self.selected_modifiers()
         # Opened from a smaller view: the modifiers stay as they were chosen there.
         for controls in self.filter_rows:
@@ -3468,6 +3502,9 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     def _every_modifier(self):
         """Whether this check is one of a copied item with "Alle Mods auswählen" switched on."""
         return bool(self.raw) and self.listing is not None and takes_every_modifier(getattr(self.app, "prefs", None))
+
+    def _start_on_list(self):
+        """A view whose first list is the item's own lines searches by them (poe2_price_detail.DetailMixin)."""
 
     def _check_every_modifier(self):
         """Every modifier of the item in the search, but no rune, which anyone can put in. With a Pseudo list its rows
@@ -3610,25 +3647,62 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     def _mod_lists(self):
         """{key: title} of the lists this item has: "Pseudo" only with a total to show (Fabi, 27.12.2026), and then
         for as long as the item is here."""
-        self.pseudo_tab = self.pseudo_tab or says_more(self.filter_rows, self.listing.rarity == "rare")
+        self.pseudo_tab = self.pseudo_tab or says_more(self.filter_rows, self.listing.rarity == "rare", self._twin)
         has = self.pseudo_tab
         return {key: self.terms(*title) for key, title in self.MOD_LISTS if key == "base" or has}
 
     def show_mods(self, key):
-        """One of the two lists in the place of the other. Both show the one search, so nothing is searched anew."""
+        """One of the two lists in the place of the other. Both show the one search, so nothing is searched anew, unless
+        a searched line has a twin on other bases, which only "Pseudo" asks for (market_twins): then it returns True."""
         if key == self.mod_list or key not in self._mod_lists():
-            return
+            return False
+        before = self._asked()
         self.mod_list = key
+        anew = self._asked() != before
         self.pseudo_seen.clear()
         if self.mod_box is None or not self.mod_box.winfo_exists():
-            return
+            if anew:
+                self._query_changed()
+            return anew
         if self.mods_card is not None:
             self.mods_card.choose(key)
         if self.mod_titles is not None:
             self.mod_titles.chosen = key
         self._draw_mods()
-        self._refresh_filters()
+        (self._query_changed if anew else self._refresh_filters)()
         self._fit_to_content()
+        return anew
+
+    def _asked(self):
+        """The search the view would send now, None for bounds that are no numbers."""
+        try:
+            return self._criteria()
+        except ValueError:
+            return None
+
+    def _twin(self, controls):
+        """The other kind the row's stat has on other bases: "implicit.stat_1" of "explicit.stat_1", else None."""
+        added = tuple(row.modifier for row in self.filter_rows if row.added and row.checked.get())
+        row = controls.modifier
+        key = market_summed_filter(row)
+        # A fractured line beside an ordinary one of the same stat: one filter searches the sum of both.
+        lines = [other for other in self.filter_rows if other is controls or key and other.checked.get()
+                 and market_summed_filter(other.modifier) == key]
+        try:
+            numbers = [_market_number(line.minimum.get()) for line in lines]
+        except (AttributeError, ValueError):
+            numbers = [None]
+        least = None if None in numbers else sum(numbers)
+        return market_twin(self.listing, market_twins(self.listing, added), key or row.id, least)
+
+    def _finds_twin(self, controls):
+        """The twin the open list searches with the row, None where its search leaves it out."""
+        twin = self._twin(controls) if self.mod_list == "pseudo" else None
+        if twin and controls.checked.get():
+            asked = self._asked()
+            if asked is None or twin not in {row["id"] for group in asked[1]["query"]["stats"] for row in group["filters"]}:
+                return None
+        return twin
 
     def _draw_mods(self):
         """The chosen list, drawn before the other leaves, so the card is never empty. The item's own lines are drawn
@@ -4882,7 +4956,8 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
                                               "Cheapest first") else "desc",
                                           item_level=levels.get("item_level"),
                                           required_level=levels.get("required_level"),
-                                          sockets=levels.get("sockets"), quality=levels.get("quality"))
+                                          sockets=levels.get("sockets"), quality=levels.get("quality"),
+                                          across=self.mod_list == "pseudo")
         except ValueError:
             raise ValueError(self.text("Prüfe Toleranz, Suchfilter und Preisgrenzen.",
                                        "Check tolerance, filters and price limits.")) from None
@@ -5151,8 +5226,9 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         if code == "busy":
             TradeLimitPopup.show(self, wait)
         if code == "busy" and wait:
-            busy = self.text(f"GGG lässt gerade keine weitere Suche zu. Versuche es in {wait} s erneut.",
-                             f"GGG allows no further search right now. Try again in {wait} s.")
+            duration = _limit_duration(wait, self.language)
+            busy = self.text(f"GGG lässt gerade keine weitere Suche zu. Versuche es in {duration} erneut.",
+                             _sentence(f"GGG allows no further search right now. Try again in {duration}"))
         else:
             busy = self.text("GGG lässt gerade keine weitere Suche zu. Versuche es gleich erneut.",
                              "GGG allows no further search right now. Please try again shortly.")

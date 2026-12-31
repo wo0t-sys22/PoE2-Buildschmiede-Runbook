@@ -108,6 +108,10 @@ class WhatIfMixin:
     # The modifiers checked before any chosen by hand or in another view (_build_controls).
     first_checks = None
 
+    def _unchosen(self):
+        """Whether the search is still the one the check chose."""
+        return self.selected_modifiers() == self.first_checks
+
     def _open_changed(self, change, handover=None):
         """An item back from the crafting workbench (Fabi, 28.12.2026): the item as it was copied, with the listings it
         had, and on top what changed there. Searched as an item just copied. False when it does not read as an item."""
@@ -115,7 +119,7 @@ class WhatIfMixin:
 
         self._take_over(handover)
         # Checked as the view chooses, not by hand: then it chooses anew for the changed item.
-        chosen = {} if self.selected_modifiers() == self.first_checks else None
+        chosen = {} if self._unchosen() else None
         self._whatif_begin()
         if change.base:
             gear = self._copied_gear(change.base)
@@ -172,6 +176,7 @@ class WhatIfMixin:
         else:
             self.whatif = None
             self.handed = origin.state
+        self.mod_list = origin.state.mod_list  # its checks belong to that list
         self._whatif_show(origin.raw, origin.gear, origin.listing, origin.card, origin.selection, origin.tolerance,
                           origin.spans, origin.bounds, added)
         if added or not origin.offers:

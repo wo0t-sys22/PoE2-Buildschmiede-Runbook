@@ -68,11 +68,11 @@ _PAGES = (
           "Quests are visible."),
          (*(f"section:{name}" for name in GUIDE_SECTIONS), "section_presets"), "abschnitte"),
     Page("campaign", "checklist", ("Checkliste", "Checklist"),
-         ("Aufgaben abhaken und erledigte Abschnitte einklappen.", "Tick off tasks and fold completed sections."),
+         ("Aufgaben abhaken und die Checkliste neu beginnen.", "Tick off tasks and start the checklist over."),
          ("checklist", "checklist_detail", "checklist_fold", "checklist_hide", "checklist_run"), "checkliste"),
     Page("campaign", "boss", ("Bosse und Level", "Bosses and level"),
          ("Boss-Guide, Level, XP-Ausbeute und Speedrun-Timer.", "Boss guide, level, XP efficiency and speedrun timer."),
-         ("auto_boss", "key:7", "level", "timer", "key:5", "key:6"), "bosse"),
+         ("auto_boss", "key:7", "level", "timer", "timer_view", "key:5", "key:6"), "bosse"),
     Page("campaign", "book", ("Tipps und Buch", "Tips and book"),
          ("Hinweise, Kampagnenbuch und Zweitcharakter.", "Tips, campaign book and second character."),
          ("context_tips", "campaign_book", "late_acts", "second_character"), "hinweise"),
@@ -371,7 +371,7 @@ OPTIONS = (
        prefs=("checklist_hide_completed",), old=("campaign", "Checkliste"),
        needs=("campaign_tools",)),
     _o("checklist_run", "checklist", ("Neue Run-Checkliste", "New run checklist"), "button",
-       words="neu run charakter", old=("campaign", "Checkliste"), needs=("campaign_tools",)),
+       words="neu run charakter zweiter haken zurücksetzen reset", old=("campaign", "Checkliste")),
     _o("auto_boss", "bosses",
        ("Boss-Guide automatisch öffnen", "Open the boss guide by itself"),
        "switch", tip=("Öffnet ihn in Gebieten, deren Boss das Runbook kennt.",
@@ -379,10 +379,17 @@ OPTIONS = (
        words="boss kampf automatisch öffnet stört bekannte gebiete", prefs=("auto_boss",),
        old=("campaign", "Gebietsabschnitte"), needs=("campaign_tools",)),
     _o("level", "level", ("Level und XP-Ausbeute anzeigen", "Show level and XP efficiency"), "level",
-       words="erfahrung xp level manuell einstellen", prefs=("level_visible",), old=("campaign", "Levelanzeige"),
-       needs=("campaign_tools",)),
+       words="erfahrung xp level manuell einstellen", prefs=("level_visible",), old=("campaign", "Levelanzeige")),
     _o("timer", "level", ("Speedrun-Timer anzeigen", "Show speedrun timer"), "switch",
        words="speedrun zeit timer stoppuhr", prefs=("timer",), old=("campaign", "Levelanzeige"),
+       needs=("timers",)),
+    _o("timer_view", "level", ("Fenster des Speedrun-Timers", "Speedrun timer window"), "segments",
+       tip=("Ein Klick auf die laufende Zeit im HUD öffnet das Fenster. Es bleibt stehen, auch wenn du das HUD "
+            "ausblendest. „Nur Zahlen“ zeigt groß die Zeit, ohne Aktzeiten. Fährst du mit der Maus darüber, kommen "
+            "die Knöpfe.",
+            "Click the running time in the HUD to open the window. It stays when you hide the HUD. “Digits only” shows "
+            "just the time, without the acts. Point at it and the buttons appear."),
+       words="speedrun timer kompakt compact klein minimal nur zahlen digits livesplit stream", prefs=("speedrun_compact",),
        needs=("timers",)),
     # Endgame ------------------------------------------------------------------------------------------------------
     _o("map_tips", "atlas", ("Map-Tipps im Versteck und in der Stadt", "Map tips in the hideout and town"),
@@ -667,9 +674,9 @@ OPTIONS = (
     # Fabi (20.12.2026): a key such as H could not be typed elsewhere. On by default; off, the keys act everywhere.
     _o("hotkeys_follow_game", "keys",
        ("Tasten nur in PoE2 und Runbook", "Keys only in PoE2 and Runbook"), "switch",
-       tip=("Ist ein anderes Programm vorne, bekommt es die Tasten unverändert, etwa zum Tippen. Aus: Die Tasten "
-            "wirken überall.", "When another program is in front, it gets the keys unchanged, for typing say. Off: "
-            "the keys act everywhere."),
+       tip=("Andere Programme bekommen die Tasten, etwa zum Tippen. Nur das HUD zeigen geht überall. Aus: alle Tasten "
+            "überall.", "Other programs get the keys, for typing say. Only showing the HUD works everywhere. Off: all "
+            "keys do."),
        words="taste hotkey global überall andere programme browser tippen schreiben buchstabe blockiert geschluckt "
              "kürzel", prefs=("hotkeys_follow_game",)),
     *_key_options(),

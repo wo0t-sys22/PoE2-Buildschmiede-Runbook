@@ -21,6 +21,7 @@
     const context = canvas.getContext("2d");
     const pictures = new Map();  // window -> {id, bitmap}: a window that only moves keeps its picture
     let shown = -1;
+    let pace = 100;  // ms between two questions, less while the speedrun timer runs
 
     async function load(shot) {
       const known = pictures.get(shot.key);
@@ -68,13 +69,14 @@
     async function tick() {
       try {
         const info = await (await fetch("/api/hud-frame", {cache: "no-store"})).json();
+        pace = info.pace || 100;
         if (info.id !== shown) {
           await draw(info);
         }
       } catch (error) {
         // Runbook closed or restarting: keep asking.
       }
-      setTimeout(tick, 100);
+      setTimeout(tick, pace);
     }
 
     tick();

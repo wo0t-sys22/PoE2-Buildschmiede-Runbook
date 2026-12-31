@@ -330,7 +330,7 @@ HUD_SETTINGS = (
     "transparency", "hud_background", "menu_background", "hud_layout", "top_bar_edge", "vertical_page_height",
     "linux_transparent",
     "second_monitor_mode", "red_green_aid", "show_welcome_on_start", "welcome_setup_completed",
-    "show_tutorial_on_start", "tutorial_seen_build", "news_seen_version", "timer", "collapse_in_hubs", "hide_in_hubs",
+    "show_tutorial_on_start", "tutorial_seen_build", "news_seen_version", "timer", "speedrun_compact", "collapse_in_hubs", "hide_in_hubs",
     "mouse_passthrough_when_locked", "checklist_enabled", "checklist_fold_completed",
     "checklist_hide_completed", "hidden_hud_quick", "hidden_hud_tabs", "shown_hud_tabs", "beginner_extras",
     "hidden_sections",

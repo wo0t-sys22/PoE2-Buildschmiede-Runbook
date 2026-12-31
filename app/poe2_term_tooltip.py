@@ -689,6 +689,10 @@ class TermTooltips:
                 if button.winfo_viewable():
                     bx, by = x - button.winfo_rootx(), y - button.winfo_rooty()
                     if 0 <= bx < button.winfo_width() and 0 <= by < button.winfo_height():
+                        if getattr(label, "clickable", False):
+                            # A card with a button of its own hangs right below, so the pointer reaches it.
+                            anchor = button.winfo_rootx(), button.winfo_rooty() + button.winfo_height()
+                            return button, label.identity, ("", "", None, "", label), anchor
                         return button, label, (label, ""), None
         if not self.enabled:
             return None
@@ -866,8 +870,12 @@ class TermTooltips:
         link = (target,) if target else ()
         icon_ref = entry[3] if len(entry) > 3 else ""
         app = self.app
+        clickable = getattr(entry[4] if len(entry) > 4 else None, "clickable", False)
+        if self.window is not None and self.window.winfo_exists() and self.window.rounded != clickable:
+            self.window.destroy()  # the round corners of Windows stay with a window
         if self.window is None or not self.window.winfo_exists():
             self.window = self._build()
+            self.window.rounded = clickable
         window = self.window
         if target and not icon_ref:
             icon_ref = self.target_art(target)
@@ -884,7 +892,15 @@ class TermTooltips:
             window.card = source.build_card(window, app.current.layout.px, app.theme_font())
             window.card.pack(fill="both", expand=True)
             window.link_target = None
-            self._place(window, x, y, anchor, ())
+            if clickable and source.align == "right" and anchor:
+                window.update_idletasks()
+                anchor = (anchor[0] + source.widget.winfo_width() - window.winfo_reqwidth(), anchor[1])
+            self._place(window, x, y, anchor, clickable, above=source.widget.winfo_height() if clickable else None)
+            if clickable and app.native:
+                try:
+                    app.native.style_popup(window, border=str(window.cget("bg")))
+                except OSError:
+                    logging.debug("Runde Ecken der Karte fehlen.", exc_info=True)
             return
         card = self.card_for(source)
         if card:
@@ -1019,7 +1035,8 @@ class TermTooltips:
             if link:
                 widget.configure(cursor="hand2")
 
-    def _place(self, window, x, y, anchor, link):
+    def _place(self, window, x, y, anchor, link, above=None):
+        """above: how high what the anchor hangs below is, for a card that opens over it."""
         app = self.app
         layout = app.current.layout
         window.update_idletasks()
@@ -1031,9 +1048,10 @@ class TermTooltips:
             # Directly under the name, so the pointer reaches the clickable tooltip without a gap.
             tx, ty = anchor
             if tx + width > right:
-                tx = max(left, right - width)
+                tx = right - width
+            tx = max(left, tx)  # the card of the clock hangs to the left
             if ty + height > bottom:
-                ty = max(top, anchor[1] - layout.px(22) - height)
+                ty = max(top, anchor[1] - (layout.px(22) if above is None else above) - height)
         else:
             tx = x + layout.px(16)
             ty = y + layout.px(20)

@@ -21,6 +21,7 @@ numbers of the lines after it.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 
@@ -46,12 +47,37 @@ ACCOUNT_UNLOCKS = (
 )
 
 SKIPPED_CHECKS = frozenset(check for unlock in ACCOUNT_UNLOCKS for check in unlock.checks)
+# The level of each act's first areas (Client.txt, 1.0.1), and how far below an area's level one still plays there.
+ACT_LEVELS = {2: 16, 3: 33, 4: 46, 5: 54, 6: 61}
+UNDERLEVELED = 8
+ACT_OF_CHECK = re.compile(r"(?:route|run):(?:focus-)?a([2-6])-")
 SECOND_CHARACTER_LABEL = ("Zweitcharaktermodus", "Second character mode")
 
 
 def with_account_unlocks(checked):
     """The run's checks plus every step the account already unlocked."""
     return {**checked, **dict.fromkeys(SKIPPED_CHECKS, True)}
+
+
+def saved_steps(checked):
+    """Whether the run holds steps of a character. The setup rows belong to the computer."""
+    return any(not key.startswith("setup:") for key in checked)
+
+
+def answered_characters(prefs):
+    """The characters whose question about a fresh checklist was answered."""
+    known = prefs.get("checklist_characters")
+    return [name for name in known if isinstance(name, str)] if isinstance(known, list) else []
+
+
+def steps_of_another(level, area_level, checked):
+    """Whether the run's checks come from another character than the one of `level`: steps of an act it cannot have
+    reached yet (report BS-7E8C, 30.12.2026). Asked only where that level fits the area: Client.txt names party
+    members as well, and a town has the level of its act's end."""
+    if not level or not area_level or area_level > level + UNDERLEVELED:
+        return False
+    furthest = max((int(act[1]) for key in checked if (act := ACT_OF_CHECK.match(key))), default=1)
+    return furthest > 1 and level + UNDERLEVELED < ACT_LEVELS[furthest]
 
 
 def for_second_character(lines):

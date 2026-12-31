@@ -769,10 +769,39 @@ def boss_screenshot(record):
     return path if ident and path.is_file() else None
 
 
-def boss_picture(master, record, size):
-    """The boss's screenshot cut round, None without one."""
-    path = boss_screenshot(record)
-    return photo_disc(master, path, size) if path is not None else None
+# Until a boss has its own screenshot (Fabi, 30.12.2026): the game's picture of the campaign boss it is, by the same
+# name or the same model in the client.
+BOSS_STAND_INS = {
+    "riona-winters-cackle": "boss:beira", "gelida-the-frost-tongue": "boss:beira", "rael-the-frost-hand": "boss:beira",
+    "ishtaroth-the-perennial": "boss:jamanra-risen", "jamanra-the-abomination": "boss:jamanra",
+    "count-geonor": "boss:geonor", "diamora-the-song-of-death": "boss:diamora",
+    "doryani-royal-thaumaturge": "boss:doryani", "the-king-in-the-mists": "boss:king-mists",
+    "the-queen-of-filth": "boss:queen-filth", "yaota-the-loathsome": "boss:queen-filth",
+    "viper-napuatzi": "boss:viper", "yama-the-white": "boss:yama", "connal-the-tormented": "boss:lachlann",
+    "gorian-the-moving-earth": "boss:devourer", "incarnation-of-death": "boss:executioner",
+    "meltwax-mockery-of-faith": "boss:candlemass", "saphira-the-dread-consort": "boss:asinia",
+    "the-black-crow": "boss:crowbell", "tycho-the-black-praetor": "boss:draven",
+    "caedron-the-hyena-lord": "act2.rathbreaker", "manassa-the-serpent-queen": "boss:kabala",
+    "pirasha-the-forgotten-prisoner": "boss:balbala", "the-bone-colossus": "boss:iktab-ekbab",
+    "vastweld-the-colossal-guardian": "boss:zalmarath", "zar-wali-the-bone-tyrant": "boss:tor-gul",
+    "brakka-the-withered-crone": "boss:ignagduk", "elvara-the-savage-flame": "boss:ignagduk",
+    "ignatia-the-flame-sworn": "boss:ignagduk", "grudgelash-vile-thorn": "boss:rootdredge",
+    "gulzal-the-living-furnace": "boss:mektul", "oloton-the-remorseless": "boss:blackjaw",
+    "tetzcatl-the-blazing-guardian": "boss:zicoatl", "tonqui-seer-of-the-sun": "boss:ketzuli",
+    "zekoa-the-headcrusher": "boss:silverfist", "chetza-the-feathered-plague": "boss:scourge",
+    "manoki-the-chosen": "boss:tavakai",
+}
+SAME_SHOT = {"torrek-of-the-drowned-fleet": "malgor-the-nautilord"}
+
+
+def boss_picture(master, record, size, ground=None):
+    """The boss's screenshot cut round, else the picture that stands in for it, None without either."""
+    name = ((record or {}).get("id") or "").removeprefix("boss.")
+    path = boss_screenshot(record) or (boss_screenshot({"id": SAME_SHOT[name]}) if name in SAME_SHOT else None)
+    if path is not None:
+        return photo_disc(master, path, size)
+    ref = BOSS_STAND_INS.get(name)
+    return disc_icon(master, size, art="campaign/" + ref, **({"ground": ground} if ground else {})) if ref else None
 
 
 def boss_bar(view, sheet, boss, language, action):
@@ -785,9 +814,10 @@ def boss_bar(view, sheet, boss, language, action):
     head = tk.Frame(surface.body, bg=fill, cursor="hand2")
     head.guide_card_color = fill
     head.pack(fill="x", padx=px(8), pady=px(6))
-    photo = boss_picture(head, record, view._icon_pixels(BOSS_DISC))
-    picture = photo or disc_icon(head, view._icon_pixels(BOSS_DISC), glyph="boss", color=BOSS_RED,
-                                 ground=mix_color(fill, "#000000", .35), fill_share=.62)
+    ground = mix_color(fill, "#000000", .35)
+    photo = boss_picture(head, record, view._icon_pixels(BOSS_DISC), ground)
+    picture = photo or disc_icon(head, view._icon_pixels(BOSS_DISC), glyph="boss", color=BOSS_RED, ground=ground,
+                                 fill_share=.62)
     surface.boss_photo = photo is not None
     disc = tk.Label(head, image=picture, bg=fill, bd=0, cursor="hand2")
     disc.image = picture

@@ -22,7 +22,7 @@ from poe2_atlas_tree import GOAL_BY_KEY
 from poe2_build_art import build_icon
 from poe2_money import money_art, money_parts as _money_parts, money_spans as _money_spans
 from poe2_overlay_theme_art import mix_color
-from poe2_round_art import corner, disc, hard_edges, hold_font, ring, set_hard_edges
+from poe2_round_art import corner, disc, hard_edges, hold_font, ring, set_hard_edges, smooth_edges
 
 # Colours of Fabi's choice (18.12.2026, Doku/Entwurf-Farben: direction B with the website's blue): grey is the
 # ground, dark blue only for what is chosen, muted sand only for the main button, icons and headings light. Gold is
@@ -268,19 +268,6 @@ def _hard(paint, *args, **values):
         return paint(*args, **values)
     finally:
         set_hard_edges(hard)
-
-
-@contextmanager
-def smooth_edges():
-    """Pictures made inside keep their half tones, also on the Windows HUD (see the module text)."""
-    hard = hard_edges()
-    if hard:
-        set_hard_edges(False)
-    try:
-        yield
-    finally:
-        if hard:
-            set_hard_edges(True)
 
 
 class Painter:

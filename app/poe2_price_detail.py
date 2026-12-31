@@ -39,7 +39,7 @@ from poe2_price_modes import second_mode
 from poe2_price_order import OrderMixin
 from poe2_price_summary import price_text
 from poe2_price_verdict import Roll
-from poe2_pseudo_list import GOLD, PROPERTIES, PseudoList, pseudo_rows
+from poe2_pseudo_list import GOLD, PROPERTIES, OwnLines, PseudoList, pseudo_rows
 from poe2_tier_ladder import bound_value
 from poe2_weighted_ui import WORDS as WEIGHTED_WORDS, points_differ, weighted_link
 from poe2_well_of_souls import veiled_side, veiled_sides
@@ -702,6 +702,11 @@ class DetailRow:
             lines.append(dialog.text("TOP: Käufer zahlen dafür mehr", "TOP: buyers pay more for it"))
         if row.against:
             lines.append(dialog.text("Nicht gesucht: ", "Not searched: ") + " · ".join(map(dialog._line_text, row.against)))
+        if twin := dialog._finds_twin(controls):
+            word = dialog.terms(*(("Implizit", "Implicit", "Implicit") if twin.startswith("implicit.") else
+                                  ("Explizit", "Explicit", "Explicit")))
+            lines.append(dialog.text(f"Findet auch Items, die ihn als {word} haben",
+                                     f"Also finds items that have it as an {word.lower()}"))
         if self.covered:
             lines.append(dialog.text("Eine angehakte Summe zählt ihn schon mit", "A checked total already counts it"))
         # Only what the panel has (_bounds_panel): most rows know no tiers, one without a number has no tolerance.
@@ -842,7 +847,7 @@ class DetailRow:
 
 
 class DetailRows(PseudoList):
-    """The rows of the open list, "Pseudo" or "Base Item". A row is drawn once and stays: both lists show the same search.
+    """The rows of the open list, "Pseudo" or "Base Item". A row is drawn once and stays: both lists draw from the same.
     What the switch below them holds back comes last; a checked row always shows."""
 
     def __init__(self, dialog, parent):
@@ -909,7 +914,8 @@ class DetailRows(PseudoList):
                       or stays(controls) or len(controls.total.sources) > 1 or not seen.intersection(controls.covers)]
             shown = [controls for controls in listed if controls.side != "rune" or stays(controls)]
         else:
-            order = ("map", "enchant", "implicit", "Prefix", "Suffix", "other", "corrupted", "weapon", "defence", "rune")
+            # A searched total stands first: the resistances', and what another view searched by one.
+            order = ("pseudo", "map", "enchant", "implicit", "Prefix", "Suffix", "other", "corrupted", "weapon", "defence", "rune")
             parts = market_summed_parts(dialog.listing)
 
             def place(controls):
@@ -918,8 +924,8 @@ class DetailRows(PseudoList):
                     side = "corrupted"
                 return order.index(side) if side in order else order.index("other")
 
-            shown = sorted((controls for controls in every if controls.total is None and (
-                controls.side not in ("weapon", "defence", "rune") or stays(controls))), key=place)
+            shown = sorted((controls for controls in every if stays(controls) or controls.total is None
+                            and controls.side not in ("weapon", "defence", "rune")), key=place)
         seen.update(controls.modifier.id for controls in shown)
         rest = [controls for controls in every if controls.total is None and controls not in shown]
         return shown, rest
@@ -1178,10 +1184,13 @@ class DetailRows(PseudoList):
         return self.locks[symbol]
 
     def clicked(self, controls):
-        """In the Pseudo list a total switched off is off, its lines stay out (PseudoList); in the other one a defence or
-        DPS gives its lines back."""
+        """In the Pseudo list a total switched off is off, its lines stay out (PseudoList); in the other one a total,
+        defence or DPS gives its lines back: they stand below it."""
         if self.dialog.mod_list == "pseudo":
             self._clicked(controls)
+        elif controls.total and not controls.checked.get():
+            self.dialog._give_back(controls, every=True)
+            self.dialog._query_changed()
         else:
             self.dialog._checked_changed(controls)
 
@@ -1281,7 +1290,7 @@ class LevelScrollbar(MarginScrollbar):
         super().lower(belowThis)
 
 
-class DetailMixin(OrderMixin, WeightedFormMixin):
+class DetailMixin(OwnLines, OrderMixin, WeightedFormMixin):
     """The layout on a TradeDialog's search state."""
     WIDTH = TradeDialog.BASE_WIDTH
     BODY_PAD = 12, 8
@@ -2200,18 +2209,22 @@ class DetailMixin(OrderMixin, WeightedFormMixin):
         """Every modifier checked, a second click brings the choice back. One then takes out what does not matter: no
         search starts by itself, whatever the view (Fabi, 24.12.2026)."""
         if self.every_saved is None:
-            # By their ids: a new size of writing draws other rows.
-            self.every_saved = {controls.modifier.id: (controls.checked.get(), tuple(
-                other.modifier.id for other in controls.replaced)) for controls in self.filter_rows}
-            # What stands in the open list: its totals, or the item's own lines.
-            self._take_every_modifier(self.mod_list == "pseudo" and not self.listing.unique)
+            self.every_saved = self._checks()
+            self.every_seen, self.turned = (self.mod_list, set(self.pseudo_seen), self.turned), None
+            # No line beside an unchecked defence or resistance total that counts it (Fabi, 27.12.2026), in either list.
+            self._take_every_modifier("pseudo" in self._mod_lists() and not self.listing.unique)
+            self._go_by(self.mod_list, every=True)
             self._query_changed()
             return
-        rows = {controls.modifier.id: controls for controls in self.filter_rows}
-        for ident, (checked, replaced) in self.every_saved.items():
-            if ident in rows:
-                rows[ident].checked.set(checked)
-                rows[ident].replaced = tuple(rows[other] for other in replaced if other in rows)
+        self._set_checks(self.every_saved)
+        # The rows it brought into the list go again, such as a Chaos Resistance total beside its checked line.
+        listed, seen, self.turned = self.every_seen
+        if self.mod_list == listed:
+            self.pseudo_seen = set(seen)
+            self._go_by(listed)
+        else:  # the other list was opened since: as if it were only now
+            self.pseudo_seen = set()
+            self._turn_list(listed, self.mod_list)
         self._query_changed()
         self.every_saved = None
         self._detail_refreshed()

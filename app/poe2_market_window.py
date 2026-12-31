@@ -25,7 +25,7 @@ from poe2_build_art import build_icon
 from poe2_build_import_interface_controls import PlanLooks, PlanMenu
 from poe2_build_import_interface_workspace import chrome_family, plan_palette, schmiedeplan_theme
 from poe2_market import (MARKET_TYPES, MARKET_UNITS, SHORT_NAMES, TABLET_TYPES, market_art, market_rows,
-                         market_unit_art)
+                         market_unit_art, not_listed_yet)
 from poe2_market_history import HOUR, ROW_HOURS, history_series, series_stats, trend_direction
 from poe2_market_history_ui import UNIT_LABELS, draw_line
 from poe2_market_view import MarketViewMixin
@@ -1088,7 +1088,7 @@ class MarketWindow(KeptPlace):
         if state is None or state.status == "loading" and (state.snapshot is None or not state.snapshot.rows):
             return "" if self.entries else "loading"
         if state.snapshot is None:
-            return "prices"
+            return "" if self.entries and not_listed_yet(self.category, state) else "prices"
         return "" if state.snapshot.rows else "league"
 
     def _draw_notice(self, sheet, width):

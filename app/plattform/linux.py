@@ -38,7 +38,7 @@ from plattform import (CLIPBOARD_IMAGE_MAX_BYTES, FocusGate, clipboard_image_fil
 from plattform.linux_ocr import LinuxPanelOCR, has_picture
 from poe2_hotkeys import (HIDEOUT_ACTION, HIDEOUT_COMMAND, ITEM_COPY_ACTIONS, ITEM_COPY_WAIT,
                          HideoutHotkey, HotkeyRegistrationError, HotkeyUpdates, ItemCopyHotkey, KEYPAD_ENTER,
-                         PRICE_CLOSE_ACTION, PRICE_CLOSE_KEY, SYMBOL_KEY)
+                         PRICE_CLOSE_ACTION, PRICE_CLOSE_KEY, SYMBOL_KEY, acts_everywhere)
 from poe2_overlay_version import BUILD, BUILD_LABEL, running_guide_build
 
 IMAGE_MIME_TYPES = ("image/png", "image/jpeg", "image/jpg")
@@ -645,6 +645,7 @@ class LinuxOverlay:
     color_key = False  # X11 has no colour key for Tk windows: opaque HUD, input region instead
     controller_hotkeys = False  # not yet: controller combinations stay saved but unused (evdev would read them)
     controller_last = None  # no controller is read, see controller_hotkeys
+    controller_key = False
     item_copy_presses = 0  # not counted: only the look after a controller asks (controller_last)
     price_close_active = False  # a price window is open: Escape in game closes it, see set_price_close
     last_game = None  # the game window the last item check copied from
@@ -1915,6 +1916,11 @@ class LinuxOverlay:
         # right now, sunk holds the windows that no longer stay above others.
         gate = FocusGate(lambda window: self._front_kind(window, display), empty_rounds=FOCUS_EMPTY_ROUNDS)
         keys_on, sunk, sink_wait = True, {}, 0
+
+        def given_back():
+            """The grabs another program in front gets back: all but the keys that bring the HUD back."""
+            return {ident: grab for ident, grab in grabbed.items() if not acts_everywhere(ident, bindings[ident])}
+
         try:
             while not self.stop.is_set():
                 overlays_rule, keys_rule = self.focus_rules
@@ -1930,7 +1936,7 @@ class LinuxOverlay:
                 if wanted != bindings:
                     if not keys_on:
                         # A change starts from the real grabs; the step below takes them back again.
-                        self._regrab(display, root, grabbed)
+                        self._regrab(display, root, given_back())
                         keys_on = True
                     try:
                         grabbed = self._grab(display, root, wanted, current=grabbed, previous=bindings, strict=result is not None)
@@ -1944,10 +1950,12 @@ class LinuxOverlay:
                     result.set_result(None)
                 if keys_live != keys_on:
                     if keys_live:
-                        self._regrab(display, root, grabbed)
-                        held = set()  # releases went to the other program
+                        self._regrab(display, root, given_back())
+                        # Releases went to the other program, except those of the keys that stayed here: held down,
+                        # F8 repeats and would hide the HUD again.
+                        held -= given_back().keys()
                     else:
-                        self._ungrab(display, root, grabbed)
+                        self._ungrab(display, root, given_back())
                     keys_on = keys_live
                 if overlays_rule and not gate.active:
                     sink_wait -= 1

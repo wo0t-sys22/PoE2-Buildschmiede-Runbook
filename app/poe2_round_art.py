@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from array import array
 from collections import OrderedDict
+from contextlib import contextmanager
 from functools import lru_cache
 from itertools import islice
 import math
@@ -51,6 +52,17 @@ def set_hard_edges(hard):
 
 def hard_edges():
     return _HARD[0]
+
+
+@contextmanager
+def smooth_edges():
+    """Pictures made inside keep their half tones, also on the Windows HUD: for shapes on a solid ground."""
+    hard = _HARD[0]
+    _HARD[0] = False
+    try:
+        yield
+    finally:
+        _HARD[0] = hard
 
 
 def edge_width(width):

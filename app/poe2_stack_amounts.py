@@ -22,7 +22,7 @@ idols) goes by its market category.
 
 # Categories of the market prices whose items stack; the others (fragments, gems, tablets) do not, but for SMALL.
 STACKING = frozenset({"Currency", "Ritual", "Runes", "SoulCores", "Essences", "Abyss", "Idols", "Expedition",
-                      "Delirium", "Breach", "Verisium"})
+                      "Delirium", "Breach", "Verisium", "Forgemarks"})
 
 # Splinters and shards: StackSize, the count whose full stack makes the whole item (FullStack_BaseItemType).
 WHOLE = {

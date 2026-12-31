@@ -19,6 +19,7 @@ import zlib
 KEY = b"\x01\x01\x01"  # TRANSPARENT (#010101) as GDI stores it: B, G, R
 HUD = "hud"  # the HUD's own window among the windows of a frame
 FRAME_MS = 100  # how often the HUD hands over a picture while OBS shows the page
+TIMER_MS = 40  # the same while the speedrun timer runs, whose hundredths would jump otherwise
 IDLE_MS = 500  # how often the HUD checks whether OBS asks
 ACTIVE_SECONDS = 3.0  # after this long without a request from the page the HUD stops sending
 MIN_ALPHA = 8  # a window more see-through than this is shown to nobody (a click target) and stays out
@@ -114,6 +115,7 @@ class HudStream:
         self.clock = clock
         self.lock = threading.Lock()
         self.asked = None
+        self.pace = FRAME_MS  # ms until the page asks again
         self.frame_id = 0
         self.monitor = None
         self.windows = ()  # (key, picture number, (x, y, width, height)) from bottom to top
@@ -168,7 +170,7 @@ class HudStream:
             left, top, right, bottom = self._screen()
             windows = [{"key": key, "id": picture, "rect": [x - left, y - top, width, height]}
                        for key, picture, (x, y, width, height) in self.windows]
-            return {"id": self.frame_id, "visible": any(entry["key"] == HUD for entry in windows),
+            return {"id": self.frame_id, "pace": self.pace, "visible": any(entry["key"] == HUD for entry in windows),
                     "screen": [right - left, bottom - top], "windows": windows}
 
     def picture(self, key=HUD):

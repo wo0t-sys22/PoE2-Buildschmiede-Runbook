@@ -16,6 +16,7 @@ from poe2_market import (
     CHAOS, FALLBACK_LEAGUES, MARKET_ICONS, PAGE_SIZE as MARKET_PAGE_SIZE, MARKET_TYPES, MARKET_UNITS, SHORT_NAMES,
     MarketLeague, MarketState, format_price, hit_price, market_active_league, market_art, market_league_matrix,
     market_league_options, market_quote, market_request, market_rows, market_unit_art, market_url,
+    not_listed_yet,
 )
 from poe2_market_history_ui import open_market_history, render_row_trend, row_series
 from poe2_money import money_label, show_money
@@ -664,7 +665,7 @@ class MarketViewMixin:
                 text = "Exchange rate unavailable." if english else "Umrechnungskurs nicht verfügbar."
             self.notice_card(parent, text)
         detail = ""
-        if state.status == "unavailable":
+        if state.status == "unavailable" and not not_listed_yet(self.market_type, state):
             status = ("Market prices for this league are currently unavailable" if english else
                       "Marktpreise für diese Liga sind derzeit nicht verfügbar")
             # Why the last request failed, so a player can tell it (Sadred, 20.12.2026: only "nicht verfügbar").

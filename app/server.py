@@ -1,5 +1,6 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from dataclasses import dataclass
+from functools import lru_cache
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -154,6 +155,9 @@ CLIENT_MESSAGE = re.compile(r"\[(?:INFO|DEBUG|WARN|ERROR) Client (\d+)\]\s+(.*)$
 LEVEL_UP = re.compile(
     r": (\w+) \(([^)]+)\) (?:is now level (\d{1,3})|hat Stufe (\d{1,3}) erreicht)\.?"
 )
+# Another player came into the area. Client.txt names the level-ups of a party member like one's own.
+JOINED_AREA = re.compile(r": (\w+) (?:has joined the area|hat das Gebiet betreten)\.?")
+VISITORS = set()
 SESSION_START = re.compile(r"Async connecting to \S+\.login\.pathofexile2?\.com:\d+|Abnormal disconnect:.*")
 XP_RED_THRESHOLD = .75
 
@@ -173,6 +177,13 @@ def experience_multiplier(character_level, area_level):
     effective_difference = max(0, abs(character_level - area_level) - safe_difference)
     base = character_level + 5
     return max(.01, (base / (base + effective_difference ** 2.5)) ** 1.3)
+
+
+@lru_cache(maxsize=None)
+def full_xp_levels(area_level):
+    """(lowest, highest) character level that gets the full experience in an area of this level."""
+    levels = [level for level in range(1, 101) if experience_multiplier(level, area_level) == 1]
+    return levels[0], levels[-1]
 
 
 def campaign_level_check(zone, area_level, character_level):
@@ -453,6 +464,8 @@ LOCATION = {
     "character_level": None,
     # The class or Ascendancy of the last level-up, as the game writes it.
     "character_class": "",
+    # Who leveled up last in this game session, also before the Runbook started: whose level character_level is.
+    "character_name": "",
     "manual_level": None,
     "atlasLocation": {"kind": "", "entry": ""},
     # (serial, name) of the last character seen reaching level 2 live: a new one (_announce_new_character).
@@ -484,7 +497,7 @@ def set_location_config(payload):
         LOCATION["resolved_path"] = ""
         LOCATION["zone"] = ""
         LOCATION.update(last_log_time="", recent_zones=(), zone_trail=(), session_seen=None, area_level=None,
-                        character_level=None, character_class="")
+                        character_level=None, character_class="", character_name="")
         LOCATION["atlasLocation"] = {"kind": "", "entry": ""}
 
 
@@ -622,10 +635,14 @@ def _read_client_events(lines, pending_area, previous, client_pid, character_lev
                 endgame_entered = False
                 character_updated = False
                 PLACES_SEEN.clear()
+                VISITORS.clear()  # one of them may play at this computer now
                 if class_events is not None:
                     class_events.clear()
+            if joined := JOINED_AREA.fullmatch(message):
+                VISITORS.add(joined[1])
+                continue
             level_up = LEVEL_UP.fullmatch(message)
-            if level_up:
+            if level_up and level_up[1] not in VISITORS:
                 level = int(level_up[3] or level_up[4])
                 if 1 <= level <= 100:
                     character_level = level
@@ -808,7 +825,7 @@ def _watch_client_log(stop):
     pending_area = None
     previous = None
     client_pid = character_level = None
-    character_class = ""
+    character_class = character_name = ""
     while not stop.is_set():
         settings = get_location_config()
         if not settings.get("enabled", True):
@@ -825,7 +842,7 @@ def _watch_client_log(stop):
             message = "Der eingetragene Client.txt-Pfad wurde nicht gefunden." if status == "manual_missing" else "PoE2-Client.txt wurde nicht gefunden. Pfad eintragen oder PoE2-Installation prüfen."
             _set_watched_location(settings, status=status, message=message, resolved_path="", zone="", last_log_time="", recent_zones=(),
                                   atlasLocation={"kind": "", "entry": ""}, area_level=None, character_level=None,
-                                  character_class="")
+                                  character_class="", character_name="")
             stop.wait(1)
             continue
 
@@ -846,7 +863,7 @@ def _watch_client_log(stop):
                 pending_area = None
                 previous = None
                 client_pid = character_level = None
-                character_class = ""
+                character_class = character_name = ""
                 if not _set_watched_location(
                     settings,
                     status="waiting",
@@ -857,6 +874,7 @@ def _watch_client_log(stop):
                     area_level=None,
                     character_level=None,
                     character_class="",
+                    character_name="",
                     **clear_level,
                     atlasLocation={"kind": "", "entry": ""},
                     message="Spiel-Log gefunden. Warte auf einen Gebietswechsel.",
@@ -873,7 +891,7 @@ def _watch_client_log(stop):
                 complete, _, pending_line = (pending_line + appended).rpartition(b"\n")
                 lines = complete.decode("utf-8", errors="replace").splitlines()
                 area_events = None if is_new_log else []
-                level_events, class_events = None if is_new_log else [], []
+                level_events, class_events = [], []
                 try:
                     latest, pending_area, endgame_entered, client_pid, character_level, level_updated, \
                         session_changed = _read_client_events(lines, pending_area, previous, client_pid,
@@ -885,10 +903,15 @@ def _watch_client_log(stop):
                     logging.exception("Gebietserkennung: %d Zeilen aus Client.txt übersprungen.", len(lines))
                     stop.wait(.7)
                     continue
-                _announce_new_character(settings, level_events)
+                _announce_new_character(settings, None if is_new_log else level_events)
+                if character_level is None:
+                    character_name = ""
+                elif level_events:
+                    character_name = level_events[-1][0]
                 # A new game session may bring another character: its class shows with its first level-up.
                 character_class = class_events[-1] if class_events else "" if session_changed else character_class
-                level_values = {"character_level": character_level, "character_class": character_class}
+                level_values = {"character_level": character_level, "character_class": character_class,
+                                "character_name": character_name}
                 if not is_new_log and (level_updated or session_changed):
                     level_values["manual_level"] = None
                 if latest:
@@ -904,7 +927,7 @@ def _watch_client_log(stop):
             _set_watched_location(settings, status="read_error", message="Auf Client.txt konnte nicht zugegriffen werden.",
                                   resolved_path="", zone="", last_log_time="", recent_zones=(),
                                   atlasLocation={"kind": "", "entry": ""},
-                                  area_level=None, character_level=None, character_class="")
+                                  area_level=None, character_level=None, character_class="", character_name="")
         stop.wait(.7)
 
 

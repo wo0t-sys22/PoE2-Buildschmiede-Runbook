@@ -25,7 +25,7 @@ from poe2_hotkeys import (HIDEOUT_ACTION, HIDEOUT_COMMAND, ITEM_COPY_ACTIONS, IT
                          ITEM_COPY_RETRY_LATEST, ITEM_COPY_RETRY_WAIT, ITEM_COPY_WAIT, HideoutHotkey,
                          HotkeyRegistrationError, HotkeyUpdates, ItemCopyHotkey, KEYPAD_ENTER, PAD_KEY, PAD_KNOWN,
                          PAD_MASK, PAD_TRIGGERS, PRICE_CLOSE_ACTION, PRICE_CLOSE_KEY, PadPresses, SYMBOL_KEY,
-                         pad_close_pressed)
+                         acts_everywhere, pad_close_pressed)
 from poe2_overlay_version import APP_NAME, BUILD, BUILD_LABEL, LEGACY_WINDOW_TITLES, running_guide_build
 
 
@@ -104,6 +104,14 @@ def _dib_to_png(data):
 
     info = struct.pack(">IIBBBBB", width, rows, 8, 2, 0, 0, 0)
     return PNG_SIGNATURE + chunk(b"IHDR", info) + chunk(b"IDAT", compressed) + chunk(b"IEND", b"")
+
+
+def clip_children(handle):
+    """Gives a window WS_CLIPCHILDREN, see plattform.keep_children_drawn."""
+    user = c.WinDLL("user32")
+    style = _bind(user, "GetWindowLongW", w.LONG, w.HWND, c.c_int)(handle, -16)  # GWL_STYLE
+    if style and not style & 0x02000000:
+        _bind(user, "SetWindowLongW", w.LONG, w.HWND, c.c_int, w.LONG)(handle, -16, style | 0x02000000)
 
 
 def register_private_fonts(paths) -> None:
@@ -294,6 +302,7 @@ class WindowsOverlay:
     pad_buttons = 0
     pad_stick = False  # as read with pad_buttons
     controller_last = False  # as of the latest hotkey: the mouse did not move since the controller's last button or stick
+    controller_key = False  # the latest hotkey itself lies on the controller
     # (overlays, keys): only over and in PoE2 and the Runbook, see set_focus_rules. Off until the HUD sets them.
     focus_rules = (False, False)
     # (PoE2 or the Runbook in front, the window in front) as the hotkey thread last saw it; 0: none, a switch under way.
@@ -862,9 +871,11 @@ class WindowsOverlay:
         return None
 
     def _suspend_hotkeys(self, registered):
-        """Another program is in front: its keys reach it unchanged. `registered` stays as it is for the return."""
-        for ident in registered:
-            self.unregister(None, ident)
+        """Another program is in front: its keys reach it unchanged, except those that bring the HUD back
+        (acts_everywhere). `registered` stays as it is for the return."""
+        for ident, held in registered.items():
+            if not acts_everywhere(*held):
+                self.unregister(None, ident)
 
     def _resume_hotkeys(self, registered, fallback, down, lost):
         """PoE2 or the Runbook came forward: the same registrations again. A key another program took meanwhile is
@@ -872,7 +883,7 @@ class WindowsOverlay:
         retry, kept = sorted(lost), {}
         for ident, (action, binding) in registered.items():
             modifiers, key = binding
-            if self.register(None, ident, modifiers | 0x4000, key):  # MOD_NOREPEAT
+            if acts_everywhere(action, binding) or self.register(None, ident, modifiers | 0x4000, key):  # MOD_NOREPEAT
                 kept[ident] = action, binding
             else:
                 fallback[action] = binding
@@ -1529,7 +1540,7 @@ class WindowsOverlay:
 
         def notify(action, key):
             nonlocal copy_check, press_watch
-            self.controller_last = pad_point is not None
+            self.controller_last, self.controller_key = pad_point is not None, key >= PAD_KEY
             self.item_copy_presses += action in ITEM_COPY_ACTIONS
             if action == HIDEOUT_ACTION:
                 hideout.press(key)
@@ -1561,7 +1572,8 @@ class WindowsOverlay:
                     gate.update(self.foreground_window())
                 if overlays_rule or keys_rule:
                     self.focus_front = gate.active, gate.front
-                # Keys act only with PoE2 or the Runbook in front; elsewhere they belong to the program in front.
+                # Keys act only with PoE2 or the Runbook in front; elsewhere they belong to the program in front, all
+                # but the ones that bring the HUD back (acts_everywhere).
                 keys_live = gate.active or not keys_rule
                 requested, result = self.hotkey_updates.take()
                 wanted = self.extra_hotkeys if result is None else requested
@@ -1617,7 +1629,8 @@ class WindowsOverlay:
                     if key >= PAD_KEY:
                         continue
                     held = bool(self.key_state(key) & 0x8000)
-                    if held and not down[ident] and keys_live and self._modifiers() == mods:
+                    if (held and not down[ident] and (keys_live or acts_everywhere(ident, (mods, key)))
+                            and self._modifiers() == mods):
                         notify(ident, key)
                     down[ident] = held
                 # Escape closes the price window in the game or another program, and the game does not see it. In

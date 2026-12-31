@@ -100,6 +100,7 @@ class NativeOverlay(Protocol):
     # Whether the controller was used last as the latest hotkey was pressed: since its last button or stick the mouse
     # did not move. None: this backend reads no controller (Linux).
     controller_last: bool | None
+    controller_key: bool  # whether that hotkey itself is a button of the controller
     def allow_item_copy(self) -> None: ...  # the guide noted the clipboard: send the game's Ctrl+C now
     # Before allow_item_copy, only where controller_last is True: "look", the guide looks for the Runeshape book first,
     # however long that takes, and a player who went on meanwhile gets no late Ctrl+C ("went_on" below); "drop", the
@@ -512,6 +513,23 @@ def title_double_click(window) -> bool:
         return False
     from plattform.windows_caption import double_click_window
     return double_click_window(window)
+
+
+def keep_children_drawn(widget) -> None:
+    """A Tk label or button leaves out what lies on it when it draws itself anew.
+
+    Windows only: their windows lack WS_CLIPCHILDREN, so in the see-through HUD windows a new caption painted over the
+    round corners placed on them, which stayed away (speedrun timer on a player's picture, 30.12.2026)."""
+    if not IS_WINDOWS:
+        return
+    from plattform.windows import clip_children
+
+    if widget.winfo_ismapped():
+        clip_children(widget.winfo_id())
+    else:
+        # Asking for the window makes it: made ahead of its turn, the magnifier of the search bar stayed undrawn
+        # after the start (Fabi, 30.12.2026).
+        widget.bind("<Map>", lambda _event: clip_children(widget.winfo_id()), add="+")
 
 
 def in_window_procedure() -> bool:

@@ -508,6 +508,7 @@ class SettingsDialogMixin:
             for each in scopes():
                 for callback in each.syncs.get(ident, ()):
                     callback()
+        dialog.sync_option = sync
 
         left, top, right, bottom = layout._work_area(layout.x, layout.y, layout.width, layout.height)
         # The draft's size, the same for every page (Fabi, 20.12.2026: no jumping between pages).
@@ -660,7 +661,8 @@ class SettingsDialogMixin:
         bind("campaign_book", lambda: self.prefs.get("campaign_book") is True,
              saved_and("campaign_book", guide.refresh_guide), False)
         dialog.late_act_guides = bind("late_acts", lambda: self.late_act_guides, self.set_late_act_guides, True)
-        dialog.second_character = bind("second_character", lambda: self.second_character, self.set_second_character,
+        dialog.second_character = bind("second_character", lambda: self.second_character,
+                                       lambda value: self.switch_second_character(value, dialog),
                                        False)
         for name in (option.id.split(":", 1)[1] for option in OPTIONS if option.id.startswith("section:")):
             bind(f"section:{name}", lambda name=name: name not in self.prefs.get("hidden_sections", []),
@@ -672,8 +674,10 @@ class SettingsDialogMixin:
             bind(ident, lambda key=key, default=default: self.prefs.get(key, default) is True,
                  saved_and(key, guide.refresh_guide), default)
         bind("auto_boss", lambda: self.auto_boss, self.set_auto_boss, True)
-        bind("level", lambda: self.level_visible, self.set_level_visible, False)
-        dialog.timer_visible = bind("timer", lambda: self.timer_visible, self.set_timer, False)
+        dialog.level_visible = bind("level", lambda: self.level_visible, self.set_level_visible, True)
+        dialog.timer_visible = bind("timer", lambda: self.timer_visible, self.set_timer, True)
+        dialog.timer_view = bind("timer_view", lambda: "compact" if self.speedrun_compact else "full",
+                                 lambda value: self.set_speedrun_compact(value == "compact"), "full", str)
         bind("map_tips", lambda: self.prefs.get("map_tip_frequency") != "off",
              lambda value: save(map_tip_frequency="often" if value else "off"), True)
         from poe2_hideout_view import START_PREF, start_choices, start_page
@@ -1626,6 +1630,7 @@ class SettingsDialogMixin:
 
         segment_choices = {
             "map_visibility": lambda: list(PANEL_VISIBILITY_MODES.items()),
+            "timer_view": lambda: [("full", ("Aktzeiten", "Act times")), ("compact", ("Nur Zahlen", "Digits only"))],
             "font": lambda: list(FONT_STYLES.items()),
             "bar_edge": lambda: list(TOP_BAR_EDGES.items()),
             "page_height": lambda: [("compact", ("Kompakt", "Compact")),

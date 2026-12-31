@@ -39,7 +39,7 @@ Gesperrt bleiben Reiter, Links und Schaltflächen anklickbar, Klicks auf Text un
 
 | Taste | Funktion |
 | --- | --- |
-| **F8** | Runbook ein- oder ausblenden |
+| **F8** | Runbook ein- oder ausblenden, öffnet es auch aus dem runden Knopf |
 | **F9** | Runbook sperren oder entsperren |
 | **F10** | Runbook beenden |
 | **Alt+R** | Runbook-Taste, eine für alles: Preis-Check vom Item unter der Maus, sonst Runenbuch, Ritual und Truhe, unter Windows auch der Brunnen der Seelen |
@@ -47,7 +47,7 @@ Gesperrt bleiben Reiter, Links und Schaltflächen anklickbar, Klicks auf Text un
 | **Strg+Umschalt+F** | In die Suche springen |
 | **Strg+Umschalt+F9** | Runbook zurückholen, wenn es sich nicht bedienen lässt |
 
-Unter **Optionen → Alle Tasten** änderst du sie: Feld anklicken, Taste drücken, fertig. Die Rücktaste schaltet eine Taste aus. Die Tasten gelten nur in PoE2 und im Runbook. Speedrun-Timer und Boss-Zeit haben anfangs keine Taste.
+Unter **Optionen → Alle Tasten** änderst du sie: Feld anklicken, Taste drücken, fertig. Die Rücktaste schaltet eine Taste aus. Die Tasten gelten nur in PoE2 und im Runbook, F8 und Strg+Umschalt+F9 holen das Runbook überall zurück. Speedrun-Timer und Boss-Zeit haben anfangs keine Taste.
 
 Hast du das Runbook schon vor 2.3 benutzt, bleiben deine Tasten: Alt+E und Alt+R machen dann beide alles. Unter **Optionen → Preis-Check** legst du den Preis-Check auf eine eigene Taste, die andere liest dann Runenbuch, Brunnen der Seelen, Ritual und Truhe.
 
@@ -85,9 +85,13 @@ Der Reiter **Endgame** begleitet dich vom ersten Wegstein bis in die hohen Stufe
 
 ## Level und Speedrun
 
-Unter **Optionen → Level & Speedrun** blendest du Level, XP-Ausbeute und den Speedrun-Timer ein. Grün heißt volle XP, Gelb einen Malus, Rot höchstens 75 %. Dein Level liest das Runbook aus dem Spiel-Log, du kannst es dort auch von Hand setzen.
+Unter **Optionen → Kampagne → Bosse und Level** schaltest du Level und Speedrun-Timer einzeln aus und wieder ein. Beide stehen von Anfang an als kleine Kapseln im HUD, der Timer ab der Stufe „Ich kenne die Mechaniken“. Die Skala neben deinem Level zeigt in Grün, wo es volle XP gibt, der Punkt bist du: grün heißt volle XP, gelb einen Malus, rot höchstens 75 %. Zeigst du mit der Maus auf eine Kapsel, erklärt sie sich und lässt sich dort ausblenden. Dein Level liest das Runbook aus dem Spiel-Log, du kannst es dort auch von Hand setzen.
 
-Ein Klick auf die laufende Zeit öffnet die Aktzeiten mit dem Abstand zu deiner Bestzeit. Der Timer erkennt neue Akte selbst. Für eine Bestzeit startest du im ersten Gebiet und spielst alle sechs Akte ohne Pause. **Reset** setzt nur den aktuellen Lauf zurück.
+Der runde Knopf startet und pausiert den Timer. Ein Klick auf die Zeit öffnet die Aktzeiten mit dem Abstand zu deiner Bestzeit. Der Timer erkennt neue Akte selbst. Für eine Bestzeit startest du im ersten Gebiet und spielst alle sechs Akte ohne Pause. **Reset** setzt nur den aktuellen Lauf zurück.
+
+Die zwei Pfeile oben im Fenster lassen nur die Zahlen stehen, groß und mit Hundertsteln wie in LiveSplit: grün im Lauf, rot hinter deiner Bestzeit, grau in der Pause. Fährst du mit der Maus darüber, kommen Start, Reset, große Ansicht und Schließen. Dieselbe Wahl steht in den Optionen beim Timer.
+
+Das offene Fenster bleibt stehen, auch wenn du das HUD mit F8, dem Auge oder dem Runbook-Knopf ausblendest. Zu geht es über sein Kreuz.
 
 ## OBS
 

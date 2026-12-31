@@ -272,9 +272,9 @@ class Board(tk.Canvas):
         for size in (13, 12.5, 12, 11.5, 11):
             if self.wide(text, size, True) <= width:
                 return [text, ""], size, 1
-        if found := self._parted(text, width, tail, (13, 12.5, 12, 11.5, 11, 10.5, 10), True):
+        if found := self._parted(text, width, tail, (13, 12.5, 12, 11.5, 11, 10.5, 10, 9.5, 9), True):
             return found
-        return *self.lines(text, width - tail, (12, 11.5), True), None
+        return *self.lines(text, width - tail, (12, 11.5, 11, 10.5, 10, 9.5, 9), True), None
 
     def block(self, x, y, lines, size, color, heavy=False, anchor="w"):
         """Lines below each other, their middle at y; returns the middle of each."""

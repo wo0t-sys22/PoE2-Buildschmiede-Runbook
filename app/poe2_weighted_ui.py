@@ -139,13 +139,14 @@ def open_weighted(dialog):
 def listings_by_points(dialog, worth=lambda offer: None):
     """The loaded listings for the order "Punkte": [(points, (offer, gear, card)), …], best first."""
     selected, _locked, extra = checked_rows(dialog)
-    return by_points(dialog.offers, item_weights(dialog.listing, selected, extra), worth)
+    return by_points(dialog.offers, item_weights(dialog.listing, selected, extra, dialog.mod_list == "pseudo"), worth)
 
 
 def points_differ(dialog):
     """Whether the loaded listings have different points, as their lines write them."""
     selected, _locked, extra = checked_rows(dialog)
-    if not weighted_fits(dialog) or not (weights := item_weights(dialog.listing, selected, extra)):
+    if not weighted_fits(dialog) or not (
+            weights := item_weights(dialog.listing, selected, extra, dialog.mod_list == "pseudo")):
         return False
     points = (round(item_score(trade_item(gear), weights)) for _offer, gear, _card in dialog.offers)
     first = next(points, None)

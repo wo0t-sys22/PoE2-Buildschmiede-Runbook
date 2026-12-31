@@ -2,23 +2,27 @@
 27.12.2026: "wenn wir es genau so machen fällt den leuten auch die umgewöhnung leichter von EE2").
 
 "Pseudo" lists the totals with the lines no total counts, "Base Item" the item's own implicits, prefixes and suffixes
-(poe2_item_actions_ui.TradeDialog._base_rows). Both show the same search: a box checked in one is checked in the other."""
+(poe2_item_actions_ui.TradeDialog._base_rows). In the views with tabs (poe2_price_detail) the open list also decides how
+life, mana and attributes are searched: "Pseudo" by their total, "Base Item" by the lines (OwnLines)."""
 import re
 import tkinter as tk
 from tkinter import ttk
 from types import SimpleNamespace
 
 from poe2_hud_icons import hud_icon
-from poe2_item_actions import _market_roll_text, market_covered, market_summed_parts
+from poe2_item_actions import (_market_roll_text, market_alone_resistances, market_covered, market_summed_parts,
+                               takes_every_modifier)
 from poe2_overlay_controls import round_off
 from poe2_overlay_theme_art import mix_color
+from poe2_search_memory import memory_of
 
 PROPERTIES = ("map", "weapon", "defence")
 ATTRIBUTES = tuple(f"pseudo.pseudo_total_{name}" for name in ("strength", "dexterity", "intelligence"))
 ELEMENTAL = "pseudo.pseudo_total_elemental_resistance"
+RESISTANCE_TOTALS = ELEMENTAL, "pseudo.pseudo_total_chaos_resistance"
 # The totals Exiled Exchange 2 lists, in its order. The others (all resistances, a single element, all attributes in
 # one) show only while they are searched.
-LISTED = (ELEMENTAL, "pseudo.pseudo_total_chaos_resistance", *ATTRIBUTES, "pseudo.pseudo_total_life",
+LISTED = (*RESISTANCE_TOTALS, *ATTRIBUTES, "pseudo.pseudo_total_life",
           "pseudo.pseudo_total_mana")
 SECTIONS = (*PROPERTIES, "pseudo", "enchant", "implicit", "Prefix", "Suffix", "other", "rune")
 # "Tier 1" as there, whatever the theme's own accent is.
@@ -39,6 +43,21 @@ def _place(controls):
     return SECTIONS.index(side), LISTED.index(ident) if ident in LISTED else 0
 
 
+def _alike(rows):
+    """The attribute totals that "to all Attributes" alone gives: they stay that one line."""
+    amounts = {controls.modifier.id: re.search(r"\d+", controls.modifier.text)[0] for controls in rows
+               if controls.modifier.id in ATTRIBUTES}
+    return ATTRIBUTES if len(amounts) == len(ATTRIBUTES) and len(set(amounts.values())) == 1 else ()
+
+
+def list_totals(rows):
+    """The totals that differ between the lists: life, mana and attributes. "Pseudo" searches them, "Base Item" the
+    item's own lines. Resistances go by their total in both (Fabi, 30.12.2026)."""
+    alike = _alike(rows)
+    return [controls for controls in rows if controls.total is not None and controls.modifier.id in LISTED
+            and "resistance" not in controls.modifier.id and controls.modifier.id not in alike]
+
+
 def pseudo_rows(rows, seen=()):
     """The rows of the Pseudo list in its order: the item's properties, its totals, then every line none of them
     counts. What is searched always shows, and what stood in the list before (`seen`, ids). Of a total of one line and
@@ -46,9 +65,7 @@ def pseudo_rows(rows, seen=()):
     stay that one line."""
     rows = [controls for controls in rows if not controls.modifier.well]
     searched = {controls.modifier.id for controls in rows if controls.checked.get()}
-    amounts = {controls.modifier.id: re.search(r"\d+", controls.modifier.text)[0] for controls in rows
-               if controls.modifier.id in ATTRIBUTES}
-    alike = ATTRIBUTES if len(amounts) == len(ATTRIBUTES) and len(set(amounts.values())) == 1 else ()
+    alike = _alike(rows)
 
     def listed(controls):
         ident, total = controls.modifier.id, controls.total
@@ -65,12 +82,130 @@ def pseudo_rows(rows, seen=()):
     return sorted(shown, key=_place)
 
 
-def says_more(rows, rare=True):
+def says_more(rows, rare=True, twin=lambda controls: None):
     """Whether the item has a Pseudo list at all: a total that is searched or says more than one of its lines, on a rare
-    item also a searched DPS or defence. A magic one goes by its modifiers (Fabi, 24.12.2026)."""
+    item also a searched DPS or defence, or an implicit other bases have as a modifier (`twin`). A magic one goes by its
+    modifiers (Fabi, 24.12.2026)."""
+    if any((twin(controls) or "").startswith("explicit.") for controls in rows):
+        return True
     return any(rare and controls.checked.get() if controls.side in ("weapon", "defence") else controls.total is not None and (
         controls.checked.get() or controls.modifier.id == ELEMENTAL or len(controls.total.sources) > 1
         or controls.total.sources[0][2] > 1) for controls in pseudo_rows(rows))
+
+
+class OwnLines:
+    """A price check that opens with "Base Item" and searches by the open list (Dom and Fabi, 30.12.2026): life, mana and
+    attributes by their total in "Pseudo", by the item's own lines in "Base Item". A unique goes by its rolls in both.
+    A view without the lists searches as "Base Item"."""
+    FIRST_LIST = "base"
+    # The last change of the list: (the one left, its checks, what the other list searched then).
+    turned = None
+
+    def _build_controls(self):
+        super()._build_controls()
+        # A choice handed over by totals, for an item that has no list of them (its other modifiers tried without).
+        if self.selection and "pseudo" not in self._mod_lists():
+            self._go_by("base", every=True)
+
+    def _start_on_list(self):
+        """The item comes with its totals chosen. A remembered choice opens the list it was made in."""
+        self.turned = None
+        if self.mod_list not in self._mod_lists():
+            by_totals = any(self.selection.get(total.modifier.id) for total in list_totals(self.filter_rows))
+            if self.selection and (memory := memory_of(getattr(self, "app", None))) is not None:
+                listed = memory.listed(self.raw, takes_every_modifier(getattr(self.app, "prefs", None)))
+                by_totals = listed == "pseudo" if listed else by_totals
+            self.mod_list = "pseudo" if by_totals and "pseudo" in self._mod_lists() else self.FIRST_LIST
+        self._go_by(self.mod_list, every=True)
+
+    def _checks(self):
+        """{filter: (checked, the lines a total took the place of)}, by their ids: other rows may be drawn since."""
+        return {controls.modifier.id: (controls.checked.get(), tuple(other.modifier.id for other in controls.replaced))
+                for controls in self.filter_rows}
+
+    def _set_checks(self, checks):
+        rows = {controls.modifier.id: controls for controls in self.filter_rows}
+        for ident, (checked, replaced) in checks.items():
+            if ident in rows:
+                rows[ident].checked.set(checked)
+                rows[ident].replaced = tuple(rows[other] for other in replaced if other in rows)
+
+    def _own_lines(self):
+        return [controls for controls in self.filter_rows
+                if controls.side not in self.COMPUTED and not controls.added and not controls.modifier.well]
+
+    def _go_by(self, key, every=False):
+        """Search as the list `key` does. A line chosen in one list is its total in the other; a total gives way to the
+        lines it took the place of, with `every` to all it counts."""
+        if self.listing.unique:
+            return
+        lines, totals = self._own_lines(), list_totals(self.filter_rows)
+        if key == "base":
+            # One without a line to search stays.
+            totals = [total for total in totals
+                      if total.checked.get() and any(total.takes(line.modifier.id) for line in lines)]
+            for total in totals:
+                total.checked.set(False)
+            for total in totals:
+                self._give_back(total, every)
+            return
+        chosen = [line.modifier.id for line in lines if line.checked.get()]
+        totals = [total for total in totals if not total.checked.get() and any(map(total.takes, chosen))]
+        for total in totals:
+            total.checked.set(True)
+        for total in totals:
+            self._stand_in(total)
+
+    def _give_back(self, total, every=False):
+        """The lines of an unchecked total take its place: those it had unchecked, or `every` one it counts. No rune
+        that was not chosen itself: anyone can put it in."""
+        own = [line for line in self._own_lines() if total.takes(line.modifier.id)]
+        lines = [line for line in own if line.side != "rune"]
+        if every:
+            total.replaced = tuple(lines)
+        elif not total.replaced:
+            total.replaced = tuple(lines or own)
+        self._release(total)
+
+    def show_mods(self, key):
+        if key == self.mod_list or key not in self._mod_lists():
+            return
+        before = self._turn_list(self.mod_list, key)
+        if not super().show_mods(key) and {ident: checked for ident, (checked, _) in before.items()} != self.turned[2]:
+            self._query_changed()
+
+    def _turn_list(self, left, key):
+        """Search as the list `key` does after the list `left`. Returns the checks before."""
+        before = self._checks()
+        if self.turned is not None and self.turned[0] == key and self.turned[2] == self.selected_modifiers():
+            # Nothing was chosen in between: the way back finds the search it left.
+            self._set_checks(self.turned[1])
+        else:
+            self._go_by(key)
+            if key == "pseudo":
+                self._sum_resistances()
+        self.turned = left, before, self.selected_modifiers()
+        return before
+
+    def _sum_resistances(self):
+        """Fire Resistance chosen by itself in "Base Item" is the total in "Pseudo", like life: no checked line beside an
+        unchecked total that counts it (Fabi, 27.12.2026). One searched for its height stays (market_alone_resistances)."""
+        if self.listing.unique:
+            return
+        chosen = [line.modifier.id for line in self._own_lines() if line.checked.get()]
+        if set(chosen).intersection(market_alone_resistances(self.listing)):
+            return
+        for total in self.filter_rows:
+            if (total.total is not None and total.modifier.id in RESISTANCE_TOTALS and not total.checked.get()
+                    and any(map(total.takes, chosen))):
+                total.checked.set(True)
+                self._stand_in(total)
+
+    def _unchosen(self):
+        """Also with nothing done but opening the other list."""
+        return super()._unchosen() or (
+            self.turned is not None and self.turned[2] == self.selected_modifiers()
+            and {ident: checked for ident, (checked, _) in self.turned[1].items()} == self.first_checks)
 
 
 class TitleButtons(tk.Frame):

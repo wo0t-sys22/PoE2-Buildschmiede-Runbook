@@ -2148,6 +2148,26 @@ def market_socket_limit(item):
     return limit
 
 
+def _item_head(raw):
+    """The name and base lines of a copied item."""
+    return [line.strip() for line in (raw or "").split("--------", 1)[0].splitlines()
+            if not line.startswith(("Item Class:", "Gegenstandsklasse:", "Rarity:", "Seltenheit:"))]
+
+
+def _beyond_sockets(item, raw, spare=0):
+    """Whether the item has more than `spare` rune sockets beyond what its class can have. Weapons and armour only."""
+    limit = market_socket_limit(item)
+    return (limit is not None and (item.sockets or 0) > limit + spare
+            and not any(RUNEFORGED.match(line) for line in (*_item_head(raw), item.base or "")))
+
+
+def market_extra_sockets(item, raw=""):
+    """Whether the item has a rune socket beyond what its class can have, from an Exceptional base or a corruption:
+    either way the socket makes the price. Fabi's corrupted Svalinn with two (30.12.2026): 7 Divine Orbs without the
+    sockets in the search, 50 with them."""
+    return item is not None and _beyond_sockets(item, raw)
+
+
 def market_exceptional(item, raw=""):
     """Why the item is an Exceptional base, () for any other: "name" where the copy says so (a normal item:
     "Exceptional <base>", ClientStrings ExceptionalItem; a magic or rare one carries no such word), "sockets" for a
@@ -2158,15 +2178,11 @@ def market_exceptional(item, raw=""):
     20 % (poe2db "Exceptional Item"), but 1.0's quality currencies exceed the maximum by up to 10 % as well."""
     if item is None or not (item.category or "").startswith(("armour.", "weapon.")):
         return ()
-    head = [line.strip() for line in (raw or "").split("--------", 1)[0].splitlines()
-            if not line.startswith(("Item Class:", "Gegenstandsklasse:", "Rarity:", "Seltenheit:"))]
     reasons = []
-    if any(BASE_DECORATIONS[0].match(line) for line in head):
+    if any(BASE_DECORATIONS[0].match(line) for line in _item_head(raw)):
         reasons.append("name")
-    limit = market_socket_limit(item)
     corrupted = 2 if "twice_corrupted" in item.states else 1 if "corrupted" in item.states else 0
-    if (limit is not None and (item.sockets or 0) > limit + corrupted
-            and not any(RUNEFORGED.match(line) for line in (*head, item.base or ""))):
+    if _beyond_sockets(item, raw, corrupted):
         reasons.append("sockets")
     return tuple(reasons)
 
@@ -2202,6 +2218,7 @@ def market_key_rows(item):
     return frozenset(keys)
 
 
+TWIN_CATEGORIES = ("accessory.", "armour.", "weapon.")
 # Pseudo totals sum several modifier lines into one Trade stat, as Exiled Exchange 2 offers them. GGG's sums, checked
 # with exact totals on ten listings each on 13.12.2026: life counts 2 per Strength and mana 2 per Intelligence,
 # "+# to all Attributes" counts as every attribute and "all Elemental Resistances" as every element; implicit and
@@ -2804,13 +2821,14 @@ def market_level_bounds(levels, lowest=1, highest=100):
 def market_search_payload(item, selected, tolerance=10, *, way=BOTH_WAYS, base=None, status="any", bounds=None,
                           currency="", minimum=None, maximum=None, sort="asc", item_level=None,
                           required_level=None, rarity="", listed="", extra=(), states=(), sockets=None,
-                          quality=None, uncorrupted=False):
+                          quality=None, uncorrupted=False, across=False):
     """Build the same trade query for marketplace results and the official Trade link.
 
     `way` is the side the tolerance opens the values to (market_trade_bounds); `bounds` come with it applied.
     `extra` holds filters the player added from the affix database; they are always selected.
     `states` asks for listings that are corrupted, twice corrupted or sanctified like the item.
     `uncorrupted` leaves corrupted listings out (market_corruption_scope).
+    `across` compares over all bases: a Gold Amulet's Rarity counts as an implicit or as a modifier (market_twins).
     `sockets` and `quality` are optional (minimum, maximum) ranges of rune sockets and quality in percent.
     Selected weapon DPS (market_weapon_filters) and defence totals (market_defence_filters) go to GGG's equipment
     filters, selected pseudo totals
@@ -2930,6 +2948,8 @@ def market_search_payload(item, selected, tolerance=10, *, way=BOTH_WAYS, base=N
         else:
             (either or query["stats"][0])["filters"].append({"id": ident, **({"value": value} if value else {})})
     query["stats"].extend(one_of.values())
+    if across:
+        _search_twins(query, item, market_twins(item, extra))
     return {"query": query, "sort": {"price": sort}}
 
 
@@ -2948,6 +2968,74 @@ def market_summed_filter(row):
     if row.well or row.alternatives or "|" in row.id or is_affinity_stat(row.id) or not summed_stat(row.id):
         return ""
     return _listed_as(row.id)
+
+
+@lru_cache(maxsize=None)
+def _base_implicit_stats(category):
+    """{stat: its highest roll} of the implicits the bases of the class have."""
+    best = {}
+    for name, base in _gear_data()["bases"].items():
+        for line in base.get("implicit", ()) if _trade_category(name) == category else ():
+            row, highs = _market_modifier("implicit", line, category), [high for _, high in _roll_bounds(line)]
+            if row and highs and not row.alternatives and "|" not in row.id:
+                stat = row.id.partition(".")[2]
+                best[stat] = max(best.get(stat, 0), sum(highs) / len(highs))
+    return best
+
+
+def market_twins(item, extra=()):
+    """{filter id of a line: the same stat as the other kind} for a comparison over all bases: Rarity is the implicit of
+    a Gold Amulet and a modifier on every other one, and GGG has no total for it (feedback 30.12.2026). Only on rare gear.
+    An item with both kinds keeps them: only a weighted sum could add them up."""
+    if item.unique or item.rarity != "rare" or not item.category.startswith(TWIN_CATEGORIES):
+        return {}
+    names, kinds, texts = _trade_stat_names(), defaultdict(set), {}
+    for row in (*market_trade_filters(item), *extra):
+        for ident in row.alternatives or (row.id.removesuffix(WELL_MARK),):
+            group, _, stat = _listed_as(ident).partition(".")
+            if group in ("implicit", "explicit"):
+                kinds[stat].add(group if not row.alternatives and not row.well and "|" not in stat else "other")
+                texts[stat] = _affix_template(row.text)
+    twins, affixes = {}, _affix_index(item.base) if item.base else {}
+    for stat, found in kinds.items():
+        if found == {"implicit"} and texts[stat] in affixes:  # "Has 2 Charm Slots" is no modifier of a belt
+            twins[f"implicit.{stat}"] = f"explicit.{stat}"
+        elif found == {"explicit"} and stat in _base_implicit_stats(item.category):
+            twins[f"explicit.{stat}"] = f"implicit.{stat}"
+    return {ident: twin for ident, twin in twins.items() if twin in names}
+
+
+def market_twin(item, twins, ident, least=None):
+    """The twin of a line searched from `least` on, None for one that no implicit reaches: boots of 30 % Movement Speed
+    beside the 5 % of a base."""
+    twin = twins.get(ident)
+    if twin and least is not None and twin.startswith("implicit."):
+        return twin if least <= _base_implicit_stats(item.category)[twin.partition(".")[2]] else None
+    return twin
+
+
+# GGG refuses a query above its limit without a login ("Query is too complex"). On 30.12.2026 one of 100 went through and
+# one of 115 did not: 5 for each modifier, 10 more for a group of either-or, 5 for base, rarity, item level and each
+# defence (31.12.2026: a corrupted helmet with an extra socket is 100 and finds offers), up to 10 for each other filter.
+MOST_COMPLEX = 100
+_LIGHT_FILTERS = frozenset({"rarity", "ilvl", "ar", "ev", "es"})
+
+
+def _complexity(query):
+    stats = [group for group in query["stats"] if group["filters"]]
+    others = [name for group in query.get("filters", {}).values() for name in group["filters"]]
+    return (25 + sum(5 if name in _LIGHT_FILTERS else 10 for name in others) + 5 * ("type" in query)
+            + sum(5 * len(group["filters"]) + 10 * (group["type"] != "and") for group in stats))
+
+
+def _search_twins(query, item, twins):
+    """Searches a line or its twin, the item's implicit first, as far as GGG takes the query without a login."""
+    lines = query["stats"][0]["filters"]
+    for line in sorted(lines, key=lambda line: not line["id"].startswith("implicit.")):
+        twin = market_twin(item, twins, line["id"], line.get("value", {}).get("min"))
+        if twin and _complexity(query) + 15 <= MOST_COMPLEX:
+            lines.remove(line)
+            query["stats"].append({"type": "count", "value": {"min": 1}, "filters": [line, {**line, "id": twin}]})
 
 
 def _summed_bounds(limits):
@@ -3191,6 +3279,9 @@ class TradeRateLimit:
     The Runbook uses trade_budget() of each limit and pads each window by TRADE_LATENCY.
     """
 
+    # Whether a window GGG counted full or locked is always slept out whole (SchonendesLimit).
+    WHOLE_WINDOWS = False
+
     def __init__(self, rules):
         self.rules = tuple(rules)
         self._sent = []
@@ -3209,19 +3300,42 @@ class TradeRateLimit:
         """Count a request and return 0 when it may go now, else the seconds until it may."""
         with self._lock:
             now = monotonic()
-            if now < self._blocked_until:
-                return self._blocked_until - now
             longest = max((seconds for _, seconds in self.rules), default=0) + TRADE_LATENCY
             self._sent = [moment for moment in self._sent if moment > now - longest]
-            wait = 0.0
-            for hits, seconds in self.rules:
-                allowed, window = self._allowed(hits, seconds), seconds + TRADE_LATENCY
-                recent = [moment for moment in self._sent if moment > now - window]
-                if len(recent) >= allowed:
-                    wait = max(wait, recent[-allowed] + window - now)
+            wait = self._wait(now)
             if not wait:
                 self._sent.append(now)
             return wait
+
+    def _wait(self, now):
+        """Seconds until the next request may go (with the lock held): GGG's lock, and the Runbook's own requests
+        where they fill a window by themselves. Those outlast the lock: GGG would only lock again."""
+        wait = max(0.0, self._blocked_until - now)
+        for hits, seconds in self.rules:
+            allowed, window = self._allowed(hits, seconds), seconds + TRADE_LATENCY
+            recent = [moment for moment in self._sent if moment > now - window]
+            if len(recent) >= allowed:
+                wait = max(wait, recent[-allowed] + window - now)
+        return wait
+
+    def waiting(self):
+        """Seconds until the next request may go, as reserve() counts them, without counting one."""
+        with self._lock:
+            return self._wait(monotonic())
+
+    def _full_wait(self, seconds, excess, penalty):
+        """How long to wait where GGG counted a window of `seconds` full, but locked nothing: until `excess` of the
+        Runbook's own requests have dropped out of it. Without that many (other programs search on this connection)
+        the whole window, but never longer than GGG's own lock for the rule: the 6 h window kept players waiting
+        six hours, GGG itself locks for one (30.12.2026)."""
+        if self.WHOLE_WINDOWS:
+            return seconds + TRADE_LATENCY
+        with self._lock:
+            now = monotonic()
+            # Without TRADE_LATENCY: a request GGG has just dropped makes no more room.
+            recent = [moment for moment in self._sent if moment > now - seconds]
+        wait = (recent[excess - 1] - now if len(recent) >= excess else 0) + seconds
+        return (min(wait, penalty) if penalty else wait) + TRADE_LATENCY
 
     def update(self, header):
         """Read the answer's limits, GGG's own count and any restriction or Retry-After."""
@@ -3235,13 +3349,17 @@ class TradeRateLimit:
             rules += [(hits, seconds) for hits, seconds, _ in limits if hits and seconds]
             allowed = {seconds: self._allowed(hits, seconds) for hits, seconds, _ in limits if hits}
             published = {seconds: hits for hits, seconds, _ in limits if hits}
+            penalties = {seconds: penalty for _, seconds, penalty in limits}
             for hits, seconds, restricted in _rate_triples(header(f"X-Rate-Limit-{name}-State")):
                 counted[seconds] = max(hits, counted.get(seconds, 0))
                 if restricted > wait:
                     wait, cause = restricted, ("restricted", published.get(seconds, 0), seconds)
-                # GGG counted this window full: wait it out rather than guess when its hits expire.
-                if seconds in allowed and hits >= allowed[seconds] and seconds + TRADE_LATENCY > wait:
-                    wait, cause = seconds + TRADE_LATENCY, ("full", published.get(seconds, 0), seconds)
+                # GGG names the end of a lock itself, so only a full window without one is reckoned.
+                if ((self.WHOLE_WINDOWS or not restricted) and seconds in allowed
+                        and hits >= allowed[seconds]):
+                    full = self._full_wait(seconds, hits - allowed[seconds] + 1, penalties.get(seconds, 0))
+                    if full > wait:
+                        wait, cause = full, ("full", published.get(seconds, 0), seconds)
         retry = header("Retry-After")
         if isinstance(retry, str) and retry.strip().isdecimal() and int(retry.strip()) > wait:
             wait, cause = int(retry.strip()), ("retry", int(retry.strip()), 0)
@@ -3278,18 +3396,18 @@ class TradeRateLimit:
         with self._lock:
             now = monotonic()
             blocked = max(0.0, self._blocked_until - now)
-            nearest, wait, others = None, blocked, False
+            nearest, wait, others = None, self._wait(now), False
             for hits, seconds in self.rules:
                 allowed, window = self._allowed(hits, seconds), seconds + TRADE_LATENCY
                 recent = [moment for moment in self._sent if moment > now - window]
                 used, free = len(recent), (recent[-1] + window - now if recent else 0.0)
-                if len(recent) >= allowed:
-                    wait = max(wait, recent[-allowed] + window - now)
                 counted, at = self._counted.get(seconds, (0, now))
                 if counted and now - at < window:
-                    used, free = max(used, counted), max(free, at + window - now)
-                    if counted >= allowed:
-                        wait = max(wait, at + window - now)
+                    # GGG's count moves on with the Runbook's own requests: those sent since then, less those that
+                    # were in it and have dropped out. A full one has set `blocked` (update).
+                    since = sum(1 for moment in self._sent if moment > at)
+                    gone = sum(1 for moment in self._sent if at - seconds < moment <= min(at, now - window))
+                    used, free = max(used, counted + since - gone), max(free, at + window - now)
                     # More than the Runbook sent in that window up to GGG's answer.
                     others = others or counted > sum(1 for moment in self._sent if at - window < moment <= at)
                 if used and (nearest is None or (used / allowed, free) > (nearest.used / nearest.allowed,
@@ -3367,7 +3485,7 @@ def _trade_request(limit, method, path, body=None, errors=None, reason=""):
         TRADE_LOG.info("GGG-Trade %s (%s): HTTP %s, %s%s", kind, reason or "-", status, counted,
                        f", Runbook wartet {ceil(held)} s" if held >= 1 else "")
         if status == 429:
-            raise TradeOfferError("busy", ceil(limit.blocked()) or None)
+            raise TradeOfferError("busy", ceil(limit.waiting()) or None)
         if status in TRADE_BACKOFF or status >= 500:
             limit.hold(TRADE_BACKOFF.get(status, TRADE_SERVER_BACKOFF), ("status", status, 0))
         if status != 200:
@@ -3666,15 +3784,15 @@ def _ranked_offers(league, payload, rates, reason="", exact=False):
     sources = [RankedSource(following, complete, tuple(read), eager=False)]
     # Past the page GGG may hold more listings: read IDs still waiting, or a search cut short.
     if (following is not None or not complete) and not any(offer.currency in RANKED_CURRENCIES for offer in read):
+        extra = deepcopy(payload)
+        filters = extra["query"].setdefault("filters", {}).setdefault("trade_filters", {}).setdefault("filters", {})
+        filters["price"] = {"option": RANKED_EXTRA}
+        exact = exact and _complexity({"stats": [], **extra["query"]}) <= MOST_COMPLEX  # GGG would refuse the second one
         if following is not None and (not exact or complete and len(first.ids) <= RANKED_WHOLE):
             # A small search, or any without "Genauere Suchen": its second page costs one fetch, not a search.
             more, following = _read_page(following, reason)
             sources[0] = RankedSource(following, complete, (*read, *more), eager=False)
         elif exact:
-            extra = deepcopy(payload)
-            filters = extra["query"].setdefault("filters", {}).setdefault("trade_filters", {}).setdefault("filters",
-                                                                                                         {})
-            filters["price"] = {"option": RANKED_EXTRA}
             sources.append(RankedSource(*_trade_search(league, extra, f"{reason}, Exalted/Divine" if reason
                                                        else "Exalted/Divine")))
     worth = _ranked_worth(rates, descending)

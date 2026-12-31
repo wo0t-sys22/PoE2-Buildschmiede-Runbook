@@ -42,7 +42,8 @@ GOAL_LABEL_POINTS = 10
 JOINTS = {word.replace("|", ""): word.split("|") for word in (
     "Unge|schnittene", "Schlüssel|fertigkeiten", "Unter|stützungen", "Spiel|mechaniken", "Kataly|satoren",
     "Wald|läuferin", "Einzig|artige", "Gegen|stände", "Beloh|nungen", "Fertig|keiten", "Abstam|mung", "Seelen|kerne",
-    "Mecha|niken", "Wäh|rungen", "Expe|dition", "Abstammungs|gemmen", "Wegbereiter|tafeln")}
+    "Mecha|niken", "Wäh|rungen", "Expe|dition", "Abstammungs|gemmen", "Wegbereiter|tafeln",
+    "Schmiede|spuren", "Forge|marks")}
 from poe2_market import MARKET_ICONS, MARKET_SEARCH_SCOPES, MARKET_TYPES, market_category_league, priced_hits
 from poe2_overlay_base import (
     ATLAS_SLOT_ART, BUILD_IMPORT_ACCENT, GUIDE_BLUE, HUD_ICON_ART, HUD_TABS,
@@ -1200,7 +1201,8 @@ class LookupViewMixin:
 
         yield menu(("lookup", "market"), market, "Alle Kategorien", "All categories", "Market", "Markt")
         market_aliases = {"Fragments": ("Fragmente", "Fragments"), "Delirium": ("Delirium",),
-                          "Breach": ("Breach", "Riss"), "SoulCores": ("Seelenkern", "Soul Core")}
+                          "Breach": ("Breach", "Riss"), "SoulCores": ("Seelenkern", "Soul Core"),
+                          "Forgemarks": ("Schmiedespur", "Forgemark", "Blutspur", "Bloodmark", "Blutviole", "Bloodvial")}
         for kind, labels in MARKET_TYPES.items():
             yield menu(("lookup", "market", kind), labels, *market_aliases.get(kind, ()),
                        parent=market, scopes=MARKET_SEARCH_SCOPES[kind], league=market_category_league(kind))

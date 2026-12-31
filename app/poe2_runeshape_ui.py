@@ -54,8 +54,8 @@ from poe2_build_import_interface_controls import PlanLooks, Pill, RoundCard
 from poe2_build_import_interface_workspace import plan_palette
 from poe2_click_beside import ClickBeside
 from poe2_hotkeys import (ITEM_CHECK_ACTION, ITEM_COPY_RETRY_LATEST, ITEM_COPY_RETRY_WAIT, ITEM_COPY_WAIT,
-                          RUNESHAPE_ACTION, SECOND_RUNBOOK_ACTION, display_hotkey, price_key, reading_key,
-                          runbook_key_does_all)
+                          RUNESHAPE_ACTION, SECOND_RUNBOOK_ACTION, display_hotkey, price_key,
+                          reading_key, runbook_key_does_all)
 from poe2_language import pair_text, without_well
 from poe2_market import market_exchange_rates, market_unit_art
 from poe2_money import show_money
@@ -148,8 +148,20 @@ def _key_press(item=None, copies=True, looked=""):
     """A press of the Runbook key (RuneshapeReader.shared). item: its copy's answer, None while there is none. late:
     the notes no longer wait for the copy. held: the keys were held for too long, or still are. before: the item text of
     before, where the same item copied again cannot be told from none (_item_before). copies: the game was asked for an
-    item. went_on: the player did something else since. looked: what the look before the copy saw, for the log."""
-    return SimpleNamespace(item=item, late=False, held=False, before="", copies=copies, went_on=False, looked=looked)
+    item. went_on: the player did something else since. looked: what the look before the copy saw, for the log. pad: the
+    controller was used last (after_controller)."""
+    return SimpleNamespace(item=item, late=False, held=False, before="", copies=copies, went_on=False, looked=looked,
+                           pad=False)
+
+
+def after_controller(app):
+    """The key that copies an item was pressed after the controller, the mouse not moved since (Windows). The game
+    then seems to turn to its mouse interface with the Ctrl+C, and its stash looks different with the controller
+    (Fabi, 30.12.2026), so the stash value finds no tab (a player that day: not at the stash with the controller, with
+    the mouse it works). The notes say to move the mouse first. False where the key itself is a button of the
+    controller: pressing it again would be one more use of the controller."""
+    native = getattr(app, "native", None)
+    return getattr(native, "controller_last", None) is True and getattr(native, "controller_key", False) is not True
 
 
 class RuneshapeReader:
@@ -215,11 +227,13 @@ class RuneshapeReader:
         if not looked and self._look_first(check):
             return
         shared = _key_press(looked=looked)
+        shared.pad = after_controller(self.app)
 
         def on_item(item_text=None):
             if shared.item is not None:
                 return
             if not item_text or not RARITY_HEADER.search(item_text):
+                shared.pad = shared.pad and not item_text  # a text that is no item was copied all the same
                 self._nothing_copied(shared)
                 return
             shared.item = True
@@ -372,6 +386,7 @@ class RuneshapeReader:
         failure = getattr(getattr(self.app, "native", None), "item_copy_failure", None)
         failure = failure() if callable(failure) else None
         shared.held, shared.went_on = shared.held or failure == "held", failure == "went_on"
+        shared.pad = shared.pad and failure != "no_game"  # nothing went to the game then
         shared.before = "" if failure else self._item_before()
         if not getattr(self.app, "price_windows", None):
             # No price window opens for this press: a later one does not hand the keyboard to the game.
@@ -608,7 +623,8 @@ class RuneshapeReader:
             return False
         for window in getattr(self.app, "price_windows", None) or ():
             if window.winfo_exists() and getattr(window, "trade_dialog", None) is not None:
-                self.app.current._open_market_item_check(missed="held" if shared.held else True)
+                why = "held" if shared.held else "controller" if shared.pad else True
+                self.app.current._open_market_item_check(missed=why)
                 return True
         return False
 
@@ -912,16 +928,21 @@ class RuneshapeReader:
 
     def show_hint(self, reason, *, program=None, busy="", install=""):
         """No book read: a short note at the mouse; the prices of an earlier reading are gone already. After the
-        Runbook key it says what the key can do, that it was held for too long, or that no new item came (_item_before);
-        over a stash tab that cannot be read it names the tabs that can. install: how to install the text
+        Runbook key it says what the key can do, that it was held for too long, that no new item came (_item_before) or
+        that the game copied none after the controller (after_controller), which wins over a stash tab without values;
+        else over a stash tab that cannot be read it names the tabs that can. install: how to install the text
         recognition that is missing (Linux)."""
         self.close()
         shared = self.shared
         before = shared.before if shared is not None and not shared.held else ""
-        if reason == "not_found" and self._other_tab() and not (before and self.stash.unknown_tab != "stash_line"):
+        pad = shared is not None and shared.pad and not shared.held
+        if reason == "not_found" and self._other_tab() and not (
+                (before or pad) and self.stash.unknown_tab != "stash_line"):
             reason = "stash_line" if self.stash.unknown_tab == "stash_line" else "stash_tab"
         elif reason == "not_found" and before:
             reason = "same_item"
+        elif reason == "not_found" and pad:
+            reason = "controller"
         elif shared is not None and shared.held and reason in ("not_found", "no_game"):
             reason = "held"
         self.window = BookHint(self.app, reason, self, program=program, busy=busy, shared=shared is not None,
@@ -932,15 +953,17 @@ class RuneshapeReader:
         if not getattr(self.app, "price_windows", None):
             self.app.price_from_game = False
         self.close()
-        self.window = BookHint(self.app, "no_item", self, shared=True).window
+        reason = "controller_item" if after_controller(self.app) else "no_item"
+        self.window = BookHint(self.app, reason, self, shared=True).window
 
-    def paste_item(self, from_game=True):
+    def paste_item(self, from_game=True, pad=False):
         """The note's button: the price check to paste an item into, only when the player wants it (Fabi,
-        26.12.2026). Out of the game no copy failed, and the window has nothing to say about one."""
+        26.12.2026). Out of the game no copy failed, and the window has nothing to say about one. pad: the note's
+        reason was the controller, the window says the same."""
         self.close()
         # As after an item from the game: closing it gives the game its keyboard back.
         self.app.price_from_game = from_game
-        self.app.current._open_market_item_check(missed=from_game)
+        self.app.current._open_market_item_check(missed="controller" if pad else from_game)
 
     def check_again(self):
         """The button of the note that no new item came: the item copied before, once more."""
@@ -1605,6 +1628,11 @@ class BookHint(_PriceWindow):
                  ("Key held too long", "Point at the item, press {key} briefly and let go.")),
         "no_item": (("Kein Item kopiert", "Maus über das Item halten und {key} nochmal drücken."),
                     ("No item copied", "Point at the item and press {key} again.")),
+        # After the controller (after_controller): the price check's own key; the Runbook key's note is CONTROLLER.
+        "controller_item": (("Kein Item kopiert", "Mit dem Controller klappt das noch nicht immer. Beweg die Maus auf "
+                             "das Item und drück {key} nochmal."),
+                            ("No item copied", "This does not always work with the controller yet. Move the mouse over "
+                             "the item and press {key} again.")),
         # Linux: the clipboard still holds the item before, and the same one copied again looks just like that.
         "same_item": (("Kein neues Item", "Dasselbe Item wie zuletzt? „Nochmal prüfen“ öffnet es. Sonst Maus über ein "
                        "anderes Item halten oder Runenbuch, Ritual bzw. Truhe öffnen und {key} nochmal drücken."),
@@ -1617,6 +1645,15 @@ class BookHint(_PriceWindow):
     # Without an item and without the text recognition (Linux).
     INSTALL = ("Zum Lesen des Runenbuchs fehlt Tesseract oder ein Sprachpaket. Im Terminal installieren:\n{install}",
                "Reading the Runeshape book needs Tesseract with its language packs. Install in a terminal:\n{install}")
+    # After the controller (after_controller) the Runbook key found nothing: it may have been meant for the stash value.
+    CONTROLLER = {
+        "de": ("Nichts erkannt", "Mit dem Controller klappt das noch nicht immer. Beweg die Maus auf das Item, für den "
+               "Truhenwert neben das Fach, und drück {key} nochmal."),
+        "hybrid": ("Nichts erkannt", "Mit dem Controller klappt das noch nicht immer. Beweg die Maus auf das Item, für "
+                   "den Stash-Wert neben den Tab, und drück {key} nochmal."),
+        "en": ("Nothing found", "This does not always work with the controller yet. Move the mouse over the item, or "
+               "beside the tab for the stash value, and press {key} again."),
+    }
     # The stash is open, but no tab the stash value reads was found in it (poe2_stash_value_ui): by language.
     STASH_TAB = {
         "de": ("Truhenfach nicht erkannt", "Lesbar sind Währung, Runen, Essenzen, Delirium, Ritual, Abgrund, "
@@ -1689,13 +1726,15 @@ class BookHint(_PriceWindow):
         # Where the key does not read the Well of Souls (Linux) the notes do not name it.
         if getattr(getattr(app, "native", None), "well_reading", True) is False:
             texts = tuple(zip(*map(without_well, zip(*texts))))
-        by_language = {"stash_tab": self.STASH_TAB, "stash_line": self.STASH_LINE, "ritual_empty": self.RITUAL_EMPTY,
+        by_language = {"controller": self.CONTROLLER, "stash_tab": self.STASH_TAB, "stash_line": self.STASH_LINE,
+                       "ritual_empty": self.RITUAL_EMPTY,
                        "ritual_blank": self.RITUAL_BLANK, **self.TOOLS}.get(reason)
         title, note = (by_language.get(app.language, by_language["en"]) if by_language else
                        (self.text(*pair) for pair in zip(*texts)))
         if reason in self.TOOLS and not reading_key(app):
             note = self.text(*self.NO_KEY)
-        key = display_hotkey(price_key(app) if reason == "no_item" else reading_key(app, True), self.english)
+        for_items = reason in ("no_item", "controller_item")
+        key = display_hotkey(price_key(app) if for_items else reading_key(app, True), self.english)
         program = self.PROGRAM[self.english].format(program=program) if program and program != "Runbook" else ""
         notes = [note.format(key=key, program=program)] if note else []
         if reason == "reading" and first:
@@ -1713,8 +1752,8 @@ class BookHint(_PriceWindow):
         button = None
         if shared and reason == "same_item":
             button = self.AGAIN, reader.check_again
-        elif shared and reason in ("not_found", "no_game", "no_item"):
-            button = self.PASTE, lambda: reader.paste_item(reason != "no_game")
+        elif shared and reason in ("not_found", "no_game", "no_item", "controller", "controller_item"):
+            button = self.PASTE, lambda: reader.paste_item(reason != "no_game", reason.startswith("controller"))
         if button:
             self.clickable(card, self.window.destroy)
             Pill(card.body, self.text(*button[0]), button[1], looks=self.looks, tone="plain", size=10, padx=10, pady=3,

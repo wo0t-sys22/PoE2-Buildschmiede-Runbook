@@ -40,7 +40,7 @@ BUDGETS = ("cheap", "balanced", "best")
 APART = engine.ABYSS
 # The families a wish may be met by: rolled, by an essence, by a perfect essence or an alloy.
 WISH_SOURCES = ("Base", "Essence", "Perfect Essence / Alloy", *APART)
-MARKETS = ("Currency", "Essences", "Ritual", "Abyss", "Verisium")
+MARKETS = ("Currency", "Essences", "Ritual", "Abyss", "Verisium", "Forgemarks")
 MAX_STEPS = 12
 UNVEIL = "Well of Souls"  # the action of unveil(); it needs no material
 # Three modifiers wished for as one, any of them will do: most items only want some resistance to fill up.

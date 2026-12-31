@@ -530,7 +530,7 @@ class WelcomeWindow:
             hud.layout.dpi = layout.dpi
             hud.layout.scale = self.hud_zoom()
             hud.layout._resize_fonts()
-            hud._rest_button(hud.speedrun_clock)
+            hud.speedrun_clock.rest()
         hidden = hud.window.state() == "withdrawn"
         if hidden:
             self.refresh_hud()  # answers changed while it was away

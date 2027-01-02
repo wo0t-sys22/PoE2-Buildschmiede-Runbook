@@ -15,6 +15,8 @@ from poe2_lexicon import (AFFIX_SIDES, CURRENCY_FAMILIES, FEATURED_TRADE_ITEMS, 
                           affix_applies, affix_rows, affix_weight_rule, bundled_lexicon, catalogue, display_stats,
                           gem_tags, german_stat_translations, is_lineage_support, league_guides, lexicon_item_available, lineage_sources,
                           entry_status_scopes, node_rows, profile_rows, public_name, public_stats)
+from poe2_key_search import (HOTKEY_NAMES, KEY_WORDS, hotkey_query, question_topic, topic_fits,
+                             unfinished_hotkey_query)
 from poe2_places import place_id
 from poe2_r18_features import BASE_DIR, GUIDE, TERM_CATALOG, localized, read_json, term_labels
 from poe2_respec import RESPEC
@@ -40,9 +42,12 @@ GAME_SETTINGS_GUIDE = "game-settings-guide"
 # What every tool answers to in the search, beside its own names.
 TOOL_WORDS = ("Tool", "Tools", "Werkzeug", "Werkzeuge")
 SHORTCUT_TOPICS = {
-    "hud": (("Runbook", "Runbook", "Runbook"), "brand", "#a0ee7d"),
-    "game": (("Im Spiel", "Ingame", "In game"), "quest", "#8eb6ff"),
+    "hud": (("Hotkeys im Runbook", "Hotkeys im Runbook", "Runbook hotkeys"), "brand", "#a0ee7d"),
+    "game": (("Hotkeys im Spiel", "Hotkeys im Spiel", "Hotkeys in the game"), "keyboard", "#8eb6ff"),
 }
+# The pages a search for hotkeys leads to, in this order: the game's keys, the Runbook's, their options.
+HOTKEY_PAGES = (("lookup", "shortcuts", "game"), ("lookup", "shortcuts", "hud"), ("settings", "tasten"))
+KEY_GROUP = "keys:"  # before a group of the game's keys among the scopes: "travel" is a filter for gems, too
 FAQ_TOPICS = {
     "basics": (("Einstieg & Bedienung", "Einstieg & Bedienung", "Getting started"), "learn", "#ebc674"),
     "tools": (("Werkzeuge & Crafting", "Werkzeuge & Crafting", "Tools & crafting"), "settings", "#ffad75"),
@@ -66,7 +71,7 @@ GUIDE_TIPS = (
              "Wähle PoE 2, öffne Auto-Adjust for build und übernimm deine Charakterklasse. Für die ersten Maps ist Semi-Strict ein Ausgangspunkt.",
              "Select PoE 2, open Auto-Adjust for build and apply your character class. Semi-Strict is a starting point for early maps."),
             ("Beispiel für eine Hexe: Prüfe in Simulate auf deiner Gebietsstufe normale Gebundene Sandalen und eine Hoheitliche Sphäre. Sind die Sandalen ausgeblendet, ändere ihre Regel in Customize und prüfe beide Funde erneut.",
-             "Beispiel für eine Witch: Stelle in Simulate das Area Level deiner Map ein und prüfe normale Bound Sandals und eine Regal Orb. Sind die Sandalen ausgeblendet, ändere ihre Regel in Customize und prüfe beide Drops erneut.",
+             "Beispiel für eine Witch: Stelle in Simulate das Area Level deiner Map ein und prüfe normale Bound Sandals und einen Regal Orb. Sind die Sandalen ausgeblendet, ändere ihre Regel in Customize und prüfe beide Drops erneut.",
              "Witch example: Use Simulate at your area level to check normal Bound Sandals and a Regal Orb. If the sandals are hidden, change their rule in Customize and test both items again."),
             ("Unter Default filter colors kannst du beispielsweise Cobalt ausprobieren. Wähle Export filter to PoE und aktiviere deinen Filter im Spiel unter Optionen → Spiel → Gegenstandsfilter.",
              "Unter Default filter colors kannst du zum Beispiel Cobalt ausprobieren. Wähle Export filter to PoE und aktiviere deinen Filter im Spiel unter Options → Game → Item Filter.",
@@ -333,16 +338,18 @@ def search_text(value):
     return " ".join(_SEARCH_WORDS.findall(normalized))
 
 
-def warm_search_catalogue(language, website):
-    """Fill the caches behind the HUD search. The first build takes over a second."""
+def warm_search_catalogue(language, website, pause=lambda: None):
+    """Fill the caches behind the HUD search. The first build takes over a second; pause() is called between its steps
+    (Backstage)."""
     from poe2_build_loadout import warm_asset_indexes
     from poe2_build_terms import gem_names
 
-    for _ in lexicon_search_entries(language, website):
-        pass
-    atlas_entries(language)
-    editorial_entries(language)
-    warm_asset_indexes()
+    for step in (lambda: lexicon_terms_and_items(language, website), lambda: catalogue_entries(language, "nodes"),
+                 lambda: modifier_entries(language), lambda: atlas_entries(language), lambda: editorial_entries(language),
+                 warm_asset_indexes):
+        pause()
+        step()
+    pause()
     # The first currency article otherwise builds the standard texts on the Tk thread: about 300 ms.
     template_texts()
     # And the first page of a build the names of all gems: about 30 ms.
@@ -444,6 +451,8 @@ class LookupEntry:
     league: str = ""
     # The market price shown beside a search hit: (search key, categories that can hold it), poe2_market.priced_hits.
     price: tuple = field(default=(), compare=False)
+    # Up to here the keywords are the entry's names (make); 0 where that is not known.
+    names_end: int = field(default=0, compare=False)
 
 
 def make(category, title, target=None, details=(), aliases=(), content=(), *,
@@ -454,10 +463,12 @@ def make(category, title, target=None, details=(), aliases=(), content=(), *,
         normalized for label in _lexicon_titles(category, target)
         if label and (normalized := search_text(label)) and normalized != name
     ))
-    return LookupEntry(category, title, target, tuple(details), name,
-                       search_text(" ".join((title, *aliases, *details, *content))),
-                       tuple(search_text(alias) for alias in aliases), url, favorite_ref, localized_names,
-                       frozenset(scopes), artwork, league)
+    other_names = tuple(search_text(alias) for alias in aliases)
+    names = " ".join(filter(None, (name, *other_names)))
+    keywords = " ".join(filter(None, (names, search_text(" ".join((*details, *content))))))
+    return LookupEntry(category, title, target, tuple(details), name, keywords, other_names, url, favorite_ref,
+                       localized_names, frozenset(scopes), artwork, league,
+                       names_end=len(names) if all([label in names for label in localized_names]) else 0)
 
 
 def game_settings_guide(language):
@@ -533,13 +544,17 @@ def editorial_entries(language):
             f'Nach einem Grand Mirror „{rule["passive_en"]}“ wählen. Ein Unique Construct im aktiven Delirium Fog hat dann {chance} Chance auf Potent Liquid Contempt.',
             f'After a Grand Mirror, allocate “{rule["passive_en"]}”. A unique Construct killed in active Delirium fog then has a {chance} chance to drop Potent Liquid Contempt.',
         ), language)
+        # The list names its bosses in English only, the lexicon has the client's German name of each.
+        bosses = {entry["title"]["en"]: entry["title"]["de"] for ident, entry in bundled_lexicon().items()
+                  if ident.startswith("boss.")}
         for row in maps["karten"]:
             title = row["karte_de"] if language == "de" else row["karte_en"]
-            aliases = (row["karte_de"], row["karte_en"], row["quellbezeichnung"], row["boss_en"])
+            german = bosses.get(row["boss_en"], row["boss_en"])
+            aliases = (row["karte_de"], row["karte_en"], row["quellbezeichnung"], row["boss_en"], german)
             evidence = display_label(CONSTRUCT_STATUS[row["evidence_class"]], language)
             url = f'https://buildschmiede.de/lexikon/?{query}#konstrukt-{row["slug"]}'
             target = {"id": row["slug"], "url": url}
-            details = (row["boss_en"], evidence, row["detail"][language], condition,
+            details = (german if language == "de" else row["boss_en"], evidence, row["detail"][language], condition,
                        maps["patch"] + " · " + maps["geprueft_am"])
             entries.append(make("constructs", title, target, details, aliases,
                                 (maps["gegenstand"]["de"], maps["gegenstand"]["en"],
@@ -752,16 +767,34 @@ def _merged_terms_and_items(language, website):
             article = article_ids.get(row["currencyId"]) or articles.get(search_text(row["name"]))
             if article:
                 used.add(article.target["row"]["id"])
+                # The names of the article stand behind the entry's own text: names_end no longer covers all names.
                 entry = replace(entry, target={**entry.target, "article": article.target["row"]},
                                 keywords=entry.keywords + " " + article.keywords,
-                                aliases=tuple(dict.fromkeys((*entry.aliases, *article.aliases))))
+                                aliases=tuple(dict.fromkeys((*entry.aliases, *article.aliases))), names_end=0)
         items.append(entry)
     return tuple(entry for entry in terms if entry.target["row"]["id"] not in used), tuple(items)
 
 
+@lru_cache(maxsize=3)
+def listed_nodes(language):
+    """The gems and passives as a list shows them: a notable or a jewel socket that stands at several places of the
+    tree under the same name with the same values once, as node_rows folds the small passives. An address
+    of its own (a build's link) still finds each of them in catalogue_entries."""
+    seen, listed = set(), []
+    for entry in catalogue_entries(language, "nodes"):
+        row = entry.target["row"]
+        if entry.target["facet"] not in {"skill", "support"}:
+            key = entry.title.strip(), entry.target["facet"], tuple(row.get("stats") or ())
+            if key in seen:
+                continue
+            seen.add(key)
+        listed.append(entry)
+    return tuple(listed)
+
+
 def lexicon_search_entries(language, website):
     terms, items = lexicon_terms_and_items(language, website)
-    return chain(terms, items, catalogue_entries(language, "nodes"), modifier_entries(language))
+    return chain(terms, items, listed_nodes(language), modifier_entries(language))
 
 
 def _raw_modifier_names(row):
@@ -955,8 +988,115 @@ def shortcut_entries(language, hotkeys):
             continue  # a key nobody has checked in the client yet
         key = row["key"]
         yield make("shortcuts", localized(row, language), target="game", details=(ui_text(key, language),),
-                   aliases=(row["de"], row["en"], key, ui_text(key, "en")),
-                   favorite_ref=("shortcuts", "game", row["en"], key))
+                   aliases=(row["de"], row["en"], row.get("hybrid"), key, ui_text(key, "en")), content=(row.get("words", ""),),
+                   favorite_ref=("shortcuts", "game", *row.get("ref", (row["en"], key))), scopes=(KEY_GROUP + row["group"],))
+
+
+def game_key_groups(language):
+    """[(group, heading, keys)] of the page with the game's keys, in the order of the guide."""
+    keys = tuple(shortcut_entries(language, ()))
+    groups = ((group, localized(names, language), [entry for entry in keys if KEY_GROUP + group in entry.scopes])
+              for group, names in GUIDE.get("hotkey_groups", {}).items())
+    return [row for row in groups if row[-1]]
+
+
+def shortcut_pages(language):
+    """The pages with the keys as the search's menu entries; the game's under every name players have for it."""
+    category = CATEGORIES["shortcuts"]
+    for key, (names, _, _) in SHORTCUT_TOPICS.items():
+        old = ("Im Spiel", "Ingame", "In game") if key == "game" else ("Runbook",) * 3
+        yield make("overlay-menu", display_label(names, language), ("lookup", "shortcuts", key),
+                   aliases=(*names, *(f"{group} {name}" for group, name in zip(category, old)),
+                            *(HOTKEY_NAMES if key == "game" else ())))
+
+
+@lru_cache(maxsize=256)
+def _pressed(key):
+    """The words of a key in both languages, whichever it is written in: "strg", "ctrl", "linksklick", "left", "click"."""
+    both = next(((row["key"], english) for row in GUIDE["hotkeys"]
+                 if key in (row["key"], english := ui_text(row["key"], "en"))), (key,))
+    return tuple(search_text(" ".join(both)).split())
+
+
+def _keys_about(topic, entries):
+    """The keys a search for hotkeys names something of: the game's before the Runbook's, those of the group of that
+    name before the others, those with the pressed key itself ("strg klick") before the ones that only mention it, and
+    those that only stand in the group last."""
+    found = []
+    for entry in entries if topic else ():
+        if entry.category != "shortcuts":
+            continue
+        words = entry.keywords.split()
+        group = [word for scope in entry.scopes for name in GUIDE["hotkey_groups"][scope.removeprefix(KEY_GROUP)].values()
+                 for word in search_text(name).split()]
+        if topic_fits(topic, words + group):
+            place = 0 if topic_fits(topic, _pressed(entry.details[0])) else 1 if topic_fits(topic, words, whole=True) else 2
+            found.append(((entry.target != "game", not topic_fits(topic, words), not topic_fits(topic, group), place),
+                          entry))
+    return [entry for _, entry in sorted(found, key=lambda hit: hit[0])]
+
+
+@lru_cache(maxsize=1)
+def _game_keys():
+    return tuple(shortcut_entries("hybrid", ()))
+
+
+def asks_for_game_keys(query, nothing=False):
+    """Whether a search means the keys of the game, for the lists that have only the page and not each key.
+    nothing: the list has no other hit, then a typo, an unfinished word or a whole question count as well."""
+    if asked := hotkey_query(query):
+        return not asked.own and (nothing or not asked.topic or bool(_keys_about(asked.topic, _game_keys())))
+    begun = unfinished_hotkey_query(query)
+    return bool(begun and begun.sure) or nothing and _last_guess(query, _game_keys()) is not None
+
+
+def _last_guess(query, entries):
+    """(what is asked for, the game's keys that are meant) of a search that finds nothing by its name: a typo or an
+    unfinished word for the keys, else (None, keys) for a question about what one of them does; None if neither fits."""
+    if re.search(r"[#!]\w", query):
+        return None  # a filter of the Lexicon
+    words = search_text(query).split()
+    # Beside another word only what can mean nothing else: "crowd control" is no typo for "controls".
+    known = [name for name, sure in KEY_WORDS.items() if sure or len(words) == 1]
+    meant = " ".join(next((name for name in known if len(word) > 4 and _single_typo(word, name)), word) for word in words)
+    if asked := unfinished_hotkey_query(query, 3) or hotkey_query(meant):
+        return asked, _keys_about(asked.topic, entries)
+    if not (topic := question_topic(query)):
+        return None
+    # Only what stands at the key itself: "how to trade" is no question for every key of the group "Trade".
+    keys = [entry for entry in entries if entry.category == "shortcuts" and entry.target == "game"
+            and topic_fits(topic, entry.keywords.split())]
+    return (None, keys) if keys else None
+
+
+def _has_name(entry, words):
+    """Whether the words stand in one of the entry's names, a typo counts: no hit of its text alone."""
+    return any(all(word in name for word in words) or _fuzzy_name(words, name) is not None
+               for name, _ in _search_names(entry, True))
+
+
+def _with_hotkeys(asked, keys, phrase, entries, matches):
+    """The pages with the keys and the keys that are meant, before what the words find otherwise."""
+    words = phrase.split()
+    if asked.topic and not (asked.sure or keys) and any(_has_name(entry, words) for entry in matches):
+        return matches
+    # The words are a name, "Taste for Blood", or of one with other meanings a part of it: "trial key".
+    parts = not asked.sure and "key" in words and all(len(word) > 2 for word in words)
+    if asked.topic and any(
+            entry.category not in ("shortcuts", "overlay-menu") and
+            any(set(words) <= set(name.split()) or parts and all(word in name for word in words)
+                for name, _ in _search_names(entry, True)) for entry in matches):
+        return matches
+    pages = {entry.target: entry for entry in entries if entry.category == "overlay-menu" and entry.target in HOTKEY_PAGES}
+    game, own, options = HOTKEY_PAGES
+    order = HOTKEY_PAGES
+    if asked.own or keys and all(entry.target == "hud" for entry in keys):
+        order = own, options, game
+    if asked.change:
+        order = options, *(target for target in order if target != options)
+    first = [*(pages[target] for target in order if target in pages), *keys]
+    shown = set(map(id, first))
+    return [*first, *(entry for entry in matches if id(entry) not in shown)]
 
 
 @lru_cache(maxsize=1)
@@ -1220,6 +1360,8 @@ def lookup_tag(entry, language):
     if kind == "terms":
         row = entry.target["row"]
         labels = row.get("topicLabel") or TOPICS.get(row.get("topic"), GROUPS["terms"])
+    elif kind == "overlay-menu" and entry.target in HOTKEY_PAGES[:2]:
+        labels = CATEGORIES["shortcuts"]  # "Runbook-Menü" beside the keys of the game said the wrong thing
     else:
         labels = LOOKUP_KIND_LABELS.get(kind, CATEGORIES.get(kind, CATEGORIES[entry.category]))
     return display_label(labels, language)
@@ -1338,6 +1480,14 @@ def _fuzzy_name(words, name, *, partial=False):
 def _has_text(entry, text):
     """Whether the text stands in the entry at all: its keywords hold the name and the aliases (make)."""
     return text in entry.keywords or any([text in name for name in entry.localized_names])
+
+
+def _named_with(entries, parts):
+    """The entries with one of the parts in a name, some also with it elsewhere. The names stand first in the keywords:
+    a look at them alone takes a quarter of the time (31.12.2026)."""
+    return [entry for entry in entries if (
+        any([entry.keywords.find(part, 0, end) >= 0 for part in parts]) if (end := entry.names_end)
+        else any([_has_text(entry, part) for part in parts]))]
 
 
 def _intact_parts(words):
@@ -1737,6 +1887,26 @@ def _context_priority(entry, context):
 
 def search_entries(entries, query, *, limit=SEARCH_LIMIT, browse_scopes=False, complete=False, context=None):
     """Rank names, and apply inclusion and exclusion against structured filters."""
+    if not (complete and context):
+        return _search_entries(entries, query, limit, browse_scopes, complete, context)
+    entries, phrase = tuple(entries), search_text(query)
+    if asked := hotkey_query(query):
+        # Without the pages: their many names would take the place of hits with a letter more or less ("Binds").
+        others = [entry for entry in entries if entry.target not in HOTKEY_PAGES]
+        matches = _search_entries(others, query, None, browse_scopes, complete, context)
+        return _with_hotkeys(asked, _keys_about(asked.topic, entries), phrase, entries, matches)[:limit]
+    matches = _search_entries(entries, query, limit, browse_scopes, complete, context)
+    words = phrase.split()
+    if len(phrase) > 2 and not any(_has_name(entry, words) for entry in matches) and (guess := _last_guess(query, entries)):
+        asked, keys = guess
+        if asked:
+            return _with_hotkeys(asked, keys, phrase, entries, matches)[:limit]
+        first = [*(entry for entry in entries if entry.target == HOTKEY_PAGES[0]), *keys]
+        return [*first, *(entry for entry in matches if all(entry is not other for other in first))][:limit]
+    return matches
+
+
+def _search_entries(entries, query, limit, browse_scopes, complete, context):
     _, phrase, included, excluded, _ = _search_terms(query, complete=complete)
     if not (phrase or included or excluded) or (limit is not None and limit < 1):
         return []
@@ -1823,11 +1993,13 @@ def _search_ranked_entries(entries, phrase, limit, complete, context):
             return _matched_entries(ranked, limit)
         return _matched_names(ranked, limit)
 
-    ranked, guide_text = [], []
+    ranked, guide_text, holding = [], [], []
     # Every way to match below needs each word of the phrase; one look for the longest passes over most entries.
     longest = max(words, key=len)
     for entry in entries:
-        if not _has_text(entry, longest):
+        if longest in entry.keywords:
+            holding.append(entry)
+        elif entry.names_end or not _has_text(entry, longest):
             continue
         scores = [match for name, priority in _search_names(entry, complete)
                   if (match := _name_match(phrase, needle, tokens, prefix, name, priority, complete)) is not None]
@@ -1842,10 +2014,7 @@ def _search_ranked_entries(entries, phrase, limit, complete, context):
         return _with_related_league(rank_results(ranked + guide_text), entries, limit)
 
     if any(len(word) >= 4 for word in words):
-        intact = _intact_parts(words)
-        for entry in entries:
-            if not any([_has_text(entry, part) for part in intact]):
-                continue
+        for entry in _named_with(entries, _intact_parts(words)):
             scores = [(*match, priority) for name, priority in _search_names(entry, complete)
                       if (match := _fuzzy_name(words, name, partial=complete and entry.category == "market")) is not None]
             if scores:
@@ -1858,9 +2027,7 @@ def _search_ranked_entries(entries, phrase, limit, complete, context):
 
     if len(phrase) < 3:
         return []
-    for entry in entries:
-        if longest not in entry.keywords:
-            continue
+    for entry in holding:
         content = f" {entry.keywords} "
         if needle in content:
             ranked.append(((0,), entry))

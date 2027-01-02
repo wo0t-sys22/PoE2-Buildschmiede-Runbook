@@ -42,7 +42,7 @@ CHIP_WORDS = 32  # letters of an option's words that still make a chip
 # Quiet chips of the four statuses: a hint of colour on the card, the writing a little lighter. The blue stays the
 # chosen entry's (Fabi, 18.12.2026).
 STATUS_CHIPS = {"generisch": ("#2b2e34", "#a7abb2"), "community": ("#28303a", "#aebfd2"),
-                "fabi-erklaert": ("#332d22", "#d3c19c"), "fabi-geprueft": ("#25321f", "#a8cf94")}
+                "erklaert": ("#332d22", "#d3c19c"), "geprueft": ("#25321f", "#a8cf94")}
 FIELD_NAMES = {"nodes": ("Knoten", "Nodes", "Nodes"), "choices": ("Wahlen", "Choices", "Choices"),
                "options": ("Wahlen", "Choices", "Choices"), "extra": ("weitere Werte", "weitere Stats", "more stats"),
                "tier_min": ("Mindeststufe", "Min Tier", "minimum tier"), "slots": ("Plätze", "Slots", "Slots"),

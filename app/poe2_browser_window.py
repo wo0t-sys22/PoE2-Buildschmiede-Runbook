@@ -97,6 +97,11 @@ def trade_address(address):
             and "@" not in split(address).netloc)
 
 
+def searches(address):
+    """Whether it is the search itself: a login or an account page is nothing for a stream (hud_stream.TRADE_PREF)."""
+    return inside(address, TRADE.inside) and (split(address).path + "/").startswith("/trade2/")
+
+
 def shown(address, warning="{}"):
     """The address line: the host one is on, with a warning where the way to it is not encrypted."""
     parts = split(address)
@@ -548,6 +553,37 @@ class BrowserWindow:
 
     # What happens -----------------------------------------------------------------------------------------------------
 
+    # Where the page goes, where it is, and whether the Runbook may hand its picture to the stream.
+    going = standing = left = ""
+    trip = None
+    whole = open_to_all = False
+
+    def engine_says(self, kind, value):
+        """From inside the engine, which waits for the end of this: it only queues. But the Runbook hears of a login or
+        an account page before the engine even asks for it, not after Tk's next look at the queue: by then it would
+        already be in the stream. The search is one again only once it stands there loaded, or where the last trip away
+        from it broke off (a download, a stop) and it still stands there."""
+        self.events.put((kind, value))
+        if not self.site.beside or self.answer is None:
+            return
+        good = False
+        if kind == "loading":
+            (self.going, self.trip), self.left = value, self.standing
+        elif kind == "address":
+            self.standing = value
+        elif kind == "loaded":
+            good, _status, trip = value
+            if good:
+                self.whole = True
+            elif trip == self.trip:  # an older one breaks off when the next begins: that one still goes on
+                self.whole = good = self.whole and self.standing == self.left
+                if good:
+                    self.going = self.standing
+        search = searches(self.going) and searches(self.standing) and kind not in ("gone", "failed")
+        if search != self.open_to_all and (not search or good):
+            self.open_to_all = search
+            self.answer(f"search {int(search)}")
+
     def tick(self):
         # The browser's answers only queue: Tk is never called from inside one. One that fails stops neither the others
         # nor the address line.
@@ -666,8 +702,7 @@ class BrowserWindow:
 
         self.tell("loading")
         try:
-            self.view = WebView(self.stage.winfo_id(), self.folder / "browser", self.loader,
-                                lambda kind, value: self.events.put((kind, value)))
+            self.view = WebView(self.stage.winfo_id(), self.folder / "browser", self.loader, self.engine_says)
         except OSError as error:
             self.events.put(("failed", str(error)))
 

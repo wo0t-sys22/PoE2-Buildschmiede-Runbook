@@ -86,7 +86,7 @@ def _drop_line(places=(), level=0, *, language):
 def wanted_items(build, stage, language, limit=ITEMS):
     """The items of the phase one can look for: uniques and Lineage Supports with a documented place first, then the
     bases that are new in the phase, weapons and armour before the rest, with the item level they drop from."""
-    from poe2_build_art import item_art_ref
+    from poe2_build_art import slot_art_ref
     from poe2_build_gear_ui import JEWELLERY, _items, bench_base, phase_news
     from poe2_build_loadout import slot_label, stage_loadout
     from poe2_build_loadout_ui import _item_caption
@@ -94,15 +94,11 @@ def wanted_items(build, stage, language, limit=ITEMS):
     from poe2_item_source import support_places, unique_places
     from poe2_lexicon import is_lineage_support
 
-    def art(slot):
-        name = (slot.item.record or {}).get("name") or slot.item.name if slot.item else ""
-        return item_art_ref(name or slot.base, slot.base) or (slot.item.icon if slot.item else "") or ""
-
     found, slots = {}, _items(stage, language)
     for slot in slots.values():
         name = (slot.item.record or {}).get("name") or slot.item.name if slot.item else ""
         if places := unique_places(name):
-            found.setdefault(name, Wanted(_item_caption(slot), _drop_line(places, language=language), art(slot),
+            found.setdefault(name, Wanted(_item_caption(slot), _drop_line(places, language=language), slot_art_ref(slot),
                                           place=places[0].ident))
     for group in stage_loadout(stage, language).gems:
         for gem in group.sockets if group.enabled else ():
@@ -120,7 +116,7 @@ def wanted_items(build, stage, language, limit=ITEMS):
             continue
         level = db.bases[base].get("dropLevel") or 0
         line = _drop_line(level=level, language=language) if level > 1 else slot_label(key, language)
-        bases.append((key in JEWELLERY, Wanted(_item_caption(slot), line, art(slot), base=base)))
+        bases.append((key in JEWELLERY, Wanted(_item_caption(slot), line, slot_art_ref(slot), base=base)))
     bases.sort(key=lambda row: row[0])
     return [*found.values(), *(row for _minor, row in bases)][:limit]
 

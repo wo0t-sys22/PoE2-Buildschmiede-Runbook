@@ -21,6 +21,7 @@
     const context = canvas.getContext("2d");
     const pictures = new Map();  // window -> {id, bitmap}: a window that only moves keeps its picture
     let shown = -1;
+    let heard = 0;  // when the Runbook answered last
     let pace = 100;  // ms between two questions, less while the speedrun timer runs
 
     async function load(shot) {
@@ -70,11 +71,20 @@
       try {
         const info = await (await fetch("/api/hud-frame", {cache: "no-store"})).json();
         pace = info.pace || 100;
+        heard = performance.now();
         if (info.id !== shown) {
           await draw(info);
         }
       } catch (error) {
-        // Runbook closed or restarting: keep asking.
+        // Runbook closed or restarting: keep asking. Its last picture does not stay, and the next Runbook counts anew.
+        if (performance.now() - heard > 1000) {
+          shown = -1;
+          if (pictures.size) {
+            pictures.forEach(picture => picture.bitmap.close());
+            pictures.clear();
+            context.clearRect(0, 0, canvas.width, canvas.height);
+          }
+        }
       }
       setTimeout(tick, pace);
     }

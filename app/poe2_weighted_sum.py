@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from poe2_item_actions import (PSEUDO_TOTALS, _affix_index, _affix_template, _pseudo_line, _roll_bounds, less_is_better,
-                               market_defence_filters, market_pseudo_totals, market_summed_filter, market_trade_bounds,
+                               market_defence_filters, market_pseudo_totals, market_summed_filter, market_own_value,
                                market_trade_filters, market_twins, market_weapon_filters, trade_item)
 
 PERFECT = 100
@@ -52,7 +52,7 @@ def _best_roll(base, templates):
 
 
 def _value(row):
-    value = market_trade_bounds(row, 0)[0]
+    value = market_own_value(row)
     return None if value is None else Decimal(str(value))
 
 

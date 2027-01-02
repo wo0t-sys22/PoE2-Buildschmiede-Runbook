@@ -30,19 +30,19 @@ class AccountUnlock:
     """An unlock the account keeps for every further character, and the campaign checks that only serve it."""
 
     ident: str
-    label: tuple[str, str]  # German, English
+    label: tuple[str, str, str]  # German, English, Hybrid
     checks: tuple[str, ...]
 
 
 ACCOUNT_UNLOCKS = (
-    AccountUnlock("game-settings", ("Spieleinstellungen wie WASD", "game settings such as WASD"),
+    AccountUnlock("game-settings", ("Spieleinstellungen wie WASD", "game settings such as WASD", "Spieleinstellungen wie WASD"),
                   ("run:hud-d6421ad3fa3a5f61da6a7202",)),
-    AccountUnlock("salvage-bench", ("Verwertungswerkbank", "Salvage Bench"),
+    AccountUnlock("salvage-bench", ("Verwertungswerkbank", "Salvage Bench", "Salvage Bench"),
                   ("route:a1-smithing-tools",)),
     # The Molten Vault itself stays: a character who enters it still sees the area and its boss.
-    AccountUnlock("forgemaster-bench", ("Schmiedemeister-Werkbank", "Forgemaster's Bench"),
+    AccountUnlock("forgemaster-bench", ("Schmiedemeister-Werkbank", "Forgemaster's Bench", "Forgemaster's Bench"),
                   ("run:a3-drowned-vault", "run:a3-town-reforge")),
-    AccountUnlock("hideout", ("Versteck", "hideout"),
+    AccountUnlock("hideout", ("Versteck", "hideout", "Hideout"),
                   ("run:a4-ange", "route:a4-shoreline")),
 )
 
@@ -88,10 +88,11 @@ def for_second_character(lines):
 def second_character_summary(language):
     """The settings description: what drops out and what every character still does."""
     english = language == "en"
-    unlocks = [unlock.label[english] for unlock in ACCOUNT_UNLOCKS]
+    unlocks = [unlock.label[("de", "en", "hybrid").index(language)] for unlock in ACCOUNT_UNLOCKS]
     listed = ", ".join(unlocks[:-1]) + (" and " if english else " und ") + unlocks[-1] if len(unlocks) > 1 else unlocks[0]
     if english:
         return (f"For a further character in the same league: hides what your account already unlocked there "
                 f"({listed}). Quests, waypoints, permanent bonuses and ascendancy stay, every character needs them.")
+    stays = "Waypoints, permanente Boni und Ascendancy" if language == "hybrid" else "Wegpunkte, dauerhafte Boni und Aszendenz"
     return (f"Für einen weiteren Charakter in derselben Liga: blendet aus, was dein Account dort schon freigeschaltet "
-            f"hat ({listed}). Quests, Wegpunkte, dauerhafte Boni und Aszendenz bleiben, die braucht jeder Charakter.")
+            f"hat ({listed}). Quests, {stays} bleiben, die braucht jeder Charakter.")

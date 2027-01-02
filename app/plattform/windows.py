@@ -21,8 +21,8 @@ from .windows_panel_ocr import WindowsPanelOCR
 from .windows_playstation import PlayStationPads
 from .windows_shell import CommandEvents, TrayIcon, set_jump_list
 from poe2_hotkeys import HUD_HOTKEYS, timer_bindings  # noqa: F401  (re-exported for older imports)
-from poe2_hotkeys import (HIDEOUT_ACTION, HIDEOUT_COMMAND, ITEM_COPY_ACTIONS, ITEM_COPY_HANDS_WAIT,
-                         ITEM_COPY_RETRY_LATEST, ITEM_COPY_RETRY_WAIT, ITEM_COPY_WAIT, HideoutHotkey,
+from poe2_hotkeys import (HIDEOUT_ACTION, HIDEOUT_COMMAND, ITEM_COPY_ACTIONS, ITEM_COPY_ANSWER_WAIT,
+                         ITEM_COPY_WAIT, HideoutHotkey,
                          HotkeyRegistrationError, HotkeyUpdates, ItemCopyHotkey, KEYPAD_ENTER, PAD_KEY, PAD_KNOWN,
                          PAD_MASK, PAD_TRIGGERS, PRICE_CLOSE_ACTION, PRICE_CLOSE_KEY, PadPresses, SYMBOL_KEY,
                          acts_everywhere, pad_close_pressed)
@@ -217,18 +217,18 @@ class ControllerReader:
 
 
 class PlayerWatch:
-    """What the player does once the game got its Ctrl+C, over which the second one must not come (26.12.2026: with
-    its Ctrl held a click moves an item out of the stash or to the vendor, and the item under the mouse is another
-    one by then). look() is asked with every round of the hotkey thread."""
+    """What the player does since a key that copies an item: who went on gets no late Ctrl+C after the look at the book
+    (item_copy_look), and where nothing was copied a note instead of a window that takes the keyboard. look() is asked
+    with every round of the hotkey thread."""
 
     REACH = 20  # px the mouse may shake
-    OWN_KEYS = frozenset((0x11, 0xA2, 0x43))  # what the Runbook's own Ctrl+C pressed: Ctrl, its left one, C
+    OWN_KEYS = frozenset((0x11, 0xA2, 0x43))  # what the Runbook's Ctrl+C just pressed: Ctrl, its left one, C
 
     def __init__(self, overlay, target):
         self.overlay, self.target = overlay, target
         self.start = overlay.pointer()
         self.went_on = False
-        # What was held already as the copy went out, such as a key to talk: no sign, but nothing is sent over it.
+        # What was held already as the copy went out, such as a key to talk: no sign, unless it stays held (hands_off).
         self.held = {key for key, state in self._keys() if state & 0x8000}
         self.buttons, self.stick = overlay.pad_buttons, overlay.pad_stick
 
@@ -241,14 +241,11 @@ class PlayerWatch:
         # All of them in each round, so a key's "pressed since the last look" is from this watch's time.
         return [(key, self.overlay.key_state(key)) for key in range(1, 255)]
 
-    def look(self, *, copying=False):
-        """True once the player went on: another item, a click, a key, a controller button or stick, another window.
-        copying: the Runbook holds its own Ctrl and C right now."""
+    def look(self):
+        """True once the player went on: another item, a click, a key, a controller button or stick, another window."""
         moved = self.moved(self.start, self.overlay.pointer())
         down = set()
         for key, state in self._keys():
-            if copying and key in self.OWN_KEYS:
-                continue
             if state & 0x8000:
                 down.add(key)
             elif state & 1 and key not in self.held and key not in self.OWN_KEYS:
@@ -295,10 +292,6 @@ class WindowsOverlay:
     # act on the key (the Runeshape key's log names it).
     busy_hotkeys = frozenset()
     last_game = None  # the game window the last item check copied from
-    # How often the Runbook sent a second Ctrl+C, and how often that one copied the item: then the game had missed the
-    # first (Fabi, 19.12.2026). Both go to overlay_fehler.txt with each item saved that way.
-    copy_retries = 0
-    copy_rescues = 0
     pad_buttons = 0
     pad_stick = False  # as read with pad_buttons
     controller_last = False  # as of the latest hotkey: the mouse did not move since the controller's last button or stick
@@ -667,7 +660,7 @@ class WindowsOverlay:
                           handle, w.DWORD),
                 copy=_bind(gdi, "BitBlt", w.BOOL, hdc, c.c_int, c.c_int, c.c_int, c.c_int, hdc, c.c_int, c.c_int,
                            w.DWORD),
-                flush=_bind(gdi, "GdiFlush", w.BOOL))
+                flush=_bind(gdi, "GdiFlush", w.BOOL), draw=_bind(user, "PrintWindow", w.BOOL, w.HWND, hdc, w.UINT))
         return self._gdi
 
     def window_pixels(self, window, content=False):
@@ -683,6 +676,35 @@ class WindowsOverlay:
         rect = self.positioned_at(hwnd)
         if not rect or rect[2] <= 0 or rect[3] <= 0 or rect[2] * rect[3] > WINDOW_PIXELS_LIMIT:
             return None
+        gdi = self._window_gdi()
+        return self._read_pixels(hwnd, rect, lambda memory, source: gdi.copy(
+            memory, 0, 0, rect[2], rect[3], source, 0, 0, 0x00CC0020))  # SRCCOPY
+
+    def page_pixels(self, hwnd):
+        """The same of a browser window of ours (poe2_browser_window), which is a process of its own: its page comes from
+        the graphics card, BitBlt would only find the empty window below it. Without title bar and borders. Takes some
+        10 ms and waits for that process, so it never runs in Tk's thread (hud_stream.PageShots)."""
+        rect = self.client_area(hwnd)
+        if not rect or rect[2] * rect[3] > WINDOW_PIXELS_LIMIT:
+            return None
+        gdi = self._window_gdi()
+        shot = self._read_pixels(hwnd, rect, lambda memory, _source: gdi.draw(hwnd, memory, 3))  # client, full content
+        if shot is None:
+            return None
+        # No colour of a page is a hole. With every fourth byte at 255 the pattern fits whole pixels only.
+        data = bytearray(shot[4])
+        data[3::4] = b"\xff" * (len(data) // 4)
+        return (*rect, bytes(data.replace(b"\x01\x01\x01\xff", b"\x02\x02\x02\xff")))
+
+    def client_area(self, hwnd):
+        """(x, y, width, height) on the screen of a window without its title bar and borders, None without one."""
+        area, corner = w.RECT(), w.POINT()
+        if not self.client_rect(hwnd, c.byref(area)) or not self.client_to_screen(hwnd, c.byref(corner)):
+            return None
+        return (corner.x, corner.y, area.right, area.bottom) if area.right > 0 and area.bottom > 0 else None
+
+    def _read_pixels(self, hwnd, rect, fill):
+        """(*rect, pixels) once fill(memory, window's DC) drew the window into a bitmap of that size, or None."""
         width, height = rect[2], rect[3]
         gdi = self._window_gdi()
         source = gdi.window_dc(hwnd)
@@ -699,7 +721,7 @@ class WindowsOverlay:
             if not bitmap or not pixels:
                 return None
             old = gdi.select(memory, bitmap)
-            if not old or not gdi.copy(memory, 0, 0, width, height, source, 0, 0, 0x00CC0020):  # SRCCOPY
+            if not old or not fill(memory, source):
                 return None
             gdi.flush()
             return (*rect, c.string_at(pixels, width * height * 4))
@@ -959,19 +981,14 @@ class WindowsOverlay:
             for ident in skipped:
                 self.register(None, ident, 0x4000, 0x0D)  # MOD_NOREPEAT
 
-    copy_retry = "send"  # what item_copy_retry said last
     copy_look = None  # what item_copy_look said for the latest press
     item_copy_presses = 0  # of the keys that copy an item, counted before the guide hears of the press
 
     def allow_item_copy(self):
-        self.copy_retry = "send"
         self.item_copy_ready.set()
 
     def item_copy_look(self, word):
         self.copy_look = word
-
-    def item_copy_retry(self, word):
-        self.copy_retry = word
 
     def set_price_close(self, active):
         self.price_close_active = bool(active)
@@ -1044,10 +1061,9 @@ class WindowsOverlay:
     def _note_copy_failure(self, reason):
         self.item_copy_reason = reason
 
-    def _copy_game_item(self, target, registered, watch=None):
+    def _copy_game_item(self, target, registered):
         """Ctrl+C to the focused game, which copies the item under the mouse. Returns the clipboard's copy counter
-        from before, or None when the game was not in front. watch: the second try (_press_copy), sent only where the
-        player did nothing since the first one and holds nothing (PlayerWatch)."""
+        from before, or None when the game was not in front."""
         if self.foreground_window() != target:
             return None
         before = self.clipboard_number()
@@ -1055,29 +1071,19 @@ class WindowsOverlay:
         skipped = [ident for ident, (_, binding) in registered.items()
                    if binding == (2, 0x43) and self.unregister(None, ident)]
         try:
-            if self.foreground_window() != target or watch is not None and not watch.hands_off():
+            if self.foreground_window() != target:
                 return None
-            if self._press_copy(watch) is False:
-                return None
+            self._press_copy()
         finally:
             for ident in skipped:
                 self.register(None, ident, 0x4000 | 2, 0x43)  # MOD_NOREPEAT | MOD_CONTROL
         return before
 
-    def _copy_rescued(self):
-        """Only now it is known that the game missed the first Ctrl+C: over no item neither of the two copies."""
-        self.copy_rescues += 1
-        logging.info("Item-Kopie: Das Spiel hat das erste Strg+C verpasst, das zweite hat kopiert (%d von %d zweiten "
-                     "Versuchen seit dem Start).", self.copy_rescues, self.copy_retries)
-
-    def _press_copy(self, watch=None):
+    def _press_copy(self):
         """Ctrl+C as four key events with scan codes, a few milliseconds apart. In a single batch the game can
-        read Ctrl as already released when it handles the C, and then copies nothing. watch, for the second try: Ctrl
-        stays .12 s after the C went down, over a few slow frames of the game (at a vendor it missed both quick tries,
-        HotteMaxx, 20.12.2026), and not longer: a click meanwhile is one with Ctrl. Both are let go at once where the
-        player does something. False where that was before the C: then none went out. Whatever happens in between, no
+        read Ctrl as already released when it handles the C, and then copies nothing. Whatever happens in between, no
         key stays down."""
-        keys = ((0x11, 0, .03, .03), (0x43, 0, .03, .08), (0x43, 2, 0, .04), (0x11, 2, 0, 0))
+        keys = ((0x11, 0, .03), (0x43, 0, .03), (0x43, 2, 0), (0x11, 2, 0))
         down = []
 
         def send(key, flags):
@@ -1085,23 +1091,14 @@ class WindowsOverlay:
             self.send_input(1, event, c.sizeof(InputEvent))
 
         try:
-            for key, flags, quick, patient in keys:
-                if watch is not None and key == 0x43 and not flags and watch.look(copying=True):
-                    return False
+            for key, flags, pause in keys:
                 if not flags:
                     down.append(key)
                 send(key, flags)
                 if flags:
                     down.remove(key)
-                if watch is None:
-                    if quick:
-                        time.sleep(quick)
-                    continue
-                for _ in range(round(patient / .01)):
-                    if watch.look(copying=True):
-                        break
-                    time.sleep(.01)
-            return True
+                if pause:
+                    time.sleep(pause)
         finally:
             for key in reversed(down):
                 send(key, 2)
@@ -1504,10 +1501,10 @@ class WindowsOverlay:
         bindings, registered, fallback, down = {}, {}, {}, {}
         hideout = HideoutHotkey(self._focused_game_chat, self._chat_keys_released,
                                lambda target: self._send_hideout(target, registered))
-        copy_check = copy_watch = hands_due = None
+        copy_check = copy_watch = None  # (the copy counter from before, until when the item may arrive)
 
         def copy_item(target):
-            nonlocal copy_check, copy_watch, hands_due
+            nonlocal copy_check, copy_watch
             if self.foreground_window() != target and self._own_foreground(companion=True):
                 # A Runbook window holds the keyboard: the game comes forward again and takes the Ctrl+C.
                 self.set_foreground(target)
@@ -1521,8 +1518,8 @@ class WindowsOverlay:
                 self.last_game = target
             else:
                 item_copy.gave_up("no_game")
-            copy_check = None if before is None else (target, before, time.monotonic() + .45, False)
-            copy_watch, hands_due = None if before is None else PlayerWatch(self, target), None
+            copy_check = None if before is None else (before, time.monotonic() + ITEM_COPY_ANSWER_WAIT)
+            copy_watch = None if before is None else PlayerWatch(self, target)
 
         item_copy = ItemCopyHotkey(self._item_copy_target, self._chat_keys_released, copy_item, self.item_copy_ready,
                                    ITEM_COPY_WAIT, self._note_copy_failure)
@@ -1545,7 +1542,7 @@ class WindowsOverlay:
             if action == HIDEOUT_ACTION:
                 hideout.press(key)
             elif action in ITEM_COPY_ACTIONS and item_copy.press(key):
-                copy_check = None  # the press before gets no second Ctrl+C any more
+                copy_check = None  # nobody waits for the press before any more
                 self.copy_look = None
                 press_watch = PlayerWatch(self, self.foreground_window()) if self.controller_last else None
                 self.item_copy_state = self.item_copy_waiting = True
@@ -1676,41 +1673,17 @@ class WindowsOverlay:
                 else:
                     item_copy.pending = None
                 if copy_check is not None:
-                    target, before, deadline, retried = copy_check
+                    before, deadline = copy_check
                     if self.clipboard_number() != before:
                         copy_check = None
-                        if retried:
-                            self._copy_rescued()
-                    elif not retried and copy_watch.look():
-                        # The player went on: no second Ctrl+C over what they do now, whatever the reading says.
+                    elif time.monotonic() < deadline:
+                        copy_watch.look()
+                    else:
+                        # No item under the mouse, or the game missed the Ctrl+C. No second one (GGG: one action per key
+                        # press): the guide asks for another press, and a player who went on gets no window.
                         copy_check = None
-                        self._note_copy_failure("went_on")
-                    elif time.monotonic() >= deadline:
-                        word = self.copy_retry
-                        if retried or word == "drop":
-                            copy_check = None
-                        elif word == "hold":
-                            # The Runbook key: a second Ctrl+C only once the reading found no book, Ritual window, stash
-                            # tab or well (GGG: one action per key press, 26.12.2026), and none long after the press.
-                            if time.monotonic() >= deadline + ITEM_COPY_RETRY_LATEST:
-                                copy_check = None
-                        elif not copy_watch.hands_off():
-                            # Still holding what was held before the first one: a moment to let go, then none.
-                            hands_due = hands_due or time.monotonic() + ITEM_COPY_HANDS_WAIT
-                            if time.monotonic() >= hands_due:
-                                copy_check = None
-                                self._note_copy_failure("went_on")
-                        else:
-                            # The game missed the copy, for example during a frame hitch, or there is no item: one more
-                            # try, its keys held longer, and the guide waits for it (ITEM_COPY_RETRY_WAIT). Kept
-                            # because at a vendor with both inventories open the game missed the quick tries
-                            # (HotteMaxx, 20.12.2026); the log counts how often it copies.
-                            if self._copy_game_item(target, registered, copy_watch) is None:
-                                copy_check = None
-                                self._note_copy_failure("went_on")
-                            else:
-                                self.copy_retries += 1
-                                copy_check = target, before, time.monotonic() + ITEM_COPY_RETRY_WAIT, True
+                        if not copy_watch.hands_off():
+                            self._note_copy_failure("went_on")
                 self.item_copy_state = item_copy.pending is not None or copy_check is not None
                 self.item_copy_waiting = item_copy.pending is not None
                 if hook:

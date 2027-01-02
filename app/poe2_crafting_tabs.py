@@ -469,11 +469,9 @@ class TargetTab(Tab):
         if not owner.item:
             return 1
         y = weights_foot(sheet, width, 0) + px(10)
-        half = (width - px(8)) / 2
-        sheet.button(0, y, half, owner.text("Andere Basis", "Other base"), owner.open_bases, tone="plain", size=11,
-                     height=38)
-        return sheet.button(half + px(8), y, width, owner.text("Importieren", "Import item"), owner.paste_item, tone="plain",
-                            size=11, height=38)
+        return sheet.button_pair(
+            y, width, (owner.text("Andere Basis", "Other base"), owner.open_bases, owner.text("Basis", "Base")),
+            (owner.text("Importieren", "Import item"), owner.paste_item, "Import"))
 
     def draw_wish(self, sheet, width):
         owner, px = self.owner, sheet.px
@@ -486,7 +484,9 @@ class TargetTab(Tab):
         done = sum(row is not None for row in crafting.reached(item, owner.db, wishes))
         title = (owner.text(f"{done} von {len(wishes)} erreicht", f"{done} of {len(wishes)} reached") if wishes
                  else owner.text("Was soll drauf?", "What should be on it?"))
-        y = sheet.words(width / 2, y + px(118), title, 16, "bold", align="center") + px(52)
+        # On one line with both its ends: "What should be on it?" ran over the card's edges in the smallest window.
+        points = next((size for size in range(16, 9, -1) if measure(sheet, sheet.font(size, "bold"), title) <= width), 9)
+        y = sheet.words(width / 2, y + px(118), title, points, "bold", align="center") + px(52)
         y = wish_rows(sheet, width, y, edit=True)
         sides = [owner.db.family(wish["id"])["side"] for wish in wishes]
         for side, name in (("prefix", owner.text("Präfix", "Prefix", "Prefix")), ("suffix", "Suffix")):
@@ -596,6 +596,14 @@ class StepsTab(Tab):
         self.rail_card = rail
         self.rail = Sheet(rail.body, self.owner, self.draw_rail, self.owner.palette.card)
         self.rail.pack(fill="x")
+        self.was_tight = False
+        self.frame.bind("<Configure>", self.resized, add="+")
+
+    def resized(self, _event):
+        if self.was_tight != (tight := self.tight()):
+            self.was_tight = tight
+            for sheet in (self.rail, *reversed(self.middle.sheets)):
+                sheet.follow()
 
     def refresh(self):
         px = self.owner.px
@@ -665,6 +673,7 @@ class StepsTab(Tab):
         step, place = path.steps[0], owner.place()
         if not place:
             return self.draw_places(sheet, width, step)
+        sheet.apart = place == "sim" and self.tight()
         # Here or in the game stays a choice, above everything it changes.
         y = sheet.chips(0, width, 0, [{"text": text, "tone": "blue" if key == place else "plain",
                                        "command": lambda key=key: owner.set_place(key)}
@@ -676,12 +685,22 @@ class StepsTab(Tab):
         chips = [count, *(owner.roll_chips() if place == "sim" else [owner.try_chip(step)])]
         if place == "game" and self.low():  # what to use comes first where the answers leave little room
             return self.draw_task(sheet, width, y, step, chips)
+        if place == "sim" and self.low() and self.roll_room(sheet, width, y + px(32) + px(14), step) < px(72):
+            return self.draw_low_roll(sheet, width, y - px(8 if self.tight() else 6), step, chips)
         y = sheet.chips(0, width, y, chips, align="center", size=12, height=32) + px(14)
         return (self.draw_roll if place == "sim" else self.draw_task)(sheet, width, y, step)
 
     def low(self):
         """Whether the card has little height: the writing and the buttons come before the pictures there."""
         return 1 < self.middle.body.winfo_height() < self.owner.px(420)
+
+    def tight(self):
+        """Whether the window is so low that the rail, the buttons and what the last roll brought give of their height,
+        so what the step is for stays in sight. Measured at the tab, whose height none of them changes."""
+        return 1 < self.frame.winfo_height() < self.owner.px(600)
+
+    def button_height(self):
+        return 44 if self.tight() else 56
 
     def where(self):
         owner = self.owner
@@ -761,21 +780,50 @@ class StepsTab(Tab):
                           "command": lambda: owner.open_trade(owner.item["base"], owner.item["level"])})
         return chips
 
+    def roll_room(self, sheet, width, y, step):
+        """The height the simulator's writing and buttons leave to the picture. The room is the card's: whether the
+        buttons lie in it or below changes nothing."""
+        owner, px = self.owner, sheet.px
+        headline, detail, _why = owner.step_words(step)
+        room = self.middle.body.winfo_height() if self.middle.body.winfo_height() > 1 else sheet.room or px(600)
+        texts = ((owner.step_title(step), 20, "bold", width - px(20)), (headline, 14, "bold", min(width - px(20), px(680))),
+                 (detail, 13, "normal", min(width - px(20), px(640))))
+        written = sum(len(wrap_lines(sheet, sheet.font(*look), text, wide)) * linespace(sheet, sheet.font(*look)) * 1.1
+                      for text, *look, wide in texts if text)
+        return room - (y + written + px(12 + 4 + 2 + 12 + 32 + 18 + 14 + self.button_height() + 14)
+                       + self.said_size(sheet, width)[-1])
+
+    def draw_low_roll(self, sheet, width, y, step, counts):
+        """The simulator on a low card, built as what to use in the game there: under a picture of its own what the step
+        does lay out of sight, and the edge cut through the picture or a sentence (980 × 640 at 130 %)."""
+        owner, px, colors = self.owner, sheet.px, self.owner.palette
+        headline, detail, why = owner.step_words(step)
+        title, own = owner.step_title(step), [chip for chip in owner.step_chips(step) if chip]
+        size, first = self.beside(sheet, width, title, step, [*own, *counts])
+        y = self.numbered(sheet, width, y, 0, title, owner.step_names(step), size, 60, first) + px(2)
+        room = min(width - px(20), px(680))
+        # Rather a goal in smaller letters than one that ends below the edge.
+        points = 14
+        while self.tight() and points > 10 and measure(sheet, sheet.font(points, "bold"), headline) > room:
+            points -= 1
+        for text, points, weight, fill, room in (
+                (headline, points, "bold", GOOD if step.sure else colors.text, room),
+                (detail, min(points, 13), "normal", mix_color(colors.text, sheet.ground, .18), min(room, px(640)))):
+            if text:
+                y = self.unbroken(sheet, y, linespace(sheet, sheet.font(points, weight)) * 1.1, lambda y: sheet.words(
+                    width / 2, y, text, points, weight, fill, align="center", width=room)) + px(2)
+        rest = [*counts[max(0, len(first) - len(own)):], *self.step_facts(step, why)[min(len(first), len(own)):]]
+        return self.unbroken(sheet, y + px(8), px(32) + px(8), lambda y: sheet.chips(
+            0, width, y, rest, align="center", size=12, height=32), px(8))
+
     def draw_roll(self, sheet, width, y, step):
         """The simulator: the material large in the middle and what it is for."""
         owner, px, colors, middle = self.owner, sheet.px, self.owner.palette, width / 2
         headline, detail, why = owner.step_words(step)
         names = owner.step_names(step)
         # As large as the writing leaves room for, down to a small one: what the roll brought and the buttons stay in
-        # sight. In steps of 8: every size is a picture of its own that stays for as long as the Runbook runs. The room
-        # is the card's: whether the buttons lie in it or below changes nothing.
-        room = self.middle.body.winfo_height() if self.middle.body.winfo_height() > 1 else sheet.room or px(600)
-        texts = ((owner.step_title(step), 20, "bold", width - px(20)), (headline, 14, "bold", min(width - px(20), px(680))),
-                 (detail, 13, "normal", min(width - px(20), px(640))))
-        written = sum(len(wrap_lines(sheet, sheet.font(*look), text, wide)) * linespace(sheet, sheet.font(*look)) * 1.1
-                      for text, *look, wide in texts if text)
-        taken = y + written + px(12 + 4 + 2 + 12 + 32 + 18 + 14 + 56 + 14) + self.said_size(sheet, width)[-1]
-        size = max(px(72), min(px(200), room - taken)) // 8 * 8
+        # sight. In steps of 8: every size is a picture of its own that stays for as long as the Runbook runs.
+        size = max(px(72), min(px(200), self.roll_room(sheet, width, y, step))) // 8 * 8
         ground = mix_color(sheet.ground, colors.text, .05)
         sheet.paint.disc(middle, y + size / 2, size, ground)
         sheet.material(names[-1], middle, y + size / 2, size * .74)
@@ -797,25 +845,35 @@ class StepsTab(Tab):
         return sheet.chips(0, width, y + px(12), self.step_facts(step, why), align="center", size=12, height=32)
 
     def said_size(self, sheet, width):
-        """(sign, room for the writing, its lines, their height, that of the card) of what the last roll brought:
-        always at least two lines, so the button below stays under the pointer."""
+        """(size of the writing, sign, room for it, its lines, their height, that of the card) of what the last roll
+        brought: always at least two lines, so the button below stays under the pointer."""
         px = sheet.px
         tone, text, then = self.owner.roll_words()
-        font, small = sheet.font(13, "bold"), sheet.font(12)
         sign = {"good": "check", "bad": "close"}.get(tone, "")
         room = min(width, px(820)) - px(46 if sign else 20) - px(20)
-        lines = wrap_lines(sheet, font, text, room)
-        step, under = linespace(sheet, font) * 1.1, linespace(sheet, small) * 1.1
-        inner = len(lines) * step + (len(wrap_lines(sheet, small, then, room)) * under if then else 0)
-        return sign, room, lines, inner, max(inner, step + under) + px(20)
+
+        def lay(points):
+            font, small = sheet.font(points, "bold"), sheet.font(points - 1)
+            lines, more = wrap_lines(sheet, font, text, room), wrap_lines(sheet, small, then, room) if then else ()
+            step, under = linespace(sheet, font) * 1.1, linespace(sheet, small) * 1.1
+            return points, lines, len(more), len(lines) * step + len(more) * under, step + under
+
+        if not self.tight():
+            points, lines, _more, inner, least = lay(13)
+            return points, sign, room, lines, inner, max(inner, least) + px(20)
+        # Two lines in letters that fit them, and always the room of two of the larger ones.
+        least = lay(11)[-1]
+        points, lines, _more, inner, _least = next(
+            (laid for laid in map(lay, range(11, 9, -1)) if len(laid[1]) + laid[2] <= 2), None) or lay(10)
+        return points, sign, room, lines, inner, max(inner, least) + px(8)
 
     def draw_said(self, sheet, width, y):
         """What the last roll brought, right above the buttons and like them always in sight."""
         px = sheet.px
         tone, text, then = self.owner.roll_words()
         fill, ink = sheet.tone(tone, sheet.ground)
-        font, small = sheet.font(13, "bold"), sheet.font(12)
-        sign, room, lines, inner, high = self.said_size(sheet, width)
+        points, sign, room, lines, inner, high = self.said_size(sheet, width)
+        font, small = sheet.font(points, "bold"), sheet.font(points - 1)
         left, step = px(46 if sign else 20), linespace(sheet, font) * 1.1
         wide = max(max(measure(sheet, font, line) for line in lines), measure(sheet, small, then) if then else 0)
         x = (width - min(room, wide) - left - px(20)) / 2
@@ -823,9 +881,9 @@ class StepsTab(Tab):
         top = y + (high - inner) / 2
         if sign:
             sheet.paint.image(sign_icon(sheet, sign, px(20), ink), x + px(26), top + step / 2)
-        top = sheet.words(x + left, top, text, 13, "bold", ink, width=room)
+        top = sheet.words(x + left, top, text, points, "bold", ink, width=room)
         if then:
-            sheet.words(x + left, top, then, 12, fill=ink, width=room)
+            sheet.words(x + left, top, then, points - 1, fill=ink, width=room)
         return y + high
 
     def numbered(self, sheet, width, y, number, text, names=(), size=16, picture=76, chips=()):
@@ -858,19 +916,22 @@ class StepsTab(Tab):
         """How wide small chips beside each other are."""
         return sum(sheet.chip_size(chip, 10) + sheet.px(8) for chip in chips) - (sheet.px(8) if chips else 0)
 
-    def beside(self, sheet, width, text, step):
+    def beside(self, sheet, width, text, step, chips=None):
         """(size of the writing, chips below it) of what to use on a low card: chance and price stand beside the picture
-        and stay in sight, as long as that takes no more height than the writing alone."""
+        and stay in sight, as long as that takes no more height than the writing alone. `chips`: others than the
+        step's."""
         px, names = sheet.px, self.owner.step_names(step)
         room = width - (0 if self.owner.certain(step) else px(52)) - len(names) * px(64) - (px(10) if names else 0)
-        chips = [chip for chip in self.owner.step_chips(step) if chip]
+        chips = [chip for chip in (self.owner.step_chips(step) if chips is None else chips) if chip]
         while chips and self.row_size(sheet, chips) > room:
             chips.pop()
 
         def high(size):
             font = sheet.font(size, "bold")
             return len(wrap_lines(sheet, font, text, room)) * linespace(sheet, font) * 1.1
-        size = next((size for size in range(14, 9, -1) if high(size) + px(30) <= max(px(60), high(14))), 0) if chips else 0
+        size = 0
+        for most in (max(px(60), high(14)), *((px(88),) if self.tight() else ())):  # a long name in large writing
+            size = size or next((size for size in range(14, 9, -1) if high(size) + px(30) <= most), 0) if chips else 0
         return (size, chips) if size else (14, [])
 
     def draw_task(self, sheet, width, y, step, counts=()):
@@ -959,12 +1020,13 @@ class StepsTab(Tab):
     def draw_rolling(self, sheet, width, y, path):
         """The simulator's buttons; while it rolls how far it is, and how to stop it."""
         owner, step, run = self.owner, path.steps[0], self.owner.rolling
-        y = self.draw_said(sheet, width, y) + sheet.px(14)
+        tight, height = self.tight(), self.button_height()
+        y = self.draw_said(sheet, width, y) + sheet.px(8 if tight else 14)
         if run is not None:
             rolls = count_text(run.rolls, owner.language)
             return self.buttons(sheet, width, y, (
                 (owner.text(f"Würfelt … {rolls}", f"Rolling … {rolls}"), lambda: None, "dim", "rolling"),
-                (owner.text("Anhalten", "Stop"), run.stop, "plain", "stop")))
+                (owner.text("Anhalten", "Stop"), run.stop, "plain", "stop")), height)
         name = owner.material_name(step.names[-1]) if step.names else ""
         buttons = [(owner.text(f"{name} benutzen", f"Use {name}") if name else owner.text("Mod aufdecken", "Reveal it"),
                     owner.roll, "main")]
@@ -973,7 +1035,7 @@ class StepsTab(Tab):
         if not owner.certain(step) and step.status != "setup" and not apart:
             buttons.append((owner.text("Würfeln, bis es klappt", "Roll until it hits"), lambda: owner.roll(until=True),
                             "plain"))
-        return self.buttons(sheet, width, y, buttons)
+        return self.buttons(sheet, width, y, buttons, height)
 
     def draw_answers(self, sheet, width, y, path):
         """What came of the step in the game: green and what follows, red and what follows (Fabi, 26.12.2026). At the
@@ -1053,7 +1115,7 @@ class StepsTab(Tab):
 
     def draw_rail(self, sheet, width):
         owner, px, colors = self.owner, sheet.px, self.owner.palette
-        high = px(84)
+        high = px(48 if self.tight() else 84)
         parts = self.rail_parts()
         if not parts:
             return high
@@ -1064,7 +1126,7 @@ class StepsTab(Tab):
         sheet.create_line(left, high / 2, left + pitch * (len(parts) - 1), high / 2, fill=line, width=px(3))
         for index, (names, state) in enumerate(parts):
             x = left + index * pitch
-            size = px(80) if state == "now" else px(68)
+            size = high - px(4 if state == "now" else 16 if high >= px(84) else 10)
             size = min(size, pitch * .94) if pitch else size
             fill = colors.tones["selected"][0] if state == "now" else mix_color(sheet.ground, colors.text, .06)
             ident = f"rail{index}"
@@ -1072,8 +1134,10 @@ class StepsTab(Tab):
             sheet.material(names[-1], x, high / 2, size * .68, shade=1.0 if state != "next" else .72, tags=(ident,))
             sheet.tips[ident] = ("", " + ".join(owner.material_name(name) for name in names))
             if state == "done":
-                sheet.paint.disc(x + size * .34, high / 2 + size * .34, px(24), "#294d2b", sheet.ground, px(2))
-                sheet.paint.image(sign_icon(sheet, "check", px(14), GOOD), x + size * .34, high / 2 + size * .34)
+                tick = px(24) if high >= px(84) else px(18)
+                sheet.paint.disc(x + size * .34, high / 2 + size * .34, tick, "#294d2b", sheet.ground, px(2))
+                sheet.paint.image(sign_icon(sheet, "check", px(14 if high >= px(84) else 10), GOOD), x + size * .34,
+                                  high / 2 + size * .34)
         return high
 
 
@@ -1486,11 +1550,10 @@ class BenchTab(Tab):
         if bench := self.actions().get(engine.REFORGE):
             y = sheet.button(0, y, width, owner.text("Umschmieden", "Reforge"), lambda: owner.run(bench)) + px(8)
         y = sheet.button(0, y, width, owner.text("Andere Basis", "Other base"), owner.open_bases, tone="plain", size=11,
-                         height=38) + px(8)
-        half = (width - px(8)) / 2
-        sheet.button(0, y, half, owner.text("Neu beginnen", "Start over"), owner.restart, tone="plain", size=11, height=38)
-        return sheet.button(half + px(8), y, width, owner.text("Item entfernen", "Remove item"), owner.remove_item,
-                            tone="plain", size=11, height=38)
+                         height=38, short=owner.text("Basis", "Base")) + px(8)
+        return sheet.button_pair(
+            y, width, (owner.text("Neu beginnen", "Start over"), owner.restart, owner.text("Neu", "Reset")),
+            (owner.text("Item entfernen", "Remove item"), owner.remove_item, owner.text("Entfernen", "Remove")))
 
     def reveals(self):
         return [action for action in self.owner.actions() if action.step == "reveal"]
@@ -1636,7 +1699,9 @@ class BenchTab(Tab):
     def draw_outcome(self, sheet, width, y, icon, text, share, most, bad):
         """One thing that can happen, whole, its chance as a bar and a number; returns the bottom."""
         px, colors, font = sheet.px, self.owner.palette, sheet.font(11)
-        lines = wrap_lines(sheet, font, text, width - px(32) - (0 if share is None else px(52) + px(62) + px(10)))
+        room = width - px(32) - (0 if share is None else px(52) + px(62) + px(10))
+        # A long word parts at its joint: "Betäubungsschwelle" ran under its bar in large writing.
+        lines = wrap_lines(sheet, font, split_words(sheet, font, text, room)[0], room)
         step = round(linespace(sheet, font) * 1.1)
         high = px(34) + (len(lines) - 1) * step
         middle, right = y + high / 2, width
@@ -1667,7 +1732,8 @@ class BenchTab(Tab):
         if action is None or action.targets or action.min_level > owner.item["level"]:
             return 1
         return sheet.button(0, 0, width, owner.text(f"{owner.material_name(name)} benutzen",
-                                                    f"Use {owner.material_name(name)}"), lambda: self.use(name, action))
+                                                    f"Use {owner.material_name(name)}"), lambda: self.use(name, action),
+                            short=owner.text("Benutzen", "Use"))
 
     def use(self, name, action):
         """The button uses its material. After a Vaal Orb the Architect's Orb takes its place, which may destroy the

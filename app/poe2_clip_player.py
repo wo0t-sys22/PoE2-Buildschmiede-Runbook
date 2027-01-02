@@ -34,7 +34,8 @@ class ClipPreview(tk.Label):
             raise
         self.bind("<Unmap>", self.stop)
         self.bind("<Destroy>", self.stop)
-        Thread(target=self._read, args=(width * height * 3,), name="boss-clip-preview", daemon=True).start()
+        self.reader = Thread(target=self._read, args=(width * height * 3,), name="boss-clip-preview", daemon=True)
+        self.reader.start()
         self.timer = self.after(0, self._next)
 
     def _read(self, size):
@@ -73,3 +74,7 @@ class ClipPreview(tk.Label):
             self.timer = None
         if self.process.poll() is None:
             self.process.terminate()
+        # Its thread ends with it: nothing holds the file or the pipe any longer. A waiting picture gives way first.
+        while not self.frames.empty():
+            self.frames.get_nowait()
+        self.reader.join(timeout=1)

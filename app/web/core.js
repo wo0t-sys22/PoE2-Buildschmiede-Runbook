@@ -1,7 +1,7 @@
 const runKey = 'poe2-r17-run-v1';
 const preferencesKey = 'poe2-r17-preferences-v1';
 const snapshotKey = 'poe2-r17-snapshot-v1';
-export const RELEASE_VERSION = '2.4.2';
+export const RELEASE_VERSION = '2.5';
 export const RELEASE_LABEL = `v.${RELEASE_VERSION}`;
 let language = 'de';
 let itemTerms = new Map();

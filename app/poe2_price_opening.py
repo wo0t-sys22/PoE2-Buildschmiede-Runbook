@@ -3,11 +3,14 @@
 LeadMixin: the window is on screen with the brand line, the tabs and the item's picture and name before the rest is
 built. They stand on a cover (`lead`) over the page; below it the check is built as ever, then the window takes its
 height once and the cover goes: what it showed stands in the same place.
-SpareWindow: the empty window of the chosen view, built hidden while nothing happens, waits for the next item."""
+SpareWindow: the empty window of the chosen view, built hidden while nothing happens, waits for the next item.
+Backstage: what is read in the background after the start steps aside while a check opens."""
 
 from contextlib import contextmanager
 import logging
 from _tkinter import DONT_WAIT, IDLE_EVENTS, WINDOW_EVENTS
+import sys
+from threading import Lock
 from time import monotonic, sleep
 import tkinter as tk
 
@@ -17,6 +20,57 @@ from poe2_price_modes import second_mode
 # How long paint_now goes on at most while there is still something to draw. Windows takes 30 to 65 ms for a window just
 # shown, on a fully loaded PC up to 230: stopped at 30 or 120 ms it came up without the item's name (27.12.2026).
 PAINT_LIMIT = .3 if IS_WINDOWS else .12
+
+
+class Backstage:
+    """The threads that read tables ahead (warm_item_check, warm_search_catalogue), and a price check opening meanwhile:
+    side by side each slowed the other, and a check 1 s after the start took 2.3 s (31.12.2026). Between two of its
+    steps such a thread waits until the check stands; it never waits for a check for good."""
+    # Seconds: how long one opening holds the threads at most, how long they leave the finished window to its listings,
+    # and how long a thread waits in all before it goes on beside any check.
+    LIMIT, ANSWER, PATIENCE = 3, 1, 8
+    # A Tk call gives up Python's lock and gets it back from a busy thread only after this long (5 ms by default).
+    # On Windows, below 1 ms, that takes twice the processor time of these threads (4.6 instead of 2.2 s, once after the
+    # start) and keeps the HUD fluent: a tick of 4 ms came every 4.5 instead of 15.5 ms. 1 ms was no better than 5 ms.
+    SWITCH = .0005
+
+    def __init__(self):
+        self.lock = Lock()
+        self.working, self.clear_at, self.interval = 0, 0, None
+
+    @contextmanager
+    def work(self):
+        """Around the work of such a thread; yields what it calls between two steps."""
+        patience = self.PATIENCE
+
+        def step_aside():
+            nonlocal patience
+            while patience > 0 and (wait := min(self.clear_at - monotonic(), patience, .05)) > 0:
+                sleep(wait)
+                patience -= wait
+        with self.lock:
+            self.working += 1
+            if self.working == 1:
+                self.interval = sys.getswitchinterval()
+                sys.setswitchinterval(self.SWITCH)
+        try:
+            yield step_aside
+        finally:
+            with self.lock:
+                self.working -= 1
+                if not self.working:
+                    sys.setswitchinterval(self.interval)
+
+    @contextmanager
+    def opening(self):
+        self.clear_at = monotonic() + self.LIMIT
+        try:
+            yield
+        finally:
+            self.clear_at = monotonic() + self.ANSWER
+
+
+BACKSTAGE = Backstage()
 
 
 def paint_now(window, quiet=1, limit=PAINT_LIMIT):
@@ -200,6 +254,8 @@ class SpareWindow:
     is in no task switcher, no taskbar and no stream, and takes nothing from the game."""
     # After a check closed, and after the start (behind the tables of _warm_item_check), in ms.
     WAIT, START_WAIT = 400, 4000
+    # Tables still being read in the background: it asks again after this many ms.
+    WORK_WAIT = 200
 
     def __init__(self, app):
         self.app = app
@@ -238,6 +294,10 @@ class SpareWindow:
         from poe2_item_actions_ui import check_scale
 
         self.job = None
+        if BACKSTAGE.working:
+            # Built now it would read the same tables itself, and the HUD would stand still that long.
+            self.prepare(self.WORK_WAIT)
+            return
         place = self._place()
         if place is None:
             return

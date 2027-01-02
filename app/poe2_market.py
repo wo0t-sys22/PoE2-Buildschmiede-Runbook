@@ -211,6 +211,37 @@ def market_league_options(available):
     return (*options, MarketLeague("Standard", "Standard · Softcore"), MarketLeague("Hardcore", "Standard · Hardcore"))
 
 
+def own_market_league(chosen, leagues=None):
+    """The league to ask the market for a player whose Trade league is `chosen`: Standard, Hardcore and a league's HC
+    name their own, "" stands for the softcore league the website shows itself. The website has no prices for a private
+    league ("Name (PL12345)"): "" as well. Only leagues of the market page count, written as `leagues` (the website's
+    list) writes them: a saved HC league that has ended gives way to the running one's HC."""
+    name = chosen.strip() if isinstance(chosen, str) else ""
+    ident = name.casefold()
+    if ident not in ("standard", "hardcore") and (not ident.startswith(("hc ", "hardcore ")) or "(pl" in ident):
+        return ""
+    known = {league.id.casefold(): league.id for league in market_league_options(leagues)}
+    if ident in known:
+        return known[ident]
+    # Without the website's list nobody knows yet whether the league has ended.
+    return next((known[other] for other in known if other.startswith(("hc ", "hardcore "))), "") if leagues else name
+
+
+def own_market_state(app, category):
+    """MarketState of a category in the player's own league (the item check's Trade league)."""
+    market = app.market
+    chosen = (getattr(app, "prefs", None) or {}).get("item_trade_league")
+    if not own_market_league(chosen):
+        return market.get(category, online=True, current=True)
+    leagues = market.get_leagues(online=True)
+    league = own_market_league(chosen, leagues)
+    # `current` beside another league asks for the website's own one and throws the answer away.
+    state = market.get(category, online=True, league=league, current=not league)
+    if not leagues and state.snapshot is None and market.leagues_pending:
+        return replace(state, status="loading")  # the list on its way may name another league
+    return state
+
+
 def market_request(leagues, chosen):
     """(league id, current) to ask the market with for the league chosen on the market page, "" for the active one."""
     options = [league.id for league in market_league_options(leagues)]

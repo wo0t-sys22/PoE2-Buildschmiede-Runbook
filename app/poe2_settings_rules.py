@@ -43,6 +43,11 @@ def _vertical(app):
     return bool(app.vertical_hud_active)
 
 
+def _timer_there(app):
+    """The clock in the HUD or the timer window of its own, which stays when that clock goes."""
+    return bool(app.timer_visible or getattr(app, "speedrun_details_open", False))
+
+
 def _price_view(app):
     from poe2_price_views import view_key
 
@@ -111,7 +116,7 @@ RULES = (
          ("Tipps sind ausgeblendet", "Tips are hidden"),
          ("Der Abschnitt „Tipps“ ist ausgeblendet, damit auch diese Tipps.",
           "The “Tips” section is hidden, and these tips with it."), "section:Tipps"),
-    Rule(("timer_view",), lambda app: not app.timer_visible,
+    Rule(("timer_view",), lambda app: not _timer_there(app),
          ("Timer ist aus", "Timer is off"),
          ("Das Fenster gehört zum Speedrun-Timer, und der ist gerade ausgeblendet.",
           "The window belongs to the speedrun timer, which is hidden right now."), "timer", False),
@@ -126,7 +131,7 @@ RULES = (
           "On the second monitor you resize the window at its edges and corners."), "layout"),
     # The speedrun timer stays over the game there and keeps the transparency.
     Rule(("transparency",), lambda app: _desktop(app) and not (
-        app.timer_visible and experience_allows(app.experience_level, "timers")), _DESKTOP,
+        _timer_there(app) and experience_allows(app.experience_level, "timers")), _DESKTOP,
          ("Das Fenster auf dem Zweitmonitor ist immer deckend.",
           "The window on the second monitor is always opaque."), "layout"),
     Rule(("menu_background", "solid_background", "see_through"), _desktop, _DESKTOP,
@@ -200,6 +205,7 @@ STILL_COUNTS = {
     "checklist_detail": lambda app: _pref(app, "focus_detail_checklist") is True,
     "checklist_fold": lambda app: _pref(app, "checklist_fold_completed", True) is not True,
     "checklist_hide": lambda app: _pref(app, "checklist_hide_completed") is True,
+    "stream_trade": lambda app: _pref(app, "stream_trade_site") is True,
     "website": lambda app: not app.website_enabled,
     "tooltips": lambda app: not app.tooltips_enabled,
     "solid_background": lambda app: app.solid_hud_background,

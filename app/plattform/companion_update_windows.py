@@ -32,6 +32,8 @@ UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{28A332EB-
 UPDATE_MUTEX = r"Local\Buildschmiede.PoE2-Companion.Update"
 SHA256 = re.compile(r"[0-9a-f]{64}")
 JOB_NAME = re.compile(r"apply-[a-z0-9_]{8}")
+SETUP_NAME = re.compile(r"setup-[a-z0-9_]{8}\.(?:exe|part)")  # as stage_setup names its downloads
+RUNTIME_NAME = re.compile(r"_internal(-[0-9a-z-]+)?")
 MAX_METADATA_BYTES = 4096
 SYNCHRONIZE = 0x00100000
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
@@ -108,11 +110,17 @@ def _managed_installation():
     return None
 
 
+def _runtime_directory(directory):
+    """The folder of the running version's files: a name of its own for each build, so that Setup can put the next
+    version beside it (Windows/installer/companion.iss). The helper belongs to its version and lies in there."""
+    return Path(getattr(sys, "_MEIPASS", directory / "_internal"))
+
+
 def can_install_update():
-    """A setup installation registered for this user with the updater helper beside the Runbook."""
+    """A setup installation registered for this user with the updater helper among the Runbook's files."""
     if not (directory := _managed_installation()):
         return False
-    helper = directory / UPDATER_EXE
+    helper = _runtime_directory(directory) / UPDATER_EXE
     return helper.is_file() and not helper.is_symlink()
 
 
@@ -242,6 +250,38 @@ def cleanup_finished_updaters():
         pass
 
 
+def _written(path):
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return 0
+
+
+def cleanup_old_setups():
+    """Remove the Runbook's own downloaded setups (about 100 MB each) from before the last installation: one left by a
+    Runbook that quit during the download, or kept after a failed update. One downloaded since stays, and nothing goes
+    while an update waits or runs."""
+    installation = _managed_installation()
+    if not installation or update_in_progress():
+        return
+    try:
+        # Its folder is new with every installation and stays as it was when Setup kept the previous version (code 20).
+        installed = _runtime_directory(installation).stat().st_mtime
+        directory = _download_directory().resolve(strict=True)
+        jobs = [job for job in directory.iterdir()
+                if JOB_NAME.fullmatch(job.name) and not job.is_symlink() and job.is_dir()
+                and job.resolve(strict=True).parent == directory]
+        for folder in (directory, *jobs):
+            # A failed setup keeps its log beside it: only an installation after that one has done its work.
+            failed = max(_written(folder / name) for name in ("setup.log", "setup-sichtbar.log"))
+            for setup in list(folder.iterdir()):
+                if (SETUP_NAME.fullmatch(setup.name) and setup.is_file() and not setup.is_symlink()
+                        and max(setup.stat().st_mtime, failed) < installed):
+                    _discard(setup)  # one still open stays until the next check
+    except (KeyError, OSError, RuntimeError, ValueError):
+        pass
+
+
 def _release_request(build, expected_bytes, expected_sha256):
     """What the helper installs: the confirmed build with the exact size and SHA-256 of its setup."""
     from poe2_overlay_version import BUILD
@@ -264,6 +304,15 @@ def _read_release_request(path):
     return _release_request(data.get("build"), data.get("bytes"), data.get("sha256"))
 
 
+def _runtime_name(path):
+    """The folder the closing Runbook ran from, as it told the helper."""
+    try:
+        name = json.loads(path.read_bytes())["runtime"]
+        return name if isinstance(name, str) and RUNTIME_NAME.fullmatch(name) else "_internal"
+    except (KeyError, OSError, TypeError, ValueError):
+        return "_internal"
+
+
 def start_update_installer(package, expected_bytes, expected_sha256, *, build, language="de"):
     """Start the helper and leave it waiting for an explicit commit."""
     directory = _managed_installation()
@@ -277,11 +326,12 @@ def start_update_installer(package, expected_bytes, expected_sha256, *, build, l
         raise OSError("Update files must be staged outside the installation")
     job = Path(mkdtemp(prefix="apply-", dir=package.parent))
     helper = job / UPDATER_EXE
+    runtime = _runtime_directory(directory)
     request_file = job / "release.json"
     pending = None
     try:
-        _write_request_file(request_file, json.dumps(request).encode("ascii"))
-        with (directory / UPDATER_EXE).open("rb") as source, helper.open("xb") as target:
+        _write_request_file(request_file, json.dumps({**request, "runtime": runtime.name}).encode("ascii"))
+        with (runtime / UPDATER_EXE).open("rb") as source, helper.open("xb") as target:
             shutil.copyfileobj(source, target)
         pid = os.getpid()
         parent = _open_process(pid)
@@ -322,20 +372,20 @@ def cancel_update_install(pending):
         pass
 
 
-def _program_state(directory):
-    """Size and time of the Runbook and the number of files in its runtime, else None: tells whether a failed Setup
-    changed anything (Setup deletes _internal before it replaces the Runbook)."""
+def _program_state(directory, runtime):
+    """Size and time of the Runbook and the number of files in its folder, else None: tells whether a failed Setup
+    left the installed version whole. Folders of other versions beside it do not count."""
     try:
         found = (directory / APP_EXE).stat()
-        files = sum(1 for _ in (directory / "_internal").rglob("*"))
+        files = sum(1 for _ in (directory / runtime).rglob("*"))
         return (found.st_size, found.st_mtime_ns, files) if files else None
     except OSError:
         return None
 
 
-def _start_previous(directory, before):
+def _start_previous(directory, runtime, before):
     """After a failed update: the previous Runbook again if Setup left it as it was."""
-    if before is not None and _program_state(directory) == before:
+    if before is not None and _program_state(directory, runtime) == before:
         try:
             _spawn_external([str(directory / APP_EXE)], cwd=directory, env=_independent_environment())
         except OSError:
@@ -389,12 +439,16 @@ def _run_setup(package, directory, log, *, silent):
 
 
 def _retry_visibly(package, directory, job, language, result, authorized):
-    """A failed silent setup may leave the program folder half replaced. Keep the confirmed setup and its log in the
+    """A failed silent setup leaves the previous version in place. Keep the confirmed setup and its log in the
     job folder and offer to run it visibly (review 22.12.2026). True once the visible setup has finished."""
     kept = job / package.name
-    try:
-        package.replace(kept)
-    except OSError:
+    for attempt in range(20):  # a virus scanner may still hold it
+        try:
+            package.replace(kept)
+            break
+        except OSError:
+            sleep(.25)
+    else:
         kept = package
     where = f"\n\n{kept}\n{job / 'setup.log'}"
     if not _ask(language,
@@ -421,6 +475,7 @@ def _apply(parent, directory, package, job, language):
     already_running = ctypes.get_last_error() == ALREADY_EXISTS
     if not mutex:
         raise ctypes.WinError(ctypes.get_last_error())
+    runtime = _runtime_name(job / "release.json")
     before = None  # set once the Runbook has quit for this update
     installed = False
     try:
@@ -428,7 +483,7 @@ def _apply(parent, directory, package, job, language):
             return 1
         if not _await_confirmation(parent, job):
             return 0
-        before = _program_state(directory)
+        before = _program_state(directory, runtime)
         authorized = _read_release_request(job / "release.json")
         if not authorized or not _verified_package(package, authorized["bytes"], authorized["sha256"]):
             _error_message(language, "The update failed verification.", "Die Prüfung des Updates ist fehlgeschlagen.")
@@ -445,7 +500,7 @@ def _apply(parent, directory, package, job, language):
     finally:
         _close_handle(mutex)
         if not installed:
-            _start_previous(directory, before)
+            _start_previous(directory, runtime, before)
     _relaunch(directory, authorized["build"])
     return 0
 
@@ -480,7 +535,9 @@ def main():
     finally:
         if staged:
             job, package = staged
-            _discard(package, *(job / name for name in ("release.json", "ready", "cancel", "commit")))
+            if not (job / "setup.log").exists():  # else the message named this setup, and a later check removes it
+                _discard(package)
+            _discard(*(job / name for name in ("release.json", "ready", "cancel", "commit")))
             try:
                 _write_request_file(job / "finished", b"")
             except OSError:

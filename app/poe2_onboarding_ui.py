@@ -32,37 +32,34 @@ NEWS_PAGES = ("highlights", "price")
 # (art, a .png of images/options or a picture of the packs; glyph if it is missing; title; text), each text per language: de with the German client's names,
 # hybrid and en with the English ones (rulebook § 3).
 NEWS_POINTS = (
-    # v.2.4, from the release notes of 2.4.
-    ("assets/items/bb10ceb119ad5aa2547e.webp", "lookup",
-     {"de": "Item-Finder", "en": "Item Finder"},
-     {"de": "Öffne ihn unter „Tools“ und klick an, was du suchst. Gute Mods stehen schon drin, der Snipe Mode sucht nur "
-            "richtig gute Items.",
-      "en": "Open it under “Tools” and click what you are looking for. Good mods are already filled in, Snipe Mode looks "
-            "for really good items only."}),
+    # v.2.5, from the release notes of 2.5.
+    ("assets/items/bb10ceb119ad5aa2547e.webp", "market",
+     {"de": "Magische Basen genau suchen", "hybrid": "Magic Bases genau suchen", "en": "Exact searches for magic bases"},
+     {"de": "Magische Items sucht der Preis-Check jetzt ohne Toleranz und mit freiem Präfix oder Suffix, wenn noch Platz ist. "
+            "Hybrid-Mods zählen als ein Mod.",
+      "hybrid": "Magic Items sucht der Preis-Check jetzt ohne Toleranz und mit freiem Prefix oder Suffix, wenn noch Platz ist. "
+                "Hybrid-Mods zählen als ein Mod.",
+      "en": "The price check now searches magic items without tolerance, and with an open prefix or suffix if "
+            "there is room. Hybrid mods count as one mod."}),
+    ("assets/items/diamond.webp", "market",
+     {"de": "Nicht identifizierte Uniques", "en": "Unidentified uniques"},
+     {"de": "Kann es mehrere Uniques sein, wählst du aus, welches du meinst. Die Preise stehen gleich dabei.",
+      "en": "If it could be several uniques, you pick the one you mean. The prices are right beside them."}),
     ("topic-handeln.png", "market",
-     {"de": "Preis-Check neu geordnet", "en": "A tidier price check"},
-     {"de": "Eine Zeile je Mod, vorn Präfix oder Suffix mit Tier. „Pseudo“ und „Basis-Item“ sind aufgebaut wie in Exiled "
-            "Exchange 2.",
-      "hybrid": "Eine Zeile je Mod, vorn Prefix oder Suffix mit Tier. „Pseudo“ und „Base Item“ sind aufgebaut wie in "
-                "Exiled Exchange 2.",
-      "en": "One line per mod, led by prefix or suffix and tier. “Pseudo” and “Base Item” are laid out as in Exiled "
-            "Exchange 2."}),
-    ("topics/runbook-brand.png", "tools",
-     {"de": "Trade-Seite direkt daneben", "en": "The trade site right beside it"},
-     {"de": "Unter Windows öffnet sich die Trade-Seite neben dem Preis-Check. Melde dich dort einmal an, dann geht auch "
-            "Weighted Sum.",
-      "en": "On Windows, the trade site opens beside the price check. Sign in there once and Weighted Sum works too."}),
-    ("assets/items/e2f189d0e424fd6bc51b.webp", "tools",
-     {"de": "Was wäre das Item wert?", "en": "What would the item be worth?"},
-     {"de": "Ändere dein Item in der Crafting-Werkbank und klick auf „Preis prüfen“. So siehst du, was ein anderer Mod "
-            "bringt.",
-      "en": "Change your item in the crafting workbench and click “Check price”. That shows what another mod is worth."}),
+     {"de": "Ruhigerer Preis-Check", "en": "A calmer price check"},
+     {"de": "Beim Anhaken springt nichts mehr. Ein Strich im Kästchen heißt: Diese Summe zählt gerade nicht mit, weil du "
+            "ihre Mods einzeln suchst.",
+      "en": "Nothing jumps when you tick a line. A dash in the box means this total does not count right now, because "
+            "you search for its mods one by one."}),
     ("topic-suche.png", "lookup",
-     {"de": "Basen zum Craften finden", "hybrid": "Bases zum Craften finden", "en": "Find bases to craft on"},
-     {"de": "Der Item-Finder sucht auch weiße und magische Basen, weiße nach Gegenstandsstufe, Runenplätzen und "
-            "Qualität.",
-      "hybrid": "Der Item-Finder sucht auch weiße und magische Bases, weiße nach Itemlevel, Runenplätzen und Qualität.",
-      "en": "The Item Finder also looks for white and magic bases, white ones by item level, sockets and quality."}),
+     {"de": "Hotkeys über die Suche", "en": "Find hotkeys with the search"},
+     {"de": "Tippe zum Beispiel „Hotkey Truhe“ oder „wie teile ich Stapel“, und du bekommst die passende Taste.",
+      "hybrid": "Tippe zum Beispiel „Hotkey Stash“ oder „wie teile ich Stapel“, und du bekommst die passende Taste.",
+      "en": "Type “hotkey stash” or “how do I split stacks”, for example, and you get the key."}),
+    ("topics/book-of-specialisation.webp", "detailed",
+     {"de": "Frühere Durchläufe", "en": "Earlier runs"},
+     {"de": "Alte Run-Checklisten kannst du im Kampagnenbuch wieder öffnen oder löschen.",
+      "en": "You can reopen or delete old run checklists in the campaign book."}),
 )
 
 

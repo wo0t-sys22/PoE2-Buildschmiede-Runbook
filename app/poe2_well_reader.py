@@ -381,7 +381,10 @@ class WellReader:
         self.app = app
         self.reading = False
         self.poll_job = None
-        self.outcome = None
+        # The Runbook key's press this reading belongs to (RuneshapeReader.shared), None after the book's own key;
+        # whether "nothing found" waits for its item copy.
+        self.shared = None
+        self.nothing_held = False
 
     def _flash(self, german, english):
         guide = getattr(self.app, "current", None)
@@ -410,9 +413,31 @@ class WellReader:
             return shown()
         return None
 
-    def press(self, outcome=None):
-        """outcome(found): told once whether the reading found offers (the Runbook key's item copy waits for it)."""
-        self.outcome = outcome
+    def _nothing_read(self):
+        """Says that the window shows no offers. Where the Runbook key copied no item either, it was as likely as not
+        meant for one: the line asks for another press first, and waits while the item may still arrive (answered)."""
+        shared = self.shared
+        self.nothing_held = shared is not None and shared.item is None
+        if self.nothing_held:
+            return
+        if shared is not None and shared.copies and not shared.item:
+            key = read_key(self.app)
+            self._flash(f"Brunnen: nichts erkannt. Maus aufs Item und {key} nochmal drücken, oder erst „Enthüllen“ "
+                        "drücken.",
+                        f"Well of Souls: nothing found. Point at the item and press {key} again, or press \"Reveal\" "
+                        "first.")
+            return
+        self._flash("Brunnen: keine der möglichen Mods auf dem Bild erkannt – erst „Enthüllen“ drücken.",
+                    "Well of Souls: none of the possible modifiers found on screen – press \"Reveal\" first.")
+
+    def answered(self):
+        """The Runbook key's item copy has its answer: what waited for it is said."""
+        if self.nothing_held and not getattr(self.app, "closed", False):
+            self._nothing_read()
+
+    def press(self, shared=None):
+        """shared: the Runbook key's press, whose item copy runs beside this reading."""
+        self.shared, self.nothing_held = shared, False
         app = self.app
         if getattr(app, "current", None) is None or self.reading:
             return
@@ -437,7 +462,6 @@ class WellReader:
         if capture is None:
             self._flash("Brunnen: kein Spielbild – ist das Spiel vorne?", "Well of Souls: no game picture – is the game "
                                                                          "in front?")
-            self._tell(False)
             return
         self.reading = True
         result = queue.Queue(maxsize=1)
@@ -483,12 +507,7 @@ class WellReader:
         self.reading = False
         if getattr(self.app, "closed", False):
             return
-        self._tell(bool(self.show(lines, view, found)))
-
-    def _tell(self, found):
-        outcome, self.outcome = self.outcome, None
-        if outcome is not None:
-            outcome(found)
+        self.show(lines, view, found)
 
     def show(self, lines, view=None, found=None):
         """Puts what the reading found into the helper; the picks made by hand stay if it found nothing. Without a
@@ -510,8 +529,7 @@ class WellReader:
         logging.info("Brunnen gelesen: %d von %d Mods %s; Kästen im Brunnen-Fenster: %s", len(readings), SHOWN,
                      [reading[:2] for reading in readings], boxes[:2000])
         if not readings:
-            self._flash("Brunnen: keine der möglichen Mods auf dem Bild erkannt – erst „Enthüllen“ drücken.",
-                        "Well of Souls: none of the possible modifiers found on screen – press \"Reveal\" first.")
+            self._nothing_read()
             return ()
         # Offers the helper did not have. Where they fit beside the known ones (one or two read or picked before), the
         # reading completes them in the screen's order and keeps a known one the OCR missed this time; else the
@@ -582,8 +600,7 @@ class WellReader:
                                     fits=len(read_well(choices, shown)) if choices else 0)
         best = len(found.guesses[0][2]) if found.guesses else 0
         if not best and not found.fits:
-            self._flash("Brunnen: keine der möglichen Mods auf dem Bild erkannt – erst „Enthüllen“ drücken.",
-                        "Well of Souls: none of the possible modifiers found on screen – press \"Reveal\" first.")
+            self._nothing_read()
             return None
         reading = app.well_reading = SimpleNamespace(lines=shown, time=monotonic(), guesses=tuple(found.guesses),
                                                      guess=None, item=None)
@@ -609,4 +626,4 @@ class WellReader:
         if self.poll_job is not None:
             self.app.root.after_cancel(self.poll_job)
             self.poll_job = None
-        self.reading = False  # else the next press would wait for a reading nobody looks at
+        self.reading = self.nothing_held = False  # else the next press would wait for a reading nobody looks at

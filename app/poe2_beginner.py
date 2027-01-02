@@ -5,7 +5,8 @@ them, and the pages of the options. Plain data without Tk; the pages are in poe2
 from typing import NamedTuple
 
 from poe2_experience import EXTRAS
-from poe2_overlay_lookup import AFFIX_TIPS, CATEGORIES
+from poe2_key_search import HOTKEY_NAMES, hotkey_query
+from poe2_overlay_lookup import AFFIX_TIPS, CATEGORIES, SHORTCUT_TOPICS, asks_for_game_keys
 from poe2_settings_catalog import G, OPTIONS, PAGES, TILES as OPTION_TILES, fold
 
 
@@ -52,6 +53,9 @@ ACTIONS = {
                    ("Antworten für den Einstieg", "Antworten für den Einstieg", "Answers for getting started"), "faq",
                    "faq frage fragen hilft anfang anfaenger einsteiger neu erste schritte question questions beginner "
                    "new first steps start tutorial"),
+    "hotkeys": Action(SHORTCUT_TOPICS["game"][0],
+                      ("Alle Tasten von PoE 2", "Alle Tasten von PoE 2", "All the keys of PoE 2"), "keyboard",
+                      " ".join(HOTKEY_NAMES)),
     "options": Action(("Optionen", "Optionen", "Settings"),
                       ("Größe, Tasten und Sprache", "Größe, Tasten und Sprache", "Size, keys and language"), "settings",
                       "option einstellung einstellungen setting options preferences"),
@@ -74,7 +78,7 @@ ACTIONS = {
 TILES = ("builds", "bosses", "skills", "items", "endgame", "tools", "help", "options")
 # The order of the search's own hits where several fit equally well.
 SEARCHED = ("price", "valuable", "builds", "import", "area", "bosses", "skills", "items", "endgame", "tools", "help",
-            "features", "options")
+            "features", "hotkeys", "options")
 # What the price of an item is called where the player plays without trade: the check stays, the price is none.
 CHECK_ITEM = Action(("Gegenstand prüfen", "Item prüfen", "Check an item"), ACTIONS["price"].note, "lookup")
 
@@ -142,7 +146,11 @@ def _ranked(query, table, order):
 
 def find_actions(query, limit=4):
     """The keys of ACTIONS a query means, the best first."""
-    return _ranked(query, ACTIONS, SEARCHED)[:limit]
+    found = _ranked(query, ACTIONS, SEARCHED)
+    asked = hotkey_query(query)
+    if asks_for_game_keys(query) and not (asked and asked.change):  # to change them leads to the options
+        found = ["hotkeys", *(key for key in found if key != "hotkeys")]
+    return found[:limit]
 
 
 def find_switched(query, names=EXTRAS):

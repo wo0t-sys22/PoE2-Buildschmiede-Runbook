@@ -2,7 +2,7 @@
 
 A strategy says what one farms (the goal) and what the setup is: Atlas tree, league tree, Atlas master, Waystone,
 Tablets and location. Every strategy and every pillar carries a status: "generisch" (derived from the general game
-rules), "community" (a player source such as Steve's cheat sheet), "fabi-erklaert" or "fabi-geprueft". A pillar can
+rules), "community" (a player source), "erklaert" (from own play) or "geprueft" (ticked off in the planner). A pillar can
 mark single fields apart in "field_status", for example a master taken from a source with choices we suggested.
 
 Data, all without code changes to extend (Doku/FARMING_STRATEGIEN.md describes the format):
@@ -30,7 +30,7 @@ MASTERS_PATH = APP / "poe2_atlas_masters.json"
 GRID_PATH = APP / "poe2_atlas_master_grid.json"
 
 PILLARS = ("atlas_tree", "league_tree", "master", "waystone", "tablets", "location")
-STATUSES = ("generisch", "community", "fabi-erklaert", "fabi-geprueft")
+STATUSES = ("generisch", "community", "erklaert", "geprueft")
 BUDGETS = ("low", "mid", "high")
 LOCATION_KINDS = ("any", "city", "biome", "map")
 IRRADIATED = ("no", "preferred", "required", "tablet")

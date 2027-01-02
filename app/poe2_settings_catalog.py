@@ -13,10 +13,14 @@ import re
 import unicodedata
 from typing import NamedTuple
 
+from poe2_earlier_runs import EARLIER_RUNS, STAYS
 from poe2_hotkeys import (BUBBLE_ACTION, HIDEOUT_ACTION, HUD_HOTKEYS, ITEM_CHECK_ACTION, ITEM_FILTER_ACTION,
                           OWN_BOOK_KEY, RUNESHAPE_ACTION, SEARCH_FOCUS_ACTION)
+from poe2_hud_stream import TRADE_PREF
+from poe2_key_search import HOTKEY_NAMES, hotkey_query, unfinished_hotkey_query
 from poe2_language import ui_text
 from poe2_overlay_base import GUIDE_SECTIONS, HUD_QUICK, HUD_TABS, SEARCH_BAR_SECTIONS
+from poe2_overlay_lookup import asks_for_game_keys
 
 # The start page's tiles (Fabi, 24.12.2026: "Ja, so bauen" to the draft over the full width). Each opens its topics.
 TILES = {
@@ -63,13 +67,14 @@ _PAGES = (
          ("Wie das Runbook ein Gebiet zeigt.", "How Runbook shows an area."), ("mode",), "kampagne"),
     Page("campaign", "detailed", ("Gebietsabschnitte", "Area sections"),
          ("Gilt für alle Ansichten. Intelligent und Intelligent (Modern) zeigen den aktuellen Schritt, solange "
-          "Layout oder Quests eingeblendet sind.",
+          "Orientierung oder Aufgaben eingeblendet sind.",
           "Applies to every view. Intelligent and Intelligent (Modern) show the current step while Layout or "
           "Quests are visible."),
          (*(f"section:{name}" for name in GUIDE_SECTIONS), "section_presets"), "abschnitte"),
     Page("campaign", "checklist", ("Checkliste", "Checklist"),
          ("Aufgaben abhaken und die Checkliste neu beginnen.", "Tick off tasks and start the checklist over."),
-         ("checklist", "checklist_detail", "checklist_fold", "checklist_hide", "checklist_run"), "checkliste"),
+         ("checklist", "checklist_detail", "checklist_fold", "checklist_hide", "checklist_run",
+          "checklist_runs"), "checkliste"),
     Page("campaign", "boss", ("Bosse und Level", "Bosses and level"),
          ("Boss-Guide, Level, XP-Ausbeute und Speedrun-Timer.", "Boss guide, level, XP efficiency and speedrun timer."),
          ("auto_boss", "key:7", "level", "timer", "timer_view", "key:5", "key:6"), "bosse"),
@@ -126,7 +131,7 @@ _PAGES = (
          ("welcome", "tutorial", "open_now", "app_menu"), "beim_start"),
     Page("start", "external", ("Website und Stream", "Website and stream"),
          ("Inhalte von buildschmiede.de, Clips und OBS.", "Content from buildschmiede.de, clips and OBS."),
-         ("obs", "website", "tooltips", "website_status", "clips", "clips_staging"), "streamen"),
+         ("obs", "stream_trade", "website", "tooltips", "website_status", "clips", "clips_staging"), "streamen"),
 )
 PAGES = {page.key: page for page in _PAGES}
 # The pages by the names other parts of the Runbook show: "Optionen › Aussehen › Größe", the HUD's search.
@@ -176,6 +181,14 @@ G = {
     "startup": ("Beim Start", "Startup"),
     "game": ("Verbindung zum Spiel", "Connection to the game"),
 }
+
+
+def section_name(name, language):
+    """A part of the area guide as the guide itself heads it: in German "Orientierung", which Hybrid calls "Layout"."""
+    if name != "Quest":
+        return ui_text(name, language)
+    return {"de": "Aufgaben und Aufgabenbelohnungen", "hybrid": "Quests und Questbelohnungen",
+            "en": "Quests and quest rewards"}[language]
 
 
 class Option(NamedTuple):
@@ -348,7 +361,7 @@ OPTIONS = (
     *(_o(f"section:{name}", "sections",
          ("Quests und Questbelohnungen", "Quests and quest rewards") if name == "Quest"
          else (name, ui_text(name, "en")), "switch",
-         words="abschnitt einblenden ausblenden spoiler", prefs=("hidden_sections",),
+         words=f"abschnitt einblenden ausblenden spoiler {section_name(name, 'de')}", prefs=("hidden_sections",),
          old=("campaign", "Gebietsabschnitte"), needs=("campaign_tools",) if name == "Boss-Guide" else ())
       for name in GUIDE_SECTIONS),
     _o("section_presets", "sections", ("Abschnitte auf einen Blick", "Sections at a glance"), "buttons",
@@ -372,6 +385,8 @@ OPTIONS = (
        needs=("campaign_tools",)),
     _o("checklist_run", "checklist", ("Neue Run-Checkliste", "New run checklist"), "button",
        words="neu run charakter zweiter haken zurücksetzen reset", old=("campaign", "Checkliste")),
+    _o("checklist_runs", "checklist", EARLIER_RUNS, "runs", tip=STAYS,
+       words="alte checkliste durchlauf run wieder öffnen zurückholen wiederherstellen früher löschen haken old restore"),
     _o("auto_boss", "bosses",
        ("Boss-Guide automatisch öffnen", "Open the boss guide by itself"),
        "switch", tip=("Öffnet ihn in Gebieten, deren Boss das Runbook kennt.",
@@ -523,6 +538,13 @@ OPTIONS = (
             "erscheinen dann mit im Stream.", "Add this address as a browser source (1920 × 1080) over the game in "
             "OBS. The price check and pop-ups then show in the stream as well."),
        words="obs stream browserquelle port twitch", needs=("campaign_tools",)),
+    _o("stream_trade", "obs", ("Handelsseite im Stream zeigen", "Show the trade site in the stream"), "switch",
+       tip=("Die Handelsseite neben dem Preis-Check erscheint dann auch in der Browserquelle. Zuschauer sehen dort auch "
+            "deinen Accountnamen und die Namen der Verkäufer, die Anmeldung aber nie.",
+            "The trade site beside the price check then shows in the browser source as well. Viewers also see your "
+            "account name and the sellers' names there, but never the login."),
+       words="obs stream trade seite trade-seite handel handelsseite browser fenster twitch account", prefs=(TRADE_PREF,),
+       needs=("campaign_tools", "trade_panel")),
     # Aussehen -----------------------------------------------------------------------------------------------------
     _o("theme", "design", ("Design", "Design"), "choice", words="farbe design thema theme dunkel",
        prefs=("theme", "beginner_theme"), old=("design", "Themes")),
@@ -694,7 +716,7 @@ OPTIONS = (
             "beside the rows. Applies from the next time it opens."),
        words="runenbuch runeshape namen zeilen verrutscht breiter spalte preise buch", prefs=("runeshape_names",)),
     _o("game_keys", "keys", ("PoE-2-Tastenbelegung", "PoE 2 key bindings"), "button",
-       words="spiel tasten belegung poe2 tastatur", old=("hotkeys", "Seitenkopf")),
+       words="spiel poe2 " + " ".join(HOTKEY_NAMES), old=("hotkeys", "Seitenkopf")),
 )
 BY_ID = {option.id: option for option in OPTIONS}
 
@@ -750,6 +772,9 @@ def search(query, available, values=None, limit=7):
     question = next((item for item in QUESTIONS
                      if len(folded) >= 3 and any(folded in fold(text) for text in item[0])
                      or words and any(all(word in fold(text) for word in words) for text in item[0])), None)
+    asked = hotkey_query(query) or unfinished_hotkey_query(query)
+    if asked and asked.change and not (question or asked.topic or asked.own):
+        question = next(item for item in QUESTIONS if item[0][0] == "Taste ändern")  # "Hotkeys umbelegen"
     tokens = [word for word in folded.split() if (len(word) > 1 and word not in _STOP) or "+" in word]
     complete, partial = [], []
     for option in OPTIONS:
@@ -767,6 +792,11 @@ def search(query, available, values=None, limit=7):
     # Options that have every word come first; only without them the draft's looser count decides.
     ids = [ident for ident in (question[1] if question else ()) if ident in available]
     ids += [ident for _, _, ident in sorted(complete or partial) if ident not in ids]
+    if "game_keys" in available and (asked and not asked.topic and not asked.own or asks_for_game_keys(query, not ids)):
+        # The keys of the game: first where only they are asked for, else after the options that fit.
+        others = [ident for ident in ids if ident != "game_keys"]
+        first = not others or asked and asked.sure and not (asked.topic or question)
+        ids = ["game_keys", *others] if first else [*others[:limit - 1], "game_keys"]
     return question, ids[:limit]
 
 

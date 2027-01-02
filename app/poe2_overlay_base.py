@@ -261,8 +261,11 @@ LOOKUP_VISUALS = {
 }
 LOOKUP_MENU_AREAS = {
     ("tab", "quest"): "campaign", ("tab", "build"): "build-section",
-    ("lookup", "builds"): "builds", ("lookup", "market"): "market",
+    ("lookup", "builds"): "builds", ("lookup", "market"): "market", ("lookup", "shortcuts"): "shortcuts",
 }
+# The signs of the groups on the page with the game's keys (GUIDE "hotkey_groups").
+KEY_GROUP_ICONS = {"controls": "keyboard", "menus": "detailed", "stash": "inventory", "npc": "market", "travel": "pin",
+                   "skills": "gem", "chat": "sound", "trade": "currency"}
 HUD_ICON_ART = {
     # The Schmiedeplan mark of the website's Blueprint planner.
     "blueprint": ("topics/blueprint-schmiedeplan.png", "build"),

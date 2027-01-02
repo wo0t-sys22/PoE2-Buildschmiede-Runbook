@@ -62,7 +62,8 @@ REQUIREMENTS = {
 STATUS = {"Corrupted": "Verderbt", "Mirrored": "Gespiegelt", "Unidentified": "Nicht identifiziert"}
 META = {"rarity", "seltenheit", "unique id", "item id", "item class", "league", "source", "prefix", "suffix",
         "crafted", "has alt variant", "variant", "selected variant", "quality catalyst", "catalyst",
-        "catalystquality", "quality (attribute modifiers)", "sockets", "socket", "gegenstandsklasse", "sockel", "katalysator"}
+        "catalystquality", "quality (attribute modifiers)", "sockets", "socket", "gegenstandsklasse", "sockel", "fassungen",
+        "katalysator"}
 TAGS = re.compile(r"\{([^{}]*)\}")
 RANGE = re.compile(r"\(([+-]?\d+(?:\.\d+)?)\s*[-–—]\s*([+-]?\d+(?:\.\d+)?)\)")
 NUMBERS = re.compile(r"[+-]?(?:" + RANGE.pattern + r"|\d+(?:\.\d+)?)")
@@ -80,7 +81,8 @@ def without_item_notes(raw):
     """Copied item text without the game's note that the character cannot use the item."""
     return CANNOT_USE_NOTE.sub("", raw) if raw else raw
 RUNE_LINE = re.compile(r"^[ \t]*Rune:[ \t]*([^\r\n]*)", re.I | re.M)
-SOCKET_LINE = re.compile(r"^[ \t]*(?:Sockets?|Sockel):[ \t]*([^\r\n]*)", re.I | re.M)
+# The German client writes "Fassungen: S S" (client 1.0.1.1, ClientStrings ItemDisplayStringSockets).
+SOCKET_LINE = re.compile(r"^[ \t]*(?:Sockets?|Sockel|Fassungen):[ \t]*([^\r\n]*)", re.I | re.M)
 # Endgame bases the catalogue does not list (client 1.0.0.3, BaseItemTypes, English and German name): the relics and
 # coins of the Trial of the Sekhemas, the Inscribed Ultimatum and a few keys. GGG's Trade lists them all.
 ENDGAME_BASES = {
@@ -103,38 +105,25 @@ ENDGAME_BASES = {
     "Ancient Rune of Blades": ("Uralte Rune der Klingen", "currency"),
     "Ancient Rune of Mechanism": ("Uralte Rune der Mechanismen", "currency"),
 }
-# Bases only uniques have that the catalogue does not list (client 1.0.0.3, BaseItemTypes, English and German name,
-# item class; GGG's Trade lists them all, 13.12.2026): the Verisium variants "Runeforged …"/"Runemastered …" and the
-# bases of new uniques.
-UNIQUE_BASES = {
-    "Loaded Belt": ("Beladener Gürtel", "Belt"), "Scarlet Pendant": ("Scharlachroter Anhänger", "Amulet"),
-    "Maji Platemail": ("Maji-Plattenpanzer", "Body Armour"),
-    "Runemastered Lace Hood": ("Runenveredelte Bestickte Haube", "Helmet"),
-    "Featherweight Boots": ("Federleichte Stiefel", "Boots"), "Anemic Flask": ("Farbloses Fläschchen", "Mana Flask"),
-    "Winged Dagger": ("Geflügelter Dolch", "Dagger"), "Cursed Blade": ("Verwünschte Klinge", "Two Hand Sword"),
-    "Runemastered Vampiric Longsword": ("Runenveredeltes Vampirisches Langschwert", "Two Hand Sword"),
-    "Runeforged Arced Blade": ("Runengeschmiedete Gebogene Klinge", "Two Hand Sword"),
-    "Runeforged Bastard Sword": ("Runengeschmiedeter Anderthalbhänder", "Two Hand Sword"),
-    "Runeforged Warden Bow": ("Runengeschmiedeter Wächterinbogen", "Bow"),
-    "Conscripted Instrument": ("Eingezogenes Instrument", "Crossbow"), "Rotwood Oar": ("Rotholz-Ruder", "Staff"),
-    "Runeforged Wrapped Quarterstaff": ("Runengeschmiedeter Gewickelter Kampfstab", "Warstaff"),
-    "Runeforged Long Quarterstaff": ("Runengeschmiedeter Langer Kampfstab", "Warstaff"),
-    "Runemastered Long Quarterstaff": ("Runenveredelter Langer Kampfstab", "Warstaff"),
-    "Runeforged Gothic Quarterstaff": ("Runengeschmiedeter Gotischer Kampfstab", "Warstaff"),
-    "Runemastered Gothic Quarterstaff": ("Runenveredelter Gotischer Kampfstab", "Warstaff"),
-    "Runeforged Crescent Quarterstaff": ("Runengeschmiedeter Halbmond-Kampfstab", "Warstaff"),
-    "Runeforged Steelpoint Quarterstaff": ("Runengeschmiedeter Stahlspitzen-Kampfstab", "Warstaff"),
-}
-# Uniques on those bases that the catalogue does not list yet (client 1.0.0.3, Words): English and German name.
+# The catalogue's names of the client's equipment classes where the two differ.
+CLASS_TYPES = {"TowerShield": "Shield", "Targe": "Shield", "CrestShield": "Shield", "Warstaff": "Quarterstaff",
+               "UtilityFlask": "Charm", "LifeFlask": "Life Flask", "ManaFlask": "Mana Flask"}
+# Equipment bases of the client table GGG's Trade does not list (its item list of 24.12.2026): a search for one fails.
+UNTRADED_BASES = frozenset({"Energy Blade", "Golden Bracers", "Golden Greaves", "Golden Plate", "Golden Shield",
+                            "Primordial Blade", "Temporal Blade"})
+# The variants rune crafting makes of a base; the client names them after it.
+RUNE_BASE = re.compile(r"^(?:Runeforged|Runemastered) ")
+# Uniques the catalogue does not list yet (client 1.0.1.1, Words): English and German name.
 NEW_UNIQUES = {
     "Belmund's Bandolier": "Belmunds Patronengurt", "Reins of the Lord": "Zügel des Fürsten",
     "Seven-League Step": "Sieben-Meilen-Schritt", "Cradle of Blood": "Wiege des Blutes", "Belmund's Bane": "Belmunds Fluch",
     "Makoto": "Makoto", "Penance": "Buße", "The Watcher in the Dark": "Der Wächter in der Dunkelheit",
+    "Anoint in Blood": "Mit Blut gesalbt",
 }
 # Kinds of non-equipment bases a copied item names in English or German; of these, the kinds rolling magic modifiers
 # carry the base between prefix and suffix of a magic name ("Abounding Delirium Tablet of Shrines").
 ENDGAME_KINDS = frozenset({"tablet", "waystone", "relic", "barya", "coin", "endgame", "currency", "unique base"})
-MAGIC_ENDGAME_KINDS = frozenset({"tablet", "waystone", "relic", "coin"})
+MAGIC_ENDGAME_KINDS = frozenset({"tablet", "waystone", "relic", "coin", "unique base"})
 
 
 @dataclass(frozen=True)
@@ -157,13 +146,23 @@ def _gear_data():
         return json.load(stream)
 
 
+def _client_bases():
+    """{base: (German name, type)} of all equipment in the client's base table (tools/import_item_filter_bases.py). The
+    catalogue may lack some of it, such as the bases of a new patch (tools/import_client_items.py adds them)."""
+    from poe2_item_filter import base_data
+
+    types = {row["type"] for row in _gear_data()["bases"].values()}
+    return {name: (row[0], kind) for name, row in base_data()[0]["bases"].items()
+            if (kind := CLASS_TYPES.get(row[1], row[1])) in types and name not in UNTRADED_BASES}
+
+
 @lru_cache(maxsize=1)
 def _items():
     # Gear data names bases by the website's keys; where 1.0 gave a key's name to another base, the key wins.
     # name10: the 1.0 name of a unique the website keys by its older name (tools/import_poe2db_uniques.py).
     return {**{name: {"name": name, "de": de, "kind": kind} for name, (de, kind) in ENDGAME_BASES.items()},
             **{name: {"name": name, "de": de, "kind": "unique base", "item": {"type": kind}}
-               for name, (de, kind) in UNIQUE_BASES.items()},
+               for name, (de, kind) in _client_bases().items()},
             **{name: {"name": name, "de": de, "kind": "unique"} for name, de in NEW_UNIQUES.items()},
             **{key: row for row in catalogue()["items"]
                for key in (row.get("name10"), row["name"], row.get("gameId"), row.get("currencyId")) if key},
@@ -310,6 +309,8 @@ def game_base(name):
     if plain != name.strip():
         if (key := _game_names().get(plain.casefold())) or (key := canonical_base(plain)) in _gear_data()["bases"]:
             return key
+        if (key := _endgame_names()[0].get(plain.casefold())) and _items()[key]["kind"] == "unique base":
+            return key
     return base
 
 
@@ -323,8 +324,10 @@ def _canonical_unique(name, base):
     if len(candidates) == 1:
         return next(iter(candidates))
     base = canonical_base(base)
+    # A runeforged or runemastered unique goes by its plain base there.
+    bases = (base, RUNE_BASE.sub("", base))
     matching = [candidate for candidate in candidates
-                if (uniques.get(candidate, {}).get("base") or _items().get(candidate, {}).get("base")) == base]
+                if (uniques.get(candidate, {}).get("base") or _items().get(candidate, {}).get("base")) in bases]
     return matching[0] if len(matching) == 1 else name
 
 
@@ -334,31 +337,68 @@ def _shared_names():
 
 
 ITEM_CLASS_LINE = re.compile(r"^(?:Item Class|Gegenstandsklasse):\s*(.+)$", re.I)
-NEEDED_LEVEL = re.compile(r"^(?:(?:Requires|Benötigt):?\s+)?(?:Level|Stufe):?\s+(\d+)", re.I)
+# The client's word is "Erfordert: " (ClientStrings ItemRequirementsLabel).
+NEEDED_LEVEL = re.compile(r"^(?:(?:Requires|Erfordert|Benötigt):?\s+)?(?:Level|Stufe):?\s+(\d+)", re.I)
 OWN_LEVEL = re.compile(r"^(?:Item Level|Gegenstandsstufe):\s*(\d+)", re.I)
+
+
+def _found(pattern, lines):
+    return next((match[1].strip() for line in lines if (match := pattern.match(line.strip()))), "")
+
+
+def _of_class(bases, lines):
+    """Those of the bases that belong to the copied item's class, all of them where none does."""
+    from poe2_item_filter import base_info, class_name, german_class
+
+    kind, rows = _found(ITEM_CLASS_LINE, lines).casefold(), _gear_data()["bases"]
+    classes = {base: class_name(info[1]) for base in bases
+               if (info := base_info(rows.get(base, {}).get("name10") or base))}
+    return [base for base in bases if kind and base in classes
+            and kind in (classes[base].casefold(), german_class(classes[base]).casefold())] or list(bases)
+
+
+# The damage and defences a base prints on the item, by their names in the catalogue.
+PRINTED_VALUES = {"Physical Damage": "Physischer Schaden", "Armour": "Rüstung", "Evasion": "Ausweichwert",
+                  "Energy Shield": "Energieschild"}
+PRINTED_VALUE = re.compile(r"^([^:]+?)(?: Rating)?:\s*(\d+(?:\.\d+)?)(?:\s*[-–]\s*(\d+(?:\.\d+)?))?\s*(\(augmented\))?$", re.I)
+
+
+def _printed_values(lines):
+    """{(name, place): (number, raised)} of the values a card or a catalogue entry prints."""
+    found, names = {}, {word.casefold(): key for key, german in PRINTED_VALUES.items() for word in (key, german)}
+    for match in filter(None, (PRINTED_VALUE.match(line.strip()) for line in lines)):
+        if key := names.get(match[1].casefold()):
+            for place, number in enumerate(filter(None, match.group(2, 3))):
+                found.setdefault((key, place), (float(number), bool(match[4])))
+    return found
+
+
+def _of_values(bases, lines):
+    """Those of the bases that can have the values the item prints, all of them where none can: a value no modifier
+    raised is the base's own, a raised one is not below it."""
+    printed, rows = _printed_values(lines), _gear_data()["bases"]
+
+    def fits(base):
+        own = _printed_values(rows[base].get("stats") or ())
+        pairs = [(number, *printed[key]) for key, (number, _raised) in own.items() if key in printed]
+        return bool(pairs) and all(abs(number - shown) < 1 or raised and shown > number for number, shown, raised in pairs)
+
+    return [base for base in bases if fits(base)] or list(bases)
 
 
 def shared_base(name, lines):
     """The base behind a name several bases share, "" for any other name: the German client calls both the Twin and the
-    Gemini Crossbow "Zwillingsarmbrust". Of those of the copied item's class it is the highest one the level it asks
-    for allows, without that line its item level. A modifier may ask for more than the base; the price then is that
-    of the higher base."""
+    Gemini Crossbow "Zwillingsarmbrust". Of those of the copied item's class whose damage and defences it prints it is
+    the highest one the level it asks for allows, without that line its item level. A modifier may ask for more than
+    the base; where the values are raised as well, the price then is that of the higher base."""
     plain = name.strip()
     for pattern in BASE_DECORATIONS:
         plain = pattern.sub("", plain, count=1)
     bases = _shared_names().get(plain.casefold())
     if not bases:
         return ""
-    from poe2_item_filter import base_info, class_name, german_class
-
-    def found(pattern):
-        return next((match[1].strip() for line in lines if (match := pattern.match(line.strip()))), "")
-
-    kind, rows = found(ITEM_CLASS_LINE).casefold(), _gear_data()["bases"]
-    classes = {base: class_name(info[1]) for base in bases if (info := base_info(rows[base].get("name10") or base))}
-    bases = [base for base in bases if kind and base in classes
-             and kind in (classes[base].casefold(), german_class(classes[base]).casefold())] or list(bases)
-    level = int(found(NEEDED_LEVEL) or found(OWN_LEVEL) or 100)
+    bases, rows = _of_values(_of_class(bases, lines), lines), _gear_data()["bases"]
+    level = int(_found(NEEDED_LEVEL, lines) or _found(OWN_LEVEL, lines) or 100)
     needed = {base: rows[base].get("reqLevel") or 0 for base in bases}
     fitting = [base for base in bases if needed[base] <= level] or [min(bases, key=needed.get)]
     return max(fitting, key=lambda base: (needed[base], "(" not in base, base))
@@ -390,12 +430,14 @@ def _named_base(name, rarity, lines):
     if rarity != "magic":
         return base
     words = name.casefold().split()
-    aliases = _magic_aliases()
+    aliases = {**_magic_aliases(), **_game_names()}  # a name 1.0 gave to another base is that one's
     longest = max((label.count(" ") + 1 for label in aliases), default=0)
     for size in range(min(len(words) - 1, longest), 0, -1):
         labels = [" ".join(words[start:start + size]) for start in range(len(words) - size + 1)]
         matches = {aliases[label] for label in labels if label in aliases} or \
             {key for label in labels if lines and (key := shared_base(label, lines))}
+        if len(matches) > 1:  # "Sapphire Kopis": the affix word is a jewel's name as well
+            matches = set(_of_class(matches, lines))
         if matches:
             return matches.pop() if len(matches) == 1 else base
     return base
@@ -714,7 +756,10 @@ def item_card(gear, language, *, show_targets=False):
     rarity = "unique" if unique and not raw else item_rarity(gear, record)
     explicit_name = _str(gear.get("sourceName"))
     title_record = _items().get(name, {}) if explicit_name else record
-    if explicit_name and canonical_base(explicit_name) == base_name:
+    # The game's text names a base as 1.0 does, where the catalogue may key another one by that name (Greatbow).
+    if raw and explicit_name and _game_names().get(explicit_name.casefold()) == base_name:
+        title_record = {**_items().get(base_name, {}), "name": base["name10"]}
+    elif explicit_name and canonical_base(explicit_name) == base_name:
         title_record = _items().get(base_name, {})
     title = title_record.get("name") or name
     if language == "de":
@@ -722,11 +767,16 @@ def item_card(gear, language, *, show_targets=False):
         base_title = _items().get(base_name, {}).get("de") or source["deNames"].get(base_name, base_name)
     else:
         base_title = _items().get(base_name, {}).get("name") or base_name
+        name10 = base.get("name10")
+        if name10 in source["bases"] and _game_names().get(name10.casefold()) == base_name:
+            # The Studded Boots: another base of the catalogue still has their name, so the record keeps the older one.
+            title, base_title = name10 if title == base_title else title, name10
         title, base_title = _shown_name(title, base_name), _shown_name(base_title, base_name)
     icon = record.get("imageLocal") if record.get("kind") == "currency" else None
-    # The pictures go by the bases' older names, as a rare item's does: the record's 1.0 name of six bases is the older
-    # name of another one ("Greatbow", Review 22.12.2026).
-    icon = (icon or item_art_ref(name if german_copy else record.get("name") or name, base_name)
+    # The pictures go by the bases' keys, as a rare item's does: the record's 1.0 name of six bases is the older name of
+    # another one ("Greatbow", Review 22.12.2026), and what the game calls "Dark Blade" has the record of the Falchion.
+    plain = base and not unique and (record.get("kind") or "base") in ("base", "unique base")
+    icon = (icon or item_art_ref(base_name if plain else name if german_copy else record.get("name") or name, base_name)
             or endgame_art_ref(base_name, rarity == "unique"))
     return ItemCard(title, base_title if base_title != title else "", rarity, icon, sections,
                     RARITIES[rarity][language == "en"] if title else "")

@@ -82,7 +82,7 @@ HILFE
 • Das Runbook startet nicht: Der Grund steht meist in
   app\userdata\overlay_fehler.txt.
 • Für OBS: Die Adresse der Browserquelle steht unter
-  Optionen → Streamen & Website.
+  Optionen → Website und Stream.
 
 EXTRA FÜR AUTOHOTKEY
 

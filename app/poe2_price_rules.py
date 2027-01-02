@@ -47,7 +47,7 @@ CLASS_NAMES = {
     "weapon.wand": ("Zauberstäbe", "Wands"), "weapon.staff": ("Stäbe", "Staves"),
     "jewel": ("Juwelen", "Jewels"), "armour.shield": ("Schilde", "Shields"),
     "armour.buckler": ("Faustschilde", "Bucklers"), "weapon.talisman": ("Talismane", "Talismans"),
-    "weapon.sceptre": ("Zepter", "Sceptres"),
+    "weapon.sceptre": ("Zepter", "Sceptres"), "weapon.trap": ("Fallen", "Traps"),
 }
 DPS_NAMES = {"pdps": ("Phys-DPS", "physical DPS"), "edps": ("Ele-DPS", "elemental DPS"),
              "dps": ("Gesamt-DPS", "total DPS")}

@@ -27,9 +27,11 @@ from poe2_round_art import check_box
 # German, hybrid, English.
 TEXTS = {
     "title": ("Problem melden", "Problem melden", "Report a problem"),
-    "intro": ("Beschreib kurz, was nicht geht. Fabi bekommt deine Beschreibung und die Protokolle, die du anhakst.",
-              "Beschreib kurz, was nicht geht. Fabi bekommt deine Beschreibung und die Logs, die du anhakst.",
-              "Describe briefly what does not work. Fabi gets your description and the logs you tick."),
+    "intro": ("Beschreib kurz, was nicht geht. Die Buildschmiede bekommt deine Beschreibung und die Protokolle, die du "
+              "anhakst.",
+              "Beschreib kurz, was nicht geht. Die Buildschmiede bekommt deine Beschreibung und die Logs, die du "
+              "anhakst.",
+              "Describe briefly what does not work. The Buildschmiede gets your description and the logs you tick."),
     "question": ("Was geht nicht?", "Was geht nicht?", "What does not work?"),
     "attachments": ("Anhänge", "Anhänge", "Attachments"),
     "cleaned": ("Vor dem Senden entfernt das Runbook Benutzer- und Charakternamen, Chat und Flüstern, IP- und "
@@ -54,13 +56,13 @@ TEXTS = {
     "preparing": ("Wird vorbereitet …", "Wird vorbereitet …", "Preparing …"),
     "sending": ("Wird gesendet …", "Wird gesendet …", "Sending …"),
     "sent": ("Gesendet. Dein Code:", "Gesendet. Dein Code:", "Sent. Your code:"),
-    "tell": ("Schick den Code Fabi im Chat oder auf Discord.", "Schick den Code Fabi im Chat oder auf Discord.",
-             "Send the code to Fabi in the chat or on Discord."),
-    "text_only": ("Die Website hat nur deinen Text angenommen, noch keine Protokolle. Wenn Fabi danach fragt: "
+    "tell": ("Schick uns den Code im Chat oder auf Discord.", "Schick uns den Code im Chat oder auf Discord.",
+             "Send us the code in the chat or on Discord."),
+    "text_only": ("Die Website hat nur deinen Text angenommen, noch keine Protokolle. Wenn wir danach fragen: "
                   "„Als Datei speichern“ und die Datei auf Discord schicken.",
-                  "Die Website hat nur deinen Text angenommen, noch keine Logs. Wenn Fabi danach fragt: "
+                  "Die Website hat nur deinen Text angenommen, noch keine Logs. Wenn wir danach fragen: "
                   "„Als Datei speichern“ und die Datei auf Discord schicken.",
-                  "The website took your text only, no logs yet. If Fabi asks for them: \"Save as file\" and "
+                  "The website took your text only, no logs yet. If we ask for them: \"Save as file\" and "
                   "send the file on Discord."),
     "offline": ("Senden hat nicht geklappt: keine Verbindung zur Website.",
                 "Senden hat nicht geklappt: keine Verbindung zur Website.",
@@ -71,12 +73,12 @@ TEXTS = {
     "failed": ("Senden hat nicht geklappt: Die Website hat abgelehnt ({reason}).",
                "Senden hat nicht geklappt: Die Website hat abgelehnt ({reason}).",
                "Sending failed: the website refused ({reason})."),
-    "fallback": ("Speichere die Meldung als Datei und schick sie Fabi auf Discord.",
-                 "Speichere die Meldung als Datei und schick sie Fabi auf Discord.",
-                 "Save the report as a file and send it to Fabi on Discord."),
-    "saved": ("Gespeichert: {path}\nSchick die Datei Fabi auf Discord.",
-              "Gespeichert: {path}\nSchick die Datei Fabi auf Discord.",
-              "Saved: {path}\nSend the file to Fabi on Discord."),
+    "fallback": ("Speichere die Meldung als Datei und schick sie uns auf Discord.",
+                 "Speichere die Meldung als Datei und schick sie uns auf Discord.",
+                 "Save the report as a file and send it to us on Discord."),
+    "saved": ("Gespeichert: {path}\nSchick uns die Datei auf Discord.",
+              "Gespeichert: {path}\nSchick uns die Datei auf Discord.",
+              "Saved: {path}\nSend us the file on Discord."),
     "save_failed": ("Speichern hat nicht geklappt: {error}", "Speichern hat nicht geklappt: {error}",
                     "Saving failed: {error}"),
     "preview_title": ("Vorschau: genau das wird gesendet", "Vorschau: genau das wird gesendet",

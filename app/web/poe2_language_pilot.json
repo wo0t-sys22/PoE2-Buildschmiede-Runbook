@@ -701,6 +701,36 @@
     "Strg-Klick / Alt-Klick / Strg + Alt-Klick": {
       "en": "Ctrl-click / Alt-click / Ctrl + Alt-click"
     },
+    "D / Strg + D": {
+      "en": "D / Ctrl + D"
+    },
+    "F / Strg + Z": {
+      "en": "F / Ctrl + Z"
+    },
+    "# (US: /)": {
+      "en": "/"
+    },
+    "Ö (US: `)": {
+      "en": "` (backtick)"
+    },
+    "Ä (US: ')": {
+      "en": "' (apostrophe)"
+    },
+    "Alt halten": {
+      "en": "Hold Alt"
+    },
+    "Strg + Alt + C": {
+      "en": "Ctrl + Alt + C"
+    },
+    "Alt halten / Strg halten": {
+      "en": "Hold Alt / hold Ctrl"
+    },
+    "R / Shift + R / F / Entf": {
+      "en": "R / Shift + R / F / Delete"
+    },
+    "Nicht belegt": {
+      "en": "Not bound"
+    },
     "Rechtsklick → Linksklick": {
       "en": "Right click → Left click"
     },
@@ -2441,7 +2471,7 @@
               }
             },
             {
-              "hybrid": "Öffne die Blacksmith's Chest bei den Werkzeugen für eine Artificer's Orb und eine Blank Rune. Tausche die Blank Rune bei Renly gegen eine Rune deiner Wahl ein.",
+              "hybrid": "Öffne die Blacksmith's Chest bei den Werkzeugen für einen Artificer's Orb und eine Blank Rune. Tausche die Blank Rune bei Renly gegen eine Rune deiner Wahl ein.",
               "de": "Öffne die Schmiedetruhe bei den Werkzeugen für eine Handwerkersphäre und eine Leere Rune. Tausche die Leere Rune bei Renly gegen eine Rune deiner Wahl ein.",
               "en": "Open the Blacksmith's Chest near the tools for an Artificer's Orb and a Blank Rune. Exchange the Blank Rune with Renly for a rune of your choice.",
               "checkId": "run:ogham-blacksmith-chest",
@@ -2476,7 +2506,7 @@
           "tone": "gameplay_title",
           "lines": [
             {
-              "hybrid": "Eine Artificer's Orb fügt geeigneten Waffen oder Rüstungsteilen einen Sockel hinzu. Nutze sie möglichst zusammen mit einer passenden Rune, um deine Ausrüstung zu verbessern.",
+              "hybrid": "Ein Artificer's Orb fügt geeigneten Waffen oder Rüstungsteilen einen Sockel hinzu. Nutze ihn möglichst zusammen mit einer passenden Rune, um deine Ausrüstung zu verbessern.",
               "de": "Eine Handwerkersphäre fügt geeigneten Waffen oder Rüstungsteilen eine Einfassung hinzu. Nutze sie möglichst zusammen mit einer passenden Rune, um deine Ausrüstung zu verbessern.",
               "en": "An Artificer's Orb adds a socket to eligible weapons or armour. Use it with a suitable rune when possible to improve your gear.",
               "termRefs": {
@@ -6496,7 +6526,7 @@
           "tone": "optional",
           "lines": [
             {
-              "hybrid": "Halte am Rand beim Checkpoint nach dem Faridun War Cache Ausschau. Darin kann eine Artificer's Orb liegen. Nimm den Abstecher mit, wenn er kurz ist.",
+              "hybrid": "Halte am Rand beim Checkpoint nach dem Faridun War Cache Ausschau. Darin kann ein Artificer's Orb liegen. Nimm den Abstecher mit, wenn er kurz ist.",
               "de": "Halte am Rand beim Kontrollpunkt nach der Faridun-Kriegstruhe Ausschau. Darin kann eine Handwerkersphäre liegen. Nimm den Abstecher mit, wenn er kurz ist.",
               "en": "Look for the Faridun War Cache by a Checkpoint at the edge. It can hold an Artificer's Orb. Take the detour if it is short.",
               "checkId": "run:a2-quarry-cache",
@@ -8982,7 +9012,7 @@
               }
             },
             {
-              "hybrid": "Prüfe am Checkpoint am Gebietsrand das Skelett bei The Unremembered. Dort findest du eine Artificer's Orb.",
+              "hybrid": "Prüfe am Checkpoint am Gebietsrand das Skelett bei The Unremembered. Dort findest du einen Artificer's Orb.",
               "de": "Prüfe am Kontrollpunkt am Gebietsrand das Skelett bei der Vergessenen Mulde. Dort findest du eine Handwerkersphäre.",
               "en": "Check The Unremembered skeleton by the Checkpoint at the edge of the area for an Artificer's Orb.",
               "checkId": "run:a2-deshar-container",
@@ -10395,7 +10425,7 @@
               }
             },
             {
-              "hybrid": "Halte kurz vor dem Ausgang nach dem Orok Campfire Ausschau. Prüfe den Korb für eine Lesser Jeweller's Orb.",
+              "hybrid": "Halte kurz vor dem Ausgang nach dem Orok Campfire Ausschau. Prüfe den Korb für einen Lesser Jeweller's Orb.",
               "de": "Halte kurz vor dem Ausgang nach dem Orok-Lagerfeuer Ausschau. Prüfe den Korb für eine Kleine Sphäre des Goldschmieds.",
               "en": "Look for the Orok Campfire near the exit. Check the basket for a Lesser Jeweller's Orb.",
               "checkId": "run:a3-marsh-orok",
@@ -10754,7 +10784,7 @@
           "tone": "success",
           "lines": [
             {
-              "hybrid": "Gib das Orok Poison bei Servi ab. Wähle dauerhaft einen Bonus: 25 % erhöhter Stun Threshold, 30 % erhöhter Elemental Ailment Threshold oder 25 % erhöhte Mana Regeneration Rate. Benutze den gewählten Venom Draught und nimm bei der Abgabe auch die Artificer's Orb mit.",
+              "hybrid": "Gib das Orok Poison bei Servi ab. Wähle dauerhaft einen Bonus: 25 % erhöhter Stun Threshold, 30 % erhöhter Elemental Ailment Threshold oder 25 % erhöhte Mana Regeneration Rate. Benutze den gewählten Venom Draught und nimm bei der Abgabe auch den Artificer's Orb mit.",
               "de": "Gib das Orok-Gift bei Servi ab. Wähle dauerhaft einen Bonus: 25 % erhöhte Betäubungsschwelle, 30 % erhöhte Schwelle für elementare Beeinträchtigungen oder 25 % erhöhte Manaregenerationsrate. Benutze das gewählte Giftgemisch und nimm bei der Abgabe auch die Handwerkersphäre mit.",
               "en": "Give the Orok Poison to Servi. Choose one permanent bonus: 25% increased stun threshold, 30% increased elemental ailment threshold or 25% increased mana regeneration rate. Use the chosen draught and collect the Artificer's Orb from the turn-in.",
               "checkId": "run:a3-town-poison",
@@ -13820,7 +13850,7 @@
           "tone": "quest",
           "lines": [
             {
-              "hybrid": "Gib den Hammer of Kamasa bei Oswald im Ziggurat Encampment ab. Das schaltet die Forgemaster's Bench frei. Dazu bekommst du eine Uncut Skill Gem (Stufe 11), eine Artificer's Orb und 1000 Gold.",
+              "hybrid": "Gib den Hammer of Kamasa bei Oswald im Ziggurat Encampment ab. Das schaltet die Forgemaster's Bench frei. Dazu bekommst du eine Uncut Skill Gem (Stufe 11), einen Artificer's Orb und 1000 Gold.",
               "de": "Gib den Hammer von Kamasa bei Oswald im Zikkurat-Lager ab. Das schaltet die Schmiedemeister-Werkbank frei. Dazu bekommst du eine ungeschnittene Fertigkeitengemme (Stufe 11), eine Handwerkersphäre und 1000 Gold.",
               "en": "Give Oswald the Hammer of Kamasa in Ziggurat Encampment to unlock the Forgemaster's Bench. You also get an Uncut Skill Gem (level 11), an Artificer's Orb and 1000 gold.",
               "checkId": "route:a3-molten-vault",
@@ -16158,7 +16188,7 @@
               }
             },
             {
-              "hybrid": "Geh in die Doomed Mine, wenn du sie unterwegs findest. Interagiere mit der versteinerten Formation für eine Lesser Jeweller's Orb.",
+              "hybrid": "Geh in die Doomed Mine, wenn du sie unterwegs findest. Interagiere mit der versteinerten Formation für einen Lesser Jeweller's Orb.",
               "de": "Geh in die Todgeweihte Mine, wenn du sie unterwegs findest. Interagiere mit der versteinerten Formation für eine Kleine Sphäre des Goldschmieds.",
               "en": "If you pass the Doomed Mine, enter it and interact with the Fossilised Formation for a Lesser Jeweller's Orb.",
               "checkId": "run:a4-kin-fossil",
@@ -16616,7 +16646,7 @@
               }
             },
             {
-              "hybrid": "Prüfe das verlassene Schiff am Checkpoint, wenn du vorbeikommst. In der Truhe kann eine Lesser Jeweller's Orb liegen.",
+              "hybrid": "Prüfe das verlassene Schiff am Checkpoint, wenn du vorbeikommst. In der Truhe kann ein Lesser Jeweller's Orb liegen.",
               "de": "Prüfe das verlassene Schiff am Kontrollpunkt, wenn du vorbeikommst. In der Truhe kann eine Kleine Sphäre des Goldschmieds liegen.",
               "en": "Check the Abandoned Ship by the Checkpoint if you pass it. Its chest can contain a Lesser Jeweller's Orb.",
               "checkId": "run:a4-kedge-ship",
@@ -26047,7 +26077,7 @@
     },
     "a1-first-craft": {
       "basis": {
-        "hybrid": "Eine Orb of Transmutation macht aus einer brauchbaren weißen Base ein Magic Item. Hat es noch Platz, kannst du mit einer Orb of Augmentation einen Mod hinzufügen.",
+        "hybrid": "Ein Orb of Transmutation macht aus einer brauchbaren weißen Base ein Magic Item. Hat es noch Platz, kannst du mit einem Orb of Augmentation einen Mod hinzufügen.",
         "de": "Eine Umwandlungssphäre macht aus einem brauchbaren normalen Gegenstand einen magischen. Hat er noch Platz, kannst du mit einer Aufwertungssphäre einen Modifikator hinzufügen.",
         "en": "Use an Orb of Transmutation on a useful normal base. If the magic item has room, add a modifier with an Orb of Augmentation.",
         "termRefs": {

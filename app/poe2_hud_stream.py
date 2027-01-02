@@ -18,6 +18,8 @@ import zlib
 
 KEY = b"\x01\x01\x01"  # TRANSPARENT (#010101) as GDI stores it: B, G, R
 HUD = "hud"  # the HUD's own window among the windows of a frame
+TRADE = "trade"  # the Trade site beside the price check
+TRADE_PREF = "stream_trade_site"  # off unless switched on: the site shows the player's account name
 FRAME_MS = 100  # how often the HUD hands over a picture while OBS shows the page
 TIMER_MS = 40  # the same while the speedrun timer runs, whose hundredths would jump otherwise
 IDLE_MS = 500  # how often the HUD checks whether OBS asks
@@ -166,7 +168,12 @@ class HudStream:
     def info(self):
         """The frame number and the windows to draw. Each request keeps the HUD sending for a while."""
         with self.lock:
-            self.asked = self.clock()
+            now = self.clock()
+            if self.asked is not None and now - self.asked >= ACTIVE_SECONDS and self.windows:
+                # Nobody published while nobody asked: what was shown then may be closed or no longer for the stream.
+                self.monitor, self.windows, self.contents, self.images = None, (), {}, {}
+                self.frame_id += 1
+            self.asked = now
             left, top, right, bottom = self._screen()
             windows = [{"key": key, "id": picture, "rect": [x - left, y - top, width, height]}
                        for key, picture, (x, y, width, height) in self.windows]
@@ -189,6 +196,41 @@ class HudStream:
                     self.images[key] = image
         x, y, width, height = rect
         return ident, number, image[1], (x - left, y - top, width, height), (right - left, bottom - top)
+
+
+class PageShots:
+    """The pictures of a browser window of ours, read in a thread: that window is another process, and one that hangs
+    must not hold the Runbook."""
+
+    def __init__(self, read, clock=time.monotonic):
+        self.read, self.clock = read, clock  # read(handle): (x, y, width, height, pixels) or None
+        self.handle = self.shot = self.asked = self.wanted = None
+        self.run = 0  # a picture belongs to the run it was asked in, not to a later one of the same window
+        self.thread = None
+
+    def latest(self, handle):
+        """The newest picture of the window, None: none yet. Asks for the next one. handle None: forgets it."""
+        now = self.clock()
+        if handle != self.handle or self.wanted is None or now - self.wanted > 1:
+            self.run += 1
+            self.handle, self.shot, self.asked = handle, None, None
+        self.wanted = now
+        if handle is None:
+            return None
+        if (self.thread is None or not self.thread.is_alive()) and (
+                self.asked is None or now - self.asked >= FRAME_MS / 1000 * .9):
+            self.asked = now
+            self.thread = threading.Thread(target=self._take, args=(handle, self.run), daemon=True)
+            self.thread.start()
+        return self.shot
+
+    def _take(self, handle, run):
+        try:
+            shot = self.read(handle)
+        except OSError:
+            shot = None  # it closes just now
+        if run == self.run:
+            self.shot = shot
 
 
 STREAM = HudStream()

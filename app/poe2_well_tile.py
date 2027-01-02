@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 from poe2_build_import_interface_controls import RoundCard
 from poe2_crafting_tabs import bare, shorten
-from poe2_item_actions import WELL_MARK, market_trade_bounds, summed_stat
+from poe2_item_actions import WELL_MARK, market_own_value, summed_stat
 from poe2_overlay_controls import round_off
 from poe2_overlay_theme_art import mix_color
 from poe2_stat_words import StatCaption, has_stat_word
@@ -373,7 +373,7 @@ class WellTile:
 
     def _own_value(self, ident):
         """What the item's own lines of a stat give together, a fractured one as well; None without one."""
-        values = [market_trade_bounds(controls.modifier, 0)[0] for controls in self.dialog.filter_rows
+        values = [market_own_value(controls.modifier) for controls in self.dialog.filter_rows
                   if not controls.added and summed_stat(controls.modifier.id) == summed_stat(ident)]
         values = [value for value in values if value is not None]
         return sum(values) if values else None

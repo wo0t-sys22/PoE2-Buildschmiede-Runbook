@@ -12,7 +12,8 @@ from xml.etree import ElementTree as ET
 
 from poe2_build_interchange import POB_SLOTS
 from poe2_game_build import interchange_ids
-from poe2_lexicon import catalogue
+from poe2_item_actions import market_trade_type
+from poe2_lexicon import catalogue, website_bases
 from poe2_website_content import ContentError
 
 TREE_VERSION = "1_0"
@@ -99,8 +100,9 @@ class _Writer:
             # The layout of PoB2's own unique list: name, base, implicit count, mods with their roll ranges.
             return "\n".join([record["name"], base, f"Implicits: {count}", *stats])
         base = gear.get("base") or ""
-        if base not in self.items:
+        if base not in self.items and base not in website_bases():
             return ""
+        base = market_trade_type(base)  # the plan has the catalogue's key, Path of Building the 1.0 name
         name = gear.get("unique") or gear.get("sourceName") or base
         implicits, mods = [], [line.strip() for line in source.splitlines()[1:] if line.strip()]
         rarity = POB_RARITIES.get(str(gear.get("rarity") or "").casefold()) or ("RARE" if mods else "NORMAL")

@@ -52,7 +52,7 @@
   "quest_item.small_soul_core": {"icon": "quest_item", "de": "Kleiner Seelenkern", "hybrid": "Small Soul Core", "en": "Small Soul Core"},
   "quest_item.large_soul_core": {"icon": "quest_item", "de": "Großer Seelenkern", "hybrid": "Large Soul Core", "en": "Large Soul Core"},
   "rounds": {"icon": "fight", "de": "4 Runden", "hybrid": "4 Runden", "en": "4 rounds"},
-  "ascendancy_reward": {"icon": "ascendancy", "de": "Aszendenzbelohnung", "hybrid": "Aszendenzbelohnung", "en": "Ascendancy reward"},
+  "ascendancy_reward": {"icon": "ascendancy", "de": "Aszendenzbelohnung", "hybrid": "Ascendancy-Belohnung", "en": "Ascendancy reward"},
   "boss": {"icon": "boss", "de": "Boss", "hybrid": "Boss", "en": "Boss"},
   "vaal_beacons": {"icon": "altar", "de": "6 Vaal-Leuchtfeuer", "hybrid": "6 Vaal Beacons", "en": "6 Vaal Beacons"},
   "temple_rooms": {"icon": "fight", "de": "Räume säubern", "hybrid": "Räume säubern", "en": "Clear rooms"},

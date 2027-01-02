@@ -23,9 +23,10 @@ from poe2_hotkeys import display_hotkey, price_key
 from poe2_click_beside import ClickBeside, closes_beside
 from poe2_hud_icons import hud_icon
 from poe2_item_actions import (BASE_LEVEL_CLASSES, BASE_RARITIES, CORRUPTION_STATES, EXACT_SEARCHES_PREF,
-                               GEM_RARITY, _market_number,
-                               BOTH_WAYS, DEFAULT_WAY, EXPLICIT_GROUPS, NO_BETTER, OPEN_END, TOLERANCE_SIGNS, TOLERANCE_WAYS,
+                               GEM_RARITY, MOST_COMPLEX, _complexity, _market_number,
+                               BOTH_WAYS, DEFAULT_WAY, EXPLICIT_GROUPS, NO_BETTER, NO_WORSE, OPEN_END, TOLERANCE_SIGNS, TOLERANCE_WAYS,
                                TradeFilter, TradeOfferError, WIDE_WAYS, crafter_url, less_is_better, market_lifted,
+                               market_opposed, market_own_value, market_row_name, market_shifted,
                                summed_stat, fetch_trade_offers, market_corruption_scope,
                                item_clipboard_text, listing_age, listing_time,
                                market_affix_choices, market_affix_details, market_affix_limits,
@@ -39,7 +40,7 @@ from poe2_item_actions import (BASE_LEVEL_CLASSES, BASE_RARITIES, CORRUPTION_STA
                                market_defence_filters, market_defence_covers,
                                market_tier_ladder, market_tier_of, market_trade_bases, market_trade_bounds,
                                market_trade_filters, market_trade_unmatched, market_unmatched_lines,
-                               market_exceptional, market_extra_sockets, market_level_bounds, market_runes, market_sockets, market_trade_url,
+                               market_base_level, market_exact, market_open_sides, market_exceptional, market_extra_sockets, market_hybrids, market_level_bounds, market_runes, market_sockets, market_trade_url,
                                market_twin, market_twins,
                                item_levels, market_price_lookup, takes_every_modifier, trade_closed, trade_item,
                                trade_league_name, trade_leagues,
@@ -50,7 +51,7 @@ from poe2_market import (exchange_only, market_art, market_exchange_rates, marke
 from poe2_item_source_ui import SOURCE_ROW, SourceMixin
 from poe2_money import money_text, show_money
 from poe2_price_modes import ModeMixin
-from poe2_price_opening import LeadMixin, spare_of
+from poe2_price_opening import BACKSTAGE, LeadMixin, spare_of
 from poe2_price_start import show_start
 from poe2_price_summary import price_text, short_label, unit_label
 from poe2_price_switch import ViewSwitchMixin, newest_window
@@ -126,12 +127,21 @@ def _tick_cover(size):
                            for dx in SAMPLES for dy in SAMPLES) / 16 for x in range(size)) for y in range(size))
 
 
-def _box_photo(master, size, radius, fill, edge, ground, *, tick=None, gap=0):
-    """A rounded check box, ticked in the given colour, with room for its caption on the right."""
+@lru_cache(maxsize=None)
+def _dash_cover(size):
+    """How much of each pixel the dash in the box of a resting total covers."""
+    middle, half = (size // 2 + .5 * (size % 2)), max(1, size * .07)
+    return tuple(tuple(sum(_distance(x + dx, y + dy, (size * .31, middle), (size * .69, middle)) <= half
+                           for dx in SAMPLES for dy in SAMPLES) / 16 for x in range(size)) for y in range(size))
+
+
+def _box_photo(master, size, radius, fill, edge, ground, *, tick=None, gap=0, cover=_tick_cover):
+    """A rounded check box, ticked in the given colour, with room for its caption on the right; `cover` draws the
+    tick."""
     grid = surface_grid(size, size, radius, fill, edge, ground)
     if tick:
         grid = tuple(tuple(mix_color(color, tick, hit) if hit else color for color, hit in zip(row, hits))
-                     for row, hits in zip(grid, _tick_cover(size)))
+                     for row, hits in zip(grid, cover(size)))
     if gap:
         grid = tuple(row + (ground,) * gap for row in grid)
     return photo(master, grid)
@@ -155,12 +165,28 @@ def at_the_well():
 
 def open_trade_dialog(parent, theme, language, px, app=None, *, listing=None, card=None, existing=None,
                       item_text=None, gear=None, view=None, selection=None, handover=None, missed=False, state=None,
-                      change=None):
+                      change=None, asked=False, home=None):
+    """_open_trade_dialog, and what it opens for an item from the game stays one from the game: a window it replaces was
+    the last price check for a moment, and with that the app forgot to give the game its keyboard back."""
+    from_game = getattr(app, "price_from_game", None) is True
+    with BACKSTAGE.opening():
+        window = _open_trade_dialog(parent, theme, language, px, app, listing=listing, card=card, existing=existing,
+                                    item_text=item_text, gear=gear, view=view, selection=selection, handover=handover,
+                                    missed=missed, state=state, change=change, asked=asked, home=home)
+    if from_game and window is not None and window.winfo_exists():
+        app.price_from_game = True
+    return window
+
+
+def _open_trade_dialog(parent, theme, language, px, app, *, listing, card, existing, item_text, gear, view, selection,
+                       handover, missed, state, change, asked, home):
     """Open the price check in the view chosen in the options. An item copied in game may open a small view
     (quick look, sidebar, notice); a check without one, or of an item from a card, opens a full window.
     `selection` carries the checked modifiers over from a small view to the full one, `handover` its listings; `state`
     the whole search and how far it has come (ViewSwitchMixin).
     `change`: what the crafting workbench did to the item of `item_text` (poe2_crafting_recheck.Recheck).
+    `home`: where the window it follows stood (_spot).
+    `asked`: an unidentified unique is none of those its base can be; every unique of the base is searched.
     `missed`: the key in game copied no item ("held": its keys were held for too long, "controller": it was pressed
     after the controller). The window waits empty and says so; an open one still showing the item before makes way for
     it (HotteMaxx, 20.12.2026: at a vendor every press showed the item checked before)."""
@@ -172,6 +198,15 @@ def open_trade_dialog(parent, theme, language, px, app=None, *, listing=None, ca
     veiled = bool(item_text) and any(veiled_side(line) for line in item_text.splitlines())
     copied = TradeDialog._copied_gear(item_text) if item_text and not listing else None
     found = trade_item(copied) if copied else None
+    unknown = ()
+    if found and not found.unique and found.rarity in ("unique", "relic") and not asked and state is None:
+        # An unidentified unique: which one it is decides its price (poe2_price_unknown).
+        from poe2_price_unknown import UniqueChoiceView, certain_text, unknown_unique
+
+        unknown, named = unknown_unique(found, item_text), certain_text(found, item_text)
+        if named != item_text:
+            item_text, copied = named, TradeDialog._copied_gear(named)
+            found = trade_item(copied)
     # An item the market prices know opens in the market view, unless a view was asked for by name ("Detailed").
     market = view is None and not veiled and market_item(app, found, item_text)
     kind = view_class(app, view, small=bool(item_text) and not veiled, veiled=veiled, market=market)
@@ -185,6 +220,8 @@ def open_trade_dialog(parent, theme, language, px, app=None, *, listing=None, ca
         from poe2_price_views import SsfView
 
         kind = SsfView
+    elif len(unknown) > 1:
+        kind = UniqueChoiceView
     guide = getattr(app, "current", None)
     if getattr(guide, "window", None) is not parent.winfo_toplevel():
         guide = None
@@ -219,9 +256,9 @@ def open_trade_dialog(parent, theme, language, px, app=None, *, listing=None, ca
         dialog = spare.take(kind, parent, theme, language, px) if spare is not None else None
         if dialog is None:
             dialog = kind(parent, found, theme, language, px, app, card, guide=guide, gear=copied, checked=True,
-                          raw=item_text, selection=selection, state=state, leading=state is None)
+                          raw=item_text, selection=selection, state=state, leading=state is None, home=home)
         else:
-            dialog.adopt(found, card, guide=guide, gear=copied, raw=item_text, selection=selection)
+            dialog.adopt(found, card, guide=guide, gear=copied, raw=item_text, selection=selection, home=home)
         try:
             if not dialog.window.winfo_exists():
                 pass  # closed while it opened
@@ -295,28 +332,36 @@ Leech 5% of Physical Attack Damage as Life
 You gain Onslaught for 4 seconds on Kill"""
 
 
-def warm_item_check(language):
+def warm_item_check(language, pause=lambda: None):
     """Read the lexicon, the affix database and the trade tables ahead of the first item check, so the first
-    copied item opens as fast as the ones after it. Touches no widget: it may run off the Tk thread."""
+    copied item opens as fast as the ones after it. Touches no widget: it may run off the Tk thread, and calls
+    pause() between its steps (Backstage)."""
     from poe2_item_source import warm_sources
     from poe2_price_verdict import unique_rolls
 
+    pause()
     warm_sources()
     for raw in (WARM_ITEM, WARM_GERMAN_ITEM, WARM_UNIQUE):
+        pause()
         gear = TradeDialog._copied_gear(raw)
+        pause()
         listing = trade_item(gear) if gear else None
         if not listing:
             continue
+        pause()
         # The first crafting card reads the crafting database (0.3 s cold); it stands behind the switch of every check,
         # and its words behind the modifier an Omen of Whittling takes.
         read_craft_card(raw)
         import poe2_ssf_view  # noqa: F401
         item_card(gear, language)
         market_trade_bases(listing, language)
+        pause()
         market_default_filters(listing)
+        pause()
         market_key_rows(listing)
         market_pseudo_totals(listing)
         for side in ("Prefix", "Suffix"):
+            pause()
             market_affix_slots(listing, side)
             market_affix_choices(listing, side, language)
         for side in veiled_sides(listing):
@@ -325,6 +370,7 @@ def warm_item_check(language):
             well_pool(listing, side, language)
         if listing.rarity == "unique":
             unique_rolls(listing)
+    pause()
     warm_trade_tables()
 
 
@@ -418,6 +464,8 @@ class _ModifierControls:
     # A pseudo total: the filter ids of the lines it stands in for, and those it unchecked when it was checked.
     covers: tuple[str, ...] = ()
     replaced: tuple = ()
+    # Switched off by the player himself: such a total does not rest (DetailRows.rests).
+    dropped: bool = False
     # Tier column ("T3", "Impl.", "Σ" …), the pseudo total it shows and whether the roll can be locked.
     tier: object = None
     total: object = None
@@ -1026,7 +1074,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     # The wait outlasts one request to the website (its TIMEOUT): 6 s gave up on a slower answer that was still
     # allowed to come (Sadred, 20.12.2026).
     MARKET_WAIT = (WEBSITE_TIMEOUT + 2) * 1000
-    MARKET_POLL = 150
+    MARKET_POLL = 40
     # A view whose content stands only once its first answer is there (the market view: price and history) keeps
     # its window hidden until then, SHOW_WAIT ms at most: it opens once, complete, instead of changing size on screen
     # several times (Fabi, 18.12.2026: "flackert richtig beim Aufmachen").
@@ -1048,7 +1096,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     fit_pending = False
 
     def __init__(self, parent, listing, theme, language, px, app, card, *, guide=None, gear=None, checked=False,
-                 raw=None, selection=None, state=None, spare=False, leading=False):
+                 raw=None, selection=None, state=None, spare=False, leading=False, home=None):
         """spare: the empty window alone, hidden, until adopt() brings its item (SpareWindow). leading: the window
         shows with the item's name before the rest is built; whoever says so calls land() at the end."""
         self.listing, self.card, self.spare = listing, card, spare
@@ -1059,6 +1107,8 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self.pseudo_tab = False
         self.pseudo_seen = set()  # the rows the Pseudo list has shown (PseudoList._wanted)
         self._take_state(state)
+        if home is not None:
+            self.home = home
         # The copied item text, for a view that hands the item on, and modifiers checked in a previous view.
         self.raw = raw
         self.selection = selection or {}
@@ -1069,21 +1119,13 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self.parent, self.guide = parent, guide
         # The item as imported; the website's crafting workbench takes its text.
         self.gear = gear
-        self.theme, self.language, self.app = theme, language, app
+        self.language, self.app = language, app
         # The zoom of the options scales the whole check, writing and spacing alike (Fabi, 24.12.2026). A view opened
         # from this one takes plain_px and zooms by itself.
         self.plain_px = px
         self._take_scale()
-        # The Blueprint planner's look: its palette, rounded controls and the theme's font.
-        self.colors = colors = self._page_colors(theme)
-        self.field, self.active = colors.field, colors.tones["selected"][0]
-        # Everything sits on cards; the window itself shows the planner's page colour. A tile on a card (a listing, a
-        # hint) is a little lighter than it, without an edge.
-        self.panel, self.shell = colors.card, colors.shell
-        self.tile = mix_color(colors.card, colors.text, .045)
-        # The tile of prefixes and suffixes, a step lighter.
-        self.main_tile = mix_color(colors.card, colors.text, .085)
-        self.family, self.heading_family = _family(app), _family(app, heading=True)
+        self._take_theme(theme, _family(app), _family(app, heading=True))
+        colors = self.colors
         self.league_job = None
         # The search a copied item starts by itself waits for GGG's league list (`search_on_open`).
         self.open_search_waits = False
@@ -1206,9 +1248,9 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         item_league = trade_league_name(self.listing.league) if self.listing else None
         return (item_league or self.previous_league or season_league or (self.available or ("Standard",))[0]), pending
 
-    def adopt(self, listing, card, *, guide, gear, raw, selection=None):
+    def adopt(self, listing, card, *, guide, gear, raw, selection=None, home=None):
         """The window built ahead (spare) takes the item a check brings, and opens."""
-        self.spare = False
+        self.spare, self.home = False, home
         self.listing, self.card, self.gear, self.raw, self.guide = listing, card, gear, raw, guide
         self.selection = selection or {}
         self._stand_over(self.parent.winfo_toplevel())
@@ -1272,6 +1314,28 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self._limit_tick()
 
     # ---- the size of writing and distances, and all that is built in it
+
+    def _take_theme(self, theme, family, heading_family):
+        """The Blueprint planner's look: its palette, rounded controls and the theme's font."""
+        self.theme, self.family, self.heading_family = theme, family, heading_family
+        self.colors = colors = self._page_colors(theme)
+        self.field, self.active = colors.field, colors.tones["selected"][0]
+        # Everything sits on cards; the window itself shows the planner's page colour. A tile on a card (a listing, a
+        # hint) is a little lighter than it, without an edge.
+        self.panel, self.shell = colors.card, colors.shell
+        self.tile = mix_color(colors.card, colors.text, .045)
+        # The tile of prefixes and suffixes, a step lighter.
+        self.main_tile = mix_color(colors.card, colors.text, .085)
+
+    def _theme_now(self):
+        """(theme, family, heading family) as the options have them now, those of the window without a HUD."""
+        theme = getattr(getattr(self.app, "current", None), "theme", None) or self.theme
+        return theme, _family(self.app), _family(self.app, heading=True)
+
+    def _drawn_as_set(self):
+        """Whether the window stands in the size, the theme and the font of the options."""
+        return ((self.zoom, self.writing) == check_scale(self.app)
+                and (self.theme, self.family, self.heading_family) == self._theme_now())
 
     def _take_scale(self):
         self.zoom, self.writing = check_scale(self.app)
@@ -1352,14 +1416,14 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     restyle_job = None
 
     def restyle(self):
-        """The options' zoom or text size changed: the open window takes them on where it stands, with the same item,
+        """The options' zoom, text size, theme or font changed: the open window takes them on where it stands, with the same item,
         search, listings and groups (Fabi, 26.12.2026: "Die bleibt dort einfach, egal was man einstellt")."""
         if self.retired or not self.window.winfo_exists():
             return
         if self.restyle_job is not None:
             self.window.after_cancel(self.restyle_job)
             self.restyle_job = None
-        if (self.zoom, self.writing) != check_scale(self.app):
+        if not self._drawn_as_set():
             self.restyle_job = self.window.after(self.RESTYLE_WAIT, self._restyle_now)
 
     def _restyle_waits(self):
@@ -1367,11 +1431,11 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         return self.window.state() == "withdrawn"
 
     def _restyle_now(self):
-        """Everything in the window built anew in its new size, below the old content until it stands; the window
+        """Everything in the window built anew in its new size and look, below the old content until it stands; the window
         itself stays, so it neither flickers nor comes to the front or takes the keyboard. No search is sent that was
         not on its way: the listings go over as they do from view to view (ViewSwitchMixin)."""
         self.restyle_job = None
-        if self.retired or (self.zoom, self.writing) == check_scale(self.app):
+        if self.retired or self._drawn_as_set():
             return
         if self._restyle_waits():
             self.restyle_job = self.window.after(self.RESTYLE_WAIT, self._restyle_now)
@@ -1394,6 +1458,8 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self._unwatch(self.traces)
         with self._one_fit():
             self._take_scale()
+            self._take_theme(*self._theme_now())
+            window.configure(bg=self.shell)
             self._take_looks()
             # They go with the old content.
             self.mode_switch = self.craft_box = self.craft_card = self.limit_box = self.none_tile = None
@@ -1666,7 +1732,8 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
 
     def _check(self, ground, color=None, *, points=10, bold=False, gap=True, tinted=False, box=16):
         """A check button with a rounded box of `box` pixels that ticks in the accent colour. `tinted`: on a coloured tile
-        the empty box is a lighter shade of that colour instead of the fields' grey."""
+        the empty box is a lighter shade of that colour instead of the fields' grey. In the state "invalid", which
+        nothing but DetailRow.refresh sets, it holds a dash."""
         colors, px = self.colors, self.px
         known, name = self._named(("check", ground, color, points, bold, gap, tinted, box), "TCheckbutton")
         if known:
@@ -1682,16 +1749,20 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         ticked = _box_photo(root, size, radius, colors.accent, colors.accent, ground, tick=ink, gap=room)
         ticked_lit = _box_photo(root, size, radius, mix_color(colors.accent, "#ffffff", .14),
                                 mix_color(colors.accent, "#ffffff", .14), ground, tick=ink, gap=room)
+        rest = mix_color(colors.accent, ground, .35)
+        resting = _box_photo(root, size, radius, rest, rest, ground, tick=ink, gap=room, cover=_dash_cover)
+        rest = mix_color(colors.accent, ground, .2)
+        resting_lit = _box_photo(root, size, radius, rest, rest, ground, tick=ink, gap=room, cover=_dash_cover)
         faint = mix_color(edge, ground, .5)
         quiet = _box_photo(root, size, radius, faint, faint, ground, gap=room)
         quiet_ticked = _box_photo(root, size, radius, mix_color(colors.accent, ground, .55),
                                   mix_color(colors.accent, ground, .55), ground, tick=mix_color(ink, ground, .3),
                                   gap=room)
-        images.extend((empty, lit, ticked, ticked_lit, quiet, quiet_ticked))
+        images.extend((empty, lit, ticked, ticked_lit, resting, resting_lit, quiet, quiet_ticked))
         base = name.rsplit(".", 1)[0]
         style.element_create(f"{base}.box", "image", empty, ("disabled", "selected", quiet_ticked),
                              ("disabled", quiet), ("selected", "active", ticked_lit), ("selected", ticked),
-                             ("active", lit), sticky="")
+                             ("invalid", "active", resting_lit), ("invalid", resting), ("active", lit), sticky="")
         flat, border = self.looks.image(ground, ground, ground, radius=0)
         style.element_create(f"{base}.ground", "image", flat, border=border, sticky="nsew", width=2, height=2)
         style.layout(name, [(f"{base}.ground", {"sticky": "nsew", "children": [
@@ -1980,6 +2051,14 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
             self.import_message.configure(text=self.text("Itemtext nicht erkannt. Kopiere das vollständige Item im Spiel.",
                                                            "Item text not recognized. Copy the full item in game."))
             return
+        if not listing.unique and listing.rarity in ("unique", "relic"):
+            from poe2_price_unknown import certain_text
+
+            if (named := certain_text(listing, raw)) != raw:
+                raw, gear = named, self._copied_gear(named)
+                listing = trade_item(gear)
+            elif self._ask_unique(raw, listing):
+                return
         if self._elsewhere(raw, listing):
             return
         self._item_changed()
@@ -1991,6 +2070,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self.mod_list = self.every_saved = None
         self.pseudo_tab = False
         self.pseudo_seen = set()  # the rows the Pseudo list has shown (PseudoList._wanted)
+        self.loosened = frozenset()
         self.listing, self.gear, self.raw = listing, gear, raw
         self.selection = self.recalled[0] if self.recalled else {}
         self.card = item_card(gear, self.language)
@@ -2014,6 +2094,19 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
 
     def _item_changed(self):
         """A view notes the item it showed before the next one replaces it."""
+
+    def _ask_unique(self, raw, listing):
+        """True once an unidentified unique went on to the window that asks which one it is. A game copy got there
+        already (open_trade_dialog); this is a pasted one."""
+        from poe2_price_unknown import UniqueChoiceView, unknown_unique
+
+        if self.SSF or isinstance(self, UniqueChoiceView) or len(unknown_unique(listing, raw)) < 2:
+            return False
+        parent, theme, language, px, app = self.parent, self.theme, self.language, self.plain_px, self.app
+        home = self._spot()
+        self.window.destroy()
+        open_trade_dialog(parent, theme, language, px, app, item_text=raw, home=home)
+        return True
 
     def _elsewhere(self, raw, listing):
         """True once the item went on to the view made for it: one that still hides a desecrated modifier to the
@@ -2167,16 +2260,16 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         if handover is None or not trade_league_name(self.league.get()):
             return False
         # The rows as they open often send that search already, or do with the tolerance it was set up with: then they
-        # keep following the tolerance.
-        opened, kept = self._tolerance_now(), getattr(handover, "tolerance", None)
-        if kept is not None and kept != opened and not self._sends(handover.criteria):
-            self.restoring = True
-            try:
-                self._set_tolerance(kept)
-                if not self._sends(handover.criteria):
-                    self._set_tolerance(opened)
-            finally:
-                self.restoring = False
+        # keep following the tolerance. Remembered rows come back either way, a padlock on the value searched anyhow, too.
+        room, kept_room = self._room_now(), getattr(handover, "room", None)
+        if kept_room is not None and not self._sends(handover.criteria):
+            self._set_room(kept_room)
+        kept, rows = getattr(handover, "tolerance", None), getattr(handover, "rows", None)
+        if kept is not None and (rows is not None or not self._sends(handover.criteria)):
+            opened = self._tolerance_now(), self._rows_now()
+            self._set_rows(kept, rows)
+            if not self._sends(handover.criteria):
+                self._set_rows(*opened)
         saved = [] if self._sends(handover.criteria) else self._adopt_bounds(handover.criteria[1])
         try:
             criteria = self._criteria()
@@ -2186,6 +2279,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
             for controls, lower, upper, manual, locked in saved:
                 self._write_bounds(controls, lower, upper)
                 controls.manual_bounds, controls.saved_bounds = manual, locked
+            self._set_room(room)
             return False
         league, query = criteria
         self.trade_searched = True
@@ -2222,7 +2316,72 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
                 or getattr(self, "trial", None) is not None or veiled_sides(self.listing)):
             return
         memory.keep_item(self.raw, takes_every_modifier(getattr(self.app, "prefs", None)), self.selected_modifiers(),
-                         self.found_with, self._search_variant(self.offer_rates), self._tolerance_now(), self.mod_list)
+                         self.found_with, self._search_variant(self.offer_rates), self._tolerance_now(), self.mod_list,
+                         self._room_now(), self._rows_now())
+
+    def _room_now(self):
+        """(sockets with their bounds, free affixes) as the search asks for them, for _set_room."""
+        return (tuple(variable.get() for variable in self.trait_filters["sockets"]),
+                {side: flag.get() for side, flag in self.open_filters.items()})
+
+    def _set_room(self, kept):
+        sockets, sides = kept
+        restoring, self.restoring = self.restoring, True
+        try:
+            for variable, value in zip(self.trait_filters["sockets"], sockets):
+                variable.set(value)
+            for side, flag in self.open_filters.items():
+                flag.set(sides.get(side, flag.get()))
+        finally:
+            self.restoring = restoring
+
+    def _rows_now(self):
+        """({filter: (its text, own tolerance, bounds, those behind its padlock, whether set by hand)}, the loosened
+        ones, the totals the player switched off), for _set_rows."""
+        return ({controls.modifier.id: (controls.modifier.text, controls.tolerance.get(), controls.minimum.get(),
+                                        controls.maximum.get(), controls.saved_bounds, controls.manual_bounds)
+                 for controls in self.filter_rows if not controls.added}, self.loosened, self._dropped_now())
+
+    def _dropped_now(self):
+        return frozenset(controls.modifier.id for controls in self.filter_rows if controls.dropped)
+
+    def _keep_dropped(self, idents):
+        """For rows drawn anew: those the player had switched off."""
+        if idents:
+            self._set_dropped(idents)
+            self._refresh_filters()
+
+    def _set_dropped(self, idents):
+        for controls in self.filter_rows:
+            controls.dropped = controls.modifier.id in idents
+
+    def _set_rows(self, tolerance, kept=None):
+        """The window's (percent, way) and, with `kept`, the rows as they stood: a loosened one goes on following it."""
+        restoring, self.restoring = self.restoring, True
+        try:
+            self._set_tolerance(tolerance)
+        finally:
+            self.restoring = restoring
+        if kept is None:
+            return
+        rows, self.loosened, dropped = kept
+        self._set_dropped(dropped)
+        for controls in self.filter_rows:
+            if controls.added or controls.modifier.id not in rows:
+                continue
+            text, own, lower, upper, locked, manual = rows[controls.modifier.id]
+            if text != controls.modifier.text:
+                # Another view names a defence at 20 % quality: bounds of the other value stay as if set by hand.
+                if (lower, upper) == (controls.minimum.get(), controls.maximum.get()):
+                    continue
+                own, manual = "", True
+            controls.saved_bounds, controls.manual_bounds = locked, manual
+            self._write_bounds(controls, lower, upper)
+            controls.updating = True
+            try:
+                controls.tolerance.set(own)
+            finally:
+                controls.updating = False
 
     def _age_note(self, sentence=False):
         """How old the remembered listings on screen are."""
@@ -2413,7 +2572,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self._market_alone(True)
         button = getattr(self, "search_button", None)
         again = button.cget("text") if button is not None else self.text("Suchen", "Search")
-        exchange = ("Währung wird nur im Währungstausch gehandelt, die Trade-Suche findet sie nicht.",
+        exchange = ("Währung wird nur im Währungsmarkt gehandelt, die Trade-Suche findet sie nicht.",
                     "Währung wird nur über die Currency Exchange gehandelt, die Trade-Suche findet sie nicht.",
                     "Currency trades only at the Currency Exchange; the Trade search does not find it.")
         if not trade_league_name(self.league.get()):
@@ -2768,7 +2927,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self.availability = tk.StringVar(self.window, value=self._choice_label(self.STATUSES[0]))
         self._take_rarity()
         self.listed = tk.StringVar(self.window, value=self._choice_label(self.LISTED[0]))
-        self.tolerance = tk.StringVar(self.window, value=DEFAULT_TOLERANCE)
+        self.tolerance = tk.StringVar(self.window, value=self._usual_tolerance())
         self.tolerance_way, self.way_buttons, self.way_labels = DEFAULT_WAY, [], []
         self.currency = ""
         self.price_minimum = tk.StringVar(self.window)
@@ -2776,6 +2935,18 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self.price_order = tk.StringVar(self.window, value=self.text("Günstigste zuerst", "Cheapest first"))
         self._filter_state()
         self._build_controls()
+        if self.handed is None:
+            # A remembered choice of modifiers stays as it is. What goes beside them, a socket or the room for a modifier,
+            # goes as on the first copy, or the same item was searched anew and above the limit; _take_over brings back
+            # what was chosen there by hand.
+            chosen = self.selected_modifiers()
+            for controls in self.filter_rows:
+                controls.checked.set(self.first_checks[controls.modifier.id])
+            self._drop_beyond_limit()
+            self.first_checks = self.selected_modifiers()
+            if self.selection:
+                for controls in self.filter_rows:
+                    controls.checked.set(chosen[controls.modifier.id])
         self._restore_search()
         # Read before the rows are drawn, so the omen's picture stands behind its modifier from the start.
         self.craft = self._read_craft()
@@ -2850,6 +3021,84 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         fill, hover = mix_color(self.panel, text, .07), tones["plain"][3]
         tones["fold-button"] = (fill, fill, text, hover)
         tones["fold-button-open"] = (self.active, self.active, text, hover)
+
+    def _drop_beyond_limit(self, kept=()):
+        """GGG refuses a search of too many filters without a login. What says least about the price goes then, and its box
+        shows it: on a magic item, compared by all it has (three lines below one name, two implicits, sockets, 31.12.2026),
+        as on a rare one with "Alle Mods" (armour of three defences, sockets and six modifiers). The rows in `kept` stay."""
+        while self._beyond_limit() and self._leave_one_out(kept):
+            pass
+
+    def _beyond_limit(self):
+        try:
+            return _complexity(self._payload()["query"]) > MOST_COMPLEX
+        except ValueError:
+            return False
+
+    def _leave_one_out(self, kept=()):
+        """Uncheck the filter the search misses least, False with none left: a line down to two, then the socket every such
+        item can have, then the room for a modifier, the suffix's first. A socket beyond that makes the price and stays:
+        for it a magic base's defence goes, which its base and its modifiers in the search tell already. The website's price
+        check does the same. A rare item's totals count as lines, and all of them go by what buyers pay for (_keeps):
+        Strength before a resistance, an implicit first, for the listings are of every base. Its DPS and defences stay,
+        they are what such a piece is compared by."""
+        rows = [controls for controls in self.filter_rows if controls.checked.get() and not controls.added
+                and not controls.modifier.well and controls.side not in ("map", "weapon", "defence")]
+        loose = [controls for controls in rows if not any(controls is row for row in kept)]
+        if len(rows) > 2 and loose:
+            implicits = [controls for controls in loose if controls.side == "implicit" and market_exact(self.listing)]
+            # One implicit is enough to tell the base.
+            least = (implicits[-1] if len(implicits) > 1 else min(loose, key=self._keeps)).checked
+        elif self.trait_filters["sockets"][0].get() and not self._extra_sockets():
+            least = self.trait_filters["sockets"][0]
+        elif sides := self._open_sides():
+            least = self.open_filters[sides[-1]]
+        elif self.trait_filters["sockets"][0].get() and market_exact(self.listing) and (told := [
+                controls.checked for controls in self.filter_rows
+                if controls.side == "defence" and controls.checked.get() and not controls.replaced]):
+            least = told[-1]
+        else:
+            return False
+        least.set(False)
+        return True
+
+    def _keeps(self, controls):
+        """What stays longest above GGG's limit, the highest last: what filters nothing goes first, a unique's line that every
+        copy has or its roll at the bottom of the range; what was searched before "Alle Mods" stays before what it added;
+        then what buyers pay for. A total without a score of its own is worth its best line: Chaos Resistance more than
+        Strength or mana."""
+        ident, score = controls.modifier.id, self._drop_score(controls)
+        if controls.total and ident.startswith("pseudo."):
+            from poe2_price_verdict import TOTAL_SCORES
+
+            if ident not in TOTAL_SCORES:
+                score = max((self._drop_score(line) for line in self.filter_rows
+                             if line.side not in self.COMPUTED and controls.takes(line.modifier.id)), default=score)
+        before = [row for row in self.filter_rows if (self.every_saved or {}).get(row.modifier.id, (False,))[0]]
+        held = any(row is controls or row.takes(ident) or controls.takes(row.modifier.id) for row in before)
+        roll = self.rolls.get(ident)
+        return roll.quality > 0 if roll else held or not self.listing.unique, held, score
+
+    def _drop_score(self, controls):
+        """How much a row is worth keeping when the search loosens; among lines worth the same the lower tier goes
+        first (a tenth of a point at most, below any difference of interest)."""
+        from poe2_price_verdict import TOTAL_SCORES, filter_score
+        from poe2_trade_interest import interest, tier_quality
+
+        score = filter_score(self.listing, controls.modifier.id)
+        if controls.side == "implicit" and market_exact(self.listing):
+            return TOTAL_SCORES["dps"]  # it tells the base
+        if controls.modifier.id.startswith("enchant.") and not market_exact(self.listing):
+            # +1 to Level of all Melee Skills by a corruption: no check rates it, buyers do.
+            score = interest(self.listing.category, market_row_name(controls.modifier)) ** 2
+        if controls.side in self.COMPUTED:
+            return score
+        tier = self.affix_details.get(controls.modifier.id, ("other", None))[1]
+        return score + tier_quality(tier) / 10
+
+    def _usual_tolerance(self):
+        """What a check starts with: a magic item is compared exactly (Fabi, 31.12.2026; poe2_price_exact)."""
+        return "0" if self.listing is not None and market_exact(self.listing) else DEFAULT_TOLERANCE
 
     def _tolerance_field(self, parent):
         """"Toleranz [≥] [10] %" in a row of its own in `parent`: (row, entry). Every field is the window's one
@@ -2931,6 +3180,15 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
             reverse += self.text(" Werte mit geschlossenem Schloss bleiben, wie sie sind.",
                                  " Values behind a closed padlock stay as they are.")
         reverse += wheel
+        if any(controls.checked.get() and self._top_span(controls) for controls in self.filter_rows):
+            reverse = self.text(" T1-Mods sucht es ab dem kleinsten Wert von T1, ohne Toleranz.",
+                                " T1 modifiers are searched from the lowest value of T1, without a tolerance.") + reverse
+        if self.tolerance_way == OPEN_END and not percent:
+            return (self.text("Bessere immer dabei", "Better ones included"),
+                    self.text("Zeigt gleich gute und alle besseren Items: Bei 100 sucht es ab 100. Ein Klick begrenzt die "
+                              "Suche auch nach oben.",
+                              "Shows equal and all better items: 100 searches from 100 on. A click limits the better ones "
+                              "as well.") + reverse)
         if self.tolerance_way == OPEN_END:
             return (self.text("Bessere immer dabei", "Better ones included"),
                     self.text(f"Zeigt etwas schlechtere und alle besseren Items: Bei 100 sucht es ab {low}. Ein Klick "
@@ -2955,6 +3213,8 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
             return
         self.tolerance_way = way
         self._paint_ways()
+        # The end that reaches beyond the best tier is another one then: kept, more tolerance searched less.
+        self._follow_window()
         for controls in self.filter_rows:
             if controls.saved_bounds is None and not controls.manual_bounds:
                 self._set_bounds(controls)
@@ -3131,11 +3391,12 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self.base_choice = tk.StringVar(self.window, value=self.base_values[0][1] if self.base_values else "")
         self.base_field = None
         self.detected_ranges = {}
-        detected = {"item_level": self.listing.item_level, "required_level": self.listing.required_level}
+        level = market_base_level(self.listing)
+        detected = {"item_level": level or self.listing.item_level, "required_level": self.listing.required_level}
         # Comparable listings: at least this item level, equippable no later than this item.
         self.level_filters = self._range_vars(self.LEVELS, detected, lower=("item_level",))
-        if self.listing.rarity in BASE_RARITIES and self.listing.item_level and \
-                (self.listing.category or "").startswith(BASE_LEVEL_CLASSES):
+        self.detected_ranges["item_level"] = self.listing.item_level
+        if level:
             # A base sells by base and item level: lower ones fetch less and stay out of the comparison.
             self.level_filters["item_level"][0].set(True)
         detected = {"sockets": self.listing.sockets, "quality": self.listing.quality}
@@ -3147,6 +3408,9 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         # off until one asks for it (Fabi, 28.12.2026).
         self.state_filters = {key: tk.BooleanVar(self.window, value=key != "fractured_item") for key, _, _ in self.STATES
                               if key in self.listing.states and key not in CORRUPTION_STATES}
+        # Room for a modifier: a magic base sells by it, a rare is asked for it on demand (chat, 31.12.2026).
+        self.open_filters = {side: tk.BooleanVar(self.window, value=market_exact(self.listing))
+                             for side in market_open_sides(self.listing)}
         # A corrupted item compares with corrupted listings, any other with uncorrupted ones; checked, with both.
         self.corrupted_item = any(state in CORRUPTION_STATES for state in self.listing.states)
         self.both_corruptions = tk.BooleanVar(self.window, value=False)
@@ -3207,7 +3471,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         corruption check stands here, too, when the view has no bar for it."""
         px, theme = self.px, self.theme
         corruption = not self._corruption_shown()
-        if not self.state_filters and not corruption:
+        if not self.state_filters and not self.open_filters and not corruption:
             return
         badges = tk.Frame(parent, bg=self.panel)
         badges.pack(fill="x", pady=(px(2), 0))
@@ -3222,6 +3486,20 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
                             command=self._query_changed,
                             style=self._check(self.panel, color, points=9, bold=True), cursor="hand2",
                             takefocus=False).pack(side="left", padx=(0, px(14)))
+
+        for side, flag in self.open_filters.items():
+            ttk.Checkbutton(badges, text=self._open_word(side), variable=flag, command=self._query_changed,
+                            style=self._check(self.panel, self.colors.muted, points=9), cursor="hand2",
+                            takefocus=False).pack(side="left", padx=(0, px(14)))
+
+    def _open_word(self, side):
+        return (self.terms("Präfix frei", "Präfix frei", "Open prefix") if side == "Prefix"
+                else self.terms("Suffix frei", "Suffix frei", "Open suffix"))
+
+    def _open_sides(self):
+        """The sides a listing needs room on; a modifier tried out there takes the place."""
+        taken = {controls.side for controls in self.filter_rows if controls.added and controls.checked.get()}
+        return tuple(side for side, flag in self.open_filters.items() if flag.get() and side not in taken)
 
     def _more_filters(self, parent, *, prices=False, tolerance=False):
         """Base, rarity, status, listing age, levels and item state stay folded, as in the website's price check.
@@ -3320,6 +3598,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
                     parts.append(f"{self.text(german, english)} {bounds}")
         parts.extend(self.terms(german, english, english) for key, german, english in self.STATES
                      if key in self.state_filters and self.state_filters[key].get())
+        parts.extend(map(self._open_word, self._open_sides()))
         return parts
 
     def _summarize_more_filters(self):
@@ -3455,6 +3734,13 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         # The open window takes the next item: a new row must not read its bounds from the previous unique's rolls
         # (a ring's 20 % rarity after Greed's Embrace searched from 38 %, Review 22.12.2026). _check_rolls sets them.
         self.rolls, self.unique_choice, self.open_enchants = {}, None, frozenset()
+        self.tops, self.shares = {}, {}
+        if market_exact(self.listing):
+            from poe2_price_exact import part_shares, top_spans, total_shares
+
+            self.tops = top_spans(self.listing)
+            self.shares = {**total_shares(self.listing, self.raw or ""), **part_shares(self.listing)}
+        self.hybrids = market_hybrids(self.listing)
         rows = self.item_rows = market_default_filters(self.listing)
         self.affix_details = market_affix_details(self.listing)
         self.key_rows = market_key_rows(self.listing)
@@ -4106,18 +4392,27 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
 
         With a pick of the Well of Souls (`raised`) these items have one modifier more than this one: totals and the
         item's own line of a picked stat. And of two lines of one stat (82 % Evasion Rating, a fractured 34 %) a single
-        chosen one: the Trade counts both together, so "74 to 90" would leave out the item itself. Bounds set by hand
-        stay; a fixed value stays the least."""
+        chosen one: the Trade counts both together, so "74 to 90" would leave out the item itself; what an unchosen
+        line takes away (15 % less beside 10 % more) comes off the least. Bounds set by hand stay; a fixed value stays
+        the least."""
         picks = {summed_stat(controls.modifier.id) for controls in self.filter_rows
                  if controls.modifier.well and controls.checked.get()}
         lines = {}
         for controls in self.filter_rows:
             if not controls.added and market_summed_filter(controls.modifier):
-                lines.setdefault(summed_stat(controls.modifier.id), []).append(controls.checked.get())
-        lifted = frozenset(picks | {stat for stat, chosen in lines.items() if len(chosen) > 1 and not all(chosen)})
-        if (lifted, bool(picks)) == (self.lifted, self.raised):
+                lines.setdefault(summed_stat(controls.modifier.id), []).append(controls)
+        lifted, opposed = set(picks), {}
+        for stat, rows in lines.items():
+            chosen = [controls.modifier for controls in rows if controls.checked.get()]
+            if len(chosen) < len(rows) > 1 or len(chosen) == 1 and chosen[0].against:
+                lifted.add(stat)
+                if len(chosen) == 1 and (by := market_opposed(chosen[0], [
+                        controls.modifier for controls in rows if not controls.checked.get()])):
+                    opposed[stat] = by
+        lifted = frozenset(lifted)
+        if (lifted, bool(picks), opposed) == (self.lifted, self.raised, self.opposed):
             return
-        changed, self.lifted, self.raised = lifted ^ self.lifted, lifted, bool(picks)
+        changed, self.lifted, self.raised, self.opposed = lifted ^ self.lifted, lifted, bool(picks), opposed
         for controls in self.filter_rows:
             if controls.saved_bounds is not None:
                 if summed_stat(controls.modifier.id) in changed and controls.modifier.id not in self.rolls:
@@ -4184,6 +4479,10 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         if controls.counts:
             self._total_toggled(controls)
             return
+        if controls.checked.get():
+            # Chosen by hand it counts by itself: the totals that count it rest, also one switched off before.
+            for total in self.filter_rows:
+                total.dropped = total.dropped and not total.takes(controls.modifier.id)
         if controls.checked.get() and controls.modifier.id in covered_lines(self.filter_rows):
             # "+17% to Cold and Chaos Resistances" takes the place of both its totals.
             totals = [other for other in self.filter_rows if other.checked.get() and other.takes(controls.modifier.id)]
@@ -4251,7 +4550,8 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         key = row.id in self.key_rows
         source = self._row_source(row, side)
         omen = None if controls.added or side in self.COMPUTED else self.omen_rows.get(row.id)
-        cell = tk.Frame(tile, bg=ground) if key or source or omen else tile
+        hybrid = self.hybrid_lines(controls)
+        cell = tk.Frame(tile, bg=ground) if key or source or omen or hybrid else tile
         art, indent = None, 0
         if source and rune and rune.icon and (image := build_icon(cell, rune.icon, px(20))) is not None:
             art = cell.rune_art = tk.Label(cell, image=image, bg=ground, bd=0, padx=0, pady=0, cursor="hand2")
@@ -4261,7 +4561,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         caption = controls.caption = self._row_caption(cell, row, shown, parent)
         caption.configure(cursor="hand2")
         caption.bind("<Button-1>", lambda _: toggle.invoke())
-        if key or source or omen:
+        if key or source or omen or hybrid:
             tags, size, drop = [], 9 if parent.main else 8, px(2 if parent.main else 1)
             if source:
                 # Fractured, desecrated or a rune: its word in its colour on a dark tint of it.
@@ -4273,6 +4573,11 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
                 # text. A tag, not a star, so it does not read as a favourite to click.
                 tags.append(self._tag(cell, "TOP", theme.accent, on_click=toggle.invoke, points=size))
                 cell.key_tag = tags[-1]
+            if hybrid:
+                tags.append(self._tag(cell, "Hybrid", self.colors.muted, on_click=toggle.invoke, points=size))
+                cell.hybrid_tag = tag = tags[-1]
+                tag.bind("<Enter>", lambda _event: self._tip_later(tag, ("Hybrid", "\n".join(hybrid))), add="+")
+                tag.bind("<Leave>", lambda _event: self._hide_tip(), add="+")
             caption.pack(side="left", anchor="n")
             for tag in tags:
                 tag.pack(side="left", anchor="n", padx=(px(6), 0), pady=(drop, 0))
@@ -4388,7 +4693,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         px, colors, theme = self.px, self.colors, self.theme
         rail = colors.rail
         level = self.listing.item_level or 0
-        roll = market_trade_bounds(controls.modifier, 0)[0]
+        roll = market_own_value(controls.modifier)
         tier = controls.tier if type(controls.tier) is int else None
         own = market_tier_of(ladder, roll, tier) if roll is not None else None
         chosen = self.active
@@ -4451,6 +4756,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     def _total_toggled(self, controls):
         """Checked, a pseudo total stands in for the lines it sums; unchecked, the lines it unchecked come back
         unless another checked total still stands in for them."""
+        controls.dropped = not controls.checked.get()
         if controls.checked.get():
             self._stand_in(controls)
         else:
@@ -4474,6 +4780,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         """A checked total, DPS or defence unchecks the checked lines it stands in for, alone or together with the other
         checked ones. Each of them remembers these, also those another one unchecked before, so the last of them to go
         gives them back, whatever the order."""
+        controls.dropped = False
         covered = covered_lines(self.filter_rows)
         gone = [other for other in self.filter_rows if other.checked.get() and other.modifier.id in covered
                 and controls.takes(other.modifier.id)]
@@ -4525,11 +4832,13 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         self._write_bounds(controls, *map(self._number, bounds))
         return True
 
-    def _free_bounds(self, controls, *, percent=None, way=None):
+    def _free_bounds(self, controls, *, percent=None, way=None, loosened=None):
         """(least, most) of a row that follows the tolerance, its own percentage or the window's, one way or both;
-        None while no valid percentage stands there."""
+        None while no valid percentage stands there. A percentage of the own value can lie within what the best tier
+        rolls: a `loosened` row never searches less than it did before (_loosen)."""
         percent = percent or controls.tolerance.get().strip() or self.tolerance.get()
         way, row = way or self.tolerance_way, controls.modifier
+        loosened = self._loosened(controls) if loosened is None else loosened
         if (roll := self.rolls.get(row.id)) is not None:
             from poe2_price_verdict import roll_bounds
 
@@ -4537,30 +4846,176 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
                 roll = replace(roll, less=True)
             bounds = roll_bounds(roll, percent, way)
             if summed_stat(row.id) in self.lifted:
-                return (None, bounds[1]) if roll.less else (bounds[0], None)
+                bounds = (None, bounds[1]) if roll.less else (bounds[0], None)
+                return market_shifted(bounds, self.opposed.get(summed_stat(row.id), 0))
             return bounds
         if row.id in self.open_enchants:
             return None, None
         if (tile := self.veiled_pools.get(row.well)) is not None:
             return tile.least(controls), None
+        if not loosened and (span := self._top_span(controls)) is not None:
+            from poe2_price_exact import top_bounds
+
+            return top_bounds(row, span, way, (OPEN_END, NO_BETTER, NO_WORSE))
         try:
             bounds = market_trade_bounds(row, percent, way)
         except ValueError:
             return None
+        if loosened and (span := self.tops.get(row.id)) is not None:
+            from poe2_price_exact import top_bounds
+
+            least, most = top_bounds(row, span, way, (OPEN_END, NO_BETTER, NO_WORSE))
+            bounds = (None if None in (bounds[0], least) else min(bounds[0], least),
+                      None if None in (bounds[1], most) else max(bounds[1], most))
+        if row.id in self.shares and not controls.added and (loosened or not controls.tolerance.get().strip()):
+            from poe2_price_exact import widened
+
+            bounds = widened(row, bounds, self.shares[row.id], way, (OPEN_END, NO_BETTER, NO_WORSE))
         if self.raised and controls.side in self.COMPUTED or summed_stat(row.id) in self.lifted:
-            return market_lifted(row, bounds, way)
+            bounds = market_lifted(row, bounds, way)
+            return market_shifted(bounds, self.opposed.get(summed_stat(row.id), 0)) if controls.checked.get() else bounds
         return bounds
 
+    # What the unchosen lines of a stat take back from the chosen one: {stat: value} (_lift_bounds).
+    opposed = {}
+    # Whether the further filters are open; a window without an item has none.
+    more_shown = False
+    # A magic item's modifiers of the best tier and the totals they raise (poe2_price_exact), its hybrids.
+    tops, shares, hybrids = {}, {}, ()
+    # The filters of them whose own tolerance came from loosening the search, not by hand (_loosen).
+    loosened = frozenset()
+
+    def _loosened(self, controls):
+        return (controls.modifier.id in self.loosened and not controls.added
+                and bool(controls.tolerance.get().strip()))
+
+    def _top_span(self, controls):
+        """(least, most) of its tier where a magic item's row goes by the best tier, not by the tolerance; None once
+        the row has a tolerance of its own."""
+        if controls.added or controls.total or controls.tolerance.get().strip():
+            return None
+        return self.tops.get(controls.modifier.id)
+
+    def hybrids_of(self, controls):
+        """The hybrid modifiers behind a row of the item itself."""
+        if controls.added or controls.total or controls.side in self.COMPUTED:
+            return ()
+        return tuple(hybrid for hybrid in self.hybrids if controls.modifier.id in hybrid.idents)
+
+    def hybrid_lines(self, controls):
+        """What the tooltip says of them: "Hybrid „Dictator's“ (T1): 78% increased Physical Damage + +185 to …"."""
+        return [self.text(f"Ein Hybrid-Mod „{hybrid.name}“", f'One hybrid mod "{hybrid.name}"')
+                + (f" (T{hybrid.tier})" if type(hybrid.tier) is int else "") + ": "
+                + " · ".join(self._line_text(line) for line in hybrid.lines) for hybrid in self.hybrids_of(controls)]
+
     def _frees(self, controls):
-        """Whether opening the padlock of a row searches wider: with NO_WORSE a unique's roll starts at the own value
-        either way."""
-        if self.tolerance_way in WIDE_WAYS:
-            return True
-        bounds = self._free_bounds(controls)
-        return bounds is not None and tuple(map(self._number, bounds)) != (controls.minimum.get(),
-                                                                            controls.maximum.get())
+        """Whether opening the padlock of a row (_toggle_lock) searches wider: a magic base without a tolerance and, with
+        NO_WORSE, a unique's roll start at the own value either way. Values set by hand behind it must narrow neither end."""
+        bounds = None if controls.manual_bounds else self._free_bounds(controls)
+        opened = controls.saved_bounds if bounds is None else bounds
+        try:
+            low, high, least, most = map(_market_number, (*opened, controls.minimum.get(), controls.maximum.get()))
+        except ValueError:
+            return False
+        if controls.manual_bounds and (low is not None and (least is None or low > least)
+                                       or high is not None and (most is None or high < most)):
+            return False
+        return (least is not None and (low is None or low < least)
+                or most is not None and (high is None or high > most))
+
+    def _free_top(self, controls):
+        """Whether a row goes by its best tier and not by a value of its own: loosened, the tier below counts too."""
+        return bool(self._top_span(controls)) and controls.saved_bounds is None and not controls.manual_bounds
+
+    def _below_top(self, controls, percent):
+        """The tolerance, `percent` or a further one, that reaches beyond the best tier: 10 % below a high roll may still
+        lie within it. More `percent` never gives less: where 10 took 20, 15 does as well. The end that counts is the
+        worse one, without worse items the better one."""
+        row, span = controls.modifier, self.tops[controls.modifier.id]
+        below = less_is_better(row) == (self.tolerance_way == NO_WORSE)
+        for step in (*range(1, 11), *range(20, 100, 10)):
+            low, high = market_trade_bounds(row, step, BOTH_WAYS)
+            if low is None or high is None or (low < span[0] if below else high > span[1]):
+                break
+        return max(int(percent), step)
+
+    def _following(self, total, steps):
+        """The tolerance of a DPS or defence total that lets in what its loosened modifiers (`steps`) let in; 0 where the
+        own value stays the least."""
+        if self.tolerance_way == NO_WORSE:
+            return 0
+        reach, left = 0, self.shares[total.modifier.id][0]
+        for controls in self.filter_rows:
+            if (step := steps.get(controls.modifier.id)) is None:
+                continue
+            own, low = market_own_value(controls.modifier), self.tops[controls.modifier.id][0]
+            left *= 1 - step / 100
+            loosened = market_trade_bounds(controls.modifier, step, BOTH_WAYS)[0]
+            if None not in (own, loosened) and own > low:
+                reach = max(reach, float(own - loosened) / float(own - low))
+        # Never further than the modifiers themselves: an own roll beside the least of its tier (66 of 65-78) reaches far.
+        return math.ceil(100 * min((1 - self.shares[total.modifier.id][0]) * reach, 1 - left))
+
+    def _percent(self, text):
+        """A typed percentage as a number, None for none or no valid one."""
+        text = str(text).strip()
+        return float(text.replace(",", ".")) if self._valid_tolerance(text) else None
+
+    def _own_steps(self, percent, followed=False):
+        """{filter: tolerance of its own} that the rows of the best tier and the totals they raise need to search
+        `percent` % wider; `followed`: those loosened before, after the window's tolerance was changed by hand."""
+        window, steps, held = max(percent, self._percent(self.tolerance.get()) or 0), {}, {}
+        for controls in self.filter_rows:
+            if controls.modifier.id not in self.tops:
+                continue
+            by_hand = controls.saved_bounds is not None or controls.manual_bounds
+            if by_hand:
+                wider = False
+            elif self._loosened(controls):
+                wider = followed or (self._percent(controls.tolerance.get()) or 0) < percent
+            else:
+                wider = not followed and controls.checked.get() and self._free_top(controls)
+            if wider:
+                steps[controls.modifier.id] = self._below_top(controls, percent)
+            elif followed and (by_hand or controls.tolerance.get().strip()):
+                # Set by hand since, it still counts for the total loosened with it, or more tolerance searched less.
+                held[controls.modifier.id] = self._below_top(controls, percent)
+        totals = {}
+        for controls in self.filter_rows:
+            ident = controls.modifier.id
+            own = controls.tolerance.get().strip()
+            if (ident in steps or ident not in self.shares or controls.saved_bounds is not None or controls.manual_bounds
+                    or not (self._loosened(controls) if own else controls.checked.get())):
+                continue
+            if followed and own and self.tolerance_way == NO_WORSE:
+                totals[ident] = own  # of no effect there, it counts again with the next way
+                continue
+            follows, least = self._following(controls, {**steps, **held} if own else steps), self._percent(own) or 0
+            if follows > max(window, 0 if followed else least):
+                totals[ident] = follows
+            elif own and (followed or least < percent):
+                totals[ident] = ""  # the window's reaches as far
+        return {**steps, **totals}
+
+    def _loosen_rows(self, steps):
+        for controls in self.filter_rows:
+            if (step := steps.get(controls.modifier.id)) is None or controls.added:
+                continue
+            controls.tolerance.set(str(step))  # taken for one typed by hand (_update_row_tolerance)
+            if str(step):
+                self.loosened |= {controls.modifier.id}
+                self._set_bounds(controls)
+
+    def _follow_window(self):
+        """The rows loosened with the window's tolerance go on with it, in every view; at 0 they search as the check
+        started."""
+        percent = self._percent(self.tolerance.get())
+        if percent is not None and not self.restoring and any(map(self._loosened, self.filter_rows)):
+            steps = self._own_steps(percent, followed=True)
+            self._loosen_rows(steps if percent else dict.fromkeys(steps, ""))
 
     def _update_tolerance(self, *_):
+        self._follow_window()
         for controls in self.filter_rows:
             if controls.saved_bounds is None and not controls.manual_bounds and not controls.tolerance.get().strip():
                 self._set_bounds(controls)
@@ -4570,6 +5025,7 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
     def _update_row_tolerance(self, controls):
         if controls.updating:
             return
+        self.loosened -= {controls.modifier.id}
         if self._set_bounds(controls):
             controls.manual_bounds = False
         self._query_changed()
@@ -4932,6 +5388,9 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
         if not league:
             self._edit_league()
             raise ValueError(self.text("Gib den Namen deiner Liga ein.", "Enter the name of your league."))
+        return league, self._payload(limits)
+
+    def _payload(self, limits=None):
         enabled = [controls for controls in self.filter_rows if controls.checked.get()]
         if any(controls.saved_bounds is None and not controls.manual_bounds and controls.tolerance.get().strip()
                and not self._valid_tolerance(controls.tolerance.get()) for controls in enabled):
@@ -4957,11 +5416,11 @@ class TradeDialog(LeadMixin, ViewSwitchMixin, WhatIfMixin, ModeMixin, SourceMixi
                                           item_level=levels.get("item_level"),
                                           required_level=levels.get("required_level"),
                                           sockets=levels.get("sockets"), quality=levels.get("quality"),
-                                          across=self.mod_list == "pseudo")
+                                          across=self.mod_list == "pseudo", open_sides=self._open_sides())
         except ValueError:
             raise ValueError(self.text("Prüfe Toleranz, Suchfilter und Preisgrenzen.",
                                        "Check tolerance, filters and price limits.")) from None
-        return league, query
+        return query
 
     @staticmethod
     def _valid_tolerance(value):

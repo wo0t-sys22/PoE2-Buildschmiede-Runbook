@@ -8,6 +8,7 @@ import json
 import math
 from operator import mul
 from pathlib import Path
+import re
 import struct
 import tkinter as tk
 from zipfile import BadZipFile, ZipFile
@@ -134,16 +135,40 @@ EXTRA_ITEM_ART = {"heart of the well": "preview/unique/heart-of-the-well",
                   "herz des abgrunds": "preview/unique/heart-of-the-well"}
 
 
+# What the key of a base has around the name of its picture: a runeforged base looks like its plain one, and the pack
+# has the 1.0 bases with an older key's name ("Messer 1.0", poe2_lexicon.website_bases) by that name.
+ART_KEY_EXTRAS = re.compile(r"^(?:runeforged|runemastered) | 1\.0$")
+# Four bases whose key is the 1.0 name of another one: the pack has their pictures by their own 1.0 names. The other renamed
+# bases (Greatbow, Arcane Raiment) are in it by their keys.
+KEY_ART = {"messer": "kopis", "falchion": "slaughter blade", "dark blade": "falchion",
+           "regalia longsword": "twilight longsword"}
+
+
 def item_art_ref(name, base=""):
-    """Resolve either a unique item or its base, in English or German."""
+    """Resolve either a unique item or its base, in English or German. `name` is a name as the game has it now, `base` the
+    catalogue's key: "Messer" alone is the Messer, as the key of a base it is the Kopis (KEY_ART). A caller that knows
+    only the key gives it as both."""
     if isinstance(name, str) and (extra := EXTRA_ITEM_ART.get(name.strip().casefold())):
         return extra
     try:
         index = _pack()[1]["items"]
     except (BadZipFile, OSError, KeyError, ValueError):
         return ""
-    return next((index[key] for value in (name, base) if isinstance(value, str)
-                 and (key := value.strip().casefold()) in index), "")
+    name, base = (value.strip().casefold() if isinstance(value, str) else "" for value in (name, base))
+    keys = ("" if name == base else name, KEY_ART.get(base, base))
+    return next((index[known] for key in keys for known in (key, ART_KEY_EXTRAS.sub("", key)) if known in index), "")
+
+
+def slot_art_ref(slot):
+    """The picture of what lies in a slot of a build (poe2_build_loadout.ItemSlot): a unique's by its name, every other
+    item's by its base's key, as the item cards do. Ten bases' names of now are the keys of others: a Greatbow showed the
+    picture of the Double Limb Bow."""
+    if slot.item is None:
+        return item_art_ref(slot.base, slot.base) if slot.base else ""
+    record = slot.item.record or {}
+    plain = slot.base and (record.get("kind") or "base") in ("base", "unique base")
+    name = slot.base if plain else record.get("name") or slot.item.name
+    return item_art_ref(name, slot.base) or slot.item.icon or ""
 
 
 # Items of the endgame with their picture elsewhere: the Barya is the client's coin on the campaign map, and the coin of

@@ -87,8 +87,8 @@ class Handler:
 
 class WebView:
     """One page in the window `parent`; several share the engine's processes and one `folder`. on(kind, value) hears
-    "ready", "failed", "address", "loading", "loaded", "outside" (a link that wants a window of its own) and "gone" (the
-    engine ended)."""
+    "ready", "failed", "address", "loading" (address, trip), "loaded" (good, status, trip), "outside" (a link that wants
+    a window of its own) and "gone" (the engine ended). A trip is one navigation with all it is sent on to."""
 
     def __init__(self, parent, folder, loader, on):
         self.parent, self.on = parent, on
@@ -143,7 +143,13 @@ class WebView:
         self.on("ready", None)
 
     def _starting(self, _view, arguments):
-        self.on("loading", text_of(arguments, 3))
+        self.on("loading", (text_of(arguments, 3), self._trip(arguments, 9)))
+
+    @staticmethod
+    def _trip(arguments, index):
+        trip = ctypes.c_uint64()
+        call(arguments, index, (POINTER(ctypes.c_uint64), ctypes.byref(trip)))
+        return trip.value
 
     def _address(self, _view, _arguments):
         self.on("address", text_of(self.view, 4))
@@ -152,7 +158,7 @@ class WebView:
         good, status = w.BOOL(), ctypes.c_int()
         call(arguments, 3, (POINTER(w.BOOL), ctypes.byref(good)))
         call(arguments, 4, (POINTER(ctypes.c_int), ctypes.byref(status)))
-        self.on("loaded", (bool(good.value), status.value))
+        self.on("loaded", (bool(good.value), status.value, self._trip(arguments, 5)))
 
     def _ended(self, _view, arguments):
         kind = ctypes.c_int()

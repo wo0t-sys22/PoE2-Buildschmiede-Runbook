@@ -53,11 +53,11 @@ from poe2_build_art import build_icon
 from poe2_build_import_interface_controls import PlanLooks, Pill, RoundCard
 from poe2_build_import_interface_workspace import plan_palette
 from poe2_click_beside import ClickBeside
-from poe2_hotkeys import (ITEM_CHECK_ACTION, ITEM_COPY_RETRY_LATEST, ITEM_COPY_RETRY_WAIT, ITEM_COPY_WAIT,
+from poe2_hotkeys import (ITEM_CHECK_ACTION, ITEM_COPY_ANSWER_WAIT, ITEM_COPY_WAIT,
                           RUNESHAPE_ACTION, SECOND_RUNBOOK_ACTION, display_hotkey, price_key,
                           reading_key, runbook_key_does_all)
 from poe2_language import pair_text, without_well
-from poe2_market import market_exchange_rates, market_unit_art
+from poe2_market import market_exchange_rates, market_unit_art, own_market_league, own_market_state
 from poe2_money import show_money
 from poe2_overlay_base import SUCCESS, TRANSPARENT
 from poe2_overlay_theme_art import mix_color
@@ -89,18 +89,17 @@ RETRY_SECONDS = .8
 PROGRESS_MS = 600
 # The note stays at most this long (ms): the first reading after the start may take several seconds.
 PROGRESS_LASTS = 25000
-# The Runbook key's copy answers within a second, or ITEM_COPY_WAIT + ITEM_COPY_RETRY_WAIT longer while the keys are
-# held or the copy is tried again (ITEM_COPY_RETRY_LATEST later at most). A copy that never answers (another key's copy
-# took its place) counts as nothing copied after this long (ms).
-COPY_ANSWER_MS = round((1 + ITEM_COPY_WAIT + ITEM_COPY_RETRY_LATEST + ITEM_COPY_RETRY_WAIT) * 1000) + 500
+# The Runbook key's copy answers within a second, or ITEM_COPY_WAIT + ITEM_COPY_ANSWER_WAIT longer while the keys are
+# held. A copy that never answers (another key's copy took its place) counts as nothing copied after this long (ms).
+COPY_ANSWER_MS = round((1 + ITEM_COPY_WAIT + ITEM_COPY_ANSWER_WAIT) * 1000) + 500
 # The Runbook key copies first: the game's picture is taken this long after its Ctrl+C was sent (ms), and not at all
 # where the item came by then. Pictures and text recognition at the same moment as the copy cost the game the frame in
 # which it reads the keys (up to 2.2.1 both started together, and the item was missed now and then).
 COPY_LEAD_MS = 150
 # While the player still holds the keys no copy is sent yet: then the reading starts this long after the press (ms).
 HELD_READ_MS = 300
-# A note that nothing was found waits at most this long for the copy (ms), also while the keys are held; an item that
-# comes later still wins.
+# A note that nothing was found waits this long while the keys are held (ms); an item that comes later still wins. Once
+# the Ctrl+C is out it waits for the item (ITEM_COPY_ANSWER_WAIT).
 NOTES_WAIT_MS = 2500
 # Why a press showed no prices, in the log (overlay_fehler.txt), so users can send it.
 MISSED = {"no_game": "Spiel nicht im Vordergrund", "blank": "Spielbild leer", "not_found": "kein Buch im Bild",
@@ -216,8 +215,8 @@ class RuneshapeReader:
         A copied item wins: this press's reading does not start or stops (cancel) and the price check opens with the
         item. At the Well of Souls nothing stops: the item opens the well's helper, the reading fills its offers.
         Without an item (or with a copied text that is none, no "Rarity:" in it) no empty price check opens; the
-        reading goes on and its notes, held until then, show. The game gets a second Ctrl+C only once the reading found
-        nothing either (_copy_again): over an open book, Ritual window, stash tab or well one press sends one.
+        reading goes on and its notes, held until then, show. One press sends one Ctrl+C: where the game missed it, the
+        note asks for another press.
 
         After the controller the book comes before all of this (_look_first); looked: what that look saw without one."""
         from poe2_build_items import RARITY_HEADER
@@ -235,6 +234,8 @@ class RuneshapeReader:
             if not item_text or not RARITY_HEADER.search(item_text):
                 shared.pad = shared.pad and not item_text  # a text that is no item was copied all the same
                 self._nothing_copied(shared)
+                if self.well is not None:
+                    self.well.answered()
                 return
             shared.item = True
             # At the Well of Souls the press does not take `shared` (press): nothing stops there.
@@ -243,11 +244,12 @@ class RuneshapeReader:
             guide = getattr(self.app, "current", None)
             if guide is not None and not getattr(self.app, "closed", False):
                 guide._open_market_item_check(item_text)
+            if self.well is not None:
+                self.well.answered()
 
         check(on_item)
         if shared.item is True:
             return
-        self._copy_again("hold", shared)
         unsent = getattr(getattr(self.app, "native", None), "item_copy_unsent", None)
         if shared.item is None and callable(unsent) and not at_the_well():
             self.waiting = shared
@@ -358,26 +360,19 @@ class RuneshapeReader:
             self.app.root.after_cancel(self.start_job)
             self.start_job = None
 
-    def _copy_again(self, word, shared=None):
-        """Tells the native layer whether the game may get a second Ctrl+C for this press of the Runbook key
-        (item_copy_retry): "send" where the reading found nothing, "drop" where it found something. The native layer
-        sends none where the player went on meanwhile."""
-        shared = shared or self.shared
-        if self.waiting is not None and shared is not self.waiting:
-            return  # the reading of an earlier press: the copy out now is a newer one's
-        retry = getattr(getattr(self.app, "native", None), "item_copy_retry", None)
-        if shared is not None and shared.item is None and callable(retry):
-            retry(word)
-
     def _unsent(self):
         """The game's Ctrl+C is still to come: the player holds the keys."""
         unsent = getattr(self.app.native, "item_copy_unsent", None)
         return callable(unsent) and unsent() is True
 
     def _notes_due(self, shared):
-        """The copy has no answer yet, but a note waited long enough: it shows. An item that comes now still wins."""
+        """The copy has no answer yet, but a note waited long enough: it shows. An item that comes now still wins. Let go
+        of just now, the keys have sent their Ctrl+C and the item may arrive: its answer shows the note then."""
         if shared.item is None and shared is self.shared:
-            shared.late, shared.held = True, self._unsent()
+            held, busy = self._unsent(), getattr(self.app.native, "item_copy_busy", None)
+            if not held and callable(busy) and busy() is True:
+                return
+            shared.late, shared.held = True, held
             self._show_held()
 
     def _nothing_copied(self, shared):
@@ -460,8 +455,7 @@ class RuneshapeReader:
                 from poe2_well_reader import WellReader
 
                 self.well = WellReader(app)
-            self.well.press(None if shared is None else
-                            lambda found: self._copy_again("drop" if found else "send", shared))
+            self.well.press(shared)
             return
         if self.reading or self.retry_job is not None:
             # Pressed again while the book is read: that reading goes on, and where it finds no book the next picture
@@ -503,13 +497,12 @@ class RuneshapeReader:
                 # The Ritual window is open, so no book: no second picture of the game (once per press, GGG's rule),
                 # and the next press puts the prices away at once.
                 self.book_held = False
-                self._copy_again("drop")
                 self.close()
                 return
         self.close()
         native = getattr(app, "native", None)
         if not (native and getattr(native, "runeshape_reading", False)):
-            self._nothing(lambda: self.show_overview("off"))
+            self._note(lambda: self.show_overview("off"))
             return
         self._read_book()
 
@@ -582,17 +575,11 @@ class RuneshapeReader:
         else:
             look()
 
-    def _nothing(self, show):
-        """The reading found nothing to show prices for: only now the game may get a second Ctrl+C, and the note waits
-        for its answer."""
-        self._copy_again("send")
-        self._note(show)
-
     def _give_up(self, reason):
         self._diagnose(reason)
         program = self._front_program() if reason == "no_game" else None
         busy = self._key_busy()
-        self._outcome(lambda: self._nothing(lambda: self._show_missed(reason, program, busy)))
+        self._outcome(lambda: self._note(lambda: self._show_missed(reason, program, busy)))
 
     def _show_missed(self, reason, program, busy):
         """Why the press shows no prices. On Linux the overview stands in where the picture or the text recognition is
@@ -664,8 +651,7 @@ class RuneshapeReader:
                      last, "bereit" if self.answered else "noch nie gelesen", len(lines), seen or "–")
 
     def _leave_to_stash(self):
-        """The press is the stash tab's: no prices of a book, no second Ctrl+C."""
-        self._copy_again("drop")
+        """The press is the stash tab's: no prices of a book."""
         self._stop_progress()
 
     def _stash_shown(self):
@@ -776,7 +762,7 @@ class RuneshapeReader:
         found = {}
         for category in BOOK_MARKETS:
             try:
-                snapshot = market.get(category, online=True, current=True).snapshot
+                snapshot = own_market_state(self.app, category).snapshot
             except (OSError, ValueError):
                 continue
             if snapshot is not None:
@@ -813,7 +799,6 @@ class RuneshapeReader:
             self.app.native.item_copy_look("drop")
             if self.stash is not None:
                 self.stash.close()  # an earlier press's, as its scan would have closed it
-        self._copy_again("drop")
         attempt = self.attempt
         if attempt is not None and attempt.pictures > 1:
             logging.info("Runenbuch: Buch im %d. Bild erkannt nach %d ms (davor %s).", attempt.pictures,
@@ -930,8 +915,8 @@ class RuneshapeReader:
         """No book read: a short note at the mouse; the prices of an earlier reading are gone already. After the
         Runbook key it says what the key can do, that it was held for too long, that no new item came (_item_before) or
         that the game copied none after the controller (after_controller), which wins over a stash tab without values;
-        else over a stash tab that cannot be read it names the tabs that can. install: how to install the text
-        recognition that is missing (Linux)."""
+        else over a stash tab that cannot be read it names the tabs that can, and the item where the game was asked
+        for one. install: how to install the text recognition that is missing (Linux)."""
         self.close()
         shared = self.shared
         before = shared.before if shared is not None and not shared.held else ""
@@ -946,7 +931,7 @@ class RuneshapeReader:
         elif shared is not None and shared.held and reason in ("not_found", "no_game"):
             reason = "held"
         self.window = BookHint(self.app, reason, self, program=program, busy=busy, shared=shared is not None,
-                               install=install).window
+                               install=install, item=getattr(shared, "copies", False)).window
 
     def no_item(self):
         """The price check's own key copied no item, and the player went on: this note in place of the empty window."""
@@ -1102,7 +1087,7 @@ class _PriceWindow:
             return snapshots, loading
         for category in set(categories):
             try:
-                state = market.get(category, online=True, current=True)
+                state = own_market_state(self.app, category)
             except (OSError, ValueError):
                 continue
             snapshots[category] = state.snapshot
@@ -1420,7 +1405,7 @@ class BookPrices(_PriceWindow):
         rates = {}
         if market is not None:
             try:
-                state = market.get("Currency", online=True, league=league, current=True)
+                state = market.get("Currency", online=True, league=league, current=not own_market_league(league))
                 rates = market_exchange_rates(state.snapshot, league)
             except (OSError, ValueError):
                 rates = {}
@@ -1613,10 +1598,10 @@ class BookHint(_PriceWindow):
     }
     # The Runbook key found neither an item under the mouse nor a book: what it can do.
     SHARED = {
-        "not_found": (("Kein Item und kein Runenbuch erkannt", "Maus über ein Item für den Preis-Check, oder "
-                       "Runenbuch, Brunnen der Seelen, Ritual bzw. Truhe öffnen und {key} nochmal drücken."),
-                      ("No item or Runeshape book found", "Point at an item for the price check, or open the "
-                       "Runeshape book, the Well of Souls, the Ritual window or the stash and press {key} again.")),
+        "not_found": (("Kein Item und kein Runenbuch erkannt", "Maus aufs Item und {key} nochmal drücken. Oder "
+                       "Runenbuch, Brunnen der Seelen, Ritual bzw. Truhe öffnen."),
+                      ("No item or Runeshape book found", "Point at the item and press {key} again. Or open the "
+                       "Runeshape book, the Well of Souls, the Ritual window or the stash.")),
         "no_game": (("Kein Item erkannt", "Das Spiel war nicht im Vordergrund{program}. {key} im Spiel drücken: Maus "
                      "über ein Item für den Preis-Check, oder Runenbuch, Brunnen der Seelen, Ritual bzw. Truhe "
                      "öffnen."),
@@ -1672,6 +1657,24 @@ class BookHint(_PriceWindow):
         "en": ("Stash tab not clearly recognised", "The coloured edge around the tab is covered or too dark. Move the "
                "mouse and any window off it or give the tab a brighter colour, then press {key} again."),
     }
+    # The same two after the Runbook key copied nothing: as likely as not it was meant for an item in the stash, and the
+    # game missed the Ctrl+C. No longer than the notes above: the window stays as large.
+    STASH_TAB_ITEM = {
+        "de": (STASH_TAB["de"][0], "Lesbar sind Währung, Runen, Essenzen, Delirium, Ritual, Abgrund, Expedition, "
+               "Fragmente und Riss-Katalysatoren. Maus aufs Item oder neben das Fach und {key} nochmal drücken."),
+        "hybrid": (STASH_TAB["hybrid"][0], "Lesbar sind Currency, Runes, Essences, Delirium, Ritual, Abyss, Expedition, "
+                   "Fragments und Breach Catalysts. Maus aufs Item oder neben den Tab und {key} nochmal drücken."),
+        "en": (STASH_TAB["en"][0], "The stash value reads Currency, Runes, Essences, Delirium, Ritual, Abyss, "
+               "Expedition, Fragments and Breach Catalysts. Point at the item or beside the tab and press {key} again."),
+    }
+    STASH_LINE_ITEM = {
+        "de": (STASH_LINE["de"][0], "Der farbige Rand ist verdeckt oder zu dunkel: Maus und Fenster dort wegnehmen oder "
+               "Fach heller färben. Item gemeint? Maus darauf. Dann {key} nochmal drücken."),
+        "hybrid": (STASH_LINE["hybrid"][0], "Der farbige Rand ist verdeckt oder zu dunkel: Maus und Fenster dort "
+                   "wegnehmen oder Tab heller färben. Item gemeint? Maus darauf. Dann {key} nochmal drücken."),
+        "en": (STASH_LINE["en"][0], "The coloured edge is covered or too dark: move the mouse and any window off it or "
+               "brighten the tab. Meant an item? Point at it. Then press {key} again."),
+    }
     # The Ritual window is open, but offers nothing the prices name (poe2_ritual_value_ui).
     RITUAL_EMPTY = {
         "de": ("Nichts mit Preis im Ritual", "Preise gibt es hier für einzigartige Gegenstände und Omen."),
@@ -1714,7 +1717,8 @@ class BookHint(_PriceWindow):
             "Another program uses {key} too, such as a graphics overlay. Choose another key in the options under "
             "Price check › The essentials.")
 
-    def __init__(self, app, reason, reader, *, program=None, busy="", first=False, shared=False, install=""):
+    def __init__(self, app, reason, reader, *, program=None, busy="", first=False, shared=False, install="",
+                 item=False):
         super().__init__(app, reader)
         self.reason = reason
         px = self.px
@@ -1726,7 +1730,9 @@ class BookHint(_PriceWindow):
         # Where the key does not read the Well of Souls (Linux) the notes do not name it.
         if getattr(getattr(app, "native", None), "well_reading", True) is False:
             texts = tuple(zip(*map(without_well, zip(*texts))))
-        by_language = {"controller": self.CONTROLLER, "stash_tab": self.STASH_TAB, "stash_line": self.STASH_LINE,
+        by_language = {"controller": self.CONTROLLER,
+                       "stash_tab": self.STASH_TAB_ITEM if item else self.STASH_TAB,
+                       "stash_line": self.STASH_LINE_ITEM if item else self.STASH_LINE,
                        "ritual_empty": self.RITUAL_EMPTY,
                        "ritual_blank": self.RITUAL_BLANK, **self.TOOLS}.get(reason)
         title, note = (by_language.get(app.language, by_language["en"]) if by_language else

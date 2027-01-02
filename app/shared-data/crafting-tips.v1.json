@@ -27,12 +27,12 @@
     {
       "detail": {
         "de": "Sind auf seltener Ausrüstung alle Präfixe belegt und ist ein Suffix frei, fügt eine Erhabene Sphäre ohne zusätzliche Effekte ein Suffix hinzu. Welcher Modifikator entsteht, bleibt Zufall.",
-        "hybrid": "Sind auf einem Rare alle Prefixes belegt und ist ein Suffix frei, rollt eine Exalted Orb ohne zusätzliche Effekte auf der Suffix-Seite. Welcher Mod kommt, bleibt Zufall.",
+        "hybrid": "Sind auf einem Rare alle Prefixes belegt und ist ein Suffix frei, rollt ein Exalted Orb ohne zusätzliche Effekte auf der Suffix-Seite. Welcher Mod kommt, bleibt Zufall.",
         "en": "If all prefixes are occupied and a suffix is free on rare equipment, an Exalted Orb used without additional effects adds a suffix. The modifier is still random."
       },
       "compact": {
         "de": "Bei vollen Präfixen würfelt eine Erhabene Sphäre ohne Zusatzeffekte ein zufälliges Suffix, wenn noch Platz ist.",
-        "hybrid": "Bei vollen Prefixes rollt eine Exalted Orb ohne Zusatzeffekte ein zufälliges Suffix, wenn noch Platz ist.",
+        "hybrid": "Bei vollen Prefixes rollt ein Exalted Orb ohne Zusatzeffekte ein zufälliges Suffix, wenn noch Platz ist.",
         "en": "On rare gear with full prefixes, an unmodified Exalted Orb adds a random suffix if a slot is free."
       }
     },

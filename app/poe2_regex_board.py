@@ -1287,7 +1287,7 @@ class Board:
             ident, ink = f"item{place}", RARITY_INK[item["r"]]
             fill = mix_color(mix_color(STASH_GROUND, colors.text, .1), ink, .11) if lit else dark
             sheet.paint.box(x, top, x + cell, top + cell, px(11), fill, over=STASH_GROUND, tags=(ident,))
-            ref = item_art_ref(item["p"]) if "p" in item else self.kind_art(logic.item_type(item["y"]))
+            ref = item_art_ref(item["p"], item["p"]) if "p" in item else self.kind_art(logic.item_type(item["y"]))
             if ref:
                 sheet.paint.image(build_icon(sheet, ref, round(cell * .8), shade=1.0 if lit else .24, limit=ART_LIMIT),
                                   x + cell / 2, top + cell / 2, tags=(ident,))

@@ -65,11 +65,13 @@ class SearchMemory:
     def _item(raw, variant):
         return "\n".join(line.rstrip() for line in raw.strip().splitlines()), variant
 
-    def keep_item(self, raw, every, selection, criteria, variant, tolerance=None, listed=None):
+    def keep_item(self, raw, every, selection, criteria, variant, tolerance=None, listed=None, room=None, rows=None):
         """The search an item was last checked with: its chosen modifiers, the search itself and the tolerance it was
-        set up with (percent, way). `listed`: the open list of its modifiers. `every`: whether the check took every modifier, a changed option starts anew."""
+        set up with (percent, way). `listed`: the open list of its modifiers. `room`: its sockets and free affixes.
+        `rows`: each row's own tolerance and bounds. `every`: whether the check took every modifier, a changed option
+        starts anew."""
         item = self._item(raw, every)
-        self.items[item] = dict(selection), self._key(criteria, variant), tolerance, listed
+        self.items[item] = dict(selection), self._key(criteria, variant), tolerance, listed, room, rows
         self.items.move_to_end(item)
         while len(self.items) > ITEMS:
             self.items.popitem(last=False)
@@ -80,17 +82,17 @@ class SearchMemory:
 
     def listed(self, raw, every):
         """The list of modifiers ("pseudo", "base") that was open at the item's last check, None for a new one."""
-        return self.items.get(self._item(raw or "", every), (None,))[-1]
+        return self.items.get(self._item(raw or "", every), (None,) * 6)[3]
 
     def item(self, raw, every):
         """(chosen modifiers, handover) of the item's last check, None without one of the last minutes."""
-        selection, key, tolerance, _ = self.items.get(self._item(raw, every), (None,) * 4)
+        selection, key, tolerance, _, room, rows = self.items.get(self._item(raw, every), (None,) * 6)
         found = self._fresh(key) if key is not None else None
         if found is None:
             return None
         return dict(selection), SimpleNamespace(criteria=found.criteria, offers=found.page.offers, rates=found.rates,
                                                 cursor=found.page.next_cursor, at=found.at, tolerance=tolerance,
-                                                total=getattr(found.page, "total", None))
+                                                room=room, rows=rows, total=getattr(found.page, "total", None))
 
 
 def memory_of(app):

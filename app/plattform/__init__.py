@@ -108,14 +108,11 @@ class NativeOverlay(Protocol):
     def item_copy_look(self, word) -> None: ...
     item_copy_presses: int  # presses of the keys that copy an item, counted before the guide hears of one
     def clipboard_sequence(self) -> int | None: ...  # changes with every copy, None: compare the text
-    # A second Ctrl+C, where the game missed the first (Windows), is sent by itself. The Runbook key also reads the
-    # game's picture and has a say, once per press after allow_item_copy: "hold", not before the reading found
-    # nothing; "send", it found nothing; "drop", what was open is found.
-    def item_copy_retry(self, word) -> None: ...
-    def item_copy_busy(self) -> bool: ...  # still waiting for the player's keys or trying the copy again
-    def item_copy_unsent(self) -> bool: ...  # the game's first Ctrl+C is still to come: the keys are held
+    # One Ctrl+C per key press, no second one where the game missed it (GGG: one action per key press).
+    def item_copy_busy(self) -> bool: ...  # the player still holds the keys, or the item may still arrive
+    def item_copy_unsent(self) -> bool: ...  # the game's Ctrl+C is still to come: the keys are held
     # Why the last press copied nothing: "held", the keys held for too long, "no_game", no game to copy from, "went_on",
-    # the player did something else before the second Ctrl+C.
+    # the player did something else meanwhile.
     def item_copy_failure(self) -> str | None: ...
     # A price window is open: Escape with the game in front (Windows: any other program, and B on a controller)
     # sends poe2_hotkeys.PRICE_CLOSE_ACTION.

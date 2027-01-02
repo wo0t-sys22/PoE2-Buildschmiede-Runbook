@@ -18,12 +18,12 @@ from functools import lru_cache
 import re
 
 from poe2_item_actions import (ADVANCED_HEADER, DAMAGE_RANGE, DEFENCE_LINES, FIXED_VALUE, GAME_TAG, NUMERIC, _header_traits,
-                               _market_modifier, _market_roll_text, market_affix_side, market_trade_bounds,
+                               _market_modifier, _market_roll_text, market_affix_side, market_own_value,
                                trade_stat_name)
 from poe2_price_verdict import DEFENCE_LABELS, ITEM_LEVEL, TAGGED, _defence_parts, _defence_value, _explicit_section
 
 SEPARATOR = "--------"
-TIER = re.compile(r"\((?:Tier|Stufe|Level):\s*(\d+)\)")
+TIER = re.compile(r"\((?:Tier|Stufe|Level):\s*(\d+)(?:,[^()]*)?\)")
 # What the game writes in front of a desecrated, crafted or fractured modifier's header ("Desecrated Suffix Modifier",
 # "Crafted Prefix Modifier"); German by the word stem.
 KINDS = (("desecrated", ("desecrat", "entweih")), ("crafted", ("crafted", "hergestellt", "gefertigt")),
@@ -182,7 +182,7 @@ def _defence_line(item, key, line):
     name = trade_stat_name(row.id) if row else ""
     if not row or not DEFENCE_LINES[key].fullmatch(name or ""):
         return None
-    value = market_trade_bounds(row, 0)[0]
+    value = market_own_value(row)
     return None if value is None else (name.startswith("#%"), Decimal(str(value)))
 
 
@@ -243,7 +243,7 @@ def _local_line(group, line, category):
     if ADDED_DAMAGE.fullmatch(name):
         values = tuple(Decimal(number) for number in NUMERIC.findall(_market_roll_text(row.text)))
         return name, values if len(values) == 2 else ()
-    value = market_trade_bounds(row, 0)[0]
+    value = market_own_value(row)
     return name, () if value is None else (Decimal(str(value)),)
 
 

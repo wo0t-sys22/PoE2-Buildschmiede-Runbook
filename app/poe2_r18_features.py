@@ -1,6 +1,7 @@
 """R18 guide data and checklist shared by the Windows overlay and local browser."""
 from __future__ import annotations
 
+from datetime import date
 import json
 from functools import lru_cache
 from hashlib import blake2s
@@ -206,7 +207,16 @@ def hud_check_id(*parts):
     return "run:hud-" + blake2s(identity, digest_size=12).hexdigest()
 
 
+def run_ticks(run):
+    """What a saved run holds ticked itself. The setup rows belong to the computer and stand beside the runs."""
+    return [key for key, value in (run.items() if isinstance(run, dict) else ())
+            if value is True and CHECK_KEY.fullmatch(key) and not key.startswith(("run:section-", "setup:"))]
+
+
 class Checklists:
+    """Per character the run being played ("active") and every earlier one ("runs"), with its ticks. "left" holds the
+    day an earlier run was put aside, known since 01.01.2027; older Runbooks keep the field without reading it."""
+
     def __init__(self, path):
         self.path = path
         self.lock = RLock()
@@ -226,8 +236,7 @@ class Checklists:
         return {
             "character": character, "runId": active,
             "checked": {
-                **{key: True for key, value in (checked.items() if isinstance(checked, dict) else ())
-                   if value is True and CHECK_KEY.fullmatch(key) and not key.startswith(("run:section-", "setup:"))},
+                **dict.fromkeys(run_ticks(checked), True),
                 **{key: True for key, value in (saved_setup.items() if isinstance(saved_setup, dict) else ())
                    if value is True and key in SETUP_KEYS},
             },
@@ -237,9 +246,41 @@ class Checklists:
         with self.lock:
             return self._snapshot(read_json(self.path), character)
 
-    def _saved(self):
+    def earlier(self, character):
+        """The runs put aside that hold ticks, the last one first: [{"id", "checked", "left"}], left "" where the day
+        was not saved."""
+        with self.lock:
+            data = read_json(self.path)
+            active = self._snapshot(data, character)["runId"]
+            profiles = data.get("profiles")
+            user = profiles.get(character.casefold()) if isinstance(profiles, dict) else None
+            runs, left = ((user.get(key) if isinstance(user, dict) else None) for key in ("runs", "left"))
+            left = left if isinstance(left, dict) else {}
+            return [{"id": ident, "checked": ticks, "left": day if isinstance(day := left.get(ident), str) else ""}
+                    for ident, run in reversed((runs if isinstance(runs, dict) else {}).items())
+                    if ident != active and (ticks := run_ticks(run))]
+
+    def _put_aside(self, user, ident):
+        """The active run becomes the last of the earlier ones. One that never held anything needs no place there."""
+        run = user["runs"].pop(ident, None)
+        if run:
+            user["runs"][ident] = run
+            if not isinstance(user.get("left"), dict):
+                user["left"] = {}
+            user["left"][ident] = date.today().isoformat()
+
+    def _free_name(self):
+        """Where a damaged file goes; an earlier damaged one stays."""
+        number, path = 1, self.path.with_name(self.path.stem + ".defekt.json")
+        while path.exists():
+            number += 1
+            path = self.path.with_name(f"{self.path.stem}.defekt-{number}.json")
+        return path
+
+    def _saved(self, *, move=True):
         """The file for a change. A file that cannot be read now (locked by a scanner) raises OSError instead of
-        being overwritten with this one tick; a damaged one is kept beside it as .defekt.json."""
+        being overwritten with this one tick; a damaged one is kept beside it as .defekt.json, or raises ValueError
+        where nothing is to be written in its place (move)."""
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
         except FileNotFoundError:
@@ -247,13 +288,18 @@ class Checklists:
         except ValueError:  # also a UnicodeDecodeError
             data = None
         if not isinstance(data, dict):
-            replace_file(self.path, self.path.with_name(self.path.stem + ".defekt.json"))
+            if not move:
+                raise ValueError("Die Checklisten-Datei ist beschädigt.")
+            replace_file(self.path, self._free_name())
             return {}
         return data
 
     def update(self, character, payload):
+        """Ticks a row (id, checked), or changes the runs (action): "new" starts an empty one, "open" takes up an
+        earlier one (run), "delete" drops it. The active run always stays saved."""
+        action = payload.get("action")
         with self.lock:
-            data = self._saved()
+            data = self._saved(move=action not in ("open", "delete"))
             current = self._snapshot(data, character)
             if payload.get("runId") != current["runId"] or payload.get("character") != character:
                 raise ValueError("Die aktive Checkliste hat gewechselt.")
@@ -265,10 +311,22 @@ class Checklists:
                 user = profiles[character.casefold()] = {"active": current["runId"], "runs": {}}
             if not isinstance(user.get("runs"), dict):
                 user["runs"] = {}
-            if payload.get("action") == "new":
+            if action == "new":
+                self._put_aside(user, current["runId"])
                 new_id = uuid4().hex
                 user["active"] = new_id
                 user["runs"][new_id] = {}
+            elif action in ("open", "delete"):
+                run = payload.get("run")
+                if not isinstance(run, str) or run == current["runId"] or not isinstance(user["runs"].get(run), dict):
+                    raise ValueError("Den Durchlauf gibt es nicht.")
+                if action == "open":
+                    self._put_aside(user, current["runId"])
+                    user["active"] = run
+                else:
+                    del user["runs"][run]
+                if isinstance(user.get("left"), dict):
+                    user["left"].pop(run, None)
             else:
                 key = payload.get("id")
                 checked = payload.get("checked")

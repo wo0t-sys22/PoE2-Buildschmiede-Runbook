@@ -302,7 +302,7 @@ def _whittle(guide, db, prices):
         GuideStep(("Omen of Whittling", orb),
                   ("Das Omen lässt die Sphäre genau den Mod mit der niedrigsten Stufe ersetzen. Prüf vorher, dass das der schlechte ist.",
                    "The omen makes the orb replace the modifier with the lowest level. Check that this is the bad one.",
-                   "Das Omen lässt die Orb genau den Mod mit dem niedrigsten Level ersetzen. Prüf vorher, dass das der schlechte ist."),
+                   "Das Omen lässt den Orb genau den Mod mit dem niedrigsten Level ersetzen. Prüf vorher, dass das der schlechte ist."),
                   chances[orb], 1 / chances[orb]),
         GuideStep((), ("Daneben? Wiederhol es, solange der neue Mod die niedrigste Stufe hat.",
                        "Missed? Repeat it while the new modifier has the lowest level.",

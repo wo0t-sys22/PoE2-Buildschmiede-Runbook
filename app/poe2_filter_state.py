@@ -113,7 +113,7 @@ def item_art(name, klass=""):
     try:
         from poe2_build_art import item_art_ref
 
-        ref = item_art_ref(name, name)
+        ref = item_art_ref(name)  # by its name of now, no key of the catalogue
     except Exception:  # noqa: BLE001 - a missing picture pack leaves the disc empty
         logging.debug("Itemfilter: Bild fehlt.", exc_info=True)
     if not ref:

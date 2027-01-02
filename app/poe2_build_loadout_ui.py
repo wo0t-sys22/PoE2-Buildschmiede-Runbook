@@ -6,7 +6,7 @@ import tkinter as tk
 from urllib.parse import urlsplit
 import webbrowser
 
-from poe2_build_art import build_icon, gem_icon, item_art_ref
+from poe2_build_art import build_icon, gem_icon, item_art_ref, slot_art_ref
 from poe2_build_items import item_card, item_rarity, rarity_color, render_item_card
 from poe2_build_loadout import CHARM_SLOTS, GemGroup, resolve_asset, slot_label
 from poe2_language import display_label
@@ -834,8 +834,7 @@ class GearDoll:
         else:
             name, font = _item_caption(slot), self.name_font
             line = font.metrics("linespace")
-            ref = item_art_ref((slot.item.record or {}).get("name") or slot.item.name, slot.base) if slot.item else ""
-            ref = ref or (slot.item.icon if slot.item else "")
+            ref = slot_art_ref(slot) if slot.item else ""
             text, compound = "", "none"
             if w >= 1.6 * cell and h >= 1.6 * cell:
                 lines = max(1, min(3, int((h - icon * .7) // line)))

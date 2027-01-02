@@ -10,6 +10,7 @@ from functools import partial
 from pathlib import Path
 from tkinter import ttk
 
+from plattform import IS_WINDOWS
 from poe2_build_art import item_art_ref
 from poe2_build_choice_ui import LEVELS, PageParts, build_picture, guide_title, spaced
 from poe2_beginner import (ACTIONS, CHECK_ITEM, SWITCHED, TILES, find_actions, find_option_pages, find_switched)
@@ -607,6 +608,8 @@ class BeginnerViewMixin:
                 self.app.open_settings()
             case "features":
                 self.app.open_settings(page="start")
+            case "hotkeys":
+                self._set_lookup("shortcuts", subcategory="game")
 
     # Parts .................................................................................................................
 
@@ -790,7 +793,8 @@ class BeginnerViewMixin:
         covered = {"price": {("tool", "price-check")}, "builds": {("lookup", "builds"), ("tab", "build")},
                    "import": {("import-build",)}, "area": {("tab", "quest")}, "tools": {("lookup", "tools")},
                    "endgame": {("tab", "endgame"), ("endgame", "home")}, "options": {("settings",)},
-                   "features": {("settings", "start")}, "help": {("lookup", "faq")}}
+                   "features": {("settings", "start")}, "help": {("lookup", "faq")},
+                   "hotkeys": {("lookup", "shortcuts", "game")}}
         taken = set().union(*(covered.get(key, ()) for key in actions))
         for key in actions:
             self._action_row(parts, key)
@@ -818,6 +822,8 @@ class BeginnerViewMixin:
         """Whether the options have the row for this player (the dialog's needs_met) and it does something here."""
         if option.id == "tab:lookup":  # the search row always stands
             return False
+        if option.id == "checklist_runs" and not self.app.earlier_runs():
+            return False
         if option.id == "well" and blocked("well", self.app):  # Linux: the key does not read the Well of Souls
             return False
         for need in option.needs:
@@ -829,6 +835,8 @@ class BeginnerViewMixin:
                 met = self.app.can_mirror_background
             elif need == "hideout_key":
                 met = self.app._allows_hotkey(HIDEOUT_ACTION)
+            elif need == "trade_panel":
+                met = IS_WINDOWS
             else:
                 met = self.app.allows(need)
             if not met:

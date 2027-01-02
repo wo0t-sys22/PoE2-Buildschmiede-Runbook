@@ -28,6 +28,7 @@ from poe2_overlay_theme_art import mix_color
 from poe2_price_verdict import TOTAL_NAMES, well_picks
 from poe2_price_views import STATUS_TONES, FoldedSale, _Fold
 from poe2_prose import prose_label
+from poe2_pseudo_list import OwnLines
 from poe2_round_art import as_font, disc, fit_pill, pill_image
 from poe2_well_advice import advise, unique_notes, well_tip
 from poe2_well_reader import check_key, fresh_reading, read_key, read_well, remember_well_item
@@ -75,8 +76,9 @@ class _SectionFold(_Fold):
         self.dialog._draw_more()
 
 
-class WellView(FoldedSale):
-    """Verdict at the Well of Souls: the three offers in focus, the rest folded away."""
+class WellView(OwnLines, FoldedSale):
+    """Verdict at the Well of Souls: the three offers in focus, the rest folded away. Its search starts with the item's
+    own lines, as every price check since 30.12.2026."""
     VIEW = "well"
     LEADS = False
     WIDTH = 600
@@ -1385,16 +1387,17 @@ Desecrated Prefix
 +28% to Cold Resistance"""
 
 
-def warm_well(language):
+def warm_well(language, pause=lambda: None):
     """Read what the Well of Souls helper reads the first time it opens, ahead of the first visit, as
     warm_item_check does for the price check (L262, night run 22.12.2026: after that warm-up the first helper still
     took 184 ms to open, each one after it 94 ms). Importing this module brings in the price views the helper builds
     on; an item's steps and the pool of each hidden side are its own tables. Touches no widget: it may run off the
-    Tk thread."""
+    Tk thread, and calls pause() between its steps (Backstage)."""
     import poe2_price_recipes  # noqa: F401 - the Verdict's suggestions, read when it first draws
     from poe2_item_actions_ui import WARM_GERMAN_ITEM, TradeDialog
 
     for raw in (WARM_GERMAN_ITEM, WARM_VEILED_ITEM):
+        pause()
         gear = TradeDialog._copied_gear(raw)
         listing = trade_item(gear) if gear else None
         if listing is None:

@@ -87,11 +87,13 @@ class WellEndgameMixin:
 
     def _well_market(self):
         """(snapshot, status) of the Abyss market: status loading, offline or ready."""
-        from poe2_market import market_active_league
+        from poe2_market import market_active_league, own_market_league
 
         market = self.app.market
-        active = market_active_league(market.get_leagues(online=True))
-        state = market.get(ABYSS, online=True, league=active.id if active else "", current=True)
+        leagues = market.get_leagues(online=True)
+        active = market_active_league(leagues)
+        own = own_market_league(self.app.prefs.get("item_trade_league"), leagues)
+        state = market.get(ABYSS, online=True, league=own or (active.id if active else ""), current=not own)
         loading = state.status == "loading" or (state.snapshot is None and market.leagues_pending)
         if loading and getattr(self, "well_poll_job", None) is None and self.window.winfo_ismapped() \
                 and not self.content_hidden:

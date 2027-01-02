@@ -443,17 +443,18 @@ class PlanLooks:
         self.style.configure(name, padding=(0, 0, px(38 if ends else 16), 0))
         return name
 
-    def _field_states(self, ground, segment=None, quiet=False, faint=False):
+    def _field_states(self, ground, segment=None, quiet=False, faint=False, radius=None):
         colors = self.palette
         fill = colors.field
         edge = self.edge_soft(fill)
         rest = (ground, ground) if quiet else (fill, edge)
-        normal, border = self.image(*rest, ground, segment=segment)
+        normal, border = self.image(*rest, ground, segment=segment, radius=radius)
         lit = mix_color(fill, colors.text, .06)
         active = [(lit, lit)] * 2 if self.flat else [(fill, mix_color(edge, colors.accent, share))
                                                        for share in (.35, .75)]
-        hover, focus = (self.image(*state, ground, segment=segment)[0] for state in active)
-        quiet_image, _ = self.image(mix_color(fill, ground, .5), mix_color(edge, ground, .5), ground, segment=segment)
+        hover, focus = (self.image(*state, ground, segment=segment, radius=radius)[0] for state in active)
+        quiet_image, _ = self.image(mix_color(fill, ground, .5), mix_color(edge, ground, .5), ground, segment=segment,
+                                    radius=radius)
         return (quiet_image if faint else normal, ("disabled", quiet_image), ("focus", focus), ("pressed", focus), ("hover", hover)), border
 
     def _text_colors(self, name, fill):
@@ -466,14 +467,15 @@ class PlanLooks:
                        fieldbackground=[("!disabled", fill)], selectbackground=[("!disabled", selection)],
                        selectforeground=[("!disabled", colors.text)])
 
-    def entry(self, ground, *, quiet=False, segment=None, faint=False):
-        """faint: half as far off its ground, for a value nobody asks for at the moment."""
-        key = ("entry", ground, quiet, segment, faint)
+    def entry(self, ground, *, quiet=False, segment=None, faint=False, radius=None):
+        """faint: half as far off its ground, for a value nobody asks for at the moment. A field is at least as high as
+        its two corners: a lower one needs a smaller `radius`."""
+        key = ("entry", ground, quiet, segment, faint, radius)
         if key in self.names:
             return self.names[key]
         name = self._name("") + ".Plan.TEntry"
         self.names[key] = name
-        states, border = self._field_states(ground, segment, quiet=quiet, faint=faint)
+        states, border = self._field_states(ground, segment, quiet=quiet, faint=faint, radius=radius)
         element = name.replace(".Plan.TEntry", ".field")
         self.style.element_create(element, "image", *states, border=border, padding=0, sticky="nsew",
                                   width=2 * border, height=2 * border)

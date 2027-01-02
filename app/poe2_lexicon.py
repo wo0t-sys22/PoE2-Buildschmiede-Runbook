@@ -644,12 +644,14 @@ def website_bases():
     otherwise its name.
 
     A few bases swapped names in 1.0 (Clay Trap and Clamping Trap, Enlightened Robe and Arcane Raiment, ...). Build data
-    from the website keeps the 0.5 meaning, so a key wins over a 1.0 name that another base now carries.
+    from the website keeps the 0.5 meaning, so a key wins over a 1.0 name that another base now carries. That base has
+    its name with " 1.0" as key (tools/import_client_items.py --taken-names): "Messer" is the Kopis, "Messer 1.0" the Messer.
     """
     rows = [row for row in catalogue()["items"] if (row.get("kind") or "base") == "base"]
     keyed = {row["name05"]: row for row in rows if row.get("name05")}
     for row in rows:
-        keyed.setdefault(row["name"], row)
+        if keyed.setdefault(row["name"], row) is not row and not row.get("name05"):
+            keyed[f"{row['name']} 1.0"] = row
     return keyed
 
 

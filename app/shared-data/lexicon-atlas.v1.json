@@ -1153,7 +1153,7 @@
       },
       "summary": {
         "de": "Solange dieses Omen im Inventar aktiv ist, entfernt deine nächste Chaossphäre den Modifikator mit der niedrigsten Stufe.",
-        "hybrid": "Solange dieses Omen im Inventar aktiv ist, entfernt deine nächste Chaos Orb den Mod mit dem niedrigsten Modifier Level.",
+        "hybrid": "Solange dieses Omen im Inventar aktiv ist, entfernt dein nächster Chaos Orb den Mod mit dem niedrigsten Modifier Level.",
         "en": "With this Omen active in your inventory, your next Chaos Orb removes the lowest-level modifier."
       },
       "catalogueItem": "Omen of Whittling",

@@ -258,6 +258,12 @@ def save_guide_setting(key, value):
         if value not in GUIDE_CHOICES[key]:
             raise ValueError("Ungültige Guide-Einstellung.")
         settings = _read_guide_settings()
+        try:  # the chosen build stays, also while its builds are not registered yet (start with the other view)
+            build = load_guide_data(GUIDE_CONFIG_FILE).get("build")
+        except UnicodeError:
+            build = None
+        if isinstance(build, str):
+            settings["build"] = build
         settings[key] = value
         temporary = GUIDE_CONFIG_FILE.with_suffix(".tmp")
         temporary.write_text(json.dumps(settings) + "\n", encoding="utf-8")
@@ -956,6 +962,11 @@ def character_name(state):
 
 def checklist_snapshot(state=None):
     return CHECKLISTS.get(character_name(load_state() if state is None else state))
+
+
+def earlier_checklists(state=None):
+    """The runs of this character put aside before, the last one first (Checklists.earlier)."""
+    return CHECKLISTS.earlier(character_name(load_state() if state is None else state))
 
 
 def change_checklist(payload):

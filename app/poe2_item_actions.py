@@ -32,7 +32,7 @@ from poe2_crafting_engine import RADIUS, tier_wordings
 from poe2_item_craft import english_imported_stats
 from poe2_lexicon import catalogue, german_stat_translations
 from poe2_overlay_version import BUILD_LABEL
-from poe2_trade_interest import key_modifier, preselected
+from poe2_trade_interest import interest, key_modifier, preselected
 from poe2_trade_site import TRADE_HOST
 
 
@@ -57,9 +57,11 @@ STATE_LINES = {name.casefold(): key for key, names in MARKET_STATES.items() for 
 # A corrupted item is searched among corrupted listings, any other among uncorrupted ones: a corrupted listing has
 # had its gamble and sells for less (or more) than an item that still has it ahead.
 CORRUPTION_STATES = ("corrupted", "twice_corrupted")
-# Modifier headers of advanced item text (Ctrl+Alt+C), e.g. { Präfix-Modifikator "Blauer" (Level: 4) — Mana }.
+# Modifier headers of advanced item text (Ctrl+Alt+C), e.g. { Präfix-Modifikator "Blauer" (Level: 4) — Mana }. The client
+# may add the modifier's own level, "(Tier: 6, Lvl: 33)", German "(Level: 6, Stufe: 33)" (ModDescriptionLineTierLevel).
 ADVANCED_HEADER = re.compile(r'^\{\s*(?P<kind>[^"{}()—]+?)\s*(?:"(?P<name>[^"{}]*)"\s*)?'
-                             r'(?:\((?:Level|Tier|Stufe):\s*\d+\)\s*)?(?:\((?:Rang|Rank):\s*\d+\)\s*)?(?:—[^{}]*)?\}$')
+                             r'(?:\((?:Level|Tier|Stufe|Lvl|Rang|Rank):\s*\d+(?:,\s*(?:Lvl|Stufe):\s*\d+)?\)\s*){0,2}'
+                             r'(?:—[^{}]*)?\}$')
 ROLL = re.compile(r"(?P<value>[+-]?\d+(?:\.\d+)?)(?:\((?P<low>[+-]?\d+(?:\.\d+)?)\s*[-–—]\s*(?P<high>[+-]?\d+(?:\.\d+)?)\))?")
 MAX_OFFER_BYTES = 2_000_000
 # GGG's search returns up to 100 listing IDs; one fetch reads ten of them.
@@ -158,7 +160,7 @@ TRADE_CATEGORY = {
     "Warstaff": "weapon.warstaff", "Wand": "weapon.wand", "Sceptre": "weapon.sceptre",
     "One Hand Sword": "weapon.onesword", "One Hand Axe": "weapon.oneaxe", "One Hand Mace": "weapon.onemace",
     "Two Hand Sword": "weapon.twosword", "Two Hand Axe": "weapon.twoaxe", "Two Hand Mace": "weapon.twomace",
-    "Charm": "flask.charm", "Life Flask": "flask.life", "Mana Flask": "flask.mana", "Jewel": "jewel",
+    "TrapTool": "weapon.trap", "Charm": "flask.charm", "Life Flask": "flask.life", "Mana Flask": "flask.mana", "Jewel": "jewel",
 }
 # Endgame items by the kind of their base record (poe2_build_items.ENDGAME_BASES and the catalogue). Keys, coins and
 # fragments keep no category: their Trade search goes by the exact base.
@@ -171,6 +173,9 @@ OWN_BASE_FIRST = frozenset({"map.tablet", "map.waystone", "map.barya"})
 # unique's does, and gear compares with listings of at least its own item level.
 BASE_RARITIES = frozenset({"normal", "magic"})
 BASE_LEVEL_CLASSES = ("armour.", "weapon.", "accessory.")
+# No modifier of gear needs a higher item level (data of client 1.0.1.1; 83 only flasks and charms), so one of 84 compares
+# with those from 82 on (Fabi, 31.12.2026: "Ja, ab 82").
+TOP_BASE_LEVEL = 82
 # Classes whose base sets what a normal or magic item can become: gear, jewels, flasks and charms. A relic sells by
 # its Sanctum stats whatever its shape.
 BASE_FIRST_CLASSES = (*BASE_LEVEL_CLASSES, "jewel", "flask.")
@@ -196,7 +201,7 @@ MARKET_CLASS_NAMES = {
     "weapon.onesword": ("Einhandschwerter", "one hand swords"), "weapon.oneaxe": ("Einhandäxte", "one hand axes"),
     "weapon.onemace": ("Einhandstreitkolben", "one hand maces"),
     "weapon.twosword": ("Zweihandschwerter", "two hand swords"), "weapon.twoaxe": ("Zweihandäxte", "two hand axes"),
-    "weapon.twomace": ("Zweihandstreitkolben", "two hand maces"), "flask.charm": ("Phiolen", "charms"),
+    "weapon.twomace": ("Zweihandstreitkolben", "two hand maces"), "weapon.trap": ("Fallen", "traps"), "flask.charm": ("Phiolen", "charms"),
     "flask.life": ("Lebensfläschchen", "life flasks"), "flask.mana": ("Manafläschchen", "mana flasks"),
     "jewel": ("Juwelen", "jewels"), "map.tablet": ("Tafeln", "tablets"), "map.waystone": ("Wegsteine", "waystones"),
     "sanctum.relic": ("Relikte", "relics"), "map.barya": ("Barya", "barya"),
@@ -348,7 +353,22 @@ def _english_stat_patterns():
     return {german: next(iter(options.values())) for german, options in reverse.items() if len(options) == 1}
 
 
+# What the German client writes before the modifiers of a Time-Lost Jewel; seven of them have a wording of their own.
+RADIUS_LEADS = re.compile(r"^(Kleine|Bedeutende) Passive (?:Fertigkeiten im Radius gewähren auch|im Radius gewähren auch:) (?=\S)")
+
+ROLL_RANGE = re.compile(r"(?<=\d)\([^()]*\d\)")
+
+
 def _known_english_stat(line, patterns):
+    if lead := RADIUS_LEADS.match(line):
+        german = line[lead.end():]
+        ranges, plain = ROLL_RANGE.findall(german), ROLL_RANGE.sub("", german)
+        english = _known_english_stat(plain, patterns)
+        if english == plain or ranges and len(LOCAL_NUMBER.findall(english)) != 1:
+            return line
+        if ranges:  # advanced item text: "8(5-10)% erhöhter Feuerschaden"
+            english = LOCAL_NUMBER.sub(lambda number: number[0] + ranges[0].replace(",", "."), english)
+        return f"{'Small' if lead[1] == 'Kleine' else 'Notable'} Passive Skills in Radius also grant {english}"
     if RANGE.search(line):
         return line
     if known := patterns.get(_comparison_text(line)):
@@ -453,10 +473,10 @@ def _english_sections(gear, card, base):
                     continue
                 # Lines the affix import did not see go through the roll patterns. A recognised affix can come
                 # back in German with a decimal comma ("+3,05% zu kritischer Trefferchance"); the patterns
-                # translate it too. Other recognised German lines, such as tablet mods, keep their text and find
+                # translate it too, as they do what a Time-Lost Jewel grants in its radius. Other recognised German lines, such as tablet mods, keep their text and find
                 # GGG's German stat later.
                 known = verified.get((key, line))
-                if known is None or (known == line and DECIMAL_COMMA.search(line)):
+                if known is None or known == line and (DECIMAL_COMMA.search(line) or RADIUS_LEADS.match(line)):
                     verified[(key, line)] = _known_english_stat(line, patterns)
             groups[key] = [verified.get((key, line), line) for line in groups[key]]
     for _, group, line, tags in affixes:
@@ -500,9 +520,8 @@ def item_clipboard_text(gear):
         return ""
     result = [f"Rarity: {RARITIES[rarity]}"]
     if rarity in ("rare", "unique", "relic"):
-        result.extend([card.title, base])
-    else:
-        result.append(base)
+        result.append(card.title)
+    result.append(market_trade_type(base))  # as the game and Path of Building name it, not the catalogue's key
 
     properties = []
     for line in groups.get("properties", ()):
@@ -686,6 +705,8 @@ class TradeItem:
     map_values: tuple[tuple[str, str], ...] = ()
     # A skill gem's level: the Trade search asks for at least this level (misc filter "gem_level").
     gem_level: int | None = None
+    # Corrupted, sanctified or mirrored: it takes no more modifiers.
+    fixed: bool = False
 
 
 @dataclass(frozen=True)
@@ -936,17 +957,17 @@ def trade_item(gear):
     league = re.search(r"^League: ([^\r\n]+)", raw, re.M)
     # Catalogue and PoB items carry their state among the status lines of the card.
     states = market_item_states(raw or "\n".join(groups.get("status", ())))
-    sockets = _item_sockets(gear, groups)
+    sockets = _item_sockets(gear, groups, base, unique)
     # Only the game's own copy states the weapon's damage with its modifiers; catalogue and PoB items name the base's.
     # A fractured item still takes quality; corrupted, sanctified and mirrored ones no longer change.
     fixed = any(state != "fractured_item" for state in states) or "Mirrored" in groups.get("status", ())
-    dps = (_weapon_dps(groups, sockets["quality"], fixed)
+    dps = (_weapon_dps(groups, sockets["quality"], fixed, base)
            if raw and not gear.get("editedImport") and category.startswith("weapon.") else ())
     return TradeItem(card.title, base, category, unique, tuple(filters), unmatched,
                      league[1].strip() if league else "", tuple(market_modifiers), *_item_levels(gear, groups),
                      rarity=card.rarity if card.rarity in RARITIES else "", states=states,
                      headers=_advanced_headers(raw), affixes=_advanced_affixes(raw), **sockets, dps=dps,
-                     map_values=_map_values(groups) if category == "map.waystone" else ())
+                     map_values=_map_values(groups) if category == "map.waystone" else (), fixed=fixed)
 
 
 def _map_values(groups):
@@ -975,13 +996,59 @@ def _damage_ranges(value):
     return ranges
 
 
-def _weapon_dps(groups, quality, fixed):
+@lru_cache(maxsize=256)
+def _base_values(base):
+    """What the base has before any modifier, whole numbers: {"phys": (low, high), "ar": …, "ev": …, "es": …}."""
+    own = (_items().get(base) or {}).get("item") or {}
+    weapon, armour = own.get("weapon") or {}, own.get("armour") or {}
+    values = {key: Decimal(armour[name]) for key, name in (("ar", "Armour"), ("ev", "Evasion"), ("es", "EnergyShield"))
+              if type(armour.get(name)) is int}
+    if all(type(weapon.get(name)) is int for name in ("PhysicalMin", "PhysicalMax")):
+        values["phys"] = Decimal(weapon["PhysicalMin"]), Decimal(weapon["PhysicalMax"])
+    return values
+
+
+def value_at_quality(shown, quality, target, own=None, increased=0):
+    """A printed damage or defence value at the quality GGG counts it with. GGG works it out from the base's `own` value
+    and rounds once: own x increased x quality (every magic listing of 31.12.2026). Scaling the printed, already rounded
+    number up went over it, and the search left the item itself out. Where `own` is unknown (None, as with added damage)
+    or does not give the printed number, it is the least value that number can stand for."""
+    def whole(value):
+        return value.quantize(Decimal(1), ROUND_HALF_UP)
+
+    if own is not None:
+        grown = own * (100 + increased) / 100
+        if whole(grown * (100 + quality) / 100) == shown:
+            return whole(grown * (100 + target) / 100)
+    return whole((shown - Decimal("0.5")) * (100 + target) / (100 + quality)) if target != quality else shown
+
+
+# The lines that change a weapon's own physical damage. German as well: a line with its range, "163(155-169)% erhöhter
+# physischer Schaden", stays untranslated (_known_english_stat).
+OWN_PHYSICAL = re.compile(r"(\d+(?:\.\d+)?)% (?:(increased|erhöhter)|reduced|verringerter) (?:Physical Damage|physischer Schaden)"
+                          r"|Adds .+ Physical Damage|Fügt .+ physischen Schaden hinzu", re.I)
+
+
+def _increased_physical(groups):
+    """How much the weapon's modifiers increase its own physical damage, in percent; None where one adds damage."""
+    increased = Decimal(0)
+    for group in ("explicit", "implicit", "enchant", "rune", "desecrated", "crafted", "fractured", "mutated"):
+        for line in groups.get(group, ()):
+            if match := OWN_PHYSICAL.fullmatch(_market_roll_text(line).strip()):
+                if not match[1]:
+                    return None
+                increased += Decimal(match[1]) * (1 if match[2] else -1)
+    return increased
+
+
+def _weapon_dps(groups, quality, fixed, base=""):
     """((filter, value), ...) of total, physical and elemental DPS as GGG's Trade API indexes them.
 
     Checked against ten listings on 13.12.2026: GGG counts physical damage at 20% quality unless the item has more or
     can no longer change (corrupted, sanctified, mirrored), uniques included. Quality multiplies the damage on its own;
-    GGG rounds low and high damage to whole numbers first. Elemental damage takes no quality. Chaos damage is left out:
-    whether GGG's total counts it is unchecked, and leaving it out keeps the item's own peers in the search."""
+    GGG rounds low and high damage to whole numbers first (value_at_quality). Elemental damage takes no quality. Chaos
+    damage is left out: whether GGG's total counts it is unchecked, and leaving it out keeps the item's own peers in the
+    search."""
     properties = {}
     for line in groups.get("properties", ()):
         key, separator, value = line.partition(": ")
@@ -995,16 +1062,37 @@ def _weapon_dps(groups, quality, fixed):
     current = Decimal(quality or 0)
     target = current if fixed else max(Decimal(20), current)
     if target != current:
-        scale = (100 + target) / (100 + current)
-        physical = [tuple((value * scale).quantize(Decimal(1), ROUND_HALF_UP) for value in pair) for pair in physical]
+        increased = _increased_physical(groups)
+        own = _base_values(base).get("phys", (None, None)) if increased is not None else (None, None)
+        physical = [tuple(value_at_quality(value, current, target, *rest, increased)
+                          for value, *rest in zip(pair, own)) for pair in physical]
     elemental = [pair for key in WEAPON_ELEMENTS for pair in _damage_ranges(properties.get(key, ""))]
-    pdps, edps = (sum(((low + high) / 2 for low, high in pairs), Decimal(0)) * speed for pairs in (physical, elemental))
+    pdps, edps = (sum(((low + high) / 2 for low, high in pairs), Decimal(0)) for pairs in (physical, elemental))
     rows = (("dps", pdps + edps if pdps and edps else 0), ("pdps", pdps), ("edps", edps))
-    return tuple((key, format(value.quantize(CENT, ROUND_HALF_UP).normalize(), "f")) for key, value in rows if value > 0)
+    # GGG multiplies binary fractions: 172.5 x 1.15 is 198.37 there, 180.5 x 1.15 is 207.58 (listings of 31.12.2026).
+    return tuple((key, format(Decimal(str(float(value) * float(speed))).quantize(CENT, ROUND_HALF_UP).normalize(), "f"))
+                 for key, value in rows if value > 0)
 
 
-def _item_sockets(gear, groups):
-    """Rune sockets, quality and stated rune names of game, website or Path of Building item text."""
+# What gives an item jewel sockets in place of its rune sockets, English and German: the implicit "Bejewelled" (client
+# 1.0.1.1, KeywordPopups: "Bejewelled items have one or more Jewel Sockets and cannot gain Augment Sockets"), Cadigan's
+# Epiphany and a few uniques ("Has 6 Jewel Sockets (Hidden)").
+JEWEL_SOCKETS = re.compile(r"(?:Bejewelled|Mit Juwelen geschmückt)$|Destroys all Augment Sockets on the item\b"
+                           r"|Zerstört alle Augmentationsfassungen\b|Has \d+ Jewel Sockets?\b", re.I)
+
+
+@lru_cache(maxsize=256)
+def _bejewelled(base, unique):
+    """Whether the base or the unique has jewel sockets by itself."""
+    records = [_items().get(base) or {}] + ([_items().get(unique) or {}] if unique else [])
+    lines = [line for record in records for line in (*(record.get("stats") or ()),
+                                                     *str((record.get("item") or {}).get("implicit") or "").split("\n"))]
+    return any(JEWEL_SOCKETS.match(line.strip()) for line in lines if isinstance(line, str))
+
+
+def _item_sockets(gear, groups, base="", unique=""):
+    """Rune sockets, quality and stated rune names of game, website or Path of Building item text. A jewel socket stands
+    in the socket line as well, whatever its letter; GGG's "rune_sockets" does not count it (listings of 31.12.2026)."""
     raw = _raw_item(gear)
     socket_line = SOCKET_LINE.search(raw)
     socketed = gear.get("socketed") if isinstance(gear.get("socketed"), (list, tuple)) else ()
@@ -1013,6 +1101,9 @@ def _item_sockets(gear, groups):
               and rune["name"] not in ("", "None")][len(names):]
     sockets = max(len(re.findall(r"[A-Za-z]", socket_line[1])) if socket_line else 0, len(imported_runes(gear)),
                   len(socketed))
+    if _bejewelled(base, unique) or any(JEWEL_SOCKETS.match(line.strip()) for group in ("implicit", "rune")
+                                        for line in groups.get(group, ())):
+        sockets = 0
     quality = next((int(match[1]) for line in groups.get("properties", ())
                     if (match := re.match(r"Quality(?: \([^)]*\))?: \+?(\d+)%", line))), None)
     if quality is None and type(gear.get("quality")) is int and gear["quality"] > 0:
@@ -1168,22 +1259,72 @@ def market_archetype(item):
     return ATTRIBUTE_BASES + "+".join(attribute for attribute, defence, *_ in BASE_ATTRIBUTES if defence in kind)
 
 
+def market_base_level(item):
+    """The least item level a normal or magic piece of gear compares with: its own, TOP_BASE_LEVEL at most; None for any
+    other item."""
+    if item.rarity in BASE_RARITIES and item.item_level and (item.category or "").startswith(BASE_LEVEL_CLASSES):
+        return min(item.item_level, TOP_BASE_LEVEL)
+    return None
+
+
+def market_exact(item):
+    """True for magic gear and jewels, searched as the crafting bases they are: without a tolerance, by their implicit,
+    DPS and defences beside their modifiers (Fabi, 31.12.2026; poe2_price_exact). A flask, a charm, a tablet or a
+    waystone is used as it is."""
+    return bool(item and item.rarity == "magic" and item.market_modifiers is not None
+                and (item.category or "").startswith((*BASE_LEVEL_CLASSES, "jewel")))
+
+
+# GGG's pseudo stats for an open prefix or suffix. "Dictator's Greatsword" is found by an open suffix, the same sword with
+# a suffix is not (live listings, 31.12.2026).
+OPEN_AFFIXES = {"Prefix": "pseudo.pseudo_number_of_empty_prefix_mods", "Suffix": "pseudo.pseudo_number_of_empty_suffix_mods"}
+
+
+def market_open_sides(item):
+    """The sides of magic or rare gear with room for a modifier, ("Suffix",). What can still be put there is part of the
+    price (chat, 31.12.2026). Empty for an item that takes no more, such as a corrupted or mirrored one, and where the
+    text names no sides."""
+    if (not item or item.unique or item.rarity not in ("magic", "rare")
+            or item.fixed or not (item.category or "").startswith((*BASE_LEVEL_CLASSES, "jewel"))):
+        return ()
+    if not item.affixes:
+        # A plain copy: the affix database knows the side of a magic item's one or two modifiers.
+        details = market_affix_details(item) if market_exact(item) and not market_trade_unmatched(item) else {}
+        taken = {details[row.id][0] for row in market_trade_filters(item)
+                 if row.id in details and row.id.partition(".")[0] in EXPLICIT_GROUPS}
+        return tuple(side for side in OPEN_AFFIXES if side not in taken) if taken and taken <= set(OPEN_AFFIXES) else ()
+    limits = market_affix_limits(item, item.rarity)
+    return tuple(side for side in OPEN_AFFIXES if market_affix_slots(item, side) < limits.get(side, 0))
+
+
+def market_implicits(item):
+    """Filter ids of the base's own implicit lines."""
+    return tuple(row.id for row in market_trade_filters(item) if row.id.startswith("implicit."))
+
+
 def market_archetype_first(item):
     """True where the search starts on every base of the archetype (ARCHETYPE_CLASSES): magic and rare armour with a
     defence total, magic and rare weapons with DPS. Elsewhere the defaults stay: a normal item, magic jewellery, a
-    jewel or a flask on its own base, rare jewellery and caster weapons on their class."""
+    jewel or a flask on its own base, rare jewellery and caster weapons on their class. A magic item without an implicit
+    always starts on its own base: nothing else in the search tells the base (Fabi, 31.12.2026)."""
     if (item.rarity not in ("magic", "rare") or not item.category.startswith(ARCHETYPE_CLASSES)
-            or market_archetype(item) is None):
+            or market_archetype(item) is None or market_exact(item) and not market_implicits(item)):
         return False
     if item.category.startswith("weapon."):
         return market_dps_choice(item) is not None
     return bool(market_defence_filters(item))
 
 
+# The client's ids of bases no normal, magic or rare item has: those of single uniques ("FourBelt9VerisiumUnique1", the
+# Runemastered Heavy Belt), the Timeless Jewel and the fists of an Ascendancy. The workbench hides ten Runemastered ones
+# more ("FourCrossbowVerisium5b", the Runemastered Dyad Crossbow): players make those, so they are bases like any other.
+UNIQUE_BASE = re.compile(r"/(?:[^/]*(?:Unique|Ascendancy)[^/]*|JewelTimeless)$")
+
+
 @lru_cache(maxsize=128)
 def market_trade_bases(item, language):
     """Return selectable Trade bases and their display labels for the item's class; the first is the one the search
-    starts on."""
+    starts on. Bases nobody can wear but as a unique stay out, unless it is the item's own (UNIQUE_BASE)."""
     names = _gear_data()["deNames"] if language == "de" else {}
     def label(base):
         return names.get(base) or (_items().get(base, {}).get("de") if language == "de" else "") or market_trade_type(base)
@@ -1191,7 +1332,8 @@ def market_trade_bases(item, language):
     if not item.category or item.unique:
         return ((item.base, label(item.base)),)
     bases = {_market_base_name(base) for base, record in _gear_data()["bases"].items()
-             if record.get("release") != "unreleased" and _trade_category(base) == item.category}
+             if record.get("release") != "unreleased" and _trade_category(base) == item.category
+             and not UNIQUE_BASE.search(_items().get(base, {}).get("gameId") or "")}
     # Tablets, waystones and relics are no gear bases; their records name them.
     bases.update(key for key, record in _items().items() if key == record.get("name")
                  and record.get("kind") in ENDGAME_CATEGORY and _trade_category(key) == item.category)
@@ -1302,6 +1444,10 @@ ITEM_DESCRIPTIONS = frozenset(_comparison_text(text) for text in (
     "Erforderlich zur Enthüllung des Kerns des Nichts auf dem Atlas.",
     "Consumed via the Atlas at a Logbook Expedition node.",
     "Wird über den Atlas bei einem Knotenpunkt einer Logbuch-Expedition verbraucht.",
+    # Jewels (ItemDescriptionPassiveJewel).
+    "Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.",
+    "Platziere das Juwel in einer zugewiesenen Fassung im Fertigkeitenbaum. Mit Rechtsklick kannst du es aus seiner "
+    "Fassung entfernen.",
     # Flasks and charms (ClientStrings 1.0.1.1, ItemDescriptionFlask and ItemDescriptionFlaskUtility1).
     "Right click to drink. Can only hold charges while in belt. Refill at Wells or by killing monsters.",
     "Used automatically when condition is met. Can only hold charges while in belt. Refill at Wells or by killing "
@@ -1612,19 +1758,25 @@ def _market_trade_rows(item):
         return tuple(TradeFilter(row.id, row.text, row.value, row.group, not item.unique)
                      for row in item.filters if row.group == "stat" and not row.id.startswith("pseudo."))
     filters, lines = {}, defaultdict(list)
-    modifiers, index = item.market_modifiers, 0
+    for row in printed_rows(item.market_modifiers, item.category):
+        row = replace(row, selected=False) if item.unique else row
+        if row.id not in filters or filters[row.id].inverted and not row.inverted:
+            # "15% reduced Attack Speed" beside "20% increased": the line that gives the stat stands for it.
+            filters[row.id] = row
+        lines[row.id].append((row.text, row.inverted))
+    return tuple(_summed_row(row, lines[row.id]) if len(lines[row.id]) > 1 else row for row in filters.values())
+
+
+def printed_rows(modifiers, category):
+    """The rows of printed (group, line) pairs in their order, a stat over several lines as one; without the lines GGG does
+    not search."""
+    index = 0
     while index < len(modifiers):
-        group, line = modifiers[index]
-        row = _market_modifier(group, line, item.category)
-        row, taken = (row, 1) if row else _joined_modifier(modifiers, index, item.category)
+        row = _market_modifier(*modifiers[index], category)
+        row, taken = (row, 1) if row else _joined_modifier(modifiers, index, category)
         index += taken
         if row:
-            row = replace(row, selected=False) if item.unique else row
-            if row.id not in filters or filters[row.id].inverted and not row.inverted:
-                # "15% reduced Attack Speed" beside "20% increased": the line that gives the stat stands for it.
-                filters[row.id] = row
-            lines[row.id].append((row.text, row.inverted))
-    return tuple(_summed_row(row, lines[row.id]) if len(lines[row.id]) > 1 else row for row in filters.values())
+            yield row
 
 
 def _joined_modifier(modifiers, index, category):
@@ -1677,6 +1829,11 @@ def _affix_lines(base):
     return tuple(rows)
 
 
+def _decimal_points(line):
+    """German lines write "13,1"."""
+    return re.sub(r"(?<=\d),(?=\d)", ".", line)
+
+
 def _roll_bounds(line):
     """(low, high) for each number of a database line; a fixed number is its own range."""
     bounds = []
@@ -1705,14 +1862,14 @@ def _affix_index(base):
                     for position, line in enumerate(english):
                         entry = (side, section.startswith("Base "), variant[0], names, _roll_bounds(line))
                         spellings = {line, german[position] if position < len(german) else line}
-                        for template in {_stat_template(spelling) for spelling in spellings}:
+                        for template in {_stat_template(_decimal_points(spelling)) for spelling in spellings}:
                             index[template].append(entry)
     return index
 
 
 def _affix_template(line):
     # The tiers leave out what stands before the modifiers of a Time-Lost Jewel.
-    return _stat_template(re.sub(r"(?<=\d),(?=\d)", ".", RADIUS.sub("", _market_roll_text(line))))
+    return _stat_template(_decimal_points(RADIUS.sub("", _market_roll_text(line))))
 
 
 def _tier_line(base, line):
@@ -1803,7 +1960,7 @@ def _tier_families(base):
                         steps.append(TierStep(variant[0], variant[1], *bounds[0]))
                     else:
                         german = variants[0][5][position] if position < len(variants[0][5]) else line
-                        for template in {_stat_template(line), _stat_template(german)}:
+                        for template in {_stat_template(line), _stat_template(_decimal_points(german))}:
                             index[template].append((side, family, tuple(sorted(steps, key=lambda step: step.tier))))
     return index
 
@@ -1816,7 +1973,7 @@ def market_tier_ladder(item, row):
     if (item.unique or not item.base or row.sources or "|" in row.id or "\n" in row.text
             or group not in ("explicit", "fractured")):
         return ()
-    value = market_trade_bounds(row, 0)[0]
+    value = market_own_value(row)
     if value is None:
         return ()
     value = Decimal(str(value))
@@ -2187,6 +2344,40 @@ def market_exceptional(item, raw=""):
     return tuple(reasons)
 
 
+@dataclass(frozen=True)
+class Hybrid:
+    """One prefix or suffix that gives several stats: its name in the game's language, its tier (None if unknown), its
+    lines as the item prints them and the Trade filters they search."""
+    side: str
+    name: str
+    tier: object
+    lines: tuple
+    idents: tuple
+
+
+@lru_cache(maxsize=128)
+def market_hybrids(item):
+    """The item's hybrid modifiers, in order. The game's copy names each modifier in a header above its lines, so two
+    lines below one name are one modifier (Dom, 31.12.2026)."""
+    found, current, before = [], None, None
+    for group, side, name, _, line in item.headers:
+        if not side or group not in EXPLICIT_GROUPS:
+            current = before = None
+            continue
+        if before != (group, side, name) or not name:
+            current, before = [], (group, side, name)
+            found.append((side, name, current))
+        current.append((group, line))
+    hybrids = []
+    for side, name, lines in found:
+        rows = [(row.id, line) for group, line in lines if (row := _market_modifier(group, line, item.category))]
+        idents = tuple(dict.fromkeys(ident for ident, _ in rows))
+        if len(idents) > 1:
+            tier = next((tier for _, line in rows if (tier := _affix_tier(item.base, line, side, name)) is not None), None)
+            hybrids.append(Hybrid(side, name, tier, tuple(_market_roll_text(line) for _, line in rows), idents))
+    return tuple(hybrids)
+
+
 @lru_cache(maxsize=128)
 def market_default_filters(item):
     """The item's trade filters with the modifiers a buyer most likely compares checked, the others not."""
@@ -2199,6 +2390,18 @@ def market_default_filters(item):
     chosen = preselected(kind, ((row.id, market_row_name(row), row.id.partition(".")[0],
                                           *details.get(row.id, ("other", None))) for row in rows))
     chosen = {*chosen, *market_alone_resistances(item), *market_chaos_beside(item)}
+    if market_exact(item):
+        # The second modifier makes the price as well, whatever its tier: tier 2 Physical Damage sells for 2 Divine Orbs
+        # beside Dexterity, for 30 beside Attack Speed (chat, 31.12.2026). One nobody pays for stays out.
+        chosen.update(row.id for row in rows if row.id.partition(".")[0] in EXPLICIT_GROUPS
+                      and interest(item.category, market_row_name(row)) > 1)
+        # A hybrid is one modifier: half of it would find the single modifier that takes the same place, and that leaves
+        # a different item. Not the line that is worth nothing, nor a second hybrid that only shares the first one's
+        # other line. The base is known by its implicit.
+        worth = {row.id: interest(item.category, market_row_name(row)) for row in rows}
+        chosen |= {ident for hybrid in market_hybrids(item) if chosen.intersection(hybrid.idents)
+                   for ident in hybrid.idents if worth.get(ident)}
+        chosen.update(market_implicits(item))
     return tuple(replace(row, selected=row.id in chosen) for row in rows)
 
 
@@ -2212,7 +2415,7 @@ def market_key_rows(item):
     for row in market_trade_filters(item):
         if row.id.partition(".")[0] not in (*EXPLICIT_GROUPS, "implicit", "enchant") or "|" in row.id:
             continue
-        roll = market_trade_bounds(row, 0)[0]
+        roll = market_own_value(row)
         if key_modifier(item.category, trade_stat_name(row.id) or row.text, roll, row.id):
             keys.add(row.id)
     return frozenset(keys)
@@ -2296,7 +2499,7 @@ WEAPON_DPS_KEYS = frozenset(key for key, _, _ in WEAPON_FILTERS)
 # A weapon whose DPS comes to this share from one kind of damage is compared by that kind alone (Fabi, 19.12.2026: a
 # dagger of nearly 500 DPS, almost all of it physical, compared by total DPS with daggers of mixed damage, came out
 # "reliable" at a fraction of its worth; by physical DPS it came to 10-11 Divine Orbs, as he listed it).
-DPS_SHARE = .8
+DPS_SHARE = Decimal("0.8")
 # From this share on, the total alone is still too cheap: that kind's DPS is searched as well, from its usual lower end
 # up (Fabi, 22.12.2026: a dagger of 414 total DPS, 314 of it physical, came to 3-10 Chaos, with its physical DPS to
 # 1-2 Divine Orbs). Of the night runs' 101 listings with 70 to 80 % physical damage the total priced 75 % within the
@@ -2304,7 +2507,7 @@ DPS_SHARE = .8
 # search the total within ±10 %, take elemental damage's from 65 % on (night of 23.12.2026, listings with 65 to 70 %,
 # priced without those of the same search: 53 % within the half by both, 40 % by the total). The verdict does not: in
 # its narrower span both came to 32 % against 38 %, and only 34 instead of 78 of 87 listings got a price.
-DPS_BESIDE_SHARE, ELEMENTAL_BESIDE_SHARE = .7, .65
+DPS_BESIDE_SHARE, ELEMENTAL_BESIDE_SHARE = Decimal("0.7"), Decimal("0.65")
 # Weapon lines that total DPS counts (added damage, increased physical damage, attack speed); chaos damage it does not.
 DPS_LINES = re.compile(r"Adds # to # (?:Physical|Fire|Cold|Lightning) Damage|#% increased (?:Physical Damage|Attack Speed)")
 
@@ -2447,7 +2650,7 @@ def market_preselected_totals(item):
     if item.unique or item.market_modifiers is None:
         return frozenset()
     chosen = {market_dps_choice(item), market_dps_beside(item)}
-    if item.rarity == "rare":
+    if item.rarity == "rare" or market_exact(item):
         chosen.update(key for key, _, _ in DEFENCE_FILTERS)
     if item.rarity != "normal":
         chosen.update(total.row.id for total in market_offered_totals(item)
@@ -2707,7 +2910,8 @@ FALLING = re.compile(
     r"(?:Attacks|Non-Channelling Spells) cost an additional #% .+|"
     r"Lose # (?!.* to gain).+|Lose #% (?:of maximum )?Life .+|You lose #% of maximum Energy Shield per second|"
     r"Skills have # seconds to Cooldown|Gain .+, no more than once every # seconds|"
-    r"Enemies in your Presence Gain #% of .+|"
+    r"Enemies in your Presence Gain #% of .+|Enemies you Curse have #% to Chaos Resistance|"
+    r"Enemies in your (?:Storms|Presence) have #% to .+ Resistances?|Attack Projectiles Return if they Pierced at least # times|"
     r"Take #% of Mana Costs .+|You take #% of damage from Blocked Hits.*|#% of Damage taken bypasses Energy Shield|"
     r"#% less (?:Armour, Evasion and Energy Shield|Damage|Mana Regeneration Rate|Movement (?:and Skill )?Speed.*|Spirit|"
     r"maximum (?:Life|Mana)|minimum Physical Attack Damage)|Your base Energy Shield Recharge Delay is # second)",
@@ -2738,6 +2942,23 @@ def market_lifted(row, bounds, way=BOTH_WAYS):
     return (None, upper) if way != BOTH_WAYS and less_is_better(row) else (lower, None)
 
 
+def market_opposed(chosen, others=()):
+    """What the unchosen `others` of a chosen line's stat and the lines beside it (against) take back from it: GGG's sum
+    of 10 % more Attack Speed and an unchosen 15 % less is -5 %, and a search from 10 % on would leave out the item
+    itself."""
+    own, *left = (Decimal(str(market_own_value(row) or 0)) for row in (chosen, *others))
+    for line in chosen.against:
+        if numbers := NUMERIC.findall(_market_roll_text(line)):
+            left.append(-abs(sum(map(Decimal, numbers))) / len(numbers) * (1 if own > 0 else -1))
+    return sum((value for value in left if value * own < 0), Decimal())
+
+
+def market_shifted(bounds, by):
+    """The bounds moved by what market_opposed found."""
+    return tuple(value if value is None else _market_json_number(Decimal(str(value)) + by) for value in bounds) \
+        if by else bounds
+
+
 def market_trade_bounds(row, tolerance=10, way=BOTH_WAYS):
     """Apply the website's symmetric tolerance, rounded inward to the displayed precision. OPEN_END drops the end that
     better items pass. With the other ways the item's own value is the end on one side: NO_BETTER leaves better items
@@ -2755,7 +2976,9 @@ def market_trade_bounds(row, tolerance=10, way=BOTH_WAYS):
         lower, upper = map(Decimal, ranges[0])
         if row.inverted:
             lower, upper = -upper, -lower
-        bounds = _market_json_number(lower), None if row.at_least else _market_json_number(upper)
+        bounds = _market_json_number(lower), _market_json_number(upper)
+        if row.at_least:
+            bounds = market_lifted(row, bounds, OPEN_END)
         return market_lifted(row, bounds, way) if way == OPEN_END else bounds
     numbers = NUMERIC.findall(printed)
     if not getattr(row, "at_least", False) or "#" in trade_stat_name(row.id):
@@ -2781,8 +3004,14 @@ def market_trade_bounds(row, tolerance=10, way=BOTH_WAYS):
             lower, upper = (None, upper) if falls else (lower, None)
         return tuple(None if value is None else _market_json_number(value) for value in (lower, upper))
     if row.at_least:
-        return _market_json_number(minimum), None
+        return (None, _market_json_number(maximum)) if less_is_better(row) else (_market_json_number(minimum), None)
     return _market_json_number(minimum), _market_json_number(maximum)
+
+
+def market_own_value(row):
+    """The value GGG counts for the row, None without one. A row searched to one side only has it at either end."""
+    low, high = market_trade_bounds(row, 0)
+    return high if low is None else low
 
 
 def _market_bounds(minimum, maximum):
@@ -2821,7 +3050,7 @@ def market_level_bounds(levels, lowest=1, highest=100):
 def market_search_payload(item, selected, tolerance=10, *, way=BOTH_WAYS, base=None, status="any", bounds=None,
                           currency="", minimum=None, maximum=None, sort="asc", item_level=None,
                           required_level=None, rarity="", listed="", extra=(), states=(), sockets=None,
-                          quality=None, uncorrupted=False, across=False):
+                          quality=None, uncorrupted=False, across=False, open_sides=()):
     """Build the same trade query for marketplace results and the official Trade link.
 
     `way` is the side the tolerance opens the values to (market_trade_bounds); `bounds` come with it applied.
@@ -2830,6 +3059,7 @@ def market_search_payload(item, selected, tolerance=10, *, way=BOTH_WAYS, base=N
     `uncorrupted` leaves corrupted listings out (market_corruption_scope).
     `across` compares over all bases: a Gold Amulet's Rarity counts as an implicit or as a modifier (market_twins).
     `sockets` and `quality` are optional (minimum, maximum) ranges of rune sockets and quality in percent.
+    `open_sides` ("Prefix", "Suffix") asks for listings with room for a modifier there (market_open_sides).
     Selected weapon DPS (market_weapon_filters) and defence totals (market_defence_filters) go to GGG's equipment
     filters, selected pseudo totals
     (market_pseudo_totals) to the stats like modifiers.
@@ -2916,12 +3146,17 @@ def market_search_payload(item, selected, tolerance=10, *, way=BOTH_WAYS, base=N
 
     own = market_trade_filters(item)
     partial = {key for row in own if row.id not in selected and row.id not in added and (key := market_summed_filter(row))}
-    together = defaultdict(list)
-    for row in (*(row for row in own if row.id in selected and row.id not in added), *extra):
+    together, chosen = defaultdict(list), (*(row for row in own if row.id in selected and row.id not in added), *extra)
+    counts = Counter(map(market_summed_filter, chosen))
+    for row in chosen:
         if key := market_summed_filter(row):
             ends = limits(row)
-            together[key].append(market_lifted(row, ends, way) if key in partial and not (bounds and row.id in bounds)
-                                 else ends)
+            if (key in partial or row.against) and not (bounds and row.id in bounds):
+                ends = market_lifted(row, ends, way)
+                if counts[key] == 1:
+                    ends = market_shifted(ends, market_opposed(row, [other for other in own if other.id not in selected
+                                                                     and market_summed_filter(other) == key]))
+            together[key].append(ends)
     for row in (*(row for row in own if row.id not in added), *extra, *pseudo):
         if row.id not in selected and row.id not in added:
             continue
@@ -2947,6 +3182,7 @@ def market_search_payload(item, selected, tolerance=10, *, way=BOTH_WAYS, base=N
                 query["stats"].append({"type": "count", "value": {"min": 1}, "filters": found})
         else:
             (either or query["stats"][0])["filters"].append({"id": ident, **({"value": value} if value else {})})
+    query["stats"][0]["filters"].extend({"id": OPEN_AFFIXES[side], "value": {"min": 1}} for side in open_sides)
     query["stats"].extend(one_of.values())
     if across:
         _search_twins(query, item, market_twins(item, extra))
@@ -3419,8 +3655,9 @@ class TradeRateLimit:
             return replace(nearest, wait=wait, blocked=blocked, others=others, cause=cause)
 
 
-# Starting limits as GGG published them for the 1.0 launch; every answer brings the current ones.
-TRADE_SEARCH_LIMIT = TradeRateLimit(((5, 10), (15, 60), (30, 300), (600, 21600)))
+# Starting limits as GGG's answers name them (31.12.2026: 300 searches in six hours, half of the launch's); every answer
+# brings the current ones.
+TRADE_SEARCH_LIMIT = TradeRateLimit(((5, 10), (15, 60), (30, 300), (300, 21600)))
 TRADE_FETCH_LIMIT = TradeRateLimit(((12, 4), (16, 12), (50, 300), (1000, 21600)))
 
 

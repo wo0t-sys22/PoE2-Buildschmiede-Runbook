@@ -669,7 +669,8 @@ class MarketViewMixin:
             status = ("Market prices for this league are currently unavailable" if english else
                       "Marktpreise für diese Liga sind derzeit nicht verfügbar")
             # Why the last request failed, so a player can tell it (Sadred, 20.12.2026: only "nicht verfügbar").
-            detail = f"{state.problem[english]}." if state.problem else ""
+            reason = state.problem[english] if state.problem else ""
+            detail = f"{reason[:1].upper()}{reason[1:]}." if reason else ""  # a line of its own, not a part of one
         elif snapshot is not None and not snapshot.rows:
             status = "No exchange prices for this league." if english else "Für diese Liga liegen keine Marktpreise vor."
         else:

@@ -28,6 +28,7 @@ from poe2_hotkeys import (HUD_HOTKEYS, RUNBOOK_KEY_ACTIONS, RUNESHAPE_ACTION, di
                           runbook_key_does_all)
 from poe2_item_sheet import FACT_LABELS, ItemSheet, prose_paragraphs
 from poe2_language import CATALOG, LANGUAGES, area_label, boss_text, display_label, ui_text
+from poe2_later_rows import LaterRows
 from poe2_lexicon import league_guides
 from poe2_lexicon_lists import open_group
 from poe2_lexicon_ui import (
@@ -47,7 +48,7 @@ JOINTS = {word.replace("|", ""): word.split("|") for word in (
 from poe2_market import MARKET_ICONS, MARKET_SEARCH_SCOPES, MARKET_TYPES, market_category_league, priced_hits
 from poe2_overlay_base import (
     ATLAS_SLOT_ART, BUILD_IMPORT_ACCENT, GUIDE_BLUE, HUD_ICON_ART, HUD_TABS,
-    LOOKUP_MENU_AREAS,
+    KEY_GROUP_ICONS, LOOKUP_MENU_AREAS,
     LOOKUP_VISUALS, PAGE_TAB_LIMIT, SEARCH_GAP, PageTab, SEARCH_BAR_SECTIONS,
     SEARCH_WARMUP_DELAY_MS, SEARCH_WARMUP_START_LIMIT_MS, SEARCH_WARMUP_STEP_MS,
     SUCCESS, SearchOrigin, area_clues, campaign_index, campaign_layout_id, campaign_rows, zone_key,
@@ -55,13 +56,15 @@ from poe2_overlay_base import (
 from poe2_overlay_controls import FlowRow, GuideSearchEntry, patch_badge, round_corners, set_command, square_corners
 from poe2_overlay_lookup import (
     AFFIX_TIPS, CATEGORIES, CONSTRUCT_STATUS, FAQ_TOPICS, GAME_SETTINGS_GUIDE, PAGE_SIZE, QUERY_LIMIT,
-    SHORTCUT_TOPICS, TOOL_WORDS, affix_family, construct_catalog, editorial_entries, find_entries, game_settings_guide,
+    SHORTCUT_TOPICS, TOOL_WORDS, affix_family, construct_catalog, editorial_entries, find_entries, game_key_groups,
+    game_settings_guide,
     group_affixes, lookup_alternate_title, favorite_key, favorite_path, lookup_entries, lookup_favorite_path,
     lookup_kind, lookup_tag, make, published_terms, same_named_values, search_entries,
-    shortcut_entries, warm_search_catalogue,
+    shortcut_entries, shortcut_pages, warm_search_catalogue,
 )
 from poe2_overlay_theme_art import card_color, mix_color
 from poe2_pob_converter_ui import POB_CONVERTER, render_pob_converter
+from poe2_price_opening import BACKSTAGE
 from poe2_r18_features import TERM_CATALOG, term_aliases, term_key, term_labels
 from poe2_regex_ui import render_regex
 from poe2_respec import render_respec
@@ -555,8 +558,11 @@ class LookupViewMixin:
         """
         language = self.app.language
         if self.search_warmup is None or self.search_warmup[0] != language:
-            worker = Thread(target=warm_search_catalogue, args=(language, self.app.website_lexicon()),
-                            name="search-warmup", daemon=True)
+            def work(website=self.app.website_lexicon()):
+                with BACKSTAGE.work() as pause:
+                    warm_search_catalogue(language, website, pause)
+
+            worker = Thread(target=work, name="search-warmup", daemon=True)
             worker.start()
             self.search_warmup = language, worker
         return self.search_warmup[1]
@@ -1212,12 +1218,12 @@ class LookupViewMixin:
         yield from tool_entries(self, language)
 
         faq_topics = self._available_faq_topics(language)
-        for category, topics in (("faq", FAQ_TOPICS), ("shortcuts", SHORTCUT_TOPICS)):
-            labels = CATEGORIES[category]
-            yield menu(("lookup", category), labels)
-            for key, (names, _, _) in topics.items():
-                if category != "faq" or key in faq_topics:
-                    yield menu(("lookup", category, key), names, parent=labels)
+        yield menu(("lookup", "faq"), CATEGORIES["faq"])
+        for key, (names, _, _) in FAQ_TOPICS.items():
+            if key in faq_topics:
+                yield menu(("lookup", "faq", key), names, parent=CATEGORIES["faq"])
+        yield menu(("lookup", "shortcuts"), CATEGORIES["shortcuts"])
+        yield from shortcut_pages(language)
         yield menu(("lookup", "constructs"), CATEGORIES["constructs"], "Konstrukt-Maps")
         yield menu(("lookup", "campaign", CAMPAIGN_BONUS_PAGE), CAMPAIGN_BONUSES,
                    "Permanente Belohnungen", "Kampagnenbelohnungen", "Questbelohnungen", "Skillpunkte",
@@ -1398,6 +1404,9 @@ class LookupViewMixin:
             return
         if self.lookup_category == "shortcuts" and not self.lookup_subcategory:
             self._lookup_grid(self._tile_card(parent), self._shortcut_tiles(language), shortcuts="shortcuts")
+            return
+        if (self.lookup_category, self.lookup_subcategory) == ("shortcuts", "game"):
+            self._render_game_keys(parent, language)
             return
         if self.lookup_category == "faq" and (self.lookup_faq_overview or not self.lookup_subcategory):
             topic = FAQ_TOPICS.get(self.lookup_subcategory)
@@ -1795,6 +1804,17 @@ class LookupViewMixin:
              "topics/runbook-brand.png" if icon == "brand" else "")
             for topic, (names, icon, tone) in SHORTCUT_TOPICS.items()
         )
+
+    def _render_game_keys(self, parent, language):
+        """All keys of the game on one page, a card for each group; those out of view follow at once (LaterRows)."""
+        names, icon, _ = SHORTCUT_TOPICS["game"]
+        self.section_heading_band(parent, display_label(names, language), icon)
+        rows = LaterRows(self, parent)
+        for group, title, entries in game_key_groups(language):
+            heading, body = self.section_card(parent, KEY_GROUP_ICONS.get(group, icon))
+            heading.configure(text=title, cursor="arrow", takefocus=False)
+            for entry in entries:
+                rows.add(body, entry)
 
     def _available_faq_topics(self, language):
         return {"basics"} | {entry.target["topic"] for entry in editorial_entries(language)
@@ -2429,25 +2449,7 @@ class LookupViewMixin:
         row.columnconfigure(0, weight=1)
         button = self.small_button(row, title, action)
 
-        def title_look(width):
-            # Large type where the title keeps to two lines, else one size less and a third line, so that the lines of
-            # a list read alike; a long word divides (word_parts). Smaller than the subtitle's 9 points only where Tk
-            # would break inside a word otherwise (24.12.2026: "Kreaturen-Feuerwiderstand" stood tiny above its larger
-            # subtitle).
-            looks = []
-            for points in (11, 10, 9, 8, 7):
-                if looks and points < 9:
-                    break
-                font = self.ui_font(points, "bold")
-                if (text := divided(title, width, partial(self._text_width, font))) is not None:
-                    looks.append((font, text))
-                    if len(looks) == 2 or self._text_width(font, title) <= 1.7 * width:
-                        break
-            if not looks:  # no known joint: it goes on behind a hyphen, never in the middle of a word without a sign
-                font = self.ui_font(9, "bold")
-                looks.append((font, whole_words(self.window, font, title, width)))
-            return looks[-1]
-
+        title_look = partial(self._title_look, title)
         room = max(1, self.layout.width - size - px(125))
         first_font, first_text = title_look(room)
         # With its likely font from the start: a change in wrap lays the whole page out a second time.
@@ -2489,21 +2491,7 @@ class LookupViewMixin:
             badge_label.grid(row=0, column=1, sticky="e", padx=(px(4), px(2)))
         elif badge:
             badge_font = self.ui_font(9, "bold")
-            # The longest word of the title goes first: the badge takes more lines rather than break it.
-            word = max(map(self.ui_font(9, "bold").measure, title.split()), default=0)
-            room = self.layout.width - size - word - self.layout.content_px(24) - px(40)
-            # A combination ("Strg + Alt-Klick") stays on one line where it fits beside the title.
-            whole = badge.replace(" + ", "\u00a0+\u00a0")
-            if max(map(badge_font.measure, whole.split(" "))) <= room:
-                badge = whole
-            # Where even the parts of the title's words have no room beside the longest word of the badge, it stands on
-            # a line of its own below (26.12.2026: "Große Armschi/enen" beside "Basisgegenstände").
-            part = max((badge_font.measure(part) for word_ in title.split() for part in word_parts(word_)), default=0)
-            below = max(map(badge_font.measure, badge.split(" "))) > room + word - part
-            if below:
-                room = self.layout.width - size - self.layout.content_px(24) - px(40)
-            wrap_width = max(self.layout.content_px(100), min(badge_font.measure(badge), self.layout.content_px(150)))
-            wrap_width = max(min(wrap_width, room), *map(badge_font.measure, badge.split(" ")))
+            badge, wrap_width, below = self._badge_look(title, badge, size)
             badge_label = self.small_button(row, badge, action)
             self.style_lookup_badge(badge_label, color)
             badge_label.configure(takefocus=False,
@@ -2542,6 +2530,57 @@ class LookupViewMixin:
         row.hit_badge, row.hit_subtitle = badge_label, alternate if subtitle else None
         return row, badge_label
 
+    def _title_look(self, title, width):
+        """(font, text) of the title of a search hit in this width."""
+        # Large type where the title keeps to two lines, else one size less and a third line, so that the lines of
+        # a list read alike; a long word divides (word_parts). Smaller than the subtitle's 9 points only where Tk
+        # would break inside a word otherwise (24.12.2026: "Kreaturen-Feuerwiderstand" stood tiny above its larger
+        # subtitle).
+        looks = []
+        for points in (11, 10, 9, 8, 7):
+            if looks and points < 9:
+                break
+            font = self.ui_font(points, "bold")
+            if (text := divided(title, width, partial(self._text_width, font))) is not None:
+                looks.append((font, text))
+                if len(looks) == 2 or self._text_width(font, title) <= 1.7 * width:
+                    break
+        if not looks:  # no known joint: it goes on behind a hyphen, never in the middle of a word without a sign
+            font = self.ui_font(9, "bold")
+            looks.append((font, whole_words(self.window, font, title, width)))
+        return looks[-1]
+
+    def _badge_look(self, title, badge, size):
+        """(text, wraplength, whether it stands below the title) of the badge beside that title."""
+        px = self.layout.px
+        badge_font = self.ui_font(9, "bold")
+        # The longest word of the title goes first: the badge takes more lines rather than break it.
+        word = max(map(self.ui_font(9, "bold").measure, title.split()), default=0)
+        room = self.layout.width - size - word - self.layout.content_px(24) - px(40)
+        # A combination ("Strg + Alt-Klick") stays on one line where it fits beside the title.
+        whole = badge.replace(" + ", "\u00a0+\u00a0")
+        if max(map(badge_font.measure, whole.split(" "))) <= room:
+            badge = whole
+        # Where even the parts of the title's words have no room beside the longest word of the badge, it stands on
+        # a line of its own below (26.12.2026: "Große Armschi/enen" beside "Basisgegenstände").
+        part = max((badge_font.measure(part) for word_ in title.split() for part in word_parts(word_)), default=0)
+        below = max(map(badge_font.measure, badge.split(" "))) > room + word - part
+        if below:
+            room = self.layout.width - size - self.layout.content_px(24) - px(40)
+        wrap_width = max(self.layout.content_px(100), min(badge_font.measure(badge), self.layout.content_px(150)))
+        wrap_width = max(min(wrap_width, room), *map(badge_font.measure, badge.split(" ")))
+        return badge, wrap_width, below
+
+    def _open_affixes(self):
+        """The affixes stand in the large Lexicon, beside the page the HUD shows. The page of its own stays for a HUD
+        without that window; returns whether there is one."""
+        opened = getattr(self.app, "open_lexicon_window", None)
+        if opened is None:
+            self.affix_browser = AffixBrowser()
+            return False
+        opened(place=("mods", "", None))
+        return True
+
     def _pick_lookup(self, entry):
         if not self.lookup_entry_available(entry):
             return
@@ -2574,8 +2613,8 @@ class LookupViewMixin:
         elif entry.category == "tools":
             if entry.target == "regex":
                 self.app.regex_state.reset_page()
-            elif entry.target == "affixes":
-                self.affix_browser = AffixBrowser()
+            elif entry.target == "affixes" and self._open_affixes():
+                return
             elif entry.target == "crafting-helper" and getattr(self.app, "open_crafting_window", None):
                 # The search hit opens the crafting workbench itself; its page stays behind with the website's.
                 self.app.open_crafting_window()

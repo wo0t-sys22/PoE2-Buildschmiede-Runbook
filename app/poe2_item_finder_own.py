@@ -15,8 +15,8 @@ import re
 
 from poe2_item_actions import (ATTRIBUTE_BASES, EXPLICIT_GROUPS, WELL_MARK, _listed_as, _market_base_name,
                                _market_roll_text, market_affix_details, market_attribute_defences,
-                               market_defence_covers, market_dps_covers, market_own_base, market_pseudo_totals,
-                               market_summed_parts, market_trade_filters, market_trade_type, trade_stat_name)
+                               market_base_level, market_defence_covers, market_dps_covers, market_own_base,
+                               market_pseudo_totals, market_summed_parts, market_trade_filters, market_trade_type, trade_stat_name)
 from poe2_item_finder import (CLASSIC, PREFIX, RARITIES, RARE, SIDES, SUFFIX, TOTAL_RESISTANCE, WEIGHTED, Pick, Search, Side, finder_data,
                               read_number)
 from poe2_weighted_sum import _value
@@ -107,7 +107,8 @@ def _plain_text(text):
 def _from_base(data, item, row, name, tier):
     """Whether the base brings the implicit line. The Vaal Orb puts others in its place."""
     printed = {_plain_text(line) for line in (data.bases[name].get("implicit") or {}).get("en") or ()}
-    if _plain_text(trade_stat_name(row.id) or row.text) in printed:
+    # GGG's trade words some lines otherwise than the item ("Dazes on Hit").
+    if {_plain_text(trade_stat_name(row.id) or row.text), _plain_text(row.text)} & printed:
         return True
     return (tier != "corrupted" and not any("corrupted" in state for state in item.states)
             and name == market_trade_type(market_own_base(item)))
@@ -300,10 +301,12 @@ def own_search(data, item, rows, base="", unit="", most="", uncorrupted=False):
 
 
 def _as_base(search, item):
-    """The search for white bases as good as the item. A level beyond what the best tiers need is worth no more. For the
-    other rarities the first template waits: a white item has no modifiers to start from."""
+    """The search for white bases as good as the item. A level beyond what the best tiers need is worth no more; gear goes
+    from the level the price check does (market_base_level). For the other rarities the first template waits: a white item
+    has no modifiers to start from."""
     data, pool = search.data, search.pool
-    level = min(item.item_level or 0, max((data.top_level(pool, mod) for side in SIDES for mod in data.pooled(pool, side)), default=0))
+    level = market_base_level(item) or min(item.item_level or 0, max((data.top_level(pool, mod) for side in SIDES
+                                                                      for mod in data.pooled(pool, side)), default=0))
     search = replace(search, kind=CLASSIC).with_template(next(iter(search.record.get("templates") or ()), ""))
     return search.with_level(level).with_sockets(item.sockets).with_quality(item.quality)
 

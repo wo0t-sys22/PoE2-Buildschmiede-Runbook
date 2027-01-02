@@ -53,6 +53,7 @@ HYBRID_NAMES = (
     ("Währung, Runen und mehr", "Currency, Runes und mehr"),
     ("Einzigartige Gegenstände", "Uniques"), ("Seltene Gegenstände", "Rare Items"), ("Gegenstandstyp", "Item-Typ"),
     ("Modifikatoren", "Mods"), ("Modifikator", "Mod"),
+    ("Orientierung oder Aufgaben", "Layout oder Quests"),  # the parts of the area guide
     ("Städten und Verstecken", "Städten und Hideouts"),
     ("Städte und Verstecke", "Städte und Hideouts"), ("im Versteck", "im Hideout"),
     ("Unterstützungsgemmen", "Support Gems"), ("Schemen unterwerfen", "Bind Spectre"),

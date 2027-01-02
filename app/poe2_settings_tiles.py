@@ -38,6 +38,12 @@ def margins(index, count, gap):
     return before, round(gap * (count - 1) / count) - before
 
 
+def longest_word(widget, family, high, text, weight="bold"):
+    """How wide the longest word of a name `high` pixels tall is."""
+    font = tkfont.Font(root=widget, family=family, size=-high, weight=weight)
+    return max(map(font.measure, text.split()), default=0)
+
+
 class CanvasButton(tk.Canvas):
     """A canvas that is pressed: by the mouse, by Return or the space bar, or by invoke()."""
 
@@ -407,14 +413,10 @@ class Topic(CanvasButton):
         left = px(18) + size + px(14)
         room, high = max(1, width - left - px(12)), look.fpx(15.5)
         # Large writing: a long word keeps to one line.
-        while high > px(12) and self.longest_word(high) > room:
+        while high > px(12) and longest_word(self, look.family, high, self.name()) > room:
             high -= 1
         self.create_text(left, height // 2, anchor="w", text=self.name(), fill=look.text, justify="left",
                          font=(look.family, -high, "bold"), width=room)
-
-    def longest_word(self, high):
-        font = tkfont.Font(root=self, family=self.look.family, size=-high, weight="bold")
-        return max(map(font.measure, self.name().split()), default=0)
 
 
 class PictureCard(CanvasButton):
@@ -437,10 +439,17 @@ class PictureCard(CanvasButton):
         self.surface(look.row)
         tone = (lambda color: mix_color(color, look.row, FADED)) if self.disabled else lambda color: color
         px, pad = look.px, look.px(10)
+        low = look.fpx(12.5)
+        while low > px(9) and longest_word(self, look.family, low, self.text(), "normal") > width - 2 * pad:
+            low -= 1
         text = self.create_text(pad + px(4), height - pad, anchor="sw", text=self.text(), fill=tone(look.muted),
-                                font=(look.family, -look.fpx(12.5)), width=max(1, width - 2 * pad))
+                                font=(look.family, -low), width=max(1, width - 2 * pad))
+        high = look.fpx(15)
+        # As in a topic: in a narrow window at large writing a long word keeps to one line ("Mini-Hinwei/s").
+        while high > px(12) and longest_word(self, look.family, high, self.name()) > width - 2 * pad:
+            high -= 1
         name = self.create_text(pad + px(4), self.bbox(text)[1] - px(1), anchor="sw", text=self.name(),
-                                fill=tone(look.text), font=(look.family, -look.fpx(15), "bold"), width=max(1, width - 2 * pad))
+                                fill=tone(look.text), font=(look.family, -high, "bold"), width=max(1, width - 2 * pad))
         # Larger or more words make the card taller, not its picture smaller (26.12.2026: unreadable at 130 %).
         needed = max(px(self.least), px(self.least - self.WORDS) + height - self.bbox(name)[1] + px(7) + pad)
         if self.winfo_pixels(self.cget("height")) != needed:

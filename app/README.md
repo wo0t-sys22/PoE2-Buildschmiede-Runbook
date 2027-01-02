@@ -95,9 +95,9 @@ Das offene Fenster bleibt stehen, auch wenn du das HUD mit F8, dem Auge oder dem
 
 ## OBS
 
-Die Adresse steht unter **Optionen → Streamen & Website** zum Kopieren. Hat das Runbook beim Start einen anderen Port gewählt, ist sie dort schon angepasst.
+Die Adresse steht unter **Optionen → Website und Stream** zum Kopieren. Hat das Runbook beim Start einen anderen Port gewählt, ist sie dort schon angepasst.
 
-- `http://127.0.0.1:8765/hud-overlay.html` zeigt das Runbook mit echter Transparenz an derselben Stelle wie auf deinem Bildschirm, samt Preis-Check und den anderen Fenstern. FilterBlade erscheint dort nicht. Breite und Höhe der Browserquelle stellst du auf die Auflösung deines Spielmonitors.
+- `http://127.0.0.1:8765/hud-overlay.html` zeigt das Runbook mit echter Transparenz an derselben Stelle wie auf deinem Bildschirm, samt Preis-Check und den anderen Fenstern. Die Handelsseite neben dem Preis-Check erscheint dort nur mit der Option **Handelsseite im Stream zeigen** (nur Windows): Zuschauer sehen dann auch deinen Accountnamen und die Namen der Verkäufer. FilterBlade erscheint dort nicht. Breite und Höhe der Browserquelle stellst du auf die Auflösung deines Spielmonitors.
 - `http://127.0.0.1:8765/race-overlay.html` zeigt Gebiet, Level, XP, Zeit und Tode für Rennen.
 - `http://127.0.0.1:8765/overlay.html` zeigt den Guide mit Reitern.
 
@@ -138,7 +138,7 @@ Wechselst du von der ZIP zum Setup, übernimmt es bei der ersten Installation au
 - **Das Runbook liegt hinter dem Spiel:** In PoE2 **Fenster** oder **Randloses Fenster** einstellen, dann F8 drücken.
 - **Es lässt sich nicht bedienen:** **Strg+Umschalt+F9** drücken oder das Runbook noch einmal starten. Der zweite Start holt das laufende nach vorn.
 - **Zu groß oder zu klein:** **Optionen → Aussehen → Größe**.
-- **OBS zeigt 404:** Die Adresse unter **Optionen → Streamen & Website** neu kopieren.
+- **OBS zeigt 404:** Die Adresse unter **Optionen → Website und Stream** neu kopieren.
 - **Eine Datei fehlt:** Die ganze ZIP neu in einen leeren Ordner entpacken und dort starten.
 - **Etwas anderes:** **Optionen → Problem melden**. Namen und Zugangsdaten entfernt das Runbook vor dem Senden.
 

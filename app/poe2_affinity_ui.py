@@ -153,14 +153,14 @@ def prices_of(app):
 def trade_rates(app):
     """(league, rates) of the price check's Trade league: the currency prices, as the Runebook reads them."""
     from poe2_device_strip import trade_league
-    from poe2_market import market_exchange_rates
+    from poe2_market import market_exchange_rates, own_market_league
 
     league = trade_league(app)
     market = getattr(app, "market", None)
     rates = {}
     if market is not None:
         try:
-            state = market.get("Currency", online=True, league=league, current=True)
+            state = market.get("Currency", online=True, league=league, current=not own_market_league(league))
             rates = market_exchange_rates(state.snapshot, league)
         except (OSError, ValueError, AttributeError):
             rates = {}

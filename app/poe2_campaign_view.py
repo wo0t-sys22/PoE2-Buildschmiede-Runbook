@@ -823,6 +823,7 @@ class CampaignViewMixin:
         self.lookup_category, self.lookup_subcategory = "campaign", page
         # The index opens on the group of the map the character is in, without an old filter.
         self.map_index_query, self.map_index_group = "", None
+        self.book_runs_open = False  # the earlier runs in the book start folded
         self.route_canvas.yview_moveto(0)
         self.select_guide_section("lookup", preserve_lookup=True)
 
@@ -1318,11 +1319,19 @@ class CampaignViewMixin:
         icon_size = min(self._icon_pixels(15), px(18))
         # Round grey pills (Fabi, 22.12.2026): room beside the words for the whole round end, no frame, the section's
         # colour only in its sign, the open one in the theme's blue.
-        padding, pady = px(9), px(2)
+        pady = px(2)
         height = max(font.metrics("linespace"), icon_size) + 2 * pady
         gap = px(4)
-        tile_widths = [font.measure(label) + icon_size + 3 * padding + gap for _, label, _, _ in actions]
-        for columns in range(len(actions), 0, -1):
+        # The pictures of the round ends cover what stands below them: in large writing the last letter was cut.
+        ends = height // 2
+
+        def tiles(inner):
+            return [font.measure(label) + icon_size + inner + 2 * max(inner, ends) + gap for _, label, _, _ in actions]
+
+        # Sign and words rather stand closer than in another line.
+        for columns, padding in ((columns, inner) for columns in range(len(actions), 0, -1)
+                                 for inner in range(px(9), px(3) - 1, -1)):
+            tile_widths = tiles(padding)
             column_widths = [max(tile_widths[column::columns]) for column in range(columns)]
             if sum(column_widths) <= width:
                 break
@@ -1417,8 +1426,10 @@ class CampaignViewMixin:
         if int(self.header.cget("height")) != header_height:
             self.header.configure(height=header_height)
         height = header_height + padding + search_height + lower_metrics + book_height
-        if self.feedback.winfo_manager():
-            height += self.feedback.winfo_reqheight() + 3
+        # The tip of the website takes a row of its own as well: with it the campaign book's button had 6 pixels left.
+        for line in (self.feedback, self.guide_update_bar):
+            if line.winfo_manager():
+                height += line.winfo_reqheight() + 3
         if self.notes_open and not self.content_hidden:
             # The notes grow with their text up to the room the top bar leaves, then they scroll.
             room = min(layout.top_bar_available_height(), self.height_limit()) - height

@@ -118,6 +118,6 @@ HILFE
 • Du findest eine Einstellung nicht: In den Optionen Strg+F drücken und
   schreiben, was dich stört.
 • Für OBS: Die Adresse der Browserquelle steht unter
-  Optionen → Streamen & Website.
+  Optionen → Website und Stream.
 
 Mehr zu allen Funktionen steht in app/README.md.

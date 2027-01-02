@@ -8,7 +8,7 @@
   "offiziell": {"de": "GGG offiziell", "en": "GGG official"},
   "daten": {"de": "Daten (PoE2DB/Wiki)", "en": "Data (PoE2DB/wiki)"},
   "community": {"de": "Community (Erfahrungswert)", "en": "Community (experience)"},
-  "fabi": {"de": "von Fabi erklärt", "en": "Explained by Fabi"},
+  "spiel": {"de": "aus Spielerfahrung", "en": "From player experience"},
   "unklar": {"de": "unklar", "en": "Unclear"}
  },
  "stat_kinds": {
@@ -61,7 +61,7 @@
    "confidence": "community",
    "remark": {"de": "von GGG nicht offengelegt", "en": "not disclosed by GGG"},
    "sources": [
-    {"kind": "fabi", "label": "Fabi, 20.12.2026: Erfahrungswert der Community, GGG legt das Modell nicht offen"},
+    {"kind": "spiel", "label": "Spielerfahrung, 20.12.2026: Erfahrungswert der Community, GGG legt das Modell nicht offen"},
     {"kind": "client", "label": "KeywordPopups Surpassing und ItemRarity (Client 1.0.0.5.2): Surpassing als allgemeine Regel für Chancen über 100 %"}
    ]
   },
@@ -122,8 +122,8 @@
     {"kind": "offiziell", "label": "Patchnotes 0.5.0", "url": "https://poe2db.tw/Version_0.5.0"}
    ],
    "doubt": {
-    "de": "Für Abgründige Tiefen empfiehlt Fabi alle Werte außer Gruppengröße. Warum Gruppengröße dort wenig bringt, ist nicht belegt.",
-    "en": "For Abyssal Depths Fabi recommends every stat except Pack Size. Why it does little there is not documented."
+    "de": "Für Abgründige Tiefen sind alle Werte empfohlen, außer Gruppengröße. Warum Gruppengröße dort wenig bringt, ist nicht belegt.",
+    "en": "For Abyssal Depths every stat is recommended except Pack Size. Why it does little there is not documented."
    }
   },
   {
@@ -150,7 +150,7 @@
    "confidence": "community",
    "remark": {"de": "umstritten, eher zutreffend", "en": "disputed, likely true"},
    "sources": [
-    {"kind": "fabi", "label": "Fabi, 20.12.2026: relativ sicher, aber umstritten; in den Tiefen wieder interessant, weil ein Monster mehrere Omen des Lichts fallen lassen kann"},
+    {"kind": "spiel", "label": "Spielerfahrung, 20.12.2026: relativ sicher, aber umstritten; in den Tiefen wieder interessant, weil ein Monster mehrere Omen des Lichts fallen lassen kann"},
     {"kind": "offiziell", "label": "Patchnotes 1.0.0: Abgrund-Omen skalieren mit Mengen-Modifikatoren", "url": "https://poe2db.tw/Version_1.0.0"}
    ]
   },
@@ -165,7 +165,7 @@
    "confidence": "community",
    "remark": {"de": "umstritten, eher zutreffend", "en": "disputed, likely true"},
    "sources": [
-    {"kind": "fabi", "label": "Fabi, 20.12.2026: wie bei den Omen relativ sicher, aber umstritten"}
+    {"kind": "spiel", "label": "Spielerfahrung, 20.12.2026: wie bei den Omen relativ sicher, aber umstritten"}
    ]
   },
   {
@@ -209,7 +209,7 @@
    "confidence": "client",
    "sources": [
     {"kind": "client", "label": "Abgrund-Baum, Knoten 3570 Close to the Surface (Client 1.0.0.5.2)", "quote": "Explicit Modifiers on your Waystones apply to Abyssal Depths"},
-    {"kind": "community", "label": "Steve, 1.0 Cheat Sheet: Since Modifiers from your Waystones apply in Depths, you can juice waystones here"}
+    {"kind": "community", "label": "PoE2 1.0 Cheat Sheet: Since Modifiers from your Waystones apply in Depths, you can juice waystones here"}
    ]
   },
   {
@@ -217,14 +217,14 @@
    "topic": "abyss",
    "title": {"de": "Was Abgrund-Tafeln in die Tiefen mitnehmen", "en": "What Abyss Tablets carry into the Depths"},
    "text": {
-    "de": "Mit „Nah an der Oberfläche“ geben Abgrund-Tafeln den Tiefen 25 % erhöhte Chance auf Abgrund-Modifikatoren, 25 % auf Lichgeborenen-Modifikatoren und 4 % Gruppengröße. Das meint Fabi mit „25 % der Tafelwerte“; die übrigen Tafel-Werte wirken auf der Karte, nicht in den Tiefen.",
-    "en": "With Close to the Surface, Abyss Tablets also grant the Depths 25% increased chance of Abyssal Modifiers, 25% of Lichborn Modifiers and 4% Pack Size. This is what Fabi calls 25% of the Tablet values; the other Tablet values work on the map, not in the Depths."
+    "de": "Mit „Nah an der Oberfläche“ geben Abgrund-Tafeln den Tiefen 25 % erhöhte Chance auf Abgrund-Modifikatoren, 25 % auf Lichgeborenen-Modifikatoren und 4 % Gruppengröße. Das ist mit „25 % der Tafelwerte“ gemeint; die übrigen Tafel-Werte wirken auf der Karte, nicht in den Tiefen.",
+    "en": "With Close to the Surface, Abyss Tablets also grant the Depths 25% increased chance of Abyssal Modifiers, 25% of Lichborn Modifiers and 4% Pack Size. This is what 25% of the Tablet values means; the other Tablet values work on the map, not in the Depths."
    },
-   "confidence": "fabi",
+   "confidence": "spiel",
    "confirmed": "2026-12-20",
    "sources": [
     {"kind": "client", "label": "Abgrund-Baum, Knoten 3570 Close to the Surface (Client 1.0.0.5.2)"},
-    {"kind": "fabi", "label": "Fabi, 20.12.2026: „25 % der Tafelwerte“ = „Nah an der Oberfläche“ (bestätigt)"},
+    {"kind": "spiel", "label": "Spielerfahrung, 20.12.2026: „25 % der Tafelwerte“ = „Nah an der Oberfläche“ (bestätigt)"},
     {"kind": "community", "label": "EZG-Guide 0.5.5: explizite Tafel-Mods wirken nicht in den Tiefen", "url": "https://www.ezg.com/blog/poe-2-0-5-5-abyss-farming-omen-of-light-abyssal-depths"}
    ]
   },
@@ -263,9 +263,9 @@
     "de": "In den Abgründigen Tiefen können alle Monster Omen fallen lassen, nicht nur Amanamus. Das kam vermutlich schon mit 0.5.5. Ein Folgepatch in 1.0 hat die allgemeine Omen-Chance gesenkt, weil sie zu häufig fielen; das zeigen die deutlich höheren Preise.",
     "en": "In the Abyssal Depths every monster can drop Omens, not only Amanamu's. This probably came with 0.5.5 already. A follow-up patch in 1.0 lowered the general Omen chance as they dropped too often; the clearly higher prices show it."
    },
-   "confidence": "fabi",
+   "confidence": "spiel",
    "sources": [
-    {"kind": "fabi", "label": "Fabi, 20.12.2026: alle Monster in den Tiefen droppen Omen, evtl. seit 0.5.5; 1.0-Folgepatch senkte die Omen-Chance, die Preise sind deutlich gestiegen"},
+    {"kind": "spiel", "label": "Spielerfahrung, 20.12.2026: alle Monster in den Tiefen droppen Omen, evtl. seit 0.5.5; 1.0-Folgepatch senkte die Omen-Chance, die Preise sind deutlich gestiegen"},
     {"kind": "offiziell", "label": "Patchnotes 1.0.0 (Abyss): Abgrund-Omen mit geringerer Grundchance", "url": "https://poe2db.tw/Version_1.0.0"}
    ],
    "doubt": {
@@ -281,11 +281,11 @@
     "de": "„Gleichgewicht der Macht“ im Abgrund-Baum wählt die Fraktion. Für Omen in 1.0 Ulaman: Seine Monster skalieren in den Tiefen besser, und Omen fallen nicht mehr nur bei Amanamu.",
     "en": "Balance of Power in the Abyss tree picks the faction. For Omens in 1.0 take Ulaman: his monsters scale better in the Depths, and Omens no longer drop only from Amanamu."
    },
-   "confidence": "fabi",
+   "confidence": "spiel",
    "sources": [
     {"kind": "client", "label": "Abgrund-Baum, Knoten 965 Balance of Power: Amanamu, Kurgal, Ulaman, jede Fraktion"},
-    {"kind": "fabi", "label": "Fabi, 20.12.2026"},
-    {"kind": "community", "label": "Steve, 1.0 Cheat Sheet: Abgrund-Baum mit Wahl 3 (Ulaman)"}
+    {"kind": "spiel", "label": "Spielerfahrung, 20.12.2026"},
+    {"kind": "community", "label": "PoE2 1.0 Cheat Sheet: Abgrund-Baum mit Wahl 3 (Ulaman)"}
    ]
   },
   {
@@ -300,7 +300,7 @@
    "sources": [
     {"kind": "daten", "label": "PoE2DB Heart of the Well", "url": "https://poe2db.tw/Heart_of_the_Well", "quote": "Drops from Lichborn exiles in Abyss encounters"},
     {"kind": "client", "label": "Tafel-Mod TowerAdditionalExile1, Abgrund-Knoten 4357 Shadow of Undeath (Client 1.0.0.5.2)"},
-    {"kind": "fabi", "label": "Fabi, 20.12.2026: ein zusätzlicher Verbannter kann als Lich erscheinen"}
+    {"kind": "spiel", "label": "Spielerfahrung, 20.12.2026: ein zusätzlicher Verbannter kann als Lich erscheinen"}
    ],
    "doubt": {
     "de": "Wie ein Verbannter zum Lich wird (Tod im Abgrund-Einfluss?), steht nur in Community-Guides. Laut 1.0-Patchnotes werden Verbannte nahe einem Abgrund nicht mehr zwingend lichgeboren.",
@@ -312,13 +312,13 @@
    "topic": "master",
    "title": {"de": "Atlas-Meister: 4 von 12 Wahlen", "en": "Atlas masters: 4 of 12 choices"},
    "text": {
-    "de": "Doryani, Hilda und Jado haben je 12 Wahlen in 4 Reihen zu 3. Gleichzeitig wirken 4; Steves Doryani-Bild zeigt zwei in einer Reihe, also keine Grenze je Reihe. Die Punkte je Meister schalten die Atlas-Meister-Quests frei; das Spiel zeigt sie als „Punkte: frei (insgesamt)“.",
-    "en": "Doryani, Hilda and Jado each have 12 choices in 4 rows of 3. Four are active at once; Steve's Doryani picture shows two in one row, so there is no limit per row. The Atlas master quests unlock each master's points; the game shows them as Points: free (total)."
+    "de": "Doryani, Hilda und Jado haben je 12 Wahlen in 4 Reihen zu 3. Gleichzeitig wirken 4, auch zwei in einer Reihe: Es gibt keine Grenze je Reihe. Die Punkte je Meister schalten die Atlas-Meister-Quests frei; das Spiel zeigt sie als „Punkte: frei (insgesamt)“.",
+    "en": "Doryani, Hilda and Jado each have 12 choices in 4 rows of 3. Four are active at once, also two in one row: there is no limit per row. The Atlas master quests unlock each master's points; the game shows them as Points: free (total)."
    },
    "confidence": "client",
    "sources": [
     {"kind": "client", "label": "AtlasClassPassiveClasses, AtlasClassPassives (Client 1.0.0.5.3)"},
-    {"kind": "fabi", "label": "Fabi, 20.12.2026: Freischaltung über die Atlas-Meister-Quests; Screenshots der drei Meister (Doku/Feedback-Fabi/2.2/atlasmeister-*.webp)"},
+    {"kind": "spiel", "label": "Spielerfahrung, 20.12.2026: Freischaltung über die Atlas-Meister-Quests; Screenshots der drei Meister (Doku/Feedback-Fabi/2.2/atlasmeister-*.webp)"},
     {"kind": "daten", "label": "PoE2DB Atlas Masters", "url": "https://poe2db.tw/Atlas_Masters", "quote": "Each master has 12 nodes of which 4 can be selected"}
    ]
   },

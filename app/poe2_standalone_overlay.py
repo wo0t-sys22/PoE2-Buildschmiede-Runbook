@@ -96,7 +96,7 @@ from poe2_language import (LANGUAGES, CATALOG, area_label, ui_text, boss_text, d
                            guide_edit_roles)
 from poe2_r18_panel import show_checklist
 from poe2_hotkeys import (HIDEOUT_ACTION, ITEM_CHECK_ACTION, ITEM_CHECK_OLD_DEFAULT, ITEM_COPY_ACTION,
-                          ITEM_COPY_RETRY_LATEST, ITEM_COPY_RETRY_WAIT, ITEM_COPY_WAIT, BUBBLE_ACTION,
+                          ITEM_COPY_ANSWER_WAIT, ITEM_COPY_WAIT, BUBBLE_ACTION,
                           PRICE_CLOSE_ACTION, RUNESHAPE_ACTION, SEARCH_FOCUS_ACTION, copied_text,
                           hotkey_binding, is_pad_binding, HotkeyRegistrationError, OWN_BOOK_KEY, RUNBOOK_KEY_ACTIONS,
                           RUNBOOK_KEY_KNOWN, RUNBOOK_KEYS_BEFORE, RUNBOOK_KEYS_TOGETHER,
@@ -111,6 +111,7 @@ from poe2_term_links import link_index, link_spans
 from poe2_browser_page import FILTERBLADE, BrowserPage, page_open
 from poe2_tool_dock import DockTabs, is_docked
 from poe2_tools import TOOLS, findable as findable_tool, tool_hint
+from poe2_trade_panel import on_stream as trade_panel_on_stream
 from poe2_trade_site import note_copied_item
 from plattform import (IS_WINDOWS, create_native_overlay, frame_offset, frame_origin, place_window,
                        register_bundled_fonts, send_command, set_app_id, window_origin)
@@ -120,7 +121,9 @@ from poe2_files import replace_file
 from poe2_settings_catalog import SETTINGS_TABS
 from poe2_settings_dialog import SettingsDialogMixin
 from poe2_ssf import apply_ssf
+from poe2_start_watch import StartWatch
 from poe2_onboarding_ui import OnboardingMixin
+from poe2_earlier_runs import EarlierRunsMixin
 from poe2_market_view import MarketViewMixin
 from poe2_beginner_view import PAGES_OF_ITS_OWN, BeginnerViewMixin
 from poe2_lookup_view import LookupViewMixin, button_text_width, tk_lines
@@ -287,6 +290,7 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
         self.reader_clipped = False
         self.header_bar = None
         self.lookup_choice = None
+        self.book_runs_open = False  # the list of earlier runs in the campaign book
         self.lookup_category = "all"
         self.lookup_subcategory = ""
         self.lookup_faq_overview = False
@@ -1037,9 +1041,10 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
         self.layout.extra_height = lambda: self.telemetry.winfo_reqheight() if self.telemetry.winfo_manager() else 0
         self.speedrun_clock = ClockCapsule(self.shell, toggle=self.app.toggle_speedrun_clock,
                                            details=self.app.toggle_speedrun_details)
-        self.boss_metric = TimeCapsule(self.telemetry)
+        self.boss_metric = TimeCapsule(self.shell)  # in the vertical HUD beside the level, else in the row of both
         self.level_status = LevelCapsule(self.telemetry)
-        self.feedback = tk.Label(self.shell, bg=self.theme.control, fg=self.theme.accent, font=self.ui_font(9), padx=5, pady=2)
+        self.feedback = round_off(tk.Label(self.shell, bd=0), self.layout.px(12))
+        self._style_feedback()
         self.feedback.bind("<Configure>", self._fit_lock_reminder)
         # A newer version of the guide being played waits here until the player takes it over.
         self.guide_update_bar = tk.Frame(self.shell, bg=self.theme.control)
@@ -1609,7 +1614,7 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
             self._style_desktop_frame()
         self._style_chrome()
         self._style_notes()
-        self.feedback.configure(bg=theme.control, fg=theme.accent, font=self.ui_font(9))
+        self._style_feedback()
         self.guide_update_bar.configure(bg=theme.control)
         self.guide_update_text.configure(bg=theme.control, fg=theme.accent, font=self.ui_font(9))
         for button in (self.guide_update_button, self.guide_later_button):
@@ -1983,17 +1988,25 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
             self._style_desktop_frame(settle=False)
         self._schedule_targets()
 
-    def flash(self, message):
+    def _style_feedback(self):
+        """The short message below the level and the clock is a capsule like them."""
+        px, theme = self.layout.px, self.theme
+        self.feedback.configure(bg=theme.control, fg=theme.text, font=self.ui_font(9, "bold"), padx=px(10), pady=px(3))
+        self.feedback.round_again()
+
+    def flash(self, message, shown=1800):
         if self.content_hidden:
             return
         if self.feedback_job:
             self.window.after_cancel(self.feedback_job)
         self.lock_reminder_visible = False
-        self.feedback.configure(text=message, width=0, wraplength=0)
+        # Longer words than the HUD is wide go on in a second line; cut in the middle they lost both their ends.
+        room = self.shell.winfo_width() - 2 * self.feedback.winfo_pixels(self.feedback.cget("padx"))
+        self.feedback.configure(text=message, width=0, wraplength=room if room > 1 else 0, justify="left")
         self.feedback.grid(row=self._hud_row(5), column=0, sticky="w", pady=(0, 3))
         if self.layout.top_bar:
             self._fit_objective_bar()
-        self.feedback_job = self.window.after(1800, self._clear_feedback)
+        self.feedback_job = self.window.after(shown, self._clear_feedback)
 
     def _clear_feedback(self):
         self.feedback.grid_remove()
@@ -4024,14 +4037,14 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
         else:
             self._open_endgame_home()
 
-    def _open_lookup_tool(self, target, *, keep_filters=False):
+    def _open_lookup_tool(self, target):
         entry = make("tools", LOOKUP_TOOL_TITLES[target][self.display_language == "en"], target)
         if not self.lookup_entry_available(entry):
             return
         if target == "regex":
             self.app.regex_state.reset_page()
-        elif target == "affixes" and not keep_filters:
-            self.affix_browser = AffixBrowser()
+        elif target == "affixes" and self._open_affixes():
+            return
         self.select_guide_section("lookup", preserve_lookup=True)
         self._set_lookup("tools", query="", entry=entry)
 
@@ -4046,7 +4059,7 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
             # The Atlas tree is the Atlas home since 18.12.2026 (Fabi: "sollte immer auf dem Atlas-Tree landen").
             page = "home"
         if tool := ENDGAME_TOOL_ALIASES.get(page):
-            self._open_lookup_tool(tool, keep_filters=page == "affix-search")
+            self._open_lookup_tool(tool)
             return
         if page not in ENDGAME_READER_PAGES:
             return
@@ -4078,8 +4091,10 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
         else:
             self.select_guide_section("endgame", preserve_lookup=from_lookup)
 
-    def refresh_guide(self):
-        self.last_content = None
+    def refresh_guide(self, *, in_place=False):
+        """Draws the page anew from its top; in_place keeps where it is scrolled to and draws only what changed."""
+        if not in_place:
+            self.last_content = None
         if self.showing_atlas:
             self.endgame.invalidate()
         self.update(self.app.state)
@@ -4138,9 +4153,11 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
         return self.atlas_map_title[1]
 
     def _bonus_ticked(self, key):
-        """Whether the page of the permanent bonuses is on screen and only the checklist differs."""
+        """Whether the campaign book or its permanent bonuses are on screen and only the checklist differs."""
         previous, page = self.last_content, getattr(self.route_rows, "campaign_page", None)
-        if not self.campaign_bonuses_open or not previous or page is None or not page.winfo_exists():
+        if not (self.campaign_bonuses_open or self.campaign_book_open) or not previous:
+            return False
+        if page is None or not page.winfo_exists():
             return False
         return all(new is self.app.checklist for old, new in zip(previous, key, strict=True) if old != new)
 
@@ -4376,7 +4393,8 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
             self.route_layout_delay = self._menu_layout_delay()
             self._refit_route()
         elif not force and key != self.last_content and self._bonus_ticked(key):
-            # A ticked bonus is drawn anew in place: a new page flashed (feedback on the 2.3 beta, 24.12.2026).
+            # A ticked bonus or another run is drawn anew in place: a new page flashed (feedback on the 2.3 beta,
+            # 24.12.2026) and lost the place in the book.
             self.route_rows.campaign_page.refresh(state, index)
             self.last_content = key
         elif force or key != self.last_content:
@@ -4391,6 +4409,7 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
             scroll = self.route_canvas.yview()[0] if self.last_content and key[:3] == self.last_content[:3] else 0
             if self.restore_route_scroll is not None:
                 scroll = self.restore_route_scroll
+            self.drawn_scroll = scroll  # where the page drawn now will stand (LaterRows)
             old_rows, old_links = self.route_rows, self.route_links
             home = (section == "lookup" and not lookup_route and self.lookup_category == "all"
                     and not self.lookup_query and self.lookup_entry is None)
@@ -5159,6 +5178,14 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
         font = self.ui_font(min(9, round(900 / self.layout.text_scale)), "bold")
         return clock.show(text, running, theme=self.theme, font=font, px=self.layout.px, ground=self.menu_surface)
 
+    def _boss_time(self):
+        """(the time of the boss fight as text, whether it runs); no text without one."""
+        app = self.app
+        if self.welcome_sample or not self.allows("timers") or app.boss_seconds is None:
+            return "", False
+        seconds = time.monotonic() - app.boss_started if app.boss_started else app.boss_seconds
+        return f"Boss {clock_text(seconds)}", bool(app.boss_started)
+
     def _update_metrics(self, state, level_check):
         if self.content_hidden:
             return
@@ -5166,18 +5193,15 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
         font = self.ui_font(10 if self.desktop_mode else 9, "bold")
         look = dict(theme=self.theme, font=font, px=px, ground=self.hud_bg)
         time_text, running = ("", False) if self.vertical_hud else self._speedrun_clock_state(state)
-        boss_text = ""
-        if not self.welcome_sample and self.allows("timers") and self.app.boss_seconds is not None:
-            seconds = time.monotonic() - self.app.boss_started if self.app.boss_started else self.app.boss_seconds
-            boss_text = f"Boss {clock_text(seconds)}"
+        boss_text, boss_running = self._boss_time()
         gap, reserved = px(6), 0
         # The clock keeps its place at the edge when a boss fight starts beside it.
         for column, widget, text, live in ((2, self.speedrun_clock, time_text, running),
-                                           (1, self.boss_metric, boss_text, bool(self.app.boss_started))):
+                                           (1, self.boss_metric, boss_text, boss_running)):
             if text:
                 widget.show(text, live, **look)
                 reserved += int(widget.cget("width")) + gap
-                if not widget.winfo_manager():
+                if widget.winfo_manager() != "grid" or widget.grid_info()["in"] is not self.telemetry:
                     widget.grid(in_=self.telemetry, row=0, column=column, sticky="e", padx=(gap, 0), pady=(0, px(4)))
             elif widget.winfo_manager() == "grid":
                 widget.grid_remove()
@@ -5206,16 +5230,26 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
         return visible and (compare or check.get("characterLevel") is not None)
 
     def _update_objective_level(self, state, surface):
+        """The vertical HUD's level above the next step, with the time of a boss fight beside it."""
         check = state.get("levelCheck", {})
         compare = self._can_compare_level(check)
+        px, boss, taken = self.layout.px, self.boss_metric, 0
+        look = dict(theme=self.theme, font=self.ui_font(9, "bold"), px=px, ground=surface)
+        boss_text, boss_running = self._boss_time()
+        if boss_text:
+            boss.show(boss_text, boss_running, **look)
+            taken = int(boss.cget("width")) + px(6)
         if self._show_level(check, compare):
-            px = self.layout.px
-            self.objective_level.show(check, compare, theme=self.theme, language=self.display_language,
-                                      font=self.ui_font(9, "bold"), px=px, ground=surface,
-                                      width=self.objective_bar.winfo_width() - 2 * px(OBJECTIVE_INSET))
+            self.objective_level.show(check, compare, language=self.display_language,
+                                      width=self.objective_bar.winfo_width() - 2 * px(OBJECTIVE_INSET) - taken, **look)
             self.objective_level.grid(row=0, column=0, sticky="w", pady=(0, px(2)))
         else:
             self.objective_level.grid_remove()
+        if boss_text:
+            left = int(self.objective_level.cget("width")) + px(6) if self.objective_level.winfo_manager() else 0
+            boss.grid(in_=self.objective_bar, row=0, column=0, sticky="w", padx=(left, 0), pady=(0, px(2)))
+        elif boss.winfo_manager():
+            boss.grid_remove()
 
     def toggle_content(self, *, automatic=False):
         """Temporarily hide the navigation and content while keeping the quick controls."""
@@ -5257,12 +5291,16 @@ class GuideWindow(DockTabs, BeginnerViewMixin, CampaignViewMixin, HideoutViewMix
             self.sync_guide_update()
             if self.showing_atlas:
                 self.endgame._fit()
+            self.app._modern_note_due()
         self._schedule_targets()
         self.app._refresh_speedrun_hud()
 
 
-class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
+class StandaloneOverlay(OnboardingMixin, EarlierRunsMixin, SettingsDialogMixin):
     guide_type = GuideWindow  # dialogs in other modules build previews from it
+    modern_start = None  # the watch over a start with Intelligent (Modern), see poe2_start_watch
+    modern_fell_back = False  # the player has yet to read why Intelligent is open instead
+    modern_note_job = None
 
     def __init__(self, http, directory, native=None):
         self.http = http
@@ -5319,10 +5357,16 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self.new_character_offer = None
         self.character_seen = None  # (name, level, area level) looked at last, see offer_new_checklist
         self.mode = self.state["guideMode"]
-        if self.mode == "modern":
-            # Until Fabi's PC has shown that the start with Modern is safe (22.12.2026: it hung there twice), the
-            # Runbook opens in Intelligent; the options switch to Modern again.
+        self.modern_start = StartWatch(directory)
+        # Only after a start that got stuck in the page of Intelligent (Modern) the Runbook opens in Intelligent.
+        if self.mode == "modern" and self.modern_start.stuck_last_time():
             self.mode = self.state["guideMode"] = server.save_guide_mode("focus")
+            self.modern_start.use()
+            self.modern_fell_back = True
+        else:
+            self.modern_fell_back = self.mode == "focus" and self.modern_start.untold()
+        if not self.modern_fell_back:
+            self.modern_start.forget()
         self.build_id = self.state["guideBuild"]
         self.respec_values = {}
         self.regex_state = RegexState(self)
@@ -5337,6 +5381,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self.browser = None  # the item filter's window (poe2_browser_window), from its first opening on
         self.browser_page = None  # and the same as a page of the HUD (poe2_browser_page)
         self.trade_panel = None  # the Trade site beside the price check (poe2_trade_panel), from its first opening on
+        self.trade_shots = None  # its pictures for the OBS page, once the player wants them there
         self.atlas_planner = None
         self.current = None
         self.visible = False
@@ -5501,8 +5546,9 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             self.update_imported_build(key)
         self.state.update(server.guide_preferences())
         self.build_id = self.state["guideBuild"]
-        self.current = GuideWindow(self)
-        self.current.update(self.state)
+        with self._modern_watch():
+            self.current = GuideWindow(self)
+            self.current.update(self.state)
         self._follow_location()
         if self.native:
             self.native.configure_hotkeys(self._active_bindings(bindings))
@@ -5834,9 +5880,10 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
 
         def check():
             if IS_WINDOWS and INSTALLED_BUILD:
-                from plattform.companion_update_windows import cleanup_finished_updaters
+                from plattform.companion_update_windows import cleanup_finished_updaters, cleanup_old_setups
 
                 cleanup_finished_updaters()
+                cleanup_old_setups()
             release = check_for_update(BUILD)
             if release and waiting and waiting[0] == release and waiting[1] is not None:
                 return waiting  # the release on offer, confirmed an hour ago; a failed confirmation is asked again
@@ -6616,6 +6663,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             self._refresh_speedrun_hud()
             self._restyle_build_import_interface()
             self._restyle_market_window()
+            self._restyle_price_check()
             self._restyle_lexicon_window()
             self._restyle_regex_window()
             self._restyle_anoint_window()
@@ -6757,6 +6805,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self._refresh_speedrun_hud()
         self._restyle_build_import_interface()
         self._restyle_market_window()
+        self._restyle_price_check()
         self._restyle_lexicon_window()
         self._restyle_regex_window()
         self._restyle_anoint_window()
@@ -6923,6 +6972,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             return False
         self.keep_checklist()
         self.current.refresh_guide()
+        self.earlier_runs_changed()
         return True
 
     def start_checklist_run(self, dialog):
@@ -7352,7 +7402,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             self.market_window.restyle()
 
     def _restyle_price_check(self):
-        """The open price checks in the options' zoom and text size, with the same item and listings; the empty one
+        """The open price checks in the options' zoom, text size, theme and font, with the same item and listings; the empty one
         waiting for the next check is built anew."""
         if self.price_spare is not None:
             self.price_spare.prepare()
@@ -7747,7 +7797,10 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
     def sync_state(self):
         previous_default = self.state["guideMode"]
         self.state = self.story_state(server.load_state())
+        previous_run = self.checklist["character"], self.checklist["runId"]
         self.checklist = self.confirmed_checklist(server.checklist_snapshot(self.state))
+        if previous_run != (self.checklist["character"], self.checklist["runId"]):
+            self.earlier_runs_changed()
         if self.state["guideMode"] != previous_default:
             self.mode = self.state["guideMode"]
             self._initialize_detailed_zoom()
@@ -7837,17 +7890,40 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         if monitor is None and shots:
             monitor = next((bounds for window, _, _, bounds in shots if window is not timer), shots[0][3])
         windows = []
+
+        def add(key, shot, alpha):
+            x, y, width, height = shot[:4]
+            left, top, right, bottom = monitor
+            if x < right and x + width > left and y < bottom and y + height > top:
+                windows.append((key, shot[:4], ((*shot, alpha, translucent),)))
+
+        page, price = self._stream_trade_site() if monitor else (None, None)
+        if page and price is None:
+            add(hud_stream.TRADE, page, 255)
         for window, shot, alpha, _ in shots:
             if shot is None:
                 windows.append((hud_stream.HUD, hud[-1][:4], hud))
                 continue
-            x, y, width, height = shot[:4]
-            left, top, right, bottom = monitor
-            if x < right and x + width > left and y < bottom and y + height > top:
-                windows.append((str(window), shot[:4], ((*shot, alpha, translucent),)))
+            if page and window is price:
+                add(hud_stream.TRADE, page, 255)
+            add(str(window), shot, alpha)
         if hud and not any(key == hud_stream.HUD for key, _, _ in windows):
             windows.insert(0, (hud_stream.HUD, hud[-1][:4], hud))
         return monitor, windows
+
+    def _stream_trade_site(self):
+        """(picture, the price check it lies below) of the Trade site's window for the OBS page, (None, None) without
+        one. Only where the player switched it on: viewers read the account name there."""
+        shown = self.prefs.get(hud_stream.TRADE_PREF) is True and trade_panel_on_stream(self)
+        if not shown and self.trade_shots is None:
+            return None, None
+        if self.trade_shots is None:
+            self.trade_shots = hud_stream.PageShots(self.native.page_pixels)
+        handle, price = shown or (None, None)
+        shot = self.trade_shots.latest(handle)
+        rect = shot and self.native.client_area(handle)
+        # Its picture is a moment old: it goes where the window stands now, one of another size waits for the next.
+        return ((*rect, shot[4]), price) if rect and rect[2:] == shot[2:4] else (None, None)
 
     def _stream_hud_layers(self, guide, capture, translucent):
         """The HUD's layers: translucent backdrops first, then the HUD window. None while the HUD is hidden."""
@@ -8020,9 +8096,9 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             (on_item or self.current._open_market_item_check)(copied)
             return
         now = time.monotonic()
-        # Past the first second the wait goes on while the keys are still held or the copy is tried again.
+        # Past the first second the wait goes on while the keys are still held or the item may still arrive.
         busy = getattr(self.native, "item_copy_busy", None)
-        if now < deadline or (now < deadline + ITEM_COPY_WAIT + ITEM_COPY_RETRY_LATEST + ITEM_COPY_RETRY_WAIT
+        if now < deadline or (now < deadline + ITEM_COPY_WAIT + ITEM_COPY_ANSWER_WAIT
                               and callable(busy) and busy() is True):
             self.item_copy_job = self.root.after(
                 ITEM_COPY_POLL_TEXT if sequence is None else ITEM_COPY_POLL,
@@ -8287,6 +8363,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             self.current.leave()
         self._sync_hud_bubble()
         self._refresh_speedrun_hud()
+        self._modern_note_due()
 
     def _sync_hud_bubble(self):
         if self.hud_bubble_visible:
@@ -8642,10 +8719,9 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             self._set_jump_list()
 
     def set_timer(self, enabled):
+        """The clock in the HUD. An open timer window stays: only its own cross closes it (_refresh_speedrun_hud)."""
         self.save_preferences(timer=enabled)
         self.timer_visible = enabled
-        if not enabled:
-            self.speedrun_details_open = False
         if self.settings_open():
             self.settings.timer_visible.set(enabled)
         self.current.update(self.state)
@@ -8661,6 +8737,8 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
 
     def set_speedrun_details(self, enabled):
         self.speedrun_details_open = enabled and self.timer_visible and self.allows("timers")
+        if not self.timer_visible and self.settings_open():
+            self.settings.refresh_rules()  # without the clock in the HUD its options went with this window
         self._refresh_speedrun_hud()
 
     @property
@@ -8676,11 +8754,10 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self._refresh_speedrun_hud()
 
     def _refresh_speedrun_hud(self):
-        """The open timer window stays when the HUD goes, whatever hides it: F8, the eye, the round Runbook button or
-        the options for towns and maps (Fabi, 30.12.2026: nobody should need the HUD open just to see the timer). Its
-        own cross closes it."""
-        visible = (self.speedrun_details_open and self.timer_visible and self.allows("timers")
-                   and self.welcome is None)
+        """The open timer window stays when the HUD goes, whatever hides it: F8, the eye, the round Runbook button, the
+        options for towns and maps, and the clock switched off in the HUD (Fabi, 30.12.2026: nobody should need the HUD
+        open just to see the timer). Its own cross closes it."""
+        visible = self.speedrun_details_open and self.allows("timers") and self.welcome is None
         if not visible:
             if self.speedrun_hud is not None:
                 self.speedrun_hud.hide()
@@ -8828,6 +8905,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self.prefs.pop("currency_check_width", None)
         self.prefs.pop("columns_check_width", None)
         self.prefs.pop("trade_panel_width", None)
+        self.prefs.pop(hud_stream.TRADE_PREF, None)
         self.prefs.pop("collapsed_town_tips", None)
         self.prefs.pop("campaign_context_tips", None)
         # Of the automatic reading of the screen, gone since 2.3.
@@ -8938,7 +9016,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
 
     def control_timer(self, action):
         clock = server.run_timer(action)
-        if not self.timer_visible:
+        if not (self.timer_visible or self.speedrun_details_open):
             self.set_timer(True)
         self.sync_state()
         if action == "reset":
@@ -8955,11 +9033,12 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         if self.boss_started is None:
             self.boss_started = time.monotonic()
             self.boss_seconds = 0
-            self.current.flash("Boss-Zeit läuft")
+            self.current.flash("Boss time is running" if self.current.display_language == "en" else "Boss-Zeit läuft")
         else:
             self.boss_seconds = time.monotonic() - self.boss_started
             self.boss_started = None
-            self.current.flash(f"Boss-Zeit {format_time(self.boss_seconds)}")
+            name = "Boss time" if self.current.display_language == "en" else "Boss-Zeit"
+            self.current.flash(f"{name} {format_time(self.boss_seconds)}")
         self.current.companion.boss_view.follow_fight(self.boss_started is not None)
         self.current.update(self.state)
 
@@ -8992,14 +9071,45 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             self.browser.close()
         if self.trade_panel is not None:
             self.trade_panel.end()
+        if self.modern_start is not None:
+            self.modern_start.done()
         self.current.close()
         self.root.destroy()
+
+    def _modern_watch(self):
+        """Watches the drawing of Intelligent (Modern) at the start (poe2_start_watch); nothing in the other views."""
+        return self.modern_start if self.modern_start is not None and self.mode == "modern" else nullcontext()
+
+    def _modern_note_due(self):
+        """Says why Intelligent is open, as soon as the HUD and its page are on screen: with only the price check, or
+        folded into its button, that is long after the start."""
+        if self.modern_fell_back and self.modern_note_job is None and self.hud_visible:
+            self.modern_note_job = self.root.after(300, self._say_modern_fell_back)  # the HUD has its width by then
+
+    def _say_modern_fell_back(self):
+        self.modern_note_job = None
+        if self.closed or not self.hud_visible or self.current.content_hidden:
+            return
+        if self.mode == "focus":
+            if self.current.feedback_job:  # another short message first, such as "Bedienbar"
+                self._modern_note_due()
+                return
+            self.current.flash("Intelligent (Modern) got stuck at the start, so Intelligent is open now."
+                               if self.language == "en" else
+                               "Intelligent (Modern) hing beim Start, deshalb ist jetzt Intelligent offen.", 8000)
+        self.modern_fell_back = False
+        self.modern_start.forget()
+
+    def _watch_modern_until_idle(self):
+        if self.modern_start is not None and self.mode == "modern":
+            self.modern_start.until_idle(self.root)
 
     def finish_startup(self):
         if self.closed:
             return
         if not self.visible and not self.price_check_only:
-            self.toggle_visibility()
+            with self._modern_watch():
+                self.toggle_visibility()
         if getattr(self, "startup_finished_at", None) is None:
             # The search catalogue is built in the background only after this (GuideWindow._warm_search_on_start).
             self.startup_finished_at = time.monotonic()
@@ -9029,6 +9139,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self.root.after(1500, self._warm_item_check)
         self.root.after(2500, self.warm_options)
         self.root.after(4000, self._start_item_filter)
+        self._watch_modern_until_idle()
 
     def _warm_item_check(self):
         """Read the item tables once in the background, so the first "Item prüfen" opens without a wait."""
@@ -9036,24 +9147,32 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             return
         self.item_check_warmed = True
         from poe2_item_actions_ui import warm_item_check
-        language = self.language
+        from poe2_price_opening import BACKSTAGE, SpareWindow
+        language, lexicon = self.language, self.website_lexicon()
 
-        def work():
+        def warm(pause):
             try:
-                warm_item_check(language)
+                # The words with a tooltip first: every sentence of the check asks for them.
+                self.term_tips.prepare(lexicon, language)
+            except Exception:
+                logging.warning("Begriffe: Vorladen fehlgeschlagen.", exc_info=True)
+            try:
+                warm_item_check(language, pause)
             except Exception:
                 logging.warning("Item prüfen: Vorladen fehlgeschlagen.", exc_info=True)
             try:
                 # The Well of Souls helper opens from the same key: its modules and pools as well (L262).
                 from poe2_well_view import warm_well
 
-                warm_well(language)
+                warm_well(language, pause)
             except Exception:
                 logging.warning("Brunnen der Seelen: Vorladen fehlgeschlagen.", exc_info=True)
 
-        Thread(target=work, name="item-check-warm", daemon=True).start()
-        from poe2_price_opening import SpareWindow
+        def work():
+            with BACKSTAGE.work() as pause:
+                warm(pause)
 
+        Thread(target=work, name="item-check-warm", daemon=True).start()
         self.price_spare = SpareWindow(self)
         self.price_spare.prepare(SpareWindow.START_WAIT)
 
@@ -9086,6 +9205,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             self.root.after_idle(lambda: self.open_welcome(on_done=next_step, startup=True))
         else:
             self.root.after_idle(self.after_startup_questions(next_step))
+        self._watch_modern_until_idle()
         self.root.mainloop()
 
 

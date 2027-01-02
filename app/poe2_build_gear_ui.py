@@ -8,7 +8,7 @@ import tkinter as tk
 from urllib.parse import urlencode
 import webbrowser
 
-from poe2_build_art import build_icon, item_art_ref
+from poe2_build_art import build_icon, item_art_ref, slot_art_ref
 from poe2_build_editorial import localized_text
 from poe2_build_items import item_rarity, rarity_color
 from poe2_build_loadout import CHARM_SLOTS, resolve_asset, slot_label, stage_loadout
@@ -491,12 +491,7 @@ class GearSection:
                          art=art or None, glyph=glyph, color=self.text, ground=ground, shade=shade)
 
     def _art(self, slot):
-        if slot is None:
-            return ""
-        if slot.item:
-            ref = item_art_ref((slot.item.record or {}).get("name") or slot.item.name, slot.base)
-            return ref or slot.item.icon
-        return item_art_ref(slot.base) if slot.base else ""
+        return slot_art_ref(slot) if slot is not None else ""
 
     def _color(self, slot):
         if slot is None or not slot.item:

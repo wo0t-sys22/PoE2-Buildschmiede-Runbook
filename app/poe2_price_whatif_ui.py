@@ -136,7 +136,7 @@ class WhatIfMixin:
     def _whatif_set(self, removed, inserted, *, fresh=(), recipe=None, selection=None):
         """Show the item without the `removed` affixes and with the `inserted` modifiers; `fresh` inserts start
         checked, `selection` stands in for the checks of now. False when the changed text does not read as an item."""
-        from poe2_price_whatif import changed_raw
+        from poe2_price_whatif import changed_raw, inserted_stats, row_stats
 
         self._whatif_begin()
         state = self.whatif
@@ -160,6 +160,9 @@ class WhatIfMixin:
             self.trial = None
         self._whatif_show(raw, gear, listing, item_card(gear, self.language), selection, tolerance, spans, bounds,
                           added, fresh)
+        # The modifier put in stays, whatever else goes for it.
+        stats = inserted_stats(inserted, listing.category)
+        self._drop_beyond_limit([controls for controls in self.filter_rows if row_stats(controls.modifier.id) & stats])
         self._query_changed()
         return True
 
@@ -216,8 +219,10 @@ class WhatIfMixin:
             self.mod_list = None
         self.pseudo_tab = False  # the changed item's own totals decide whether there is that list
         self.listing, self.gear, self.raw, self.card = listing, gear, raw, card
-        self.selection = dict(selection)
+        self.selection, dropped, handed = dict(selection), self._dropped_now(), self.handed is not None
         self._render_item()
+        if not handed:  # the original's rows come back with their own
+            self._keep_dropped(dropped)
         self._set_tolerance(tolerance)
         for controls in self.filter_rows:
             kept = bounds.get((controls.modifier.id, controls.modifier.text))

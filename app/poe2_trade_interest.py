@@ -48,7 +48,7 @@ _THEMES = tuple((key, re.compile(pattern, re.I)) for key, pattern in THEMES)
 CLASSES = {
     **{f"weapon.{kind}": "weapon" for kind in ("bow", "crossbow", "claw", "dagger", "spear", "flail", "talisman",
                                                 "warstaff", "onesword", "oneaxe", "onemace", "twosword", "twoaxe",
-                                                "twomace")},
+                                                "twomace", "trap")},
     "weapon.wand": "caster", "weapon.staff": "caster", "weapon.sceptre": "sceptre", "armour.focus": "focus",
     "armour.chest": "chest", "armour.helmet": "helmet", "armour.gloves": "gloves", "armour.boots": "boots",
     "armour.shield": "shield", "armour.buckler": "shield", "armour.quiver": "quiver",

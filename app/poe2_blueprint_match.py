@@ -220,8 +220,7 @@ def two_handed(item):
 
 
 def _category(item):
-    # The traps of 1.0 have no Trade category yet; they are weapons.
-    return _trade_category(base_name(item)) or ("weapon.dagger" if item_class(item) == "TrapTool" else "")
+    return _trade_category(base_name(item))
 
 
 @lru_cache(maxsize=1024)

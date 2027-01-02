@@ -1187,9 +1187,6 @@ class LinuxOverlay:
     def item_copy_look(self, word):
         pass  # the guide looks first only after a controller, see controller_last
 
-    def item_copy_retry(self, word):
-        pass  # one Ctrl+C per press: X11 has no copy counter that would tell a missed one
-
     def set_price_close(self, active):
         self.price_close_active = bool(active)
 

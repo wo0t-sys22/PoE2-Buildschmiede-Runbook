@@ -18,7 +18,7 @@ from itertools import combinations
 import math
 import tkinter as tk
 
-from poe2_atlas_signs import CROWDED, Sign, TreeShape, arranging, beside, whole
+from poe2_atlas_signs import Sign, TreeShape, beside, fitting, whole
 from poe2_atlas_tree import advise, fitting_options, game_language
 from poe2_build_art import build_icon, disc_icon
 from poe2_build_tree_ui import (ARC_STEP, EDGE_STYLES, ICON_SHADES, ICON_SIZES, MAX_ZOOM, MIN_ZOOM, NODE_FILL,
@@ -55,6 +55,7 @@ HEAD_MUTED = "#a7abb2"  # the quieter words in the tree's head
 ROUTE_GLOW, ROUTE_EDGE, ROUTE_CORE = "#5c3525", "#c07a52", "#ffe0cc"
 # The signs beside the planner's trees: a picked option on blue, a node on grey, its i a little lighter; the thin line.
 SIGN_FILL, SIGN_MARK, SIGN_LINE = {True: "#213245", False: "#363b43"}, {True: "#3a5673", False: "#4a505a"}, "#8b929b"
+COURSE_STEP = 60  # how far apart, in tree units, the signs' search looks at a bent link
 SIGN_WIDTHS = (168, 112)  # a sign's words break into lines this wide; the one that stands better wins
 NODE_SIZES = (*ICON_SIZES, 128, 150, 176)  # the planner's big tree on a 4K screen has the last ones
 PLAN_EDGE = "#7d6a4a"  # links of the planner's plan that are not set in the game yet
@@ -286,7 +287,12 @@ class NodeSizes:
         return TreeShape((id(self.tree), subtree), {ident: (nodes[ident]["x"], nodes[ident]["y"]) for ident in members},
                          self.tree.edges(subtree),
                          {ident: len(nodes[ident]["choices"]) for ident in members if nodes[ident].get("choices")},
-                         self.radius)
+                         self.radius, self.course)
+
+    def course(self, link):
+        """The points between the two nodes of a bent link."""
+        orbit, nodes = self.tree.curves.get(link), self.tree.nodes
+        return _arc(orbit, nodes[link[0]], nodes[link[1]], COURSE_STEP) if orbit else ()
 
 
 class CardTip:
@@ -892,26 +898,17 @@ class AtlasTreeView:
         return tuple(boxes)
 
     def arranged(self, width, height):
-        """The planner's whole tree with its signs (poe2_atlas_signs.arrange), and the signs as they stand there."""
+        """The planner's whole tree with its signs (poe2_atlas_signs.fitting), and the signs as they stand there."""
         shape, layout, narrow, self.sign_points = whole(self.arranging(width, height))
         return shape, layout, narrow
 
     def arranging(self, width, height):
         """The search for arranged in steps, for a size the tree may get next too: shape, Layout, signs, their letters."""
-        unit, shape = self.px(100) / 100, self.sizes.shape(self.subtree)
-        best = None
-        # Smaller letters only where a sign finds no place at all or the lines wind around the tree, the smallest ones
-        # for a sign without a place alone.
-        for less in range(4):
-            every = best is not None and len(best[0].places) == len(self.signs)
-            if every and (less == 3 or best[0].score < CROWDED):
-                break
-            points = self.sign_size - less
-            signs, narrow = (self._sign_boxes(limit, points) for limit in SIGN_WIDTHS)
-            layout = yield from arranging(shape, signs, width, height, unit, narrow, less > 1)
-            if best is None or layout.score + 40 * less < best[0].score:
-                best = layout, narrow, points
-        return shape, *best
+        shape = self.sizes.shape(self.subtree)
+        layout, narrow, less = yield from fitting(
+            shape, lambda less: tuple(self._sign_boxes(limit, self.sign_size - less) for limit in SIGN_WIDTHS), width, height,
+            self.px(100) / 100)
+        return shape, layout, narrow, self.sign_size - less
 
     def _draw_signs(self, layout):
         from poe2_atlas_looks import TEXT_LIGHT, Painter, mix_color
@@ -1003,6 +1000,11 @@ class AtlasTreeView:
                 wanted.append(coords)
             else:
                 plain.append(coords)
+        # A sign's line runs beneath the tree: where it has to cross a link, the link stays whole.
+        for place in layout.places if layout is not None else ():
+            if place.path:
+                canvas.create_line(*(value for point in place.path for value in point), fill=SIGN_LINE,
+                                   width=max(1, px(1.6)), capstyle="round", joinstyle="round", tags=("leader",))
         # Links beside the route as plain as the others: the game draws no blue line there (Fabi, 18.12.2026).
         for coords in plain:
             colour, line_width = EDGE_STYLES[0]
@@ -1016,10 +1018,6 @@ class AtlasTreeView:
                                    tags=("route",))
         if self.next_node and self.next_node[0] in places:
             self._halo(*places[self.next_node[0]], self.radius(self.next_node[0], scale))
-        for place in layout.places if layout is not None else ():
-            if place.path:
-                canvas.create_line(*(value for point in place.path for value in point), fill=SIGN_LINE,
-                                   width=max(1, px(1.6)), capstyle="round", joinstyle="round", tags=("leader",))
         frames = tree.frames
         for ident in members:
             x, y = places[ident]

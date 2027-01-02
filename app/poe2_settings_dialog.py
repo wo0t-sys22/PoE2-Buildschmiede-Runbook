@@ -21,6 +21,7 @@ from poe2_blueprint import fetch_short_link, short_link_key
 from poe2_build_import_interface import PAGE_LINK, import_problem
 from poe2_build_import_interface_controls import PlanLooks, photo, surface_grid
 from poe2_companion_ui import build_class_disc, build_creator, build_entry_class
+from poe2_earlier_runs import DELETE, OPEN_AGAIN, TIPS as RUN_TIPS
 from poe2_experience import DEFAULT_GUIDE_MODE, EXPERIENCE_LEVELS, PRICE_VIEW, level_shows_tab
 from poe2_hotkeys import (HIDEOUT_ACTION, HUD_HOTKEYS, ITEM_CHECK_ACTION, MODIFIER_KEYSYMS, RUNBOOK_KEY_ACTIONS,
                           OWN_BOOK_KEY, RUNESHAPE_ACTION, PadCapture, display_hotkey, hotkey_binding, pad_text,
@@ -46,14 +47,16 @@ from poe2_overlay_version import APP_NAME, DISPLAY_LABEL, PACKAGE_CHANNEL
 from poe2_problem_report_ui import open_problem_report
 from poe2_round_art import disc, disc_icon, pill_image, warm_photo, warm_scene
 from poe2_second_character import second_character_summary
+import poe2_hud_stream as hud_stream
 import poe2_price_modes
 import poe2_ssf
 from poe2_settings_catalog import (BY_ID, FEATURE_KEYS, HOME, MIRRORED, NO_HUD_KEYS, OLD_PAGES, OPTIONS, PAGES,
                                    QUESTIONS, RUNBOOK_KEY_HELP, RUNBOOK_KEY_NAMES, SECOND_KEY_HELP, TILES, search,
-                                   BOOK_KEY_HELP, BOTH_KEYS_HELP, ITEM_KEY_HELP, RITUAL_SIGNS, SECOND_KEY_TIP)
+                                   BOOK_KEY_HELP, BOTH_KEYS_HELP, ITEM_KEY_HELP, RITUAL_SIGNS, SECOND_KEY_TIP,
+                                   section_name)
 from poe2_settings_rules import LEVEL_NEEDS, blocked, reason, still_counts
 from poe2_settings_tiles import (PICTURES, SCENES, CanvasButton, Hero, HeroButton, PictureCard, SizeScene, Tile, Topic,
-                                 margins)
+                                 longest_word, margins)
 
 # The three places of the Runbook as small pictures (Fabi's draft of 20.12.2026), in a box of 120 × 68:
 # (shape, part, x0, y0, x1, y1). "Zweitmonitor" stands beside the two layouts although the game keeps it as its own
@@ -121,7 +124,8 @@ CAMPAIGN_CARDS = {
 TALKING_ROWS, SINGLE_COLUMN = 5, 8
 WIDE_ROWS = {"map_visibility", "build_open", "build_import", "build_help", "price_only", "price_view", "mode", "layout",
              "scene", "key_help"}
-CARD_ROWS = {OWN_BOOK_KEY, f"key:{RUNESHAPE_ACTION}"}  # they stand in the card of the Runbook key
+# They stand in the card of the Runbook key and in that of the new run checklist.
+CARD_ROWS = {OWN_BOOK_KEY, f"key:{RUNESHAPE_ACTION}", "checklist_runs"}
 ROW_WEIGHTS = {"price_view": 4, "mode": 1, "layout": 4, "scene": 6, "key_help": 0}
 # Two rows that are no options: the picture under the sliders and how a key is set.
 SCENE, KEY_HELP = (SimpleNamespace(id=ident) for ident in ("scene", "key_help"))
@@ -207,6 +211,37 @@ def card_corners(widget, fill, edge, ground, radius, cache):
         label.configure(image=image, bg=fill)
         label.place(relx=relx, rely=rely, anchor=anchor, bordermode="outside")
         label.lift()
+
+
+SEGMENT_AIR = 11  # left and right of a word in a row of segments, at 100 %
+CONTROLS = (tk.Button, tk.Canvas, tk.Entry, ttk.Button, ttk.Checkbutton, ttk.Combobox, ttk.Scale)
+
+
+def hint_spot(spots, size, controls):
+    """Where a hint of this size covers the least of the controls around it (31.12.2026: in a narrow window it lay on
+    the buttons beside it); of two equal places the first."""
+    def covered(spot):
+        left, top = spot
+        share = 0
+        for x, y, width, height in controls:
+            wide = min(left + size[0], x + width) - max(left, x)
+            high = min(top + size[1], y + height) - max(top, y)
+            if wide > 0 and high > 0:
+                share += wide * high / (width * height)
+        return share
+
+    return min(spots, key=covered)
+
+
+def controls_in(parent):
+    """The mapped controls below `parent`."""
+    for child in parent.winfo_children():
+        if child.winfo_ismapped():
+            # The canvas that scrolls the rows is none itself, it holds them.
+            if isinstance(child, CONTROLS) and not (isinstance(child, tk.Canvas) and child.winfo_children()):
+                yield child
+            else:
+                yield from controls_in(child)
 
 
 def wrap_at(label, room):
@@ -496,6 +531,11 @@ class SettingsDialogMixin:
                 return value()
             return ui_text(value, self.language)
 
+        def option_name(option):
+            """What word() reads as the option's name."""
+            kind, _, name = option.id.partition(":")
+            return (lambda: section_name(name, self.language)) if kind == "section" else option.label
+
         def caption(value):
             variable = tk.StringVar(dialog, word(value))
             scope[-1].texts.append((variable, value))
@@ -574,6 +614,8 @@ class SettingsDialogMixin:
                     met = self._allows_hotkey(HIDEOUT_ACTION)
                 elif need == "ssf_card":
                     met = poe2_ssf.CARD_READY
+                elif need == "trade_panel":
+                    met = IS_WINDOWS  # elsewhere the site opens in the player's own browser
                 elif need == "staging":
                     # For the team's own tests: only started with POE2_STAGING=1, or while it is on, to switch it off
                     # (23.12.2026: every player on "Experimentell" was offered the test site).
@@ -713,6 +755,8 @@ class SettingsDialogMixin:
         # from the next book on (Fabi, 20.12.2026).
         bind("runeshape_names", lambda: self.prefs.get("runeshape_names", False) is True,
              saved_and("runeshape_names"), False)
+        bind("stream_trade", lambda: self.prefs.get(hud_stream.TRADE_PREF, False) is True,
+             saved_and(hud_stream.TRADE_PREF), False)
         bind("website", lambda: self.website_enabled, self.set_website_enabled, True)
         bind("tooltips", lambda: self.tooltips_enabled, self.set_tooltips_enabled, True)
         bind("clips_staging", lambda: self.prefs.get("boss_clips_staging", False) is True,
@@ -1004,7 +1048,7 @@ class SettingsDialogMixin:
         def undo_words():
             ident, _old, new = history[0]
             return "\n".join((word(("Letzte Änderung zurücknehmen", "Undo the last change")),
-                              f"{word(BY_ID[ident].label)}: {value_text(ident, new)}"))
+                              f"{word(option_name(BY_ID[ident]))}: {value_text(ident, new)}"))
 
         def show_undo():
             if not history:
@@ -1157,18 +1201,27 @@ class SettingsDialogMixin:
             return run
 
         def show_explanation(widget, message, *, beside=False):
-            nav_hint.configure(text=message)
-            x = widget.winfo_rootx() - dialog.winfo_rootx()
-            y = widget.winfo_rooty() - dialog.winfo_rooty()
-            if beside:
-                x += widget.winfo_width() + px(6)
-            else:
-                y += widget.winfo_height() + px(4)
+            """The words of what the pointer is on: below or above it, or beside a topic, where they cover the fewest
+            controls."""
+            def box(item):
+                return (item.winfo_rootx() - dialog.winfo_rootx(), item.winfo_rooty() - dialog.winfo_rooty(),
+                        item.winfo_width(), item.winfo_height())
+
+            x, y, wide, high = box(widget)
+            left, end = x + wide + px(6), dialog.winfo_width() - px(4)
+            # Beside a topic only as wide as the room there is: moved to the left it covered the topics themselves.
+            nav_hint.configure(text=message, wraplength=max(px(120), min(px(320), end - left - px(22))) if beside
+                               else px(320))
             nav_hint.update_idletasks()
-            x = max(0, min(x, dialog.winfo_width() - nav_hint.winfo_reqwidth() - px(4)))
-            if y + nav_hint.winfo_reqheight() > dialog.winfo_height():
-                y = widget.winfo_rooty() - dialog.winfo_rooty() - nav_hint.winfo_reqheight() - px(4)
-            nav_hint.place(x=x, y=max(0, y))
+            size = nav_hint.winfo_reqwidth(), nav_hint.winfo_reqheight()
+            low = max(0, dialog.winfo_height() - size[1])
+            if beside:
+                spots = [(left, min(max(0, top), low)) for top in (y, y + high - size[1])]
+            else:
+                tops = [top for top in (y + high + px(4), y - size[1] - px(4)) if 0 <= top <= low] or [low]
+                spots = [(max(0, min(start, end - size[0])), top) for top in tops for start in (x, x + wide - size[0])]
+            place = hint_spot(spots, size, [box(control) for control in controls_in(body) if control is not widget])
+            nav_hint.place(x=place[0], y=place[1])
             nav_hint.lift()
 
         # The topics of a tile at the left; they share the height of the rows beside them.
@@ -1507,7 +1560,7 @@ class SettingsDialogMixin:
             box = tk.Frame(parent, bd=0)
             line = box.line = tk.Frame(box, bd=0)
             line.grid(row=0, column=0, sticky="w")
-            name = box.name_label = tk.Label(line, textvariable=caption(name_text or option.label), anchor="w",
+            name = box.name_label = tk.Label(line, textvariable=caption(name_text or option_name(option)), anchor="w",
                                              justify="left", bd=0, padx=0, pady=0)
             name.role = "rowname"
             name.pack(side="left")
@@ -1583,7 +1636,15 @@ class SettingsDialogMixin:
                 taken = 0 if below else taken
             else:
                 chip.grid_forget()
-            if wrap_at(name, max(px(80), width - beside - taken)):
+            room = max(px(80), width - beside - taken)
+            # Two columns in a narrow window: rather smaller letters than a word in two parts ("Runbook-Ta/ste").
+            high = fpx(15)
+            while high > px(12) and longest_word(name, plan["family"], high, name.cget("text")) > room - 4:
+                high -= 1
+            if high != getattr(name, "high", None) and plan["palette"] is not None:
+                name.high = high
+                name.configure(font=(plan["family"], -high, "bold"))
+            if wrap_at(name, room):
                 fit_sheet()
 
         def lock_label(label, locked):
@@ -1700,6 +1761,22 @@ class SettingsDialogMixin:
                 scope[-1].segments.append((button, ident, value))
             target = scope[-1]
             on_sync(ident, lambda: dress_segments(target))
+            box.air = SEGMENT_AIR
+
+            def natural():
+                """The width with all of the air around the words."""
+                return box.winfo_reqwidth() + 2 * len(buttons) * (px(SEGMENT_AIR) - px(box.air))
+
+            def squeeze(room):
+                """A narrow window: the words stand closer rather than the last one losing its end."""
+                over = natural() - room
+                air = next((air for air in range(SEGMENT_AIR, 3, -1)
+                            if 2 * len(buttons) * (px(SEGMENT_AIR) - px(air)) >= over), 3)
+                if air != box.air:
+                    box.air = air
+                    dress_segments(target)
+
+            box.natural, box.squeeze = natural, squeeze
 
             def set_state(states):
                 for button in buttons:
@@ -1723,8 +1800,10 @@ class SettingsDialogMixin:
             target.segments[:] = [item for item in target.segments if item[0].winfo_exists()]
             for button, ident, value in target.segments:
                 selected = model[ident].var.get() == value
-                name = plan_style("selected" if selected else "quiet", "shell", selected, "Seg.Settings.")
-                style.configure(name, padding=(px(11), px(4)))
+                air = button.master.air
+                name = plan_style("selected" if selected else "quiet", "shell", selected,
+                                  "Seg.Settings." if air == SEGMENT_AIR else f"Close{air}.Seg.Settings.")
+                style.configure(name, padding=(px(air), px(4)))
                 button.configure(style=name)
 
         def dropdown(parent, ident, width_chars=26):
@@ -1839,13 +1918,18 @@ class SettingsDialogMixin:
                 canonical.setdefault(action, entry)
             scope[-1].entries.append((entry, ground_now[-1]))
             self._capture_hotkey(entry)
+            for sequence in ("<KeyRelease>", "<FocusOut>"):  # a longer key takes the room it needs
+                entry.bind(sequence, lambda _event: entry.configure(width=key_columns(entry)), add="+")
             prompt_on(entry, key_vars[action], ("Taste wählen", "Choose key"))
             return entry
 
         def key_columns(entry):
-            """A key field's width in signs. Large writing: the room goes to the name beside it."""
+            """A key field's width in signs. Large writing: the room goes to the name beside it, as far as the key
+            itself keeps all of it ("Strg+Umschalt+F9" ended at "Strg+Umsch")."""
             large = self.text_size > 100
-            return min(entry.key_width, max(11, round((1450 if large else 1600) / self.text_size)))
+            columns = min(entry.key_width, max(11, round((1450 if large else 1600) / self.text_size)))
+            font = tkfont.Font(root=entry, font=entry.cget("font"))
+            return max(columns, -(-font.measure(entry.get()) // font.measure("0")) + 1 if entry.get() else 0)
 
         def layout_tiles(parent):
             tiles = tk.Frame(parent, bd=0)
@@ -1859,26 +1943,43 @@ class SettingsDialogMixin:
                 for widget in (tile, picture, name):
                     widget.bind("<Button-1>", lambda _event, value=value: change("layout", value))
                 tile.grid(row=0, column=index, sticky="n", padx=(px(12) if index else 0, 0))
-                scope[-1].thumbs.append((tile, picture, name, value, px(225)))
-            target = scope[-1]
+                scope[-1].thumbs.append((tile, picture, name, value))
+            target, tiles.picture = scope[-1], px(225)
             on_sync("layout", lambda: paint_tiles(target))
+
+            def fit(event):
+                # A narrow window shows smaller pictures: the last places stood beyond its edge, out of reach.
+                if event.widget is not parent or event.width <= 1:
+                    return
+                count = len(LAYOUT_CHOICES)
+                room = event.width - 2 * parent.winfo_pixels(parent.cget("padx")) - px(12) * (count - 1)
+                width = max(px(60), min(px(225), room // count - 2 * px(10)))
+                if width != tiles.picture:
+                    tiles.picture = width
+                    paint_tiles(target)
+
+            parent.bind("<Configure>", fit, add="+")
             return tiles
 
         def paint_tiles(target):
             colors = plan["palette"]
             if colors is None:
                 return
-            for tile, picture, name, value, tile_width in target.thumbs:
-                if not tile.winfo_exists():
-                    continue
+            thumbs = [thumb for thumb in target.thumbs if thumb[0].winfo_exists()]
+            high = fpx(13)
+            while high > px(9) and any(longest_word(name, plan["family"], high, name.cget("text")) > tile.master.picture
+                                       for tile, _picture, name, _value in thumbs):
+                high -= 1
+            for tile, picture, name, value in thumbs:
                 selected = model["layout"].var.get() == value
                 ground = self.theme.active if selected else colors.shell
                 tile.configure(bg=ground)
                 card_corners(tile, ground, ground, tile.master.cget("bg"), px(12), corner_images)
                 picture.configure(bg=ground)
-                draw_layout(picture, value, selected, tile_width)
-                name.configure(bg=ground, fg=colors.text if selected else colors.muted,
-                               font=(plan["family"], -fpx(13), "bold" if selected else "normal"))
+                draw_layout(picture, value, selected, tile.master.picture)
+                # The same size for all three, the one in which the longest word ("Symbolleisten") keeps to one line.
+                name.configure(bg=ground, fg=colors.text if selected else colors.muted, wraplength=tile.master.picture,
+                               font=(plan["family"], -high, "bold" if selected else "normal"))
 
         # Rows: a tile with the name at the left and the control at the right. `result`: a hit of the search, with the
         # way to its page under the name; `second`: a further row of an option that lives on another page.
@@ -1923,18 +2024,77 @@ class SettingsDialogMixin:
                     fit_width(event.width)
 
             def fit_width(width):
+                control = getattr(row, "control", None)  # what can give of its width (segments, line_of_buttons)
+                wide = slot.winfo_reqwidth() if control is None else control.natural()
+                # A word of the name keeps to one line ("zurückhole/n" beside a long key).
+                line = [widget.winfo_reqwidth() + px(8) for widget in title.line.pack_slaves()
+                        if widget is not title.name_label]
+                word_room = getattr(row, "least", int)()
+                if plan["palette"] is not None:
+                    longest = longest_word(row, plan["family"], fpx(15), title.name_label.cget("text"))
+                    word_room = max(word_room, longest + sum(line) + px(4))
                 # Once below, it comes back only with a few pixels more: at the very width the odd pixel the grid gives
                 # now to one of two rows, now to the other sent it up and down without end (as in wrap_at).
                 was_below = getattr(row, "below", False)
-                below = width < slot.winfo_reqwidth() + px(40 + 16 + 130) + (4 if was_below else 0)
+                # The chip under the name keeps its words, too ("Nur mit Symbolleisten" lost its end in a narrow window).
+                chip = 0 if title.chip.rule is None else title.chip.winfo_reqwidth()
+                below = (width < wide + px(40 + 16) + max(px(130), chip, word_room)
+                         + (4 if was_below else 0))
                 if below != was_below:
                     row.below = below
                     slot.grid(row=1 if below else 0, column=0 if below else 1, sticky="w" if below else "e",
                               padx=0 if below else (px(16), 0), pady=(px(6), 0) if below else 0)
+                if control is not None:
+                    control.squeeze(width - px(40) if below else wide)
 
             row.bind("<Configure>", fit, add="+")
             row.names, row.slot, row.fit_width = names, slot, fit_width
             return row, names, slot
+
+        def gives_way(row, control):
+            """`control` gives of its width where the row has too little. Its words change with the language and the
+            choice, so it is asked again whenever it got another width."""
+            row.control = control
+            control.bind("<Configure>",
+                         lambda _event: row.winfo_width() > 1 and row.fit_width(row.winfo_width()), add="+")
+
+        def line_of_buttons(slot, buttons):
+            return line_of_controls(slot, lambda box: [inline_button(box, value, command, reference=reference)
+                                                       for value, command, reference in buttons])
+
+        def line_of_controls(slot, build):
+            """What build(box) makes beside each other, in a narrow window in as many lines as it needs."""
+            box = tk.Frame(slot, bd=0)
+            shown = box.shown = build(box)
+            lines = [tk.Frame(box, bd=0) for _ in shown]
+            for line in lines:
+                line.lower()
+            box.rows = None
+
+            def natural():
+                return sum(button.winfo_reqwidth() for button in shown) + px(8) * (len(shown) - 1)
+
+            def squeeze(room):
+                rows, used = [[]], 0
+                for button in shown:
+                    wide = button.winfo_reqwidth()
+                    if rows[-1] and used + px(8) + wide > room:
+                        rows.append([])
+                    used = used + px(8) + wide if rows[-1] else wide
+                    rows[-1].append(button)
+                if rows == box.rows:
+                    return
+                box.rows = rows
+                for widget in (*lines, *shown):
+                    widget.pack_forget()
+                for index, (line, row) in enumerate(zip(lines, rows)):
+                    line.pack(anchor="w", pady=(px(6) if index else 0, 0))
+                    for button in row:
+                        button.pack(in_=line, side="left", padx=(px(8) if button is not row[0] else 0, 0))
+
+            box.natural, box.squeeze = natural, squeeze
+            squeeze(natural())
+            return box
 
         def switch_row(parent, option, **place):
             row, names, slot = row_tile(parent, option, **place)
@@ -2116,6 +2276,7 @@ class SettingsDialogMixin:
             row, _names, slot = row_tile(box, option, name=("Weitere Ansichten", "More views"), note=others_note)
             views = segments(slot, option.id)
             views.pack()
+            gives_way(row, views)
             row.grid(row=1, column=0, sticky="ew", pady=(gap, 0))
 
             def set_state(states):
@@ -2149,6 +2310,7 @@ class SettingsDialogMixin:
             row, _names, slot = row_tile(parent, option, **place)
             pill = segments(slot, option.id)
             pill.pack()
+            gives_way(row, pill)
             register_row(option, row, pill.set_state)
             return row
 
@@ -2180,13 +2342,85 @@ class SettingsDialogMixin:
 
         def button_row(parent, option, **place):
             row, _names, slot = row_tile(parent, option, **place)
-            for index, (value, command, reference) in enumerate(row_buttons[option.id]):
-                inline_button(slot, value, command, reference=reference).pack(side="left",
-                                                                              padx=(px(8) if index else 0, 0))
+            buttons = line_of_buttons(slot, row_buttons[option.id])
+            buttons.pack()
+            gives_way(row, buttons)
+            register_row(option, row)
+            return row
+
+        def explained(widget, text):
+            """What a control without an i does, while the mouse is on it."""
+            widget.bind("<Enter>", lambda _event: show_explanation(widget, word(text)), add="+")
+            for event in ("<Leave>", "<ButtonPress-1>"):
+                widget.bind(event, lambda _event: nav_hint.place_forget(), add="+")
+
+        def checklist_card(parent, option, **place):
+            """The new run checklist and below it the earlier ones, in one card (Fabi, 01.01.2027)."""
+            card = tk.Frame(parent, bd=0)
+            card.role, card.ground = "row", ground_now[-1]
+            card.columnconfigure(0, weight=1)
+            fresh = button_row(card, option, **place)
+            fresh.grid(row=0, column=0, sticky="nsew")
+            explained(fresh.control.shown[0], RUN_TIPS["new"])
+            earlier = BY_ID["checklist_runs"]
+            row = runs_row(card, earlier, note=earlier.tip)
+
+            def place_row(there):
+                card.rowconfigure(0, weight=1)
+                card.rowconfigure(1, weight=int(there))
+                row.grid(row=1, column=0, sticky="nsew") if there else row.grid_remove()
+
+            row.place_row = place_row
+            place_row(bool(row.runs))
+            return card
+
+        def runs_row(parent, option, **place):
+            """An earlier run to choose, with what can be done to it. Without one the row stays away."""
+            row, _names, slot = row_tile(parent, option, **place)
+            row.runs, row.place_row = [], None
+
+            def chosen_one():
+                return self.chosen_run(row.runs)
+
+            def controls(box):
+                row.picker = settings_dropdown(box, 20, ground_now[-1])
+                return [row.picker, inline_button(box, OPEN_AGAIN, lambda: self.open_earlier_run(
+                            chosen_one(), parent=dialog)),
+                        inline_button(box, DELETE, lambda: self.delete_earlier_run(chosen_one(), parent=dialog))]
+
+            line = line_of_controls(slot, controls)
+            line.pack()
+            gives_way(row, line)
+            explained(row.picker, lambda: f"{word(RUN_TIPS['pick'])} {chosen_one().when}")
+            for control, tip in zip(line.shown[1:], ("open", "delete")):
+                explained(control, RUN_TIPS[tip])
+            picker = row.picker
+            picker.bind("<<ComboboxSelected>>", lambda _event: self.choose_earlier_run(row.runs[picker.current()].id))
+
+            def follow():
+                if not row.winfo_exists():
+                    return
+                there, row.runs = bool(row.runs), self.earlier_runs()
+                picker.configure(values=[run.name for run in row.runs],
+                                 width=max(20, *(len(run.name) + 1 for run in row.runs), 0))
+                if row.runs:
+                    picker.current(row.runs.index(chosen_one()))
+                if bool(row.runs) != there:
+                    if row.place_row is not None:
+                        row.place_row(not there)
+                        fit_sheet()
+                    if searching["on"]:
+                        later(0, build_results)  # the search shows the row only while there is a run
+
+            on_sync(option.id, follow)
+            scope[-1].refresh.append(follow)
+            follow()
             register_row(option, row)
             return row
 
         def build_row(parent, option, **place):
+            if option.id == "checklist_run" and not place.get("result"):
+                return checklist_card(parent, option, **place)
             return row_kinds[option.kind](parent, option, **place)
 
         # Commands of the plain buttons.
@@ -2234,9 +2468,11 @@ class SettingsDialogMixin:
         def obs_row(parent, option, **place):
             row, names, slot = row_tile(parent, option, **place)
             address = f"http://127.0.0.1:{self.http.server_port}/hud-overlay.html"
-            shown_address = tk.Label(names, text=address, anchor="w", bd=0, padx=0, pady=0)
+            shown_address = tk.Label(names, text=address, anchor="w", justify="left", bd=0, padx=0, pady=0)
             shown_address.role = "code"
             shown_address.pack(anchor="w", pady=(px(2), 0))
+            row.least = shown_address.winfo_reqwidth  # the address keeps its end, in the smallest window in two lines
+            names.bind("<Configure>", lambda event: wrap_at(shown_address, event.width), add="+")
             copy_text = caption(("Adresse kopieren", "Copy address"))
             copy = plan_button(slot, "card", ground_now[-1], padding=(px(13), px(5)), textvariable=copy_text)
 
@@ -2716,7 +2952,7 @@ class SettingsDialogMixin:
             return line
 
         row_kinds = {"switch": switch_row, "segments": segment_row, "choice": choice_row, "slider": slider_row,
-                     "key": key_row, "layout": layout_row, "button": button_row, "buttons": button_row,
+                     "key": key_row, "layout": layout_row, "button": button_row, "runs": runs_row, "buttons": button_row,
                      "goto": button_row, "price_view": price_view_row, "mode": mode_row,
                      "status": status_row, "obs": obs_row, "screen": screen_row, "level": level_row,
                      "clips": clips_row, "build_open": build_open_row, "build_import": build_import_row,
@@ -3104,6 +3340,9 @@ class SettingsDialogMixin:
                     for label in filter(None, (title.name_label, title.hint)):
                         lock_label(label, rule is not None and rule.locks)
                     paint_reason(chip)
+                    row = title.master.master
+                    if hasattr(row, "fit_width") and row.winfo_width() > 1 and row.slot.winfo_manager():
+                        row.fit_width(row.winfo_width())
                     if title.master.winfo_width() > 1:
                         place_reason(title, title.master.winfo_width())
             draw_scenes()
@@ -3278,8 +3517,9 @@ class SettingsDialogMixin:
             search_job["id"] = None
             if not searching["on"] or not dialog.winfo_exists():
                 return
-            # What is greyed out too: its row says why. A second Runbook key only where there is one.
-            shown_ids = available if second_key_there() else available - {f"key:{RUNESHAPE_ACTION}"}
+            # What is greyed out too: its row says why. A second Runbook key and earlier runs only where there are any.
+            shown_ids = available - ({f"key:{RUNESHAPE_ACTION}"} if not second_key_there() else set()) - (
+                {"checklist_runs"} if not self.earlier_runs() else set())
             values = {f"key:{action}": variable.get() for action, variable in key_vars.items()}
             question, ids = search(search_field.query.get(), shown_ids, values)
             searching["question"] = question
@@ -3385,7 +3625,7 @@ class SettingsDialogMixin:
                 paint_prompt(label)
             elif role != "dot":
                 font, color = {
-                    "rowname": ((family, -fpx(15), "bold"), colors.text),
+                    "rowname": ((family, -min(fpx(15), getattr(label, "high", None) or fpx(15)), "bold"), colors.text),
                     "strong": ((family, -fpx(14), "bold"), colors.text),
                     "value": ((family, -fpx(14), "bold"), colors.text),
                     "warning": ((family, -fpx(12.5)), DOUBLED_KEY),

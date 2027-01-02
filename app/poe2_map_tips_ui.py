@@ -26,7 +26,7 @@ from poe2_map_tips import (ASKED_RATINGS, DROP_REPORTS, LOW_REPORTS, MANY_LABELS
                            RATING_LABELS, RATING_STEPS, RATINGS, REGION_LABELS, REPORT_LABELS, REPORT_PHRASES,
                            SUPPLY_LABELS, WAYSTONE_TIERS, clean_note, label, level_tier, report_kinds, tier_level,
                            tier_reading, tip_worth)
-from poe2_market import format_price, market_category_for, market_unit_art
+from poe2_market import format_price, market_category_for, market_unit_art, own_market_state
 from poe2_overlay_base import INFO, MUTED, SUCCESS
 from poe2_overlay_controls import FlowRow, PATCH_STATUS, round_off, watch
 from poe2_overlay_theme_art import mix_color
@@ -92,9 +92,9 @@ LOCKED_NOTE = ("Overlay entsperren, um etwas zu schreiben", "Overlay entsperren,
                "Unlock the overlay to write")
 # Colour B (Fabi, 18.12.2026): no gold; what is neither good nor bad reads in a light grey.
 NEUTRAL = "#d6d9de"
-# Fabi (18.12.2026, Stand 2 of the map card): the boss's name in a calm dark red beside its round picture (variant F)
+# Fabi (18.12.2026, Stand 2 of the map card): the boss's name in a calm light red beside its round picture (variant F)
 # instead of a red bar; the bonuses of the map with what the own Atlas tree holds; what players say.
-BOSS_RED = "#b04a3f"
+BOSS_RED = "#e87a6c"
 BOSS_DISC = 65
 STRONGBOX_ART = "topics/strongbox.webp"
 BOSS_FACTS = ("Resistances", "Life", "Damage", "Monster type")
@@ -335,7 +335,7 @@ def tip_heading(tip, language):
 
 
 def price_lookup(view):
-    """price_of(English name): an item's value in Divine Orbs from the market prices of the current league the
+    """price_of(English name): an item's value in Divine Orbs from the market prices of the player's league the
     Runbook holds, None while the market has none. Asks the market for a missing category in the background."""
     market = getattr(view.app, "market", None)
     if market is None:
@@ -348,7 +348,7 @@ def price_lookup(view):
             return None
         if category not in snapshots:
             try:
-                state = market.get(category, online=True, current=True)
+                state = own_market_state(view.app, category)
             except (OSError, ValueError):
                 state = None
             snapshots[category] = state.snapshot if state else None
@@ -805,7 +805,7 @@ def boss_picture(master, record, size, ground=None):
 
 
 def boss_bar(view, sheet, boss, language, action):
-    """A boss of the map as a closed bar (Fabi, 18.12.2026: always closed; variant F: its name in a calm dark red
+    """A boss of the map as a closed bar (Fabi, 18.12.2026: always closed; variant F: its name in a calm light red
     beside a round picture, no red bar). A click opens its values from the client and the way to its page."""
     px, theme = view.layout.px, view.theme
     record = (getattr(boss, "target", None) or {}).get("row") or {}

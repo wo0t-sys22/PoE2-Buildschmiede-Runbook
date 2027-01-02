@@ -4,7 +4,8 @@ poe2_browser_window's TRADE.
 Like FilterBlade's page the site runs in a process of its own, in a window without a frame that the Runbook places
 directly below the price window in the order of the windows: right of it, at its height, left of it where the right has
 no room. It goes where the price check goes and rests with it. The player logs in there once; the Runbook reads neither
-the page nor its cookies, and presses nothing on it.
+the page nor its cookies, and presses nothing on it. Only where the player wants it in the stream does the window's picture
+go to the OBS page, unread (hud_stream.TRADE_PREF).
 
 One panel serves every price check. Linux and a Windows without the engine open the player's own browser instead."""
 
@@ -44,6 +45,7 @@ class TradePanel:
         self.window = self.px = self.elsewhere = None  # the price check it stands beside, its scale, the way without us
         self.docked = self.handle = self.side = None  # the language it was docked in; the window itself; which side
         self.large = self.stood = self.failed = False
+        self.searches = None  # the process whose window shows the site's search, no login and no account page
         self.wide = None  # logical pixels while the player drags the edge
         self.job = self.idle = None
 
@@ -78,6 +80,19 @@ class TradePanel:
     def in_front(self):
         """Whether it has the keyboard."""
         return self._ours("front_pid")
+
+    def on_stream(self):
+        """(handle, the price check it lies directly below) while one sees it; None for the price check: the large
+        window, in front of the game and below everything of the Runbook's. None while there is nothing to see, or a
+        page that is not for others."""
+        self._hear()  # a login must not wait for the next round
+        if self.searches is None or self.searches is not self.browser.process:
+            return None
+        if self.docked and self.handle and self.window is not None:
+            return self.handle, self.window
+        if self.large and self.in_front():
+            return self.native.foreground_window(), None
+        return None
 
     def _ours(self, name, *values):
         find = getattr(self.native, name, None)
@@ -159,7 +174,9 @@ class TradePanel:
 
     def _hear(self):
         for word, *values in self.browser.heard():
-            if word == "docked" and self.docked:
+            if word == "search":
+                self.searches = self.browser.process if values[0] == "1" else None
+            elif word == "docked" and self.docked:
                 self.handle, self.stood = int(values[0]), True
             elif word == "wide" and self.docked:
                 spot = self._pulled(int(values[0]))
@@ -282,6 +299,12 @@ def open_beside(dialog, uri):
     if panel is None:
         panel = app.trade_panel = TradePanel(app)
     return panel.open(dialog.window, dialog.px, address, lambda: dialog._open_browser(uri))
+
+
+def on_stream(app):
+    """TradePanel.on_stream of the app's panel, None without one."""
+    panel = _known(app)
+    return panel.on_stream() if panel is not None else None
 
 
 def panel_in_front(app):

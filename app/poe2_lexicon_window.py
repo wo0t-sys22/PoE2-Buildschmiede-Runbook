@@ -30,10 +30,11 @@ from poe2_market_view import MarketViewMixin
 from poe2_mod_icons import mod_icon, sign_icon
 from poe2_overlay_controls import bind_own, brand_title, watch
 from poe2_overlay_layout import OverlayLayout, text_share
-from poe2_overlay_lookup import (GEM_ATTRIBUTE_BADGES, QUERY_LIMIT, lookup_alternate_title, lookup_favorite_path,
-                                 lookup_gem_attributes, lookup_kind, lookup_tag)
+from poe2_overlay_lookup import (GEM_ATTRIBUTE_BADGES, QUERY_LIMIT, SHORTCUT_TOPICS, asks_for_game_keys,
+                                 lookup_alternate_title, lookup_favorite_path, lookup_gem_attributes, lookup_kind,
+                                 lookup_tag)
 from poe2_overlay_theme_art import mix_color
-from poe2_round_art import disc_icon
+from poe2_round_art import RoundPill, disc_icon
 from poe2_sheet import ART_LIMIT, HeadBar, Hint, KeptPlace, SearchField, Sheet
 from poe2_tool_dock import tool_window
 
@@ -589,6 +590,8 @@ class LexiconWindow(KeptPlace):
         if entry is not None:
             self.show_list(*entry_kind(entry), entry=entry)
         elif place is not None and place[0] != "all":
+            if self.listed is not None:  # "Back" leads to what the open window showed before
+                self.remember()
             self.show_list(*place)
         elif self.listed is None:
             self.show_list(self.browser.group, self.browser.facet)
@@ -639,6 +642,10 @@ class LexiconWindow(KeptPlace):
         else:
             self.notice.configure(text=self.text("Keine Treffer", "No results"))
             self.notice.place(relx=.5, y=self.px(60), anchor="n")
+        if asks_for_game_keys(self.words(), not self.entries):  # no part of the Lexicon, but looked for here as well
+            self.keys_link.grid(row=0, column=0, sticky="w", pady=(0, self.px(10)))
+        else:
+            self.keys_link.grid_remove()
 
     def step(self, way):
         """The arrow keys walk through the list; the article follows once they rest."""
@@ -803,14 +810,16 @@ class LexiconWindow(KeptPlace):
         stage = self.stage = tk.Frame(content, bg=colors.shell, padx=px(24))
         stage.pack(fill="both", expand=True, pady=(0, px(20)))
         stage.grid_propagate(False)  # its columns ask for one pixel: Tk would not lay them out anew at another width
-        stage.rowconfigure(0, weight=1)
+        stage.rowconfigure(1, weight=1)
         stage.columnconfigure(1, weight=1)
         stage.bind("<Configure>", lambda event: self.fit_stage(event.width))
         self.list = EntryList(stage, self)
-        self.list.frame.grid(row=0, column=0, sticky="nsew")
+        self.list.frame.grid(row=1, column=0, sticky="nsew")
         self.notice = tk.Label(self.list.canvas, bg=colors.shell, fg=colors.muted, font=self.font(13, "bold"), bd=0)
+        self.keys_link = RoundPill(self.page, stage, display_label(SHORTCUT_TOPICS["game"][0], self.language),
+                                   lambda: self.page._set_lookup("shortcuts", subcategory="game"), points=11)
         self.reader = Reader(stage, colors.shell, px, thumb=mix_color(colors.shell, colors.text, .25))
-        self.reader.frame.grid(row=0, column=1, sticky="nsew", padx=(px(14), 0))
+        self.reader.frame.grid(row=0, column=1, rowspan=2, sticky="nsew", padx=(px(14), 0))
         self.fit_stage(px(1450))
 
     def fit_stage(self, width):

@@ -270,6 +270,9 @@ class Sheet(LookCanvas):
             size -= 1
             font = self.font(size, weight)
             lines = wrap_money(self, font, text, width)
+        if width and max(measure_money(self, font, line) for line in lines) > width:
+            # "Umwandlungssphäre" in the smallest writing too: it parts at its joint, no letter goes over the edge.
+            lines = wrap_money(self, font, split_words(self, font, text, width)[0], width)
         if limit and len(lines) > limit:
             lines = [*lines[:limit - 1], fit_money(self, font, " ".join(lines[limit - 1:]), width)]
         step = round(linespace(self, font) * 1.1)
@@ -379,27 +382,51 @@ class Sheet(LookCanvas):
             y += px(height) + px(gap)
         return y - px(gap) if rows else y
 
-    def button(self, x0, y, x1, text, command, *, tone="main", size=13, height=50, sign="", tag=""):
+    def button(self, x0, y, x1, text, command, *, tone="main", size=13, height=50, sign="", tag="", short=""):
         """A large round button; returns the bottom. With a `tag` of its own a press on it never ends on another button
-        that took its place meanwhile."""
+        that took its place meanwhile. `short` stands on it where the text runs over in the smallest writing too (Fabi,
+        01.01.2027); the tip then says the whole text, and the same where it fits."""
         px = self.px
         fill, ink = self.tone(tone, self.ground)
         ident, bottom = tag or f"button{len(self.said)}", y + px(height)
         self.said.append(text)
         self.paint.box(x0, y, x1, bottom, px(height) / 2, fill, tags=(ident,))
         room = x1 - x0 - px(28) - (px(26) if sign else 0)
-        while size > 9 and measure_money(self, self.font(size, "bold"), text) > room:
-            size -= 1
-        font = self.font(size, "bold")
-        text = fit(self, font, text, room)
-        width = measure_money(self, font, text)
+        shown, points = self.wording(text, short, size, room)
+        font = self.font(points, "bold")
+        shown = fit(self, font, shown, room)
+        if short or shown != text:
+            self.tips[ident] = "", text
+        width = measure_money(self, font, shown)
         middle = (x0 + x1) / 2
         if sign:
             self.paint.image(sign_icon(self, sign, px(18), ink), middle + width / 2 + px(5), (y + bottom) / 2,
                              tags=(ident,))
             middle -= px(13)
-        self.create_text(round(middle), round((y + bottom) / 2), text=text, fill=ink, font=font, tags=(ident,))
+        self.create_text(round(middle), round((y + bottom) / 2), text=shown, fill=ink, font=font, tags=(ident,))
         self.click(ident, command)
+        return bottom
+
+    def wording(self, text, short, size, room):
+        """(what stands on a button, its points): the short text only where the long one runs over in 9 points too."""
+        for shown in (text, short) if short else (text,):
+            points = size
+            while points > 9 and measure_money(self, self.font(points, "bold"), shown) > room:
+                points -= 1
+            if measure_money(self, self.font(points, "bold"), shown) <= room:
+                break
+        return shown, points
+
+    def button_pair(self, y, width, *buttons, size=11, height=38):
+        """Two quiet buttons side by side, each (text, command, short text). Where one says it short both are written in
+        one size: "Entfernen" stood larger than "Neu beginnen" beside it. Returns the bottom."""
+        px = self.px
+        half = (width - px(8)) / 2
+        said = [(text, *self.wording(text, short, size, half - px(28))) for text, _command, short in buttons]
+        if any(shown != text for text, shown, _points in said):
+            size = min(points for _text, _shown, points in said)
+        for x, (text, command, short) in zip((0, half + px(8)), buttons):
+            bottom = self.button(x, y, x + half, text, command, tone="plain", size=size, height=height, short=short)
         return bottom
 
     def badge(self, right, middle, text, over, command, width):
@@ -612,7 +639,8 @@ class Panel(RoundCard):
     near: the foot stands right below the content while both fit, and only stays at the bottom when they do not. Such
     a foot is called with the y it starts at and returns its bottom, that y when it has nothing to show; a content
     that sets sheet.center stands in the middle of the card, its foot with it. What it leaves in sheet.below, called with
-    a y like the foot, comes below the foot where that stands inside, and ends the content where it stays at the bottom."""
+    a y like the foot, comes below the foot where that stands inside, and ends the content where it stays at the bottom.
+    sheet.apart keeps the foot at the bottom even where both fit, so its buttons stay under the pointer."""
 
     def __init__(self, parent, owner, content, foot=None, ground=None, near=False):
         colors, px = owner.palette, owner.px
@@ -637,13 +665,13 @@ class Panel(RoundCard):
 
     def whole(self, sheet, width):
         """The content and, where there is room, the foot below it."""
-        px, before, sheet.center, sheet.below = sheet.px, self.inside, False, None
+        px, before, sheet.center, sheet.below, sheet.apart = sheet.px, self.inside, False, None, False
         bottom, room, self.inside = self.content(sheet, width), self.body.winfo_height() - sheet.px(10) - 1, False
         drawn, commands, tips, said = set(sheet.find_all()), dict(sheet.commands), dict(sheet.tips), len(sheet.said)
         end = self.foot(sheet, width, top := bottom + px(18))
         if sheet.below and top < end:
             end = sheet.below(end + px(12))
-        if top < end <= room:
+        if top < end <= room and not sheet.apart:
             bottom, self.inside = end, True
         else:
             for item in set(sheet.find_all()) - drawn:

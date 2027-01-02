@@ -562,12 +562,13 @@ class HideoutViewMixin:
 
     def hideout_market(self):
         """(report, status) of the currency market: status loading, offline or ready."""
-        from poe2_market import market_active_league
+        from poe2_market import market_active_league, own_market_league
 
         market = self.app.market
         leagues = market.get_leagues(online=True)
         active = market_active_league(leagues)
-        state = market.get(CURRENCY, online=True, league=active.id if active else "", current=True,
+        own = own_market_league(self.app.prefs.get("item_trade_league"), leagues)
+        state = market.get(CURRENCY, online=True, league=own or (active.id if active else ""), current=not own,
                            unit=EXALTED)
         if state.snapshot is None:
             loading = state.status == "loading" or market.leagues_pending
@@ -1015,23 +1016,17 @@ class HideoutViewMixin:
     def _hideout_news(self, build, stage, language):
         """(title, subtitle, picture, sign) of what the phase changes against the one before: its new items as the
         build page's card "Neu in dieser Phase" lists them, then its new skills."""
-        from poe2_build_art import item_art_ref
+        from poe2_build_art import slot_art_ref
         from poe2_build_gear_ui import phase_news, previous_stage, say as gear_say
         from poe2_build_loadout import slot_label
         from poe2_build_loadout_ui import _item_caption
-
-        def art(slot):
-            if slot.item:
-                return item_art_ref((slot.item.record or {}).get("name") or slot.item.name, slot.base) \
-                    or slot.item.icon or ""
-            return item_art_ref(slot.base) if slot.base else ""
 
         rows = []
         try:
             for key, old, new in phase_news(build, stage, language):
                 note = gear_say("replaces", language, name=_item_caption(old)) if old is not None \
                     else gear_say("fresh", language)
-                rows.append((_item_caption(new), f"{slot_label(key, language)} · {note}", art(new), "build"))
+                rows.append((_item_caption(new), f"{slot_label(key, language)} · {note}", slot_art_ref(new), "build"))
             before = previous_stage(build, stage)
             if before is not None:
                 known = {name for name, _ in self._hideout_skills(before, language, limit=None)}

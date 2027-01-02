@@ -365,7 +365,7 @@ def tooltip_art_ref(record, *, node_id=None):
     ref = (record.get("imageLocal") or record.get("icon")
            or currency_names().get(name.casefold(), {}).get("imageLocal")
            or item_art_ref(variant)
-           or item_art_ref(record.get("name05") or "")
+           or item_art_ref(record.get("name05") or "", record.get("name05") or "")
            or item_art_ref(name))
     # A unique of 1.0 names its picture itself; the addresses other records carry there are no pictures of a pack.
     own = record.get("image")
@@ -408,6 +408,8 @@ class TermTooltips:
         self.language = None
         self.index = {}
         self.exact = {}
+        # (lexicon, language, index, exact) read in the background, until _entries takes it over (prepare).
+        self.prepared = None
         self.grace = 0
         self.card_cache = {}
 
@@ -425,12 +427,25 @@ class TermTooltips:
 
     # Data ----------------------------------------------------------------------------------
 
+    def prepare(self, lexicon, language):
+        """Reads the terms off the Tk thread (0.1 s and more) and puts them down complete; _entries takes them over if
+        the lexicon and the language are still the same then."""
+        def wanted():
+            return lexicon is not self.lexicon or language != self.language
+
+        if wanted():
+            ready = lexicon, language, *tooltip_terms(lexicon, language, include_ids=True)
+            if wanted():  # not read on the Tk thread meanwhile
+                self.prepared = ready
+
     def _entries(self):
         lexicon = self.app.website_lexicon()
         language = self.app.language
         if lexicon is not self.lexicon or language != self.language:
-            self.lexicon, self.language = lexicon, language
-            self.index, self.exact = tooltip_terms(lexicon, language, include_ids=True)
+            ready, self.prepared = self.prepared, None
+            if ready is None or ready[0] is not lexicon or ready[1] != language:
+                ready = lexicon, language, *tooltip_terms(lexicon, language, include_ids=True)
+            self.lexicon, self.language, self.index, self.exact = ready
             self.card_cache.clear()
         return self.index
 
@@ -669,6 +684,15 @@ class TermTooltips:
             return None
         return large.page if over is not None and over.winfo_toplevel() is large.window else None
 
+    def _uncovered(self, guide, x, y):
+        """Whether the pointer is on the window itself: on the second monitor other programs' windows lie over it, and
+        its cards then opened on top of them."""
+        try:
+            over = self.app.root.winfo_containing(x, y)
+        except (KeyError, tk.TclError):  # a window Tk itself made, such as a menu
+            return False
+        return over is not None and over.winfo_toplevel() in (guide.window, self.window)
+
     def _hit(self, x, y):
         guide = self._large_page(x, y) or self.app.current
         if guide is None:
@@ -677,6 +701,8 @@ class TermTooltips:
             return None
         left, top = guide.window.winfo_rootx(), guide.window.winfo_rooty()
         if not (left <= x < left + guide.window.winfo_width() and top <= y < top + guide.window.winfo_height()):
+            return None
+        if getattr(self.app, "second_monitor_mode", False) and not self._uncovered(guide, x, y):
             return None
         for dialog in (guide.lookup_dialog, self.app.welcome, self.app.settings):
             if dialog is not None and dialog.winfo_exists() and dialog.winfo_viewable():

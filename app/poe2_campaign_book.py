@@ -21,10 +21,11 @@ from poe2_campaign_art import area_picture
 from poe2_campaign_bonuses import (CAMPAIGN_BONUSES, MORE, POINTS, SAME, SPIRIT, act_label, area_signs, bonus_page,
                                    detail_steps, text)
 from poe2_campaign_modern import draw_at
+from poe2_earlier_runs import DELETE, EARLIER_RUNS, OPEN_AGAIN, TIPS as RUN_TIPS
 from poe2_farm_steps import (BODY, DONE, DONE_TEXT, LACK, LACK_TEXT, LEAD, NUMBER, NUMBER_TEXT, SMALL, STEP_POINTS,
                              TICK, TICK_TEXT, TITLE, Label, StepCanvas, Tile, text as farm_text)
 from poe2_hud_cards import _draw_cover, drawn_card, muted, photo_pixels, view_width
-from poe2_language import CATALOG, display_label
+from poe2_language import CATALOG, display_label, pair_text
 from poe2_overlay_base import area_clues, campaign_layout_id, campaign_rows, zone_key
 from poe2_overlay_theme_art import mix_color
 
@@ -42,6 +43,7 @@ DARK = "#101215"  # what a picture's lower part runs into, below the words on it
 SIGN_GROUND = "#30353d"  # the disc of a bonus on an area's picture: light enough for a dark item on a dark cave
 COVERS = 160  # pictures kept: the areas of two acts at two widths of the HUD
 FIRST_COVERS, NEXT_COVERS = 8, 2  # tiles filled before the page shows, then at a time
+TOLD_MS = 1800  # how long a short word stands in the book, as in the HUD (GuideWindow.flash)
 # Areas of an act that share one loading screen show another part of it each: (middle x, y, share of its width).
 PARTS_OF_ART = ((.5, .5, 1), (.27, .45, .5), (.73, .45, .5), (.5, .62, .5), (.3, .7, .42), (.72, .72, .42),
                 (.5, .3, .42), (.2, .3, .36), (.8, .28, .36), (.38, .52, .34), (.62, .55, .34), (.2, .62, .3),
@@ -521,20 +523,35 @@ class AreaBook(BookCanvas):
     """The acts as chips and the areas of the chosen one as pictures, two or more beside each other."""
 
     def __init__(self, view, parent, state, index, act):
-        super().__init__(view, parent, {"act": self.choose, "area": self.go})
+        super().__init__(view, parent, {"act": self.choose, "area": self.go, "runs": self.fold_runs,
+                                        "pick": view.app.choose_earlier_run, "open_run": self.open_run,
+                                        "delete_run": self.delete_run})
         self.state, self.index, self.act_shown = state, index, act
+        self.runs = self.read_runs()
+        self.filled = set()  # (area, width) of the pictures shown: they come back at once when the page is drawn anew
         self.here = zone_key(state.get("progress", {}).get("currentAct"))
-        page = bonus_page(state, index, self.language, view.app.checklist["checked"], None, act="")
-        bonuses = area_signs(page["rows"])
+        self.read()
+        self.waiting, self.timer, self.told = [], None, None
+        self.bind("<Destroy>", self._stop, add="+")
+        self.bind("<Destroy>", self._told, add="+")
+
+    def read(self):
+        page = bonus_page(self.state, self.index, self.language, self.view.app.checklist["checked"], None, act="")
+        bonuses, areas = area_signs(page["rows"]), self.index[self.act_shown]
         self.tiles, used = [], {}
-        for area, name in campaign_rows(index[act], self.language):
-            ident = section_of(state, index[act][area])
+        for area, name in campaign_rows(areas, self.language):
+            ident = section_of(self.state, areas[area])
             path = area_picture(ident)
             number = used[path] = used.get(path, -1) + 1
-            self.tiles.append({"area": area, "name": name, "ident": ident, "bonuses": bonuses.get((act, area), ()),
+            self.tiles.append({"area": area, "name": name, "ident": ident,
+                               "bonuses": bonuses.get((self.act_shown, area), ()),
                                "focus": PARTS_OF_ART[number % len(PARTS_OF_ART)]})
-        self.waiting, self.timer = [], None
-        self.bind("<Destroy>", self._stop, add="+")
+
+    def refresh(self, state, index):
+        """Another tick or another run: the same page at the same place with its new state."""
+        self.state, self.index = state, index
+        self.read()
+        self.show_runs()
 
     def choose(self, act):
         self.view.lookup_choice = act, ""
@@ -543,6 +560,107 @@ class AreaBook(BookCanvas):
 
     def go(self, area):
         self.view._show_lookup_area((self.act_shown, area))
+
+    # The earlier runs ------------------------------------------------------------------------------------------------
+    def read_runs(self):
+        return [] if self.view.welcome_sample else self.view.app.earlier_runs()
+
+    def show_runs(self):
+        """Another choice or another list, here or in the options: the same page with it."""
+        self.runs = self.read_runs()
+        self.show()
+
+    def fold_runs(self):
+        self.view.book_runs_open = not self.view.book_runs_open
+        self.show_runs()
+
+    def run_shown(self, ident):
+        return next((run for run in self.runs if run.id == ident), None)
+
+    def open_run(self, ident):
+        self.view.app.open_earlier_run(self.run_shown(ident), parent=self.view.window)
+
+    def delete_run(self, ident):
+        self.view.app.delete_earlier_run(self.run_shown(ident), parent=self.view.window)
+
+    def tell(self, message):
+        """A short word over the page's name, in a scrolled page at the bottom of what shows, between the names and the
+        buttons of the runs. The HUD's own line (GuideWindow.flash) would push the book down and let it jump back."""
+        px, x, line = self.px, self.px(10), linespace(self, self.face(LEAD, "bold"))
+        self._told()
+        font, lines = self.fitted(message, self.drawn_width - 2 * x - 2 * px(12), (SMALL, 11, 10))
+        high = self.tall((font, len(lines)))
+        tall, wide = max(self.rem(26), high + 2 * px(4)), max(measure(self, font, words) for words in lines) + 2 * px(12)
+        y, fill, view = x + (line - tall) / 2, self.field2, self.view.route_canvas
+        if (top := view.winfo_rooty() - self.winfo_rooty()) <= y:
+            self.itemconfigure("title", state="hidden")
+        else:
+            x, y, fill = (self.drawn_width - wide) / 2, top + view.winfo_height() - tall - px(8), self.field3
+        self.paint.box(x, y, x + wide, y + tall, tall // 2, fill, over=self.card, tags=("told",))
+        self.write(x + px(12), y + (tall - high) / 2, lines, font, TEXT_LIGHT, tags=("told",))
+        self.told = self.after(TOLD_MS, self._told)
+
+    def _told(self, event=None):
+        if self.told is not None:
+            self.after_cancel(self.told)
+            self.told = None
+        if event is None:
+            self.delete("told")
+            self.itemconfigure("title", state="normal")
+
+    def _runs_button(self, x0, x1, y, title):
+        """At the right of the page's name, in a narrow HUD below it. Returns where the acts start: in the same place as
+        without the button, as long as it leaves them the room."""
+        px, words = self.px, pair_text(*EARLIER_RUNS, self.language)
+        spec = {"label": words, "tag": "runs", "act": ("runs",), "size": SMALL, "height": 26,
+                "trail": "farm_up" if self.view.book_runs_open else "farm_down",
+                "tile": Tile(words, rows=(("text", pair_text(*RUN_TIPS["runs"], self.language)),))}
+        wide, tall, line = self.button_width(spec, 12), self.rem(26), linespace(self, title)
+        name = measure(self, title, display_label(BOOK_TITLE, self.language))
+        if name + px(12) + wide <= x1 - x0:
+            self.button(x1 - wide, x1, y + (line - tall) / 2, spec, self.card)
+            return y + max(line + px(8), (line + tall) / 2 + px(5))
+        return self.button(x0, min(x1, x0 + wide), y + line + px(6), spec, self.card) + px(8)
+
+    def _runs_list(self, x0, x1, y):
+        """A row for each earlier run, the chosen one with what can be done to it."""
+        px, chosen = self.px, self.view.app.chosen_run(self.runs)
+        for run in self.runs:
+            y = self._run(x0, x1, y, run, run == chosen) + px(5)
+        return y - px(5)
+
+    def _run(self, x0, x1, y, run, chosen):
+        px, tag, high = self.px, f"run:{run.id}", self.rem(42)
+        fill, font = self.chosen if chosen else self.field, self.face(BODY, "bold" if chosen else "normal")
+        left, right = x0 + px(14), x1 - px(8)
+        specs = [] if not chosen else [
+            {"label": pair_text(*label, self.language), "tag": f"{name}:{run.id}", "act": (name, run.id), "size": SMALL,
+             "height": 28, "kind": kind,
+             "tile": Tile(pair_text(*label, self.language),
+                          rows=(("text", pair_text(*RUN_TIPS[tip], self.language)),))}
+            for label, name, tip, kind in ((OPEN_AGAIN, "open_run", "open", "main"),
+                                           (DELETE, "delete_run", "delete", "plain"))]
+        widths = [self.button_width(spec, 13) for spec in specs]
+        taken = sum(widths) + px(6) * len(widths)
+        beside = measure(self, font, run.name) + taken <= right - left
+        lines = [run.name] if beside else self.wrap(font, run.name, x1 - px(14) - left)
+        head = max(high, self.tall((font, len(lines))) + 2 * px(8))
+        bottom = y + head
+        if specs and not beside:
+            bottom = self.buttons(x0 + px(8), right, y + head - px(3), specs, fill) + px(8)
+        self.paint.box(x0, y, x1, bottom, px(12), fill, over=self.card, tags=(tag, "run"))
+        self.tag_lower("run")
+        self.write(left, y + (head - self.tall((font, len(lines)))) / 2, lines, font,
+                   TEXT_LIGHT if chosen else self.side, tags=(tag,))
+        if not chosen:
+            self.act(tag, "pick", run.id)
+        self.tips.insert(0, (x0, y, x1, bottom, tag, run.name, run.when, None, Tile(run.name, rows=(("text", run.when),))))
+        if beside:
+            x = right - taken + px(6)
+            for spec, width in zip(specs, widths):
+                self.button(x, x + width, y + (head - self.rem(28)) / 2, spec, fill)
+                x += width + px(6)
+        return bottom
 
     def page(self, width):
         px, gap = self.px, self.px(6)
@@ -556,7 +674,7 @@ class AreaBook(BookCanvas):
             tall = max(px(78), self.rem(66), max(len(lines) for _tile, lines in row) * linespace(self, font) + px(34))
             for column, (tile, lines) in enumerate(row):
                 self._tile(round(column * (cell + gap)), y, round(cell), tall, tile, lines, font,
-                           at_once=start + column < FIRST_COVERS)
+                           at_once=start + column < FIRST_COVERS or (tile["area"], round(cell)) in self.filled)
             y += tall + gap
         self._later()
         return y - gap
@@ -567,7 +685,7 @@ class AreaBook(BookCanvas):
         title = self.face(LEAD, "bold")
         self.create_text(x0, at, text=display_label(BOOK_TITLE, self.language), anchor="nw", fill=TEXT_LIGHT,
                          font=title, tags=("title",))
-        at += linespace(self, title) + px(8)
+        at = self._runs_button(x0, x1, at, title) if self.runs else at + linespace(self, title) + px(8)
         acts = tuple(self.index)
         labels = [act_label(act, self.language) for act in acts]
         for columns, size in ((len(acts), BODY), (len(acts), 14), (3, BODY)):
@@ -584,8 +702,10 @@ class AreaBook(BookCanvas):
             self.create_text(round(left + cell / 2), round(top + tall / 2), text=label, font=font, tags=(tag,),
                              fill=TEXT_LIGHT if chosen else self.side)
             self.act(tag, "act", act)
-        rows = -(-len(acts) // columns)
-        return self.card_box(width, y, at + rows * (tall + gap) - gap + px(10))
+        at += -(-len(acts) // columns) * (tall + gap) - gap + px(10)
+        if self.runs and self.view.book_runs_open:
+            at = self._runs_list(x0, x1, at) + px(10)
+        return self.card_box(width, y, at)
 
     def _tile(self, x, y, wide, tall, tile, lines, font, at_once):
         px, tag = self.px, f"area:{tile['area']}"
@@ -619,6 +739,7 @@ class AreaBook(BookCanvas):
     def _fill(self, x, y, wide, tall, tile, fade):
         picture = cover(self, tile["ident"], wide, tall, self.px(12), tile["focus"], fade, self.raw)
         self.paint.image(picture, x, y, "nw", (f"area:{tile['area']}", "photo"))
+        self.filled.add((tile["area"], wide))
 
     def _later(self):
         """The pictures further down come in after the page shows: all of an act at once take a quarter second."""

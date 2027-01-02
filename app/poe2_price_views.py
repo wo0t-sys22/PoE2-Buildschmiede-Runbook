@@ -30,12 +30,12 @@ from poe2_build_art import build_icon
 from poe2_build_items import item_card
 from poe2_experience import kept_price_view
 from poe2_hud_icons import hud_icon
-from poe2_item_actions import (ATTRIBUTE_BASES, BASE_RARITIES, BOTH_WAYS, DEFAULT_WAY, NO_BETTER, NO_WORSE, WIDE_WAYS,
-                               listing_age, listing_seconds,
+from poe2_item_actions import (ATTRIBUTE_BASES, BASE_RARITIES, BOTH_WAYS, DEFAULT_WAY, NO_BETTER, NO_WORSE,
+                               WIDE_WAYS, listing_age, listing_seconds,
                                market_archetype, market_archetype_first, market_base_pair, market_exceptional,
                                market_high_resistances, market_own_base, market_socket_limit, trade_item,
                                trade_league_name)
-from poe2_item_actions_ui import DEFAULT_TOLERANCE, NoOffersTile, TradeDialog
+from poe2_item_actions_ui import NoOffersTile, TradeDialog
 from poe2_market import MARKET_UNITS, market_art, market_exchange_rates, market_unit_art
 from poe2_market_history import DETAIL_HOURS, HOUR, ROW_HOURS, history_series, series_stats
 from poe2_market_history_ui import draw_line, open_market_history, row_series
@@ -50,13 +50,13 @@ from poe2_round_art import pill_image
 import poe2_price_log as price_log
 from poe2_price_summary import (count_text, listed_text, price_text, sale_prices, sale_range, short_label, shown_quote,
                                 shown_text, summarize_prices, unit_label, whole_label)
-from poe2_price_verdict import (BONE_PARTS, FAIR, STRONG_ROLL, TOTAL_NAMES, TOTAL_SCORES, Loosen, Reason, affix_upgrades,
-                                assess,
+from poe2_price_verdict import (BONE_PARTS, FAIR, STRONG_ROLL, TOLERANCE_STEPS, TOTAL_NAMES, TOTAL_SCORES, Loosen,
+                                Reason, affix_upgrades, assess,
                                 desecrate_text, filter_score, loosen_choices, missing_drivers, price_reasons, slam_text,
                                 kombi_reason, rarity_reason, resistance_name, smart_selection, socket_reason,
                                 under_market, under_market_sentence, verdict_sentences)
 from poe2_stack_amounts import stack_amounts, stacks
-from poe2_trade_interest import every_line, tier_quality
+from poe2_trade_interest import every_line
 from poe2_tablets import chip_text, parse_tablet, sell_tip, text as tablet_text, tablet_chip
 from poe2_well_of_souls import veiled_sides
 from plattform import place_window, window_origin
@@ -256,6 +256,7 @@ class PriceView(TradeDialog):
             parts.append(scope)
         parts.extend(self.terms(german, english, english) for key, german, english in self.STATES
                      if key in self.state_filters and self.state_filters[key].get())
+        parts.extend(map(self._open_word, self._open_sides()))
         if tolerance := self._tolerance_part():
             parts.append(tolerance)
         if self.currency:
@@ -268,9 +269,10 @@ class PriceView(TradeDialog):
 
     def _tolerance_part(self):
         """"Toleranz 20 %" or "− 10 %" where the tolerance is not the usual one, else ""."""
-        percent = self.tolerance.get().strip() or DEFAULT_TOLERANCE
+        usual = self._usual_tolerance()
+        percent = self.tolerance.get().strip() or usual
         if self.tolerance_way == DEFAULT_WAY:
-            return "" if percent == DEFAULT_TOLERANCE else self.text(f"Toleranz {percent} %", f"tolerance {percent}%")
+            return "" if percent == usual else self.text(f"Toleranz {percent} %", f"tolerance {percent}%")
         return f"{self._way_sign()} {percent} %"
 
     def _refine_summary(self):
@@ -405,14 +407,18 @@ class PriceView(TradeDialog):
         return taken
 
     def _query_changed(self, *_):
+        if self.auto_job is not None:
+            # Also when the changed search waits for the button: one planned just before would send it by itself.
+            self.window.after_cancel(self.auto_job)
+            self.auto_job = None
         super()._query_changed()
         if self.AUTO_SEARCH and self.searched and self.listing and not self._waits_for_button():
-            if self.auto_job is not None:
-                self.window.after_cancel(self.auto_job)
             self.auto_job = self.window.after(AUTO_DELAY, self._auto_search)
 
     def _auto_search(self):
         self.auto_job = None
+        if self._waits_for_button():
+            return
         if self.request_job is not None:
             self.auto_job = self.window.after(AUTO_DELAY // 2, self._auto_search)
             return
@@ -1539,6 +1545,7 @@ class SaleView(PriceView):
                                               if ident in covered and ident in rows and controls.takes(ident))
         self._check_every_modifier()
         self._start_on_list()
+        self._drop_beyond_limit()
         # The item's lines the Verdict searches on its own: one of them left out makes the price at best fair
         # (_left_out_reason).
         self.default_lines = frozenset(controls.modifier.id for controls in self.filter_rows
@@ -1641,7 +1648,7 @@ class SaleView(PriceView):
         """The span in percent a row is searched with, its own or the window's; None for a fixed or hand-set row, for
         a unique's top roll, which searches exactly its value, and for a line without a number (Mastered Domain's
         biome): a wider tolerance would send the same search again (Review 22.12.2026)."""
-        if controls.saved_bounds is not None or controls.manual_bounds:
+        if controls.saved_bounds is not None or controls.manual_bounds or self._top_span(controls):
             return None
         if not controls.minimum.get().strip() and not controls.maximum.get().strip():
             return None
@@ -2098,13 +2105,21 @@ class SaleView(PriceView):
                              if controls.checked.get() and (span := self._span_of(controls)) is not None), default=None)
             # No checked row searched with a span (a unique's fixed rolls, Fabi 21.12.2026): a wider tolerance would
             # change nothing.
-            widen = any(controls.checked.get() and self._span_of(controls) is not None for controls in self.filter_rows)
+            widen = any(controls.checked.get() and (self._span_of(controls) is not None or self._free_top(controls))
+                        for controls in self.filter_rows)
             choices = list(loosen_choices(rows, self.tolerance.get() if narrowest is None else f"{narrowest:g}",
                                           widen=widen))
+            if step := next((choice for choice in choices if choice.kind == "tolerance"), None):
+                # Without worse items the best tier may hold the wider range as well: then the next step, or none.
+                wider = next((each for each in TOLERANCE_STEPS if each >= int(step.value) and self._widens(each)), None)
+                at = choices.index(step)
+                choices[at:at + 1] = [] if wider is None else [replace(step, value=str(wider))]
             if found is None and every_line(self.listing.category):
                 # A jewel searches every line (Fabi, 21.12.2026): without any listing, leaving out its weakest line
                 # comes first.
                 choices.sort(key=lambda choice: choice.kind != "drop")
+            if sides := self._open_sides():
+                choices.append(Loosen("open", sides))
             if self._own_base_chosen() and market_archetype_first(self.listing):
                 # Searched by its own base, an item that starts on its archetype finds its way back first (Fabi,
                 # 20.12.2026): every base of the same kind.
@@ -2151,6 +2166,7 @@ class SaleView(PriceView):
                 "tolerance": self.text(f"Toleranz {sign}{value} %", f"Tolerance {sign}{value}%"),
                 "drop": self.text(f"Ohne {name}{last}", f"Search without {name}" if search else f"Without {name}"),
                 "base": self.text(f"Nur {value}{last}", f"Search {value} only" if search else f"{value} only"),
+                "open": self.text("Freier Platz egal", "Open slot or not"),
                 "archetype": self.text(f"{value}{last}",
                                        f"Search {value[:1].lower()}{value[1:]}" if search else value),
                 "rolls": self.text(f"Nach Würfen{last}", "Search by rolls" if search else "By rolls")}[choice.kind]
@@ -2194,28 +2210,54 @@ class SaleView(PriceView):
         row.reflow()
         notice.pack(fill="x", pady=(self.px(10), 0), before=self.sale_end)
 
-    def _drop_score(self, controls):
-        """How much a row is worth keeping when the search loosens; among lines worth the same the lower tier goes
-        first (a tenth of a point at most, below any difference of interest)."""
-        score = filter_score(self.listing, controls.modifier.id)
-        if controls.side in self.COMPUTED:
-            return score
-        tier = self.affix_details.get(controls.modifier.id, ("other", None))[1]
-        return score + tier_quality(tier) / 10
+    def _own_narrower(self, controls, percent):
+        """Whether a row has a tolerance of its own below `percent` (a span a night run learned, one typed). A fixed or
+        hand-set row stays as it is (second review, 19.12.2026)."""
+        own = self._percent(controls.tolerance.get())
+        return (controls.checked.get() and own is not None and own < percent and controls.saved_bounds is None
+                and not controls.manual_bounds and not self._loosened(controls))
+
+    def _widens(self, percent):
+        """Whether a tolerance of `percent` % changes the search."""
+        steps, typed = self._own_steps(percent), self._percent(self.tolerance.get())
+        for controls in self.filter_rows:
+            if not controls.checked.get() or controls.saved_bounds is not None or controls.manual_bounds:
+                continue
+            step = steps.get(controls.modifier.id)
+            if step is None and not self._own_narrower(controls, percent) and (
+                    controls.tolerance.get().strip() or typed is not None and typed >= percent):
+                continue
+            bounds = self._free_bounds(controls, percent=f"{step or percent:g}", loosened=step is not None)
+            if bounds is not None and tuple(map(self._number, bounds)) != (controls.minimum.get(), controls.maximum.get()):
+                return True
+        return False
 
     def _loosen(self, choice):
         chosen = [controls for controls in self.filter_rows if controls.modifier.id in choice.idents]
         if choice.kind == "tolerance":
-            self.tolerance.set(choice.value)
+            percent = float(choice.value)
+            # A wider one of the window's stays: only the rows with a narrower one of their own widen then.
+            if (self._percent(self.tolerance.get()) or 0) < percent:
+                # The rows loosened before wait for their steps below: following by themselves, they forget a line set by
+                # hand since, and the total it raises searched narrower.
+                self.restoring = True
+                try:
+                    self.tolerance.set(choice.value)
+                finally:
+                    self.restoring = False
+            steps = self._own_steps(percent)
             # A row with its own narrower tolerance (a span a night run learned) widens along, or the button would
             # leave the search as it was.
             for controls in self.filter_rows:
-                own = controls.tolerance.get().strip()
-                # A fixed or hand-set row stays as it is (second review, 19.12.2026).
-                if (controls.checked.get() and own and self._valid_tolerance(own)
-                        and controls.saved_bounds is None and not controls.manual_bounds
-                        and float(own.replace(",", ".")) < float(choice.value)):
+                if self._own_narrower(controls, percent):
                     controls.tolerance.set(choice.value)
+            self._loosen_rows(steps)
+            self._query_changed()
+            self._refresh_filters()
+        elif choice.kind == "open":
+            for side in choice.idents:
+                self.open_filters[side].set(False)
+            self._query_changed()
         elif choice.kind in ("base", "archetype"):
             self.base_choice.set(choice.value)
         elif choice.kind == "rolls":
@@ -2231,7 +2273,7 @@ class SaleView(PriceView):
                 self._toggle_lock(controls)
             elif choice.kind == "drop":
                 # Left out, a total does not bring back the lines it stood in for.
-                controls.replaced = ()
+                controls.replaced, controls.dropped = (), True
                 controls.checked.set(False)
                 self._query_changed()
         self._search_offers(reason=f"Lockern ({choice.kind})")
@@ -2936,7 +2978,9 @@ class _ItemSale(SaleView):
         self.listing, self.gear, self.raw = listing, gear, raw
         self.selection = dict(selection)
         self.card = item_card(gear, self.language)
+        dropped = self._dropped_now()
         self._render_item()
+        self._keep_dropped(dropped)
         self._set_tolerance(tolerance)
         # The rows' own spans as they were, loosened or typed: else the trial searches 5 % where the original
         # searched 20, and back at the original its listings stand beside a 5 the row says (second review).
@@ -3544,6 +3588,10 @@ class VerdictView(DetailMixin, _ItemSale):
                 own.append((high.ident, value, row.checked.get(), STATUS_TONES["change"] if high.level == "urge" else quiet,
                             lambda row=row: self._turn_resistance(row), lambda high=high: self._resistance_tip(high)))
         return [*specs[:-1], *own, specs[-1]]
+
+    def _due_rows(self, shown):
+        """Also the high resistances the chips put into the search."""
+        return super()._due_rows(shown).union(high.ident for high in market_high_resistances(self.listing))
 
     def _turn_resistance(self, controls):
         """A high resistance as a value of its own in the search, or out of it; the search waits for its button."""

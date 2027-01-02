@@ -74,7 +74,7 @@ from poe2_crafting_import import ImportProblem, read_item
 from poe2_affinities import affinity_rank, is_affinity_stat
 from poe2_language import pair_text
 from poe2_item_actions import (ADVANCED_HEADER, AFFIX_LIMITS, CORRUPTION_STATES, DEFENCE_FILTERS, DEFENCE_LINES,
-                               CHAOS_TOTAL, DPS_BESIDE_SHARE, PRESELECTED_TOTALS, TRADE_STATS, _gear_data,
+                               CHAOS_TOTAL, DPS_BESIDE_SHARE, PRESELECTED_TOTALS, TRADE_STATS, _base_values, _gear_data,
                                _header_traits, _market_modifier,
                                _market_roll_text, _market_stat_patterns, _stat_template, market_affix_details,
                                market_affix_slots, market_by_modifiers, market_covered, market_default_filters,
@@ -82,8 +82,8 @@ from poe2_item_actions import (ADVANCED_HEADER, AFFIX_LIMITS, CORRUPTION_STATES,
                                market_dps_choice, market_dps_covers, market_dps_shares, market_key_rows, market_pseudo_totals,
                                market_alone_resistances, market_chaos_beside, market_high_resistances, market_row_name,
                                market_summed_parts, market_summed_slots,
-                               market_trade_bounds, market_trade_filters, market_weapon_filters, trade_item,
-                               trade_stat_name, BOTH_WAYS, NO_BETTER, NO_WORSE, WEAPON_DPS_KEYS)
+                               market_own_value, market_trade_filters, market_weapon_filters, printed_rows, trade_item,
+                               trade_stat_name, value_at_quality, BOTH_WAYS, NO_BETTER, NO_WORSE, WEAPON_DPS_KEYS)
 from poe2_price_summary import listed_text, price_text, sale_prices, summarize_prices, unit_label
 from poe2_trade_interest import CHECK_SCORE, EXPLICIT_GROUPS, interest, rarity_row, tier_quality
 from poe2_well_of_souls import _german_lines, _occupied, veiled_side, veiled_sides
@@ -174,13 +174,16 @@ def filter_score(item, ident, details=None):
 
 
 def quality_scaled(item):
-    """{defence filter: value at 20% quality} of an armour piece below it that can still take quality."""
+    """{defence filter: value at 20% quality, as GGG counts it} of an armour piece below it that can still take quality."""
     quality = item.quality or 0
-    if quality >= QUALITY or any(state in item.states for state in (*CORRUPTION_STATES, "sanctified")):
+    if quality >= QUALITY or item.fixed:
         return {}
-    factor = Decimal(100 + QUALITY) / (100 + quality)
-    return {row.id: int((Decimal(row.text.rpartition(": ")[2]) * factor).quantize(Decimal(1), ROUND_HALF_UP))
-            for row in market_defence_filters(item)}
+    own, scaled = _base_values(item.base), {}
+    for row in market_defence_filters(item):
+        flat, increased = _defence_parts(item, row.id)
+        scaled[row.id] = int(value_at_quality(Decimal(row.text.rpartition(": ")[2]), quality, QUALITY,
+                                              None if flat else own.get(row.id), increased))
+    return scaled
 
 
 def _shared_chaos(total):
@@ -275,7 +278,7 @@ def combined_rows(item):
 def _row_value(row):
     """The value GGG indexes for a modifier row (the average of "Adds # to #"), None if it has none."""
     try:
-        value, _ = market_trade_bounds(row, 0)
+        value = market_own_value(row)
     except ValueError:
         return None
     return float(value) if value is not None else None
@@ -558,12 +561,16 @@ class Roll:
 # sells for 3 Divine Orbs, 16-20 % for half a one, 25.12.2026) and the duration of Poison and Bleeding on you
 # (Yriel's Fostering), the Charges per use (Olroth's Resolve, Opportunity), the enemies that surround (Constricting
 # Command), Critical Hits against you while Chilled (Berek's Grip), Detonation Time (Caged Mammoth), the Cooldown
-# (Temporalis: -2 seconds), the wait between two Charges (Hateforge) and what enemies gain (Evergrasping Ring): their
-# better copies were left out of the search (29.12.2026). Not every turned line belongs here: "reduced Attack Speed" is
-# searched the usual way, as are costs a build may want to be high (Indigon, Scold's Bridle).
+# (Temporalis: -2 seconds), the wait between two Charges (Hateforge), what enemies gain (Evergrasping Ring), the
+# Slowing Potency on you (Heart of the Well), the Chaos Resistance of cursed enemies (The Unborn Lich), what Favours
+# cost (Freedom of Faith), how often a Grenade Skill is used (Redemption) and a Projectile pierces first (Drillneck):
+# their better copies were left out of the search (29.12.2026, 01.01.2027). Not every turned line belongs here:
+# "reduced Attack Speed" is searched the usual way, as are costs a build may want to be high (Indigon, Scold's Bridle,
+# The Unleashed).
 LESS_IS_BETTER = frozenset({"stat_2905515354", "stat_3301100256", "stat_1692879867", "stat_388617051",
                             "stat_2267564181", "stat_3923947492", "stat_113503923", "stat_396200591",
-                            "stat_2284588585", "stat_1224838456"})
+                            "stat_2284588585", "stat_1224838456", "stat_924253255", "stat_1772929282",
+                            "stat_1228222525", "stat_4128965096", "stat_2720781168"})
 
 
 def _mean(values):
@@ -751,7 +758,8 @@ def roll_minimum(roll, tolerance=10):
     """The least a comparable listing rolls: the own value less the tolerance of the range's width, never below the
     range nor above the own value (a corruption can leave a roll below its range); a top roll searches its own value.
     As Exiled Exchange 2 does: 123 of 120-160 searches 120, 90 of 75-125 searches 85, 125 of 75-125 searches 125.
-    Where less is better it is the most a comparable listing rolls, the tolerance above the own value."""
+    Where less is better it is the most a comparable listing rolls, the tolerance above the own value. Rounded to the
+    places the roll has, never past the own value: 0.27 of 0.25-0.33 searches 0.26, not 0.3."""
     try:
         percent = float(str(tolerance).replace(",", ".")) if str(tolerance).strip() else 10
     except ValueError:
@@ -759,12 +767,10 @@ def roll_minimum(roll, tolerance=10):
     if roll.perfect:
         return roll.value
     margin = (roll.high - roll.low) * percent / 100
-    whole = all(float(number).is_integer() for number in (roll.value, roll.low, roll.high))
+    scale = 10 ** max(len(f"{number:.2f}".rstrip("0").partition(".")[2]) for number in (roll.value, roll.low, roll.high))
     if roll.less:
-        upper = max(roll.value, min(roll.high, roll.value + margin))
-        return float(math.ceil(upper)) if whole else round(upper, 1)
-    lower = min(roll.value, max(roll.low, roll.value - margin))
-    return float(math.floor(lower)) if whole else round(lower, 1)
+        return math.ceil(max(roll.value, min(roll.high, roll.value + margin)) * scale - 1e-6) / scale
+    return math.floor(min(roll.value, max(roll.low, roll.value - margin)) * scale + 1e-6) / scale
 
 
 def roll_bounds(roll, tolerance=10, way=BOTH_WAYS):
@@ -857,9 +863,10 @@ def unique_search(item):
     if affinities := [row.id for row in market_trade_filters(item) if is_affinity_stat(row.id)]:
         corrupted.add(max(affinities, key=affinity_rank))
     if any(state in item.states for state in CORRUPTION_STATES):
-        # A plain copy does not name the corrupted implicit: it is the implicit the base does not have.
-        base = {references.get("implicit") for line in _gear_data()["bases"].get(item.base, {}).get("implicit", ())
-                for _, references, _, _ in _market_stat_patterns().get(_stat_template(line), ())}
+        # A plain copy does not name the corrupted implicit: it is the implicit the base does not have. The base's lines are
+        # read as the item's: that of the Bloodletting Dagger (Viper's Pledge) is one stat over two.
+        base = {row.id for row in printed_rows([("implicit", line) for line in _gear_data()["bases"].get(
+            item.base, {}).get("implicit", ())], item.category)}
         corrupted |= {row.id for row in market_trade_filters(item) if row.id.startswith("implicit.") and row.id not in base}
     # A line Fabi named for the unique (UNIQUE_TRADE_LINES): Mastered Domain's biome.
     corrupted |= unique_trade_lines(item)
@@ -1094,8 +1101,8 @@ def verdict_sentences(assessment, language, rates=None, *, ranged=False):
 
 @dataclass(frozen=True)
 class Loosen:
-    """A way to compare more listings: "unlock" the fixed values (idents), widen the "tolerance" to value or "drop"
-    the weakest filter (idents)."""
+    """A way to compare more listings: "unlock" the fixed values (idents), widen the "tolerance" to value, "drop"
+    the weakest filter (idents) or let the "open" sides (idents) be taken."""
     kind: str
     idents: tuple = ()
     value: str = ""
@@ -1193,7 +1200,7 @@ def _defence_parts(item, key):
         name = trade_stat_name(row.id) or ""
         if not DEFENCE_LINES[key].fullmatch(name):
             continue
-        roll = market_trade_bounds(row, 0)[0]
+        roll = market_own_value(row)
         if roll is None:
             continue
         if name.startswith("#%"):
@@ -1210,7 +1217,7 @@ def defence_after(item, key, line):
     name = trade_stat_name(row.id) if row else ""
     if total is None or not row or not DEFENCE_LINES[key].fullmatch(name or ""):
         return None
-    value = Decimal(str(market_trade_bounds(row, 0)[0]))
+    value = Decimal(str(market_own_value(row)))
     flat, increased = _defence_parts(item, key)
     quality = 1 + Decimal(item.quality or 0) / 100
     base = total / ((1 + increased / 100) * quality)

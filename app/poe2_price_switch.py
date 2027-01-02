@@ -40,7 +40,7 @@ class ViewSwitchMixin:
     retired = False
     give_job = None
     view_link = None
-    # {modifier: (checked, replaced)} from before "Alle Mods", None while it is not on. Every view hands it on.
+    # {modifier: (checked, replaced, dropped)} from before "Alle Mods", None while it is not on. Every view hands it on.
     every_saved = None
     every_seen = "base", (), None  # (list, what it had shown, its `turned`) as every modifier was checked
 
@@ -53,12 +53,15 @@ class ViewSwitchMixin:
         rows = tuple(SimpleNamespace(
             modifier=row.modifier, side=row.side, added=row.added, checked=row.checked.get(),
             tolerance=row.tolerance.get(), bounds=(row.minimum.get(), row.maximum.get()), saved=row.saved_bounds,
-            manual=row.manual_bounds, roll=row.roll, replaced=tuple(other.modifier.id for other in row.replaced))
+            manual=row.manual_bounds, roll=row.roll, replaced=tuple(other.modifier.id for other in row.replaced),
+            dropped=row.dropped)
             for row in self.filter_rows)
         return SimpleNamespace(
-            rows=rows, ranges=ranges, tolerance=self.tolerance.get(), way=self.tolerance_way, base=self.base_choice.get(),
+            rows=rows, ranges=ranges, tolerance=self.tolerance.get(), way=self.tolerance_way,
+            loosened=self.loosened, base=self.base_choice.get(),
             rarity=self.rarity.get(), availability=self.availability.get(), listed=self.listed.get(),
             states={key: checked.get() for key, checked in self.state_filters.items()},
+            open_sides={side: checked.get() for side, checked in self.open_filters.items()},
             corruptions=self.both_corruptions.get(), currency=self.currency,
             prices=(self.price_minimum.get(), self.price_maximum.get()), order=self.price_order.get(),
             free_slots=self.show_empty.get(), groups=(dict(self.group_shown), dict(self.group_checked)),
@@ -79,7 +82,7 @@ class ViewSwitchMixin:
                                     (self.price_minimum, state.prices[0]), (self.price_maximum, state.prices[1]),
                                     (self.price_order, state.order), (self.show_empty, state.free_slots)):
                 variable.set(value)
-            self.tolerance_way = state.way
+            self.tolerance_way, self.loosened = state.way, state.loosened
             self.currency, self.league_touched = state.currency, state.league_touched
             if self.league.get() != state.league:
                 self.league.set(state.league)
@@ -89,6 +92,9 @@ class ViewSwitchMixin:
             for key, checked in state.states.items():
                 if key in self.state_filters:
                     self.state_filters[key].set(checked)
+            for side, checked in state.open_sides.items():
+                if side in self.open_filters:
+                    self.open_filters[side].set(checked)
             rows = {row.modifier.id: row for row in self.filter_rows}
             kept = [(self._restored_row(entry, rows), entry) for entry in state.rows]
             for row, entry in kept:
@@ -115,6 +121,7 @@ class ViewSwitchMixin:
         finally:
             row.updating = False
         row.saved_bounds, row.manual_bounds, row.roll = entry.saved, entry.manual, entry.roll
+        row.dropped = entry.dropped
         return row
 
     def _handed_state(self):
@@ -133,13 +140,14 @@ class ViewSwitchMixin:
         state.mode, state.whatif, state.logged = self.mode, self.whatif, getattr(self, "_logged", None)
         state.home = state.switched_from = None
         state.every, state.every_seen = self.every_saved, self.every_seen
+        state.turned = getattr(self, "turned", None)
         return state
 
     def _original_state(self):
         """What the detailed view opened beside a what-if goes on with: the item as it is, with its listings."""
         origin = self.whatif.origin
         state = origin.state
-        for name in ("flight", "waiting", "whatif", "logged", "home", "switched_from", "every"):
+        for name in ("flight", "waiting", "whatif", "logged", "home", "switched_from", "every", "turned"):
             setattr(state, name, None)
         state.found = SimpleNamespace(criteria=origin.found_with, offers=tuple(offer for offer, _, _ in origin.offers),
                                       rates=origin.rates, cursor=None) if origin.found_with is not None else None
@@ -167,6 +175,7 @@ class ViewSwitchMixin:
     def take_on(self, state):
         """Go on where the view before stood: its listings, its running search, or the search it was about to start.
         Nothing is asked at GGG that the view before would not have asked."""
+        self.turned = state.turned  # the other list finds the search it left (OwnLines)
         if state.every is not None:
             self.every_saved, self.every_seen = state.every, state.every_seen
             self._every_handed()

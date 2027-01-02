@@ -9,14 +9,18 @@ goal has its own nodes, so the places are searched, never set by hand (Fabi, 22.
 
 Neither a sign nor its line ever lies on a node, and signs never overlap. arrange() tries both, with the tree in the
 middle or at a side, as large as it gets or a little smaller, and takes the one that keeps the tree large and the lines
-short; the view (poe2_atlas_tree_view) draws the result.
+short. Then every sign moves closer to its node and its line off the tree's own ones where that is possible (Rest), and a
+league tree that still has a line across it is placed anew. fitting() does all of it; the view (poe2_atlas_tree_view)
+draws the result.
 """
 
 from __future__ import annotations
 
+from bisect import insort
 from collections import Counter, OrderedDict
+from copy import copy
 from dataclasses import dataclass, field, replace
-from functools import lru_cache
+from functools import cache, lru_cache
 from itertools import permutations
 import math
 
@@ -33,7 +37,18 @@ TRIES = 10  # how many places of the tree get the thorough search
 TURNS = 5  # how often the sign that stands worst chooses first in the next try
 CROWDED = 300  # a layout worse than this gets another try with smaller letters
 CLOSEST = 60  # how many of the closest free places around a node are looked at
-KEPT = 160  # layouts kept: every farm in every size one looks at
+EXIT = 25  # what a line counts more that runs across one line of the tree: out of a ring there is no other way
+CROSS = 300  # and for each further one in a league tree: how much longer a line gets for it is limited anyway
+COVER = 10  # and a sign for lying on one
+DENSE = 60  # a tree with more links, the Atlas: a line crosses some of them anyway, so each counts EXIT alone
+NEAR = 50  # a line this long (pixels at 100 %) is short enough to free another one from the tree
+OPTIONS = 4  # how many places of each kind a sign tries that stands badly
+FURTHEST = 150  # and how far off it may stand where the tree moves for that
+MOVED = 1.12, 1, .92  # how large the tree gets then
+ORDERS = 6  # in how many orders its signs look for their places then
+MOVES = 120  # and how often in all
+HEIGHTS = 0, .5, -.5, 1, -1  # where it stands then between the top and the bottom
+KEPT = 320  # layouts kept: every farm in every size one looks at
 _layouts = OrderedDict()
 
 
@@ -104,7 +119,7 @@ def burden(place, unit):
     return far + 1.6 * max(0, far - LONG) + 6 * max(0, len(place.path) - 2)
 
 
-@lru_cache(maxsize=8)
+@lru_cache(maxsize=64)
 def _whole(columns, rows, size):
     """Every cell of a ground as one number."""
     return int.from_bytes(((1 << columns) - 1).to_bytes(size, "little") * rows, "little")
@@ -165,8 +180,8 @@ class Ground:
         self.take(top, rows)
 
     def free(self, width, height):
-        """The left upper cells where a box of this size lies on nothing, as bytes, `size` a row: nothing runs over the end
-        of a row, and below the last one nothing is free."""
+        """The left upper cells where a box of this size lies on nothing, as one number: nothing runs over the end of a
+        row, and below the last one nothing is free."""
         bits = self.whole ^ self.taken
         for cells, stride in ((width, 1), (height, self.stride)):
             most, done = math.ceil(cells / self.cell) + 1, 1
@@ -174,7 +189,7 @@ class Ground:
                 step = min(done, most - done)
                 bits &= bits >> step * stride
                 done += step
-        return bits.to_bytes(self.size * self.rows, "little")
+        return bits
 
 
 class Ways:
@@ -184,15 +199,15 @@ class Ways:
     def __init__(self, board, own, lines=(), boxes=()):
         self.cell = cell = board.way_cell
         taken = Ground(board.width, board.height, cell)
-        self.stride, self.rows, self.columns = taken.stride, taken.rows, taken.columns
-        for box in boxes:
-            taken.block(*box)
-        for start, end in lines:
-            taken.line(start, end, 1.2 * cell)
-        blocked = taken.taken
-        for ident, bits in board.discs().items():
-            if ident != own:
-                blocked |= bits
+        self.stride, self.rows, self.columns, self.size = taken.stride, taken.rows, taken.columns, taken.size
+        blocked = board.others(own)
+        for what, draw in ((boxes, taken.block), (lines, lambda start, end: taken.line(start, end, 1.2 * cell))):
+            for each in what:
+                if each not in board.drawn:
+                    taken.taken = 0
+                    draw(*each)
+                    board.drawn[each] = taken.taken
+                blocked |= board.drawn[each]
         self.open = taken.whole & ~blocked
         x, y, radius = board.nodes[own]
         start = Ground(board.width, board.height, cell)
@@ -228,9 +243,12 @@ class Board:
         radii = tree.radii(scale)
         self.nodes = {ident: (x * scale + shift[0], y * scale + shift[1], radii[ident] * FRAME)
                       for ident, (x, y) in tree.points.items()}
-        self.tree, self.way_cell, self._discs, self._ground, self._crowds = tree, 3 * unit, None, {}, {}
+        self.tree, self.way_cell, self._discs, self._ground, self._crowds = tree, 3 * unit, {}, {}, {}
+        self._others, self.drawn = {}, {}  # what the other nodes, boxes and lines take from the ways
         self._around, self._blocker = {}, 0  # for clear(): room -> the nodes with that much room, and the last one hit
         self._numbers = {ident: number for number, ident in enumerate(self.nodes)}
+        self._spots = {}  # the places looked at
+        self._stands = {}  # what placed signs take from the others
         self._places = {}  # near() asks for the same sign beside the same others again in another order
         # The dots below a choice node belong to it.
         self.marks = {}
@@ -239,10 +257,26 @@ class Board:
             half = max(radius, radius * .36 * count) / 1.3
             self.marks[ident] = x - half, y + radius * .7, x + half, y + radius * 1.12 + 3 * unit
 
+    def again(self):
+        """The same board for other signs."""
+        board = copy(self)
+        board._places, board._stands, board._spots = {}, {}, {}
+        return board
+
+    def others(self, own):
+        """What all nodes but one take from the ways."""
+        if own not in self._others:
+            blocked = 0
+            for ident, bits in self.discs().items():
+                if ident != own:
+                    blocked |= bits
+            self._others[own] = blocked
+        return self._others[own]
+
     def discs(self):
         """What each node takes from the ways, as numbers of Ways."""
-        if self._discs is None:
-            cell, self._discs = self.way_cell, {}
+        if not self._discs:
+            cell = self.way_cell
             ways = Ground(self.width, self.height, cell)
             columns, rows, stride = ways.columns, ways.rows, ways.stride
             for ident, (x, y, radius) in self.nodes.items():
@@ -284,11 +318,13 @@ class Board:
         """What the tree takes from the signs; over: they may cover the lines between its nodes."""
         ground, unit = Ground(self.width, self.height, 4 * self.unit), self.unit
         if over not in self._ground:
-            for x, y, radius in self.nodes.values():
-                ground.disc(x, y, radius + 3 * unit)
-            for box in self.marks.values():
-                ground.block(*box)
-            if not over:
+            if over:
+                for x, y, radius in self.nodes.values():
+                    ground.disc(x, y, radius + 3 * unit)
+                for box in self.marks.values():
+                    ground.block(*box)
+            else:
+                ground.taken = self.ground(True).taken
                 for one, two in self.tree.edges:
                     ground.line(self.nodes[one][:2], self.nodes[two][:2], unit)
             self._ground[over] = ground.taken
@@ -316,10 +352,14 @@ class Board:
             if place is None:
                 continue
             placed[sign.node] = place
-            ground.block(place.box[0] - 5 * unit, place.box[1] - 5 * unit, place.box[2] + 5 * unit,
-                         place.box[3] + 5 * unit)
-            for start, end in zip(place.path, place.path[1:]):
-                ground.line(start, end, 2 * unit)
+            if id(place) not in self._stands:  # every place lives on in _places
+                taken, ground.taken = ground.taken, 0
+                ground.block(place.box[0] - 5 * unit, place.box[1] - 5 * unit, place.box[2] + 5 * unit,
+                             place.box[3] + 5 * unit)
+                for start, end in zip(place.path, place.path[1:]):
+                    ground.line(start, end, 2 * unit)
+                self._stands[id(place)], ground.taken = ground.taken, taken
+            ground.taken |= self._stands[id(place)]
         places = tuple(placed[sign.node] for sign in signs if sign.node in placed)
         return Layout(self.scale, self.shift, places), worst[1], worst[0]
 
@@ -339,38 +379,48 @@ class Board:
         found = []
         middle = max(0, int(x / cell) - math.ceil(sign.width / cell) // 2)
         left_half = (1 << (middle + 1)) - 1
-        free, size = ground.free(sign.width, sign.height), ground.size
-        # Only the rows a line of this length reaches.
+        size = ground.size
+        free = ground.free(sign.width, sign.height).to_bytes(size * ground.rows, "little")
+        # Only the rows a line of this length reaches, the closest first: enough once the next ones are further away than
+        # the last place that counts.
         first = max(0, int((y - sign.height - radius - limit) / cell) - 1)
         last = min(ground.rows, int((y + radius + limit) / cell) + 2, int((self.height - sign.height) / cell) + 2)
-        for row in range(first, last):
-            bits = int.from_bytes(free[row * size:(row + 1) * size], "little")
-            if not bits:
-                continue
-            top, bottom = row * cell, row * cell + sign.height
-            if bottom > self.height:
-                break
-            off = (top if y < top else bottom if y > bottom else y) - y
-            below, above = bits & left_half, bits >> middle
-            for at in (below.bit_length() - 1, middle + (above & -above).bit_length() - 1 if above else -1):
-                left, right = at * cell, at * cell + sign.width
-                if at < 0 or right > self.width:
+        above, below = math.ceil((y - sign.height) / cell) - 1, int(y / cell) + 1
+        for step in range(max(above + 1 - first, last - below, 0) + 1):
+            if step:
+                rows = above + 1 - step, below - 1 + step
+                if len(found) == CLOSEST and min(y - rows[0] * cell - sign.height, rows[1] * cell - y) - radius > \
+                        found[-1][0]:
+                    break
+            else:
+                rows = range(max(0, above + 1), below)
+            for row in rows:
+                if not first <= row < last:
                     continue
-                far = math.hypot((left if x < left else right if x > right else x) - x, off) - radius
-                if far <= limit:
-                    found.append((far, at, row))
-        found.sort()
+                bits = int.from_bytes(free[row * size:(row + 1) * size], "little")
+                top, bottom = row * cell, row * cell + sign.height
+                if not bits or bottom > self.height:
+                    continue
+                off = (top if y < top else bottom if y > bottom else y) - y
+                left_bits, right_bits = bits & left_half, bits >> middle
+                for at in (left_bits.bit_length() - 1,
+                           middle + (right_bits & -right_bits).bit_length() - 1 if right_bits else -1):
+                    left, right = at * cell, at * cell + sign.width
+                    if at < 0 or right > self.width:
+                        continue
+                    far = math.hypot((left if x < left else right if x > right else x) - x, off) - radius
+                    if far <= limit:
+                        insort(found, (far, at, row))
+                        del found[CLOSEST:]
 
-        def stands(at, row):
-            """The box of a place, and where a line from the node meets it."""
-            box = (at * cell, row * cell, at * cell + sign.width, row * cell + sign.height)
-            return box, (max(box[0], min(box[2], x)), max(box[1], min(box[3], y)))
+        spots = [self.spot(sign, at, row, cell) for _far, at, row in found]
         others = [(one, two) for place in placed for one, two in zip(place.path, place.path[1:])]
         straight = None
-        for _far, at, row in found[:CLOSEST]:
-            box, end = stands(at, row)
-            if self.clear((x, y), end, sign.node, 2 * unit) and \
-                    not any(crosses(((x, y), end), line) for line in others) and \
+        for spot in spots:
+            box, end, seen = spot[:3]
+            if seen is None:
+                seen = spot[2] = self.clear((x, y), end, sign.node, 2 * unit)
+            if seen and not any(crosses(((x, y), end), line) for line in others) and \
                     not any(meets(place.box, (x, y), end, 2 * unit) for place in placed):
                 straight = Place(sign, box, self.leave(sign.node, ((x, y), end)))
                 break
@@ -379,16 +429,14 @@ class Board:
         # Around other nodes: the first of the closest places the flood from the node reaches.
         ways, layers = Ways(self, sign.node, others, [place.box for place in placed]), []
         flood, stride, every, near = ways.cell, ways.stride, 0, []
-        for _far, at, row in found[:CLOSEST]:
-            box, _end = stands(at, row)
-            first, top = int(box[0] / flood), int(box[1] / flood)
-            bits = ((1 << (min(ways.columns, math.ceil(box[2] / flood)) - first)) - 1) << first
-            wanted = 0
-            for row in range(min(ways.rows, math.ceil(box[3] / flood)) - top):
-                wanted |= bits << row * stride
-            wanted <<= top * stride
-            near.append((box, wanted))
-            every |= wanted
+        for spot in spots:
+            if spot[3] is None:
+                box = spot[0]
+                first, top = int(box[0] / flood), int(box[1] / flood)
+                bits = ((1 << (min(ways.columns, math.ceil(box[2] / flood)) - first)) - 1) << first
+                spot[3] = bits * _whole(1, min(ways.rows, math.ceil(box[3] / flood)) - top, ways.size) << top * stride
+            near.append((spot[0], spot[3]))
+            every |= spot[3]
         longest = min(1.3 * limit, length_of(straight.path) if straight is not None else limit * 1.3)
         for layer in ways.layers():
             layers.append(layer)
@@ -403,6 +451,16 @@ class Board:
             path = self.pull(sign.node, points, others, [place.box for place in placed])
             return Place(sign, box, self.leave(sign.node, path))
         return straight
+
+    def spot(self, sign, at, row, cell):
+        """A place of a sign, kept for the next try: [its box, where a line from the node meets it, whether that one
+        passes the nodes, its cells in the ways], the last two once somebody asks."""
+        key = id(sign), at, row
+        if key not in self._spots:
+            x, y, _radius = self.nodes[sign.node]
+            box = (at * cell, row * cell, at * cell + sign.width, row * cell + sign.height)
+            self._spots[key] = [box, (max(box[0], min(box[2], x)), max(box[1], min(box[3], y))), None, None]
+        return self._spots[key]
 
     def pull(self, own, points, lines=(), boxes=()):
         """A way with as few bends as the nodes, the other lines and the signs beside it allow."""
@@ -502,13 +560,15 @@ def moved_by(layout, move, lower=0):
 
 class TreeShape:
     """What arrange needs of a tree: points {node: (x, y)}, edges [(node, node)], dots {choice node: its options} and
-    radius(node, scale), the size of its picture."""
+    radius(node, scale), the size of its picture; course(link): the points between its nodes where a link is bent."""
 
-    def __init__(self, key, points, edges, dots, radius):
+    def __init__(self, key, points, edges, dots, radius, course=lambda link: ()):
         self.key, self.points, self.edges, self.dots, self.radius = key, points, tuple(edges), dots, radius
         xs, ys = [x for x, _y in points.values()], [y for _x, y in points.values()]
+        self.course = course
         self.left, self.top, self.right, self.bottom = min(xs), min(ys), max(xs), max(ys)
-        self._mirrored, self._radii = None, {}
+        self._mirrored, self._radii, self.boards = None, {}, {}
+        self.dense = len(self.edges) > DENSE
 
     def radii(self, scale):
         """radius of every node at a scale, kept for the last few: a search looks at each size again and again."""
@@ -663,8 +723,11 @@ def _arrange(tree, variants, width, height, unit, tries):
             where = round((x + aside) / unit / 8), round((y + lower) / unit / 8)
             if abs(lower) <= spare_y and where not in seen:
                 seen.add(where)
-                board = Board(tree, scale, (x + aside, y + lower), width, height, unit)
-                yield board, 0 if not aside and not lower else 3
+                shift = x + aside, y + lower
+                key = scale, shift, width, height, unit
+                if key not in tree.boards:  # smaller letters look at the same ones again
+                    tree.boards[key] = Board(tree, scale, shift, width, height, unit)
+                yield tree.boards[key].again(), 0 if not aside and not lower else 3
     # A quick try with straight lines everywhere ...
     tried, gap = [], 20 * unit
     for share in SHRINKS:
@@ -706,6 +769,433 @@ def _arrange(tree, variants, width, height, unit, tries):
     above, below = ends_of(best, 1)[2:]
     aside = (width - last - first) / 2
     return moved_by(best, lambda x: x + aside, (height - below - above) / 2)
+
+
+class Rest:
+    """The second look at a layout that is found: the tree stays where it is, and one sign after the other moves where its
+    line gets shorter or crosses fewer of the tree's own lines. None ever moves to a worse place, and none gets lost."""
+
+    def __init__(self, tree, layout, width, height, unit):
+        self.tree, self.unit, self.found = tree, unit, {}  # found: what better has found already
+        self.board = Board(tree, layout.scale, layout.shift, width, height, unit)
+        cell = self.cell = self.board.way_cell
+        ground = self.ground = Ground(width, height, cell)
+        self.stride, self.whole = ground.stride, ground.whole
+        for x, y, radius in self.board.nodes.values():
+            ground.disc(x, y, radius + 3 * unit)
+        for box in self.board.marks.values():
+            ground.block(*box)
+        self.nodes, self.discs, self.drawn = ground.taken, self.board.discs(), {}  # nodes: what they take from the signs
+        self.links, self.segments = {}, []
+        scale, (shift_x, shift_y) = layout.scale, layout.shift
+        for link in tree.edges:
+            points = [self.board.nodes[link[0]][:2],
+                      *((x * scale + shift_x, y * scale + shift_y) for x, y in tree.course(link)),
+                      self.board.nodes[link[1]][:2]]
+            ground.taken = 0
+            for start, end in zip(points, points[1:]):
+                ground.line(start, end, .5 * unit)
+                self.segments.append((min(start[0], end[0]), min(start[1], end[1]), max(start[0], end[0]),
+                                      max(start[1], end[1]), start, end, link))
+            self.links[link] = ground.taken
+        self.lines = 0
+        for bits in self.links.values():
+            self.lines |= bits
+
+    def across(self, own, path):
+        """How many of the tree's lines a sign's line runs across; the ones of its own node count for nothing."""
+        met = set()
+        for one, two in zip(path, path[1:]):
+            left, right = (one[0], two[0]) if one[0] < two[0] else (two[0], one[0])
+            top, bottom = (one[1], two[1]) if one[1] < two[1] else (two[1], one[1])
+            for x0, y0, x1, y1, start, end, link in self.segments:
+                if x1 >= left and x0 <= right and y1 >= top and y0 <= bottom and own not in link \
+                        and crosses((one, two), (start, end)):
+                    met.add(link)
+        return len(met)
+
+    def cost(self, place):
+        """(what a place costs, how long its line is, how many of the tree's lines that one crosses), in pixels at 100 %."""
+        far, count, box = length_of(place.path) / self.unit, self.across(place.sign.node, place.path), place.box
+        covered = {link for x0, y0, x1, y1, start, end, link in self.segments if x1 > box[0] and x0 < box[2] and y1 > box[1]
+                   and y0 < box[3] and meets(box, start, end)}
+        return (burden(place, self.unit) + (EXIT + (EXIT if self.tree.dense else CROSS) * (count - 1) if count else 0)
+                + COVER * len(covered), far, count)
+
+    def bits(self, place):
+        """(what a placed sign takes from the other signs, from their lines)."""
+        if place not in self.drawn:
+            ground, unit, (x0, y0, x1, y1) = self.ground, self.unit, place.box
+            taken = []
+            for room, wide in ((5 * unit, 2 * unit), (unit, 1.2 * self.cell)):
+                ground.taken = 0
+                ground.block(x0 - room, y0 - room, x1 + room, y1 + room)
+                for start, end in zip(place.path, place.path[1:]):
+                    ground.line(start, end, wide)
+                taken.append(ground.taken)
+            self.drawn[place] = taken
+        return self.drawn[place]
+
+    def flood(self, own, shut, lines, limit):
+        """The cells a line from a node reaches step by step: without crossing one of the tree's lines, on the first one
+        it crosses, behind that one. shut: what it cannot pass."""
+        x, y, radius = self.board.nodes[own]
+        ground, stride = self.ground, self.stride
+        ground.taken = 0
+        ground.disc(x, y, max(radius * .8, self.cell))
+        start = ground.taken
+        clear, on = (self.whole & ~shut & ~start) & ~lines, self.whole & ~shut & ~start & lines
+        beyond, here, there, behind = clear, start, 0, 0
+        for step in range(int(limit / self.cell) + 1):
+            yield here, there, behind
+            spread = []
+            for bits in (here, here | there, there | behind):
+                wide = bits | bits << 1 | bits >> 1
+                # Every second step goes aside as well, so that a slanting line costs about its length.
+                spread.append(wide | wide << stride | wide >> stride if step % 2 else wide | bits << stride | bits >> stride)
+            here, there = spread[0] & clear, spread[1] & on
+            clear ^= here
+            on ^= there
+            beyond &= ~here
+            behind = spread[2] & beyond
+            beyond ^= behind
+            if not (here or there or behind):
+                return
+
+    def back(self, layers, level, at):
+        """The way from the node to a cell of the last layer, as points."""
+        stride, cells = self.stride, [at]
+        beside = (-1, 1, -stride, stride, -stride - 1, -stride + 1, stride - 1, stride + 1)
+        for layer in reversed(layers[:-1]):
+            level, at = next((lower, at + step) for lower in ((level,) if not level else (level, level - 1))
+                             for step in beside if at + step >= 0 and layer[lower] >> (at + step) & 1)
+            cells.append(at)
+        return [((at % stride + .5) * self.cell, (at // stride + .5) * self.cell) for at in reversed(cells)]
+
+    def pull(self, own, points, lines, boxes, most):
+        """A way with as few bends as the nodes, the other lines and signs allow, across no more of the tree's lines."""
+        unit, board = self.unit, self.board
+
+        def free(start, end):
+            return board.clear(start, end, own, unit) and not any(crosses((start, end), line) for line in lines) \
+                and not any(meets(box, start, end, unit) for box in boxes) and self.across(own, (start, end)) <= most
+        path, at = [points[0]], 0
+        while at < len(points) - 1:
+            step = next((far for far in range(len(points) - 1, at + 1, -2) if free(points[at], points[far])), at + 1)
+            most -= self.across(own, (points[at], points[step]))
+            path.append(points[step])
+            at = step
+        return tuple(path)
+
+    def corners(self, free, sign, at):
+        """The left upper cells of the free places of a sign that cover a cell, those that stand best around it first."""
+        x, y = (at % self.stride + .5) * self.cell, (at // self.stride + .5) * self.cell
+        node_x, node_y, _radius = self.board.nodes[sign.node]
+        wide, high, found = int(sign.width / self.cell), int(sign.height / self.cell), []
+        column, last = at % self.stride, at // self.stride
+        for row in range(max(0, last - high), last + 1):
+            bits = free >> row * self.stride & (1 << self.stride) - 1
+            first = max(0, column - wide)
+            bits = bits >> first & (1 << column - first + 1) - 1
+            if not bits:
+                continue
+            # The one whose middle is the closest to the line.
+            half = max(0, int((x - sign.width / 2) / self.cell + .5) - first)
+            below, above = bits & (2 << half) - 1, bits >> half
+            for place in {below.bit_length() - 1, half + (above & -above).bit_length() - 1 if above else -1} - {-1}:
+                left, top = (first + place) * self.cell, row * self.cell
+                far = math.hypot(max(left - node_x, 0, node_x - left - sign.width),
+                                 max(top - node_y, 0, node_y - top - sign.height))
+                aside = abs(left + sign.width / 2 - x) / sign.width + abs(top + sign.height / 2 - y) / sign.height
+                if left + sign.width <= self.board.width and top + sign.height <= self.board.height:
+                    found.append((far + 4 * self.unit * aside, left, top))
+        return sorted(found)[:2]
+
+    def better(self, signs, placed, least, allowed):
+        """(Place, its cost) of a sign where it costs less than `least`, or None. signs: it with its words in wider and in
+        narrower lines; placed: the other signs; allowed: how long its line may be for 0, 1, 2 crossings."""
+        key = tuple(signs), frozenset(map(id, placed)), least, tuple(allowed)
+        if key not in self.found:
+            # The places stay with what was found beside them, so that their ids stand for them.
+            self.found[key] = placed, min(self.search(signs, placed, least, allowed), key=lambda each: each[1][0],
+                                          default=None)
+        return self.found[key][1]
+
+    def options(self, signs, least, allowed):
+        """Places like better's for a sign that has the tree to itself, all around it, the best first."""
+        found = []
+        for sign in signs:
+            found += self.search([sign], (), least, allowed, OPTIONS)
+            yield
+        return sorted(found, key=lambda each: each[1][0])[:2 * OPTIONS]
+
+    def search(self, signs, placed, least, allowed, many=1):
+        """What better and options choose from; many: how many places of each kind."""
+        own, unit, cell = signs[0].node, self.unit, self.cell
+        x, y, radius = self.board.nodes[own]
+        shut, taken, lines = 0, self.nodes, 0
+        for place in placed:
+            for_signs, for_lines = self.bits(place)
+            taken, shut = taken | for_signs, shut | for_lines
+        for ident, bits in self.discs.items():
+            if ident != own:
+                shut |= bits
+        for link, bits in self.links.items():
+            if own not in link:
+                lines |= bits
+        others = [(one, two) for place in placed for one, two in zip(place.path, place.path[1:])]
+        boxes, goals, found = [place.box for place in placed], [], []
+        for sign in signs:
+            calm = 0
+            for over in (False, True):
+                self.ground.taken = taken if over else taken | self.lines
+                free = self.ground.free(sign.width, sign.height)
+                fresh, calm = free & ~calm, free
+                if not fresh:
+                    continue
+                goals.append([sign, fresh, self.spread(fresh, sign), COVER * over, [0, 1] * many])
+
+        def take(sign, left, top, path):
+            nonlocal least
+            place = Place(sign, (left, top, left + sign.width, top + sign.height), self.board.leave(own, path))
+            if length_of(place.path) / unit >= least:
+                return
+            cost, far, count = self.cost(place)
+            if cost < least and far <= allowed[min(count, 2)]:
+                found.append((place, (cost, far, count)))
+                if many == 1:
+                    least = cost
+        layers = []
+        for layer in self.flood(own, shut, lines, min(max(allowed), least) * unit + radius + 2 * cell):
+            layers.append(layer)
+            far, going = (len(layers) - 2) * cell / unit, False
+            for goal in goals:
+                sign, free, reach, cover, levels = goal
+                for level in dict.fromkeys(levels):
+                    if far + cover + EXIT * level >= least:
+                        continue
+                    going = True
+                    for part in (1, 2) if level else (0,):
+                        bits = layer[part] & reach
+                        if not bits:
+                            continue
+                        levels.remove(level)
+                        at = (bits & -bits).bit_length() - 1
+                        points = self.back(layers, part, at)
+                        for _far, left, top in self.corners(free, sign, at):
+                            if many > 1:
+                                # The next one not nearly in the same place.
+                                free &= ~self.nearby(left, top, sign)
+                            box = left, top, left + sign.width, top + sign.height
+                            end = max(box[0], min(box[2], x)), max(box[1], min(box[3], y))
+                            if self.board.clear((x, y), end, own, 2 * unit) and not any(
+                                    crosses(((x, y), end), line) for line in others) and not any(
+                                    meets(other, (x, y), end, 2 * unit) for other in boxes):
+                                take(sign, left, top, ((x, y), end))
+                                continue
+                            last = points[-2] if len(points) > 1 else (x, y)
+                            way = [(x, y), *points[1:-1], (max(box[0], min(box[2], last[0])),
+                                                           max(box[1], min(box[3], last[1])))]
+                            take(sign, left, top, self.pull(own, way, others, boxes, level))
+                        if many > 1:
+                            goal[1:3] = free, reach = free, self.spread(free, sign)
+                        break
+            if not going:
+                break
+        return found
+
+    def spread(self, free, sign):
+        """Every cell of every place of a sign, from their left upper cells."""
+        for cells, stride in ((math.ceil(sign.width / self.cell), 1), (math.ceil(sign.height / self.cell), self.stride)):
+            done = 1
+            while done < cells:
+                step = min(done, cells - done)
+                free |= free << step * stride
+                done += step
+        return free
+
+    def nearby(self, left, top, sign):
+        """The left upper cells around one within half a sign."""
+        self.ground.taken = 0
+        self.ground.block(left - sign.width / 2, top - sign.height / 2, left + sign.width / 2, top + sign.height / 2)
+        return self.ground.taken
+
+    def apart(self, one, two):
+        """True when two placed signs leave each other alone."""
+        return not (self.bits(one)[0] & self.bits(two)[1])
+
+    def calm(self, words, places, allowed):
+        """Every sign once more where the others leave it a better place, the worst one first. words: {node: its signs},
+        places: {node: (Place, its cost)}."""
+        for _round in range(3):
+            moved = False
+            for ident in sorted(places, key=lambda ident: -places[ident][1][0]):
+                cost = places[ident][1][0]
+                if cost < 14:
+                    continue
+                others = [other for name, (other, _cost) in places.items() if name != ident]
+                found = self.better(words[ident], others, cost - 3, allowed[ident])
+                yield
+                if found is not None:
+                    places[ident], moved = found, True
+            if not moved:
+                return
+
+    def fill(self, words, places, order, allowed, most=math.inf):
+        """More signs beside the ones placed, one after the other; returns the node of the first one without a place or
+        with a line that makes all of them together longer than `most`."""
+        for ident in order:
+            found = self.better(words[ident], [place for place, _cost in places.values()], LOST, allowed[ident])
+            yield
+            if found is None:
+                return ident
+            places[ident] = found
+            most -= found[1][1]
+            if most < 0:
+                return ident
+        return None
+
+
+def words_of(variants):
+    """{node: its sign with the words in wide and in narrow lines}."""
+    words = {}
+    for signs in variants:
+        for sign in signs:
+            words.setdefault(sign.node, {})[sign] = None
+    return {ident: list(signs) for ident, signs in words.items()}
+
+
+def sum_of(places):
+    """What signs {node: (Place, Rest.cost)} cost together."""
+    return sum(cost[0] for _place, cost in places.values())
+
+
+def torn(places):
+    """True where a line runs across more than one line of the tree."""
+    return any(cost[2] > 1 for _place, cost in places.values())
+
+
+def fitting(tree, boxes, width, height, unit):
+    """The Layout of a tree with its signs in steps of a few milliseconds: what the planner shows. boxes(less): the signs
+    in letters so many points smaller, (with their words in wide lines, in narrow lines). Returns the Layout, the narrow
+    signs and how much smaller their letters are."""
+    best, boxes = None, cache(boxes)
+    # Smaller letters only where a sign finds no place at all or the lines wind around the tree, the smallest ones for a
+    # sign without a place alone.
+    for less in range(4):
+        every = best is not None and len(best[0].places) == len(best[1])
+        if every and (less == 3 or best[0].score < CROWDED):
+            break
+        signs, narrow = boxes(less)
+        layout = yield from arranging(tree, signs, width, height, unit, narrow, less > 1)
+        if best is None or layout.score + 40 * less < best[0].score:
+            best = layout, narrow, less
+    layout, narrow, less = best
+    if not layout.places:
+        return best
+    key = "settled", tree.key, layout, less, round(width), round(height), round(unit, 3)
+    if key not in _layouts:
+        _layouts[key] = yield from _settle(tree, layout, boxes, less, width, height, unit)
+        while len(_layouts) > KEPT:
+            _layouts.popitem(last=False)
+    _layouts.move_to_end(key)
+    return _layouts[key]
+
+
+def _settle(tree, layout, boxes, less, width, height, unit):
+    """A layout of arrange with its signs as close to their nodes as they get and their lines off the tree's own ones.
+    The tree keeps its size and place, and no line gets longer than it was but for a crossing less. Only where a line
+    still runs across a league tree, that one moves or gets a little larger or smaller."""
+    rest = Rest(tree, layout, width, height, unit)
+    yield
+    words, narrow = words_of([[place.sign for place in layout.places], *boxes(less)]), boxes(less)[1]
+    placed = {place.sign.node: (place, rest.cost(place)) for place in layout.places}
+    more, slack = (5, 10) if tree.dense else (12, 25)
+    allowed = {ident: [far + (more + slack * min(2, count - fewer) if fewer <= count else 0) for fewer in range(3)]
+               for ident, (_place, (_cost, far, count)) in placed.items()}
+    # A short line may get a little longer where that frees another one from the tree.
+    wide = {ident: [max(far, NEAR) if far else 0 for far in fars] for ident, fars in allowed.items()}
+    yield from rest.calm(words, placed, allowed)
+    # A sign that still stands badly tries every other place, and those in its way look for another one.
+    for _round in range(1 if tree.dense else 2):  # a second round finds nothing more around the Atlas
+        before = placed
+        for ident in sorted(placed, key=lambda ident: -placed[ident][1][0]):
+            place, cost = placed[ident]
+            if cost[2] < (3 if tree.dense else 2) and cost[0] < 70:
+                continue
+            options = yield from rest.options(words[ident], cost[0] - 3, allowed[ident])
+            for option in options:
+                tried = {ident: option}
+                tried.update((name, each) for name, each in placed.items()
+                             if name != ident and rest.apart(option[0], each[0]) and rest.apart(each[0], option[0]))
+                left = sorted(placed.keys() - tried.keys(), key=lambda name: (-rest.board.crowd(name), name))
+                if (yield from rest.fill(words, tried, left, wide)) is None:
+                    yield from rest.calm(words, tried, allowed)
+                    if sum_of(tried) < sum_of(placed) - 3:
+                        placed = tried
+                        break
+        if placed is before:
+            break
+    if not tree.dense and torn(placed):
+        found = yield from _moved(tree, layout.scale, placed, boxes, less, width, height, unit)
+        if found is not None:
+            return found
+    return replace(layout, places=tuple(placed[place.sign.node][0] for place in layout.places)), narrow, less
+
+
+def _moved(tree, scale, placed, boxes, less, width, height, unit):
+    """The signs of a league tree with a line across it placed anew, the tree elsewhere on its canvas and a little larger
+    or smaller, their letters as large or as small as they get; None where no such place keeps the lines as short as they
+    are together."""
+    full, tries = tree.frame(width, height, unit)[0], MOVES
+    lengths = [cost[1] for _place, cost in placed.values()]
+    allowed = {ident: [max(far + 12, FURTHEST)] * 2 + [0]
+               for ident, (_place, (_cost, far, _count)) in placed.items()}
+    for share in sorted({min(1, scale / full * more) for more in MOVED}, reverse=True):
+        size, (x, y) = tree.frame(width, height, unit, share=share)
+        spare_x, spare_y = (each / 2 for each in tree.spare(width, height, size, unit))
+        shifts = [(x + aside, y + lower * spare_y) for aside in ((0, -spare_x, spare_x) if spare_x > 6 * unit else (0,))
+                  for lower in (HEIGHTS if spare_y > 6 * unit else (0,))]
+        rests, kept = {}, None
+        # The sizes in between only where the smallest letters alone found their places, with tries of their own.
+        for smaller in dict.fromkeys((less, 3, *range(less + 1, 3))):
+            if smaller not in (less, 3):
+                if kept is None:
+                    break
+                tries = MOVES
+            variants, best = boxes(smaller), None
+            words = words_of(variants)
+            if words.keys() != placed.keys():
+                continue
+            for shift in shifts:
+                if shift not in rests:
+                    rests[shift] = Rest(tree, Layout(size, shift), width, height, unit)
+                    yield
+                rest = rests[shift]
+                # Those that stood badly choose first, and the next place of the tree is due where one of them finds none
+                # even alone.
+                order, seen = sorted(words, key=lambda ident: (placed[ident][1][2] < 2, -rest.board.crowd(ident), ident)), []
+                while len(seen) < ORDERS and order not in seen and (tries := tries - 1) >= 0:
+                    seen.append(order)
+                    tried = {}
+                    stuck = yield from rest.fill(words, tried, order, allowed, 1.1 * sum(lengths))
+                    if stuck is None:
+                        if best is None or sum_of(tried) < sum_of(best[0]):
+                            best = tried, rest
+                        break
+                    if not tried:
+                        break
+                    order = [stuck, *(ident for ident in order if ident != stuck)]
+            if best is not None:
+                tried, rest = best
+                yield from rest.calm(words, tried, allowed)
+                kept = (Layout(size, rest.board.shift, tuple(tried[sign.node][0] for sign in variants[0])), variants[1],
+                        smaller)
+                if smaller < 3:
+                    return kept
+        if kept is not None:
+            return kept
+    return None
 
 
 def beside(tree, signs, scale, shift, width, height, unit):

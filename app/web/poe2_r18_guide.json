@@ -263,26 +263,32 @@
       "group": "controls",
       "key": "Linksklick / WASD",
       "de": "Bewegen · je nach Eingabeprofil",
-      "en": "Move · depends on input profile"
+      "en": "Move · depends on input profile",
+      "words": "laufen gehen bewegung walk run"
     },
     {
       "group": "controls",
       "key": "Leertaste",
-      "de": "Ausweichrolle · halten für Sprint",
-      "en": "Dodge roll · hold to sprint"
+      "de": "Ausweichrolle · halten zum Sprinten",
+      "hybrid": "Dodge Roll · halten zum Sprinten",
+      "en": "Dodge roll · hold to sprint",
+      "words": "ausweichen weiche rolle rollen rennen Sprint evade Spacebar"
     },
     {
       "group": "controls",
       "key": "1 / 2",
       "de": "Lebensfläschchen / Manafläschchen",
       "hybrid": "Life Flask / Mana Flask",
-      "en": "Life Flask / Mana Flask"
+      "en": "Life Flask / Mana Flask",
+      "words": "Fläschchen Flasche Flaschen Trank Tränke heilen Potion heal"
     },
     {
       "group": "controls",
       "key": "Shift",
-      "de": "Angriff im Stehen",
-      "en": "Attack in place"
+      "de": "Angriff auf der Stelle",
+      "hybrid": "Attack in place",
+      "en": "Attack in place",
+      "words": "Angriff im Stehen stehen bleiben stillstehen stand still"
     },
     {
       "group": "controls",
@@ -323,57 +329,109 @@
       "group": "controls",
       "key": "X",
       "de": "Waffenset wechseln · Standard",
-      "en": "Swap weapon sets · default"
+      "en": "Swap weapon sets · default",
+      "words": "Waffen Waffe Waffenwechsel tauschen switch weapon swap"
     },
     {
       "group": "controls",
-      "key": "D",
-      "de": "Minen zünden · Klicksteuerung",
-      "en": "Detonate mines · click to move"
+      "key": "D / Strg + D",
+      "de": "Minen zünden · Klicksteuerung / WASD",
+      "en": "Detonate mines · click to move / WASD",
+      "words": "Mine sprengen",
+      "ref": [
+        "Detonate mines · click to move",
+        "D"
+      ]
     },
     {
       "group": "controls",
       "key": "Alt / Z",
-      "de": "Bodenlabels hervorheben / Hervorhebung umschalten",
-      "en": "Highlight ground labels / toggle highlighting"
+      "de": "Inhalte hervorheben / Markierungen umschalten",
+      "hybrid": "Items und Objekte hervorheben / Highlighting umschalten",
+      "en": "Highlight items and objects / toggle highlighting",
+      "words": "Bodenlabels Hervorhebung Gegenstände Namen anzeigen Loot Beute Boden ground labels show item names",
+      "ref": [
+        "Highlight ground labels / toggle highlighting",
+        "Alt / Z"
+      ]
     },
     {
       "group": "controls",
-      "key": "F",
-      "de": "Aufhebetaste · Klicksteuerung, wenn aktiviert",
-      "en": "Pickup key · click to move, if enabled"
+      "key": "F / Strg + Z",
+      "de": "Gegenstände aufheben · Klicksteuerung / WASD, wenn aktiviert",
+      "hybrid": "Items aufheben · Klicksteuerung / WASD, wenn aktiviert",
+      "en": "Item pickup · click to move / WASD, if enabled",
+      "words": "Aufhebetaste Gegenstand einsammeln Loot Beute pick up key",
+      "ref": [
+        "Pickup key · click to move, if enabled",
+        "F"
+      ]
+    },
+    {
+      "group": "controls",
+      "key": "Ö (US: `)",
+      "de": "Kreaturen anweisen",
+      "hybrid": "Minions anweisen",
+      "en": "Direct Minions",
+      "words": "Direct Minions Kreatur Minion befehlen command"
+    },
+    {
+      "group": "controls",
+      "key": "Nicht belegt",
+      "de": "Delirium-Begegnung beenden · unter Optionen → Eingabe belegen",
+      "hybrid": "End Delirium Encounter · unter Options → Input belegen",
+      "en": "End Delirium Encounter · bind under Options → Input"
     },
     {
       "group": "menus",
       "key": "I / C / G / P",
-      "de": "Inventar / Charakter / Fertigkeiten / Passivbaum",
+      "de": "Inventar / Charakter / Fertigkeiten / Fertigkeitenbaum",
       "hybrid": "Inventar / Charakter / Skills / Passive Tree",
-      "en": "Inventory / Character / Skills / Passive tree"
+      "en": "Inventory / Character / Skills / Passive tree",
+      "words": "Passivbaum Passive-Fertigkeiten-Baum Talentbaum Skilltree Skill tree Passives"
     },
     {
       "group": "menus",
       "key": "U / Strg + U",
-      "de": "Weltkarte und Quests / Atlas-Passivbaum",
-      "hybrid": "Weltkarte und Quests / Atlas Passive Tree",
-      "en": "World map and quests / Atlas passive tree"
+      "de": "Weltkarte und Quests / Atlas-Fertigkeitenbaum",
+      "hybrid": "Weltkarte und Quests / Atlas Skill Tree",
+      "en": "World map and quests / Atlas skill tree",
+      "words": "Atlas-Passivbaum Atlas Passive Tree",
+      "ref": [
+        "World map and quests / Atlas passive tree",
+        "U / Strg + U"
+      ]
     },
     {
       "group": "menus",
       "key": "Tab / Pfeiltasten",
-      "de": "Kartenoverlay / Kartenoverlay verschieben",
-      "en": "Toggle area map / pan area map"
+      "de": "Karten-Einblendung / Karten-Einblendung verschieben",
+      "hybrid": "Overlay Map / Overlay Map verschieben",
+      "en": "Toggle overlay map / pan overlay map",
+      "words": "Kartenoverlay Karte Minimap area map",
+      "ref": [
+        "Toggle area map / pan area map",
+        "Tab / Pfeiltasten"
+      ]
     },
     {
       "group": "menus",
       "key": "O / Esc",
-      "de": "Optionen / Menü oder NPC-Dialog überspringen",
-      "en": "Options / menu or skip NPC dialogue"
+      "de": "Optionen / Menü, hält allein gespielt das Spiel an oder überspringt NPC-Dialoge",
+      "hybrid": "Optionen / Menü, pausiert im Solo-Spiel oder überspringt NPC-Dialoge",
+      "en": "Options / menu, pauses solo play or skips NPC dialogue",
+      "words": "Pause pausieren anhalten Einstellungen settings",
+      "ref": [
+        "Options / menu or skip NPC dialogue",
+        "O / Esc"
+      ]
     },
     {
       "group": "menus",
       "key": "Leertaste",
-      "de": "Offene UI-Fenster schließen",
-      "en": "Close open UI panels"
+      "de": "Alle Fenster schließen",
+      "en": "Close open UI panels",
+      "words": "Offene UI-Fenster Close All User Interface Spacebar"
     },
     {
       "group": "menus",
@@ -384,41 +442,73 @@
     {
       "group": "menus",
       "key": "J / L / H",
-      "de": "Freunde / Rangliste / Herausforderungen",
+      "de": "Soziales / Rangliste / Herausforderungen",
       "hybrid": "Social / Ladder / Challenges",
-      "en": "Social / Ladder / Challenges"
+      "en": "Social / Ladder / Challenges",
+      "words": "Freunde Freundesliste friends Leaderboard"
     },
     {
       "group": "menus",
       "key": "K / N / M",
-      "de": "Cosmetics / MTX-Stash / Shop",
-      "en": "Cosmetics / MTX stash / Shop"
+      "de": "Kosmetisches / Mikrotransaktionen / Shop",
+      "hybrid": "Cosmetics / MTX-Liste / Shop",
+      "en": "Cosmetics / microtransaction list / shop",
+      "words": "MTX-Stash Kosmetik",
+      "ref": [
+        "Cosmetics / MTX stash / Shop",
+        "K / N / M"
+      ]
     },
     {
       "group": "menus",
       "key": "V",
-      "de": "League-Interaktion",
-      "en": "League interaction"
+      "de": "Liga-Oberfläche",
+      "hybrid": "League Interface",
+      "en": "League Interface",
+      "words": "League-Interaktion League interaction",
+      "ref": [
+        "League interaction",
+        "V"
+      ]
+    },
+    {
+      "group": "menus",
+      "key": "B",
+      "de": "Runenbuch öffnen",
+      "hybrid": "Runeshape Tome öffnen",
+      "en": "Open Runeshape Tome",
+      "words": "Runenbuch Runeshape book Expedition Runen"
+    },
+    {
+      "group": "menus",
+      "key": "Ä (US: ')",
+      "de": "Liga-Fenster",
+      "hybrid": "League Panel",
+      "en": "League Panel"
     },
     {
       "group": "menus",
       "key": "F1 / F8",
-      "de": "Performance-Anzeige / Screenshot",
-      "en": "Performance metrics / screenshot"
+      "de": "Performance-Metriken / Screenshot",
+      "hybrid": "Performance Metrics / Screenshot",
+      "en": "Performance metrics / screenshot",
+      "words": "Performance-Anzeige FPS Leistung Bildschirmfoto"
     },
     {
       "group": "stash",
       "key": "Strg + Linksklick",
-      "de": "Item oder Stapel verschieben · Affinität des Truhenfachs greift",
-      "hybrid": "Item oder Stapel verschieben · Stash Affinity greift",
-      "en": "Move item or stack · uses stash affinity"
+      "de": "Gegenstand oder Stapel verschieben · Fach-Zuweisung greift",
+      "hybrid": "Item oder Stapel verschieben · Tab Affinity greift",
+      "en": "Move item or stack · uses stash affinity",
+      "words": "Affinität des Truhenfachs Stash Affinity schnell einlagern umlagern verkaufen quick transfer sell"
     },
     {
       "group": "stash",
       "key": "Strg + Shift + Linksklick",
-      "de": "Ins offene Truhenfach legen · Affinität umgehen",
-      "hybrid": "Ins offene Stash-Tab legen · Affinity umgehen",
-      "en": "Move to the open stash tab · bypass affinity"
+      "de": "Ins offene Truhenfach legen · Fach-Zuweisung umgehen",
+      "hybrid": "Ins offene Stash-Tab legen · Tab Affinity umgehen",
+      "en": "Move to the open stash tab · bypass affinity",
+      "words": "Affinität Stash Affinity"
     },
     {
       "group": "stash",
@@ -431,14 +521,20 @@
       "group": "stash",
       "key": "Shift + Linksklick",
       "de": "Stapel teilen; mit Stapel am Cursor einzeln ablegen",
-      "en": "Split stack; place individual items while holding a stack"
+      "en": "Split stack; place individual items while holding a stack",
+      "words": "splitten aufteilen halbieren stacks"
     },
     {
       "group": "stash",
       "key": "Strg + F",
-      "de": "Suchfeld in der Truhe, beim Händler oder im Passivbaum fokussieren",
-      "hybrid": "Suchfeld in Stash, beim Händler oder im Tree fokussieren",
-      "en": "Focus search in stash, vendor or tree"
+      "de": "Suchfeld in Truhe, Fertigkeitenbaum und Atlas, beim Händler und beim Gemmenschneiden fokussieren",
+      "hybrid": "Suchfeld in Stash, Passive Tree und Atlas, beim Händler und beim Gemcutting fokussieren",
+      "en": "Focus search in stash, passive tree, Atlas, vendor or gemcutting",
+      "words": "Suche suchen finden Passivbaum find",
+      "ref": [
+        "Focus search in stash, vendor or tree",
+        "Strg + F"
+      ]
     },
     {
       "group": "stash",
@@ -450,21 +546,41 @@
     {
       "group": "stash",
       "key": "Alt / Shift",
-      "de": "Beim Hover erweiterte Itemdaten / ausgerüstetes Item vergleichen",
-      "en": "Advanced item details / compare equipped item while hovering"
+      "de": "Beim Draufzeigen Modifikator-Beschreibungen / ausgerüsteten Gegenstand vergleichen",
+      "hybrid": "Beim Hover Advanced Item Descriptions / ausgerüstetes Item vergleichen",
+      "en": "Advanced item details / compare equipped item while hovering",
+      "words": "Erweiterte Itemdaten Mods Affixe Tiers"
+    },
+    {
+      "group": "stash",
+      "key": "Alt halten",
+      "de": "Pop-up anpinnen",
+      "en": "Pin popup",
+      "words": "Tooltip festhalten fixieren"
     },
     {
       "group": "stash",
       "key": "Strg + C",
-      "de": "Itemtext unter dem Cursor kopieren",
-      "en": "Copy the hovered item's text"
+      "de": "Text des Gegenstands unter dem Cursor kopieren",
+      "hybrid": "Itemtext unter dem Cursor kopieren",
+      "en": "Copy the hovered item's text",
+      "words": "copy item"
+    },
+    {
+      "group": "stash",
+      "key": "Strg + Alt + C",
+      "de": "Text des Gegenstands mit Mod-Stufen und Wertebereichen kopieren",
+      "hybrid": "Itemtext mit Mod-Tiers und Wertebereichen kopieren",
+      "en": "Copy item text with mod tiers and ranges",
+      "words": "Tier Range erweitert"
     },
     {
       "group": "stash",
       "key": "Rechtsklick → Linksklick",
-      "de": "Sphäre oder Schriftrolle auswählen und aufs Ziel anwenden",
+      "de": "Sphäre oder Rolle auswählen und aufs Ziel anwenden",
       "hybrid": "Orb oder Scroll auswählen und aufs Ziel anwenden",
-      "en": "Select an orb or scroll and apply it to the target"
+      "en": "Select an orb or scroll and apply it to the target",
+      "words": "Schriftrolle Identifikationsrolle Scroll of Wisdom benutzen"
     },
     {
       "group": "stash",
@@ -478,7 +594,8 @@
       "key": "Strg + Linksklick",
       "de": "Verhüllter oder Doryani · Inventar identifizieren",
       "hybrid": "Hooded One oder Doryani · Inventar identifizieren",
-      "en": "Hooded One or Doryani · identify inventory"
+      "en": "Hooded One or Doryani · identify inventory",
+      "words": "alle Gegenstände Items all items"
     },
     {
       "group": "npc",
@@ -515,22 +632,73 @@
     },
     {
       "group": "npc",
+      "key": "Strg + Linksklick",
+      "de": "Händler in der Prüfung der Sekhemas · ohne Nachfrage kaufen",
+      "hybrid": "Merchant im Trial of the Sekhemas · ohne Nachfrage kaufen",
+      "en": "Merchant in the Trial of the Sekhemas · quick purchase",
+      "words": "Sanctum"
+    },
+    {
+      "group": "npc",
       "key": "Strg + Alt + Linksklick",
-      "de": "Doryani · Atlas-Respec",
-      "en": "Doryani · refund Atlas passives"
+      "de": "Doryani · Atlas-Fertigkeiten zurücksetzen",
+      "hybrid": "Doryani · Atlas Passives zurücksetzen",
+      "en": "Doryani · refund Atlas passives",
+      "words": "Atlas-Respec"
     },
     {
       "group": "travel",
       "key": "Strg + Linksklick",
       "de": "Gebietseingang oder Wegpunkt-Ziel · Instanz auswählen",
       "hybrid": "Gebietseingang oder Waypoint-Ziel · Instanz auswählen",
-      "en": "Area entrance or waypoint destination · select instance"
+      "en": "Area entrance or waypoint destination · select instance",
+      "words": "neue Instanz new instance"
     },
     {
       "group": "travel",
       "key": "Strg + Linksklick",
       "de": "Atlas-Schnellreise-Button · zur Stadt",
       "en": "Atlas quick travel button · travel to town"
+    },
+    {
+      "group": "travel",
+      "key": "Shift halten",
+      "de": "Charakterwahl · direkt in der Stadt statt im Versteck starten",
+      "hybrid": "Charakterwahl · direkt in der Stadt statt im Hideout starten",
+      "en": "Character selection · log into town instead of your hideout",
+      "words": "Login einloggen"
+    },
+    {
+      "group": "travel",
+      "key": "Rechtsklick",
+      "de": "Karte im Atlas · Markierung setzen",
+      "hybrid": "Map im Atlas · Bookmark setzen",
+      "en": "Atlas map · set a bookmark",
+      "words": "Favorit merken markieren"
+    },
+    {
+      "group": "travel",
+      "key": "Alt halten / Strg halten",
+      "de": "Tempelkonsole · Rauminteraktionen zeigen / Raumplatzierung überspringen",
+      "hybrid": "Temple Console · Rauminteraktionen zeigen / Raumplatzierung überspringen",
+      "en": "Temple Console · show room interactions / skip room placement",
+      "words": "Tempel Vaal Räume"
+    },
+    {
+      "group": "travel",
+      "key": "R / Shift + R / F / Entf",
+      "de": "Versteck bearbeiten · Objekt drehen (R, Shift + R) / umdrehen / entfernen",
+      "hybrid": "Hideout bearbeiten · Objekt drehen (R, Shift + R) / umdrehen / entfernen",
+      "en": "Edit hideout · rotate (R, Shift + R) / flip / reclaim object",
+      "words": "Dekoration Deko decoration"
+    },
+    {
+      "group": "travel",
+      "key": "Nicht belegt",
+      "de": "Erstelle ein Portal · unter Optionen → Eingabe belegen",
+      "hybrid": "Create a Portal · unter Options → Input belegen",
+      "en": "Create a Portal · bind under Options → Input",
+      "words": "Portalrolle Stadtportal Town Portal scroll"
     },
     {
       "group": "skills",
@@ -560,67 +728,110 @@
       "en": "On assigned skill · skill cosmetics"
     },
     {
+      "group": "skills",
+      "key": "Enter",
+      "de": "Suche im Fertigkeitenbaum · zum nächsten Treffer springen",
+      "hybrid": "Suche im Passive Tree · zum nächsten Treffer springen",
+      "en": "Passive tree search · jump to the next result",
+      "words": "Passivbaum"
+    },
+    {
+      "group": "skills",
+      "key": "Nicht belegt",
+      "de": "Schnellzuweisung von Stärke, Geschick und Intelligenz · unter Optionen → Eingabe belegen",
+      "hybrid": "Quick Allocate Strength, Dexterity, Intelligence · unter Options → Input belegen",
+      "en": "Quick Allocate Strength, Dexterity, Intelligence · bind under Options → Input",
+      "words": "Attribute Attribut-Schnellauswahl Attributes"
+    },
+    {
       "group": "chat",
       "key": "Enter / Strg + Enter",
-      "de": "Chat / letzter Whisper-Empfänger",
-      "en": "Chat / last whisper recipient"
+      "de": "Chat / Flüster-Chat",
+      "hybrid": "Chat / Whisper",
+      "en": "Chat / whisper",
+      "words": "letzter Whisper-Empfänger last whisper recipient flüstern schreiben antworten reply",
+      "ref": [
+        "Chat / last whisper recipient",
+        "Enter / Strg + Enter"
+      ]
     },
     {
       "group": "chat",
       "key": "Shift + Enter / Strg + Shift + Enter",
-      "de": "Global / Party-Chat",
+      "de": "Globaler Chat / Gruppenchat",
+      "hybrid": "Global / Party-Chat",
       "en": "Global / party chat"
     },
     {
       "group": "chat",
       "key": "Strg + Alt + Linksklick",
-      "de": "Item im Chat verlinken",
-      "en": "Link item in chat"
+      "de": "Gegenstand im Chat verlinken",
+      "hybrid": "Item im Chat verlinken",
+      "en": "Link item in chat",
+      "words": "linken posten zeigen teilen share post"
     },
     {
       "group": "trade",
-      "key": "/",
-      "de": "Market öffnen · englische Tastenreferenz",
-      "en": "Open Market · English keyboard reference",
-      "only": "trade",
-      "verify": true
+      "key": "# (US: /)",
+      "de": "Handelsmarkt öffnen",
+      "hybrid": "Trade Market öffnen",
+      "en": "Open Trade Market",
+      "words": "Market Markt Handel",
+      "only": "trade"
     },
     {
       "group": "trade",
       "key": "Shift + Alt + Linksklick",
-      "de": "Über ein Item die Market-Suche befüllen",
+      "de": "Suche im Handelsmarkt mit einem Gegenstand befüllen",
+      "hybrid": "Suche im Trade Market mit einem Item befüllen",
       "en": "Search the market using the item under the cursor",
+      "words": "Market-Suche",
       "only": "trade"
     },
     {
       "group": "trade",
       "key": "Strg-Klick / Alt-Klick / Strg + Alt-Klick",
-      "de": "Ange · Währungstausch / Glücksspiel / Händlerfenster",
+      "de": "Ange · Währungsmarkt / Glücksspiel / Händlerfenster",
       "hybrid": "Ange · Currency Exchange / Gamble / Merchant-Fenster",
       "en": "Ange · exchange / gamble / merchant window",
+      "words": "Währungstausch Currency Exchange",
       "only": "trade"
     },
     {
       "group": "trade",
       "key": "Strg + Linksklick",
-      "de": "Währungstausch · Währung ins Angebotsfeld übernehmen",
-      "hybrid": "Currency Exchange · Currency ins Angebotsfeld übernehmen",
-      "en": "Currency exchange · put currency in the offer field",
+      "de": "Währungsmarkt · Gegenstand als „Ich biete“ wählen",
+      "hybrid": "Currency Exchange · Item als „I Have“ wählen",
+      "en": "Currency Exchange · set item as “I Have”",
+      "words": "Währungstausch Angebotsfeld offer",
+      "ref": [
+        "Currency exchange · put currency in the offer field",
+        "Strg + Linksklick"
+      ],
+      "only": "trade"
+    },
+    {
+      "group": "trade",
+      "key": "Strg + Shift + Linksklick",
+      "de": "Währungsmarkt · Gegenstand als „Ich möchte“ wählen",
+      "hybrid": "Currency Exchange · Item als „I Want“ wählen",
+      "en": "Currency Exchange · set item as “I Want”",
+      "words": "Währungstausch",
       "only": "trade"
     },
     {
       "group": "verify",
       "key": "Optionen → Eingabe",
-      "de": "Direct Minions, League Panel, Hilfe und B am eigenen Layout prüfen",
-      "en": "Check Direct Minions, league panel, help and B on your layout",
+      "de": "Hilfe (US ;) am eigenen Layout prüfen",
+      "en": "Check help (US ;) on your layout",
       "verify": true
     },
     {
       "group": "verify",
       "key": "Optional belegen",
-      "de": "Portal, Ritual, Delirium, Prüfung/Ultimatum und Attribut-Schnellauswahl im Client prüfen",
-      "hybrid": "Portal, Ritual, Delirium, Trial/Ultimatum und Attribut-Schnellauswahl im Client prüfen",
-      "en": "Check portal, Ritual, Delirium, trial / Ultimatum and attribute allocation in the client",
+      "de": "Ritual und Prüfung/Ultimatum im Client prüfen",
+      "hybrid": "Ritual und Trial/Ultimatum im Client prüfen",
+      "en": "Check Ritual and trial / Ultimatum in the client",
       "verify": true
     },
     {
@@ -642,7 +853,8 @@
       "en": "Menus & HUD"
     },
     "stash": {
-      "de": "Stash, Items & Crafting",
+      "de": "Truhe, Gegenstände & Crafting",
+      "hybrid": "Stash, Items & Crafting",
       "en": "Stash, items & crafting"
     },
     "npc": {
@@ -654,7 +866,8 @@
       "en": "Travel & instances"
     },
     "skills": {
-      "de": "Gems & Waffensets",
+      "de": "Gemmen & Waffensets",
+      "hybrid": "Gems & Waffensets",
       "en": "Gems & weapon sets"
     },
     "chat": {
@@ -662,7 +875,8 @@
       "en": "Chat"
     },
     "trade": {
-      "de": "Trade",
+      "de": "Handel",
+      "hybrid": "Trade",
       "en": "Trade"
     },
     "verify": {

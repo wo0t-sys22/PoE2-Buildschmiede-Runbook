@@ -24,14 +24,10 @@ ITEM_COPY_ACTION = 20
 # for the item's own details longer got an empty price check (26.12.2026). What is copied is the item under the mouse
 # as the keys are let go, and only while the same game is still in front.
 ITEM_COPY_WAIT = 6.0
-# The second Ctrl+C, sent when the game missed the first, holds its keys longer, and its answer is awaited this long
-# (s, the first one's .45): at a vendor with both inventories open the game missed both quick tries in nine of ten
-# presses (HotteMaxx, 20.12.2026).
-ITEM_COPY_RETRY_WAIT = .9
-# After the Runbook key the second one waits until the reading found nothing, at most this long (s).
-ITEM_COPY_RETRY_LATEST = 2.5
-# It is not sent while the player holds anything: what was held before the first one gets this long to be let go (s).
-ITEM_COPY_HANDS_WAIT = .5
+# How long the item may take to arrive after the Ctrl+C (s), over slow frames of the game. GGG allows one action per key
+# press, so each press sends one Ctrl+C and no second one where the game missed it: once this is over the Runbook asks
+# for another press.
+ITEM_COPY_ANSWER_WAIT = .9
 # Opens the search and lets the player type right away, even while the HUD is locked.
 SEARCH_FOCUS_ACTION = 21
 # Internal: Escape, or B alone on a controller, closes the newest price check window, also with the game in front.

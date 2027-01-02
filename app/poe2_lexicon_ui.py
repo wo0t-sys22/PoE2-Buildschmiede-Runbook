@@ -29,7 +29,7 @@ from poe2_preview import (RELATION_LABELS, change_parts, change_text, changes_he
                           preview_note, preview_relations, preview_terms, removed_patch)
 from poe2_overlay_controls import FlowRow, detail_action, detail_variant
 from poe2_overlay_lookup import (AFFIX_TIPS, GEM_ATTRIBUTE_BADGES, catalogue_entries, editorial_entries, find_entries,
-                                 lexicon_search_entries, lexicon_terms_and_items, lineage_support_entries,
+                                 lexicon_search_entries, lexicon_terms_and_items, lineage_support_entries, listed_nodes,
                                  lookup_favorite_path, lookup_gem_attributes, lookup_kind, lookup_tag,
                                  make, modifier_entries, published_terms, search_entries, website_terms)
 from poe2_overlay_theme_art import mix_color
@@ -166,7 +166,7 @@ class LexiconBrowser:
             currency = group == "currency" or self.facet == "currency"
             entries = (entry for entry in items if (entry.target["facet"] == "currency") == currency)
         elif group in NODE_GROUPS:
-            entries = catalogue_entries(language, "nodes")
+            entries = listed_nodes(language)
             if self.group != "nodes":
                 entries = (entry for entry in entries if entry.target["facet"] in NODE_GROUPS[group])
         elif group == "mods":
@@ -402,6 +402,15 @@ def _localized_url(url, language):
     if not any(key == "sprache" for key, _ in params):
         params.append(("sprache", language))
     return urlunsplit(parts._replace(query=urlencode(params)))
+
+
+def reference_link(label, url, language):
+    """A page of PoE2DB in the words of the language: the website names it in German, and beside English text stood
+    "PoE2DB · Doryanis Wissenschaft"."""
+    if language == "de" or "://poe2db.tw/de/" not in url or not str(label).startswith("PoE2DB · "):
+        return label, url
+    url = url.replace("://poe2db.tw/de/", "://poe2db.tw/us/")
+    return "PoE2DB · " + unquote(urlsplit(url).path).rpartition("/")[2].replace("_", " "), url
 
 
 def _page_key(name):
@@ -1043,7 +1052,7 @@ def _render_article(window, language, message, row, button, link, pages, *, pict
             if isinstance(label, dict):
                 label = label.get(language) or label.get("en" if en else "de")
             if label:
-                links.append((label, item["url"]))
+                links.append(reference_link(label, item["url"], language))
 
     def guide_links(entries):
         for label, action, guide_url in entries:

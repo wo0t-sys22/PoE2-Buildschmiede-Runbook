@@ -119,14 +119,16 @@ class OwnLines:
         self._go_by(self.mod_list, every=True)
 
     def _checks(self):
-        """{filter: (checked, the lines a total took the place of)}, by their ids: other rows may be drawn since."""
-        return {controls.modifier.id: (controls.checked.get(), tuple(other.modifier.id for other in controls.replaced))
-                for controls in self.filter_rows}
+        """{filter: (checked, the lines a total took the place of, whether the player switched it off)}, by their ids:
+        other rows may be drawn since."""
+        return {controls.modifier.id: (controls.checked.get(), tuple(other.modifier.id for other in controls.replaced),
+                                       controls.dropped) for controls in self.filter_rows}
 
     def _set_checks(self, checks):
         rows = {controls.modifier.id: controls for controls in self.filter_rows}
-        for ident, (checked, replaced) in checks.items():
+        for ident, (checked, replaced, dropped) in checks.items():
             if ident in rows:
+                rows[ident].dropped = dropped
                 rows[ident].checked.set(checked)
                 rows[ident].replaced = tuple(rows[other] for other in replaced if other in rows)
 
@@ -146,8 +148,12 @@ class OwnLines:
                       if total.checked.get() and any(total.takes(line.modifier.id) for line in lines)]
             for total in totals:
                 total.checked.set(False)
+            # All of them before the first gives back: a line two totals took the place of leaves the other one none, and
+            # that one took lines nobody had chosen for its own.
             for total in totals:
-                self._give_back(total, every)
+                self._stood_for(total, every)
+            for total in totals:
+                self._release(total)
             return
         chosen = [line.modifier.id for line in lines if line.checked.get()]
         totals = [total for total in totals if not total.checked.get() and any(map(total.takes, chosen))]
@@ -157,21 +163,25 @@ class OwnLines:
             self._stand_in(total)
 
     def _give_back(self, total, every=False):
-        """The lines of an unchecked total take its place: those it had unchecked, or `every` one it counts. No rune
-        that was not chosen itself: anyone can put it in."""
+        """The lines of an unchecked total take its place."""
+        self._stood_for(total, every)
+        self._release(total)
+
+    def _stood_for(self, total, every):
+        """The lines a total gives back: those it had unchecked, or `every` one it counts. No rune that was not chosen
+        itself: anyone can put it in."""
         own = [line for line in self._own_lines() if total.takes(line.modifier.id)]
         lines = [line for line in own if line.side != "rune"]
         if every:
             total.replaced = tuple(lines)
         elif not total.replaced:
             total.replaced = tuple(lines or own)
-        self._release(total)
 
     def show_mods(self, key):
         if key == self.mod_list or key not in self._mod_lists():
             return
         before = self._turn_list(self.mod_list, key)
-        if not super().show_mods(key) and {ident: checked for ident, (checked, _) in before.items()} != self.turned[2]:
+        if not super().show_mods(key) and {ident: checked for ident, (checked, *_) in before.items()} != self.turned[2]:
             self._query_changed()
 
     def _turn_list(self, left, key):
@@ -181,9 +191,12 @@ class OwnLines:
             # Nothing was chosen in between: the way back finds the search it left.
             self._set_checks(self.turned[1])
         else:
+            chosen = self._beyond_limit()  # by hand: that choice holds in the other list, too
             self._go_by(key)
             if key == "pseudo":
                 self._sum_resistances()
+            if not chosen:
+                self._drop_beyond_limit()  # a line of two attributes is two totals there
         self.turned = left, before, self.selected_modifiers()
         return before
 
@@ -205,7 +218,7 @@ class OwnLines:
         """Also with nothing done but opening the other list."""
         return super()._unchosen() or (
             self.turned is not None and self.turned[2] == self.selected_modifiers()
-            and {ident: checked for ident, (checked, _) in self.turned[1].items()} == self.first_checks)
+            and {ident: checked for ident, (checked, *_) in self.turned[1].items()} == self.first_checks)
 
 
 class TitleButtons(tk.Frame):
@@ -219,7 +232,7 @@ class TitleButtons(tk.Frame):
         for key in titles:
             button = self.buttons[key] = ttk.Button(self, command=lambda key=key: press(key), cursor="hand2",
                                                     takefocus=False)
-            button.configure(padding=(px(12), px(6)))
+            button.configure(padding=(px(16), px(8)) if len(titles) > 1 else (px(12), px(6)))
             if icon and len(titles) == 1:
                 button.picture = hud_icon(self, icon, px(16), dialog.colors.text)
                 button.configure(image=button.picture, compound="left")
@@ -229,7 +242,8 @@ class TitleButtons(tk.Frame):
         for key, button in self.buttons.items():
             lit = shown and key == self.chosen
             sign = f"  {'▾' if shown else '▸'}" if arrow and key == self.chosen else ""
-            button.configure(text=self.titles[key] + sign, style=self.dialog._fold_style(lit))
+            button.configure(text=self.titles[key] + sign, style=self.dialog._fold_style(
+                lit, *((12,) if len(self.titles) > 1 else ())))
 
 
 class PseudoList(tk.Frame):

@@ -139,8 +139,8 @@ def defences(item, db):
 def defence_chips(owner, item):
     """"Energieschild 143": what the item adds up to (feedback on the 2.3 beta, 24.12.2026)."""
     names = dict(DEFENCES)
-    return [{"text": f"{owner.text(names[key][0], names[key][1])} {total}",
-             "tip": (owner.text(names[key][0], names[key][1]), owner.text(
+    return [{"text": f"{owner.text(*names[key])} {total}",
+             "tip": (owner.text(*names[key]), owner.text(
                  f"Gesamtwert mit Mods, Sockeln und Qualität. Die Basis allein hat {own}.",
                  f"Total with modifiers, sockets and quality. The base alone has {own}."))}
             for key, (total, own) in defences(item, owner.db).items()]

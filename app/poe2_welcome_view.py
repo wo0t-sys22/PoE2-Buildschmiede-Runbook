@@ -25,7 +25,7 @@ from poe2_campaign_way import section_id
 from poe2_experience import DEFAULT_GUIDE_MODE, EXPERIENCE_LEVELS, FOCUS_MODES, UNLOCK_MARK, experience_allows
 from poe2_focus_route import focus_view
 from poe2_hotkeys import price_key
-from poe2_language import CATALOG, area_label, pair_text
+from poe2_language import CATALOG, area_label, pair_text, ui_text
 from poe2_mod_icons import sign_icon
 from poe2_overlay_base import (
     BOSS_MARKER, CARD_ACCENTS, CARD_BACKGROUNDS, COLOR_INTENSITY, DETAILED_DEFAULT_ZOOM, HUD_ICON_ART, INFO,
@@ -913,7 +913,7 @@ class WelcomeWindow:
         for heading, title, tone, rows in sample_sections(mode):
             if y + px(38) + step > bottom:
                 return
-            y = self.band(sheet, left, y, right, title.get(self.language) or heading, TONES.get(tone, INFO),
+            y = self.band(sheet, left, y, right, title.get(self.language) or ui_text(heading, self.language), TONES.get(tone, INFO),
                           TRACKER_TOPICS.get(heading, ("", "", "detailed"))[2]) + px(8)
             for row in rows:
                 room = int((bottom - y) // step)
@@ -1146,8 +1146,6 @@ class WelcomeWindow:
             return
         app.language = self.language
         app.timer_visible = self.timer_visible
-        if not app.timer_visible:
-            app.speedrun_details_open = False
         app.mode = new_mode
         app.apply_experience(self.values["experience"])
         app._initialize_detailed_zoom()

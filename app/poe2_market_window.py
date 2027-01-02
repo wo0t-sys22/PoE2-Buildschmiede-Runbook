@@ -1107,7 +1107,7 @@ class MarketWindow(KeptPlace):
             why = (state.problem[self.language == "en"] if state and state.problem
                    else self.text("Marktpreise für diese Liga sind derzeit nicht verfügbar",
                                   "Market prices for this league are currently unavailable"))
-            chip = {"text": self.text("Warum?", "Why?"), "tip": ("", why)}
+            chip = {"text": self.text("Warum?", "Why?"), "tip": ("", why[:1].upper() + why[1:])}
             y = sheet.chips(0, width, y + px(12), [chip], align="center", size=12, height=34)
         action = {"search": (self.text("Suche leeren", "Clear search"), self.clear_search),
                   "prices": (self.text("Erneut laden", "Try again"), self.reload)}.get(kind)

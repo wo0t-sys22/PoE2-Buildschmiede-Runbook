@@ -31,6 +31,8 @@ HYBRID_TERMS = {
     "Steinerne Zitadelle": "Stone Citadel", "Steinernen Zitadelle": "Stone Citadel",
     "Brunnen der Seelen": "Well of Souls", "Prüfung der Sekhemas": "Trial of the Sekhemas",
     "Prüfung des Chaos": "Trial of Chaos", "Verwertungsbank": "Salvage Bench",
+    # The client's name is "Währungsmarkt"; older texts of the website still say "Währungstausch".
+    "Währungsmarkt": "Currency Exchange", "am Währungsmarkt": "an der Currency Exchange",
     "Währungstausch": "Currency Exchange", "Kartenapparat": "Map Device",
     "Waffenset-Passivpunkte": "Weapon Set Passive Points", "Waffenset I": "Weapon Set I",
     "Waffenset II": "Weapon Set II", "Gegenstandsstufe": "Item Level", "Gemmenstufe": "Gem Level",
@@ -94,12 +96,37 @@ def _hybrid_vocabulary():
     return table, pattern
 
 
+# "Orb" and "Augment Socket" are masculine, the German names in their place are not: "deine nächste Erhabene Sphäre"
+# becomes "dein nächster Exalted Orb".
+_ORB = r"(?=(?:[A-Z][\w']* )*Orb\b)"
+_MASCULINE = tuple((re.compile(pattern), text) for pattern, text in (
+    (r"\bdeine nächste (?=Divine Orb, die )(Divine Orb), die ", r"dein nächster \1, der "),
+    (r"\bdeine nächste " + _ORB, "dein nächster "),
+    (r"(?<=entfernt )deine " + _ORB, "dein "),
+    (r"(?<=für )eine " + _ORB, "einen "),
+    (r"(?:(?<=kann )|(?<=, ob )|(?<=daraus )|(?<=liegt ))eine " + _ORB, "ein "),
+    (r"(?<=[Nn]utze )eine " + _ORB, "einen "),
+    (r"(?<= ist )die (?=Divine Orb kostbar)", "der "),
+    (r"\beine Augment Socket\b", "einen Augment Socket"),
+    (r"(?<=Augment Socket, )die (?=eine Rune )", "der "),
+))
+
+
+def _masculine(text):
+    """A hybrid text with the articles its English names need."""
+    if "Orb" in text or "Augment Socket" in text:
+        for wrong, right in _MASCULINE:
+            text = wrong.sub(right, text)
+    return text
+
+
 def localized_copy(values, language):
     value = lexicon_prose(values, language).replace(r"\n", "\n").strip()
     value = _MARKUP.sub(r"\2", value)
     if value and language == "hybrid":
         table, pattern = _hybrid_vocabulary()
         value = pattern.sub(lambda match: table.get(match[0].casefold(), match[0]), value)
+        value = _masculine(value)
     return value
 
 
@@ -264,20 +291,23 @@ def augment_slot_label(slot, language):
 
 
 def _augment_summary(row):
-    """Where the augment goes and, if it is the same everywhere, what it does: (de, en) or None."""
+    """Where the augment goes and, if it is the same everywhere, what it does: (de, en, hybrid) or None. Hybrid names
+    gear and modifiers as the card "Wirkung je Ausrüstung" below it, in English."""
     effects = augments().get(row.get("currencyId")) or {}
     if not effects:
         return None
     slots = {language: [augment_slot_label(slot, language) for slot in effects] for language in ("de", "en")}
     de_slots, en_slots = _join(slots["de"], "und"), _join(slots["en"], "and")
+    hybrid_slots = _join(slots["en"], "und")
     texts = {json.dumps(value, sort_keys=True, ensure_ascii=False) for value in effects.values()}
     if len(texts) == 1:
         effect = next(iter(effects.values()))
         de_effect = "; ".join(effect.get("de") or effect.get("en") or ())
         en_effect = "; ".join(effect.get("en") or ())
         if de_effect and en_effect:
-            return f"{de_slots}: {de_effect}", f"{en_slots}: {en_effect}"
-    return f"Eigene Wirkung je Ausrüstung: {de_slots}.", f"A different effect in each kind of gear: {en_slots}."
+            return f"{de_slots}: {de_effect}", f"{en_slots}: {en_effect}", f"{hybrid_slots}: {en_effect}"
+    return (f"Eigene Wirkung je Ausrüstung: {de_slots}.", f"A different effect in each kind of gear: {en_slots}.",
+            f"Eigene Wirkung je Ausrüstung: {hybrid_slots}.")
 
 
 def template_line(tip, language):
@@ -348,7 +378,7 @@ def currency_family(row):
 
 
 def currency_summary_rule(row):
-    """The standard effect text (de, en) of a currency without game or hand text, or None."""
+    """The standard effect text, (de, en) or (de, en, hybrid), of a currency without game or hand text, or None."""
     if unconfirmed(row):
         return REFERENCE_CURRENCY[:2]
     # Runes, soul cores, idols and every other augment with known effects, such as Atziri's theses.
@@ -369,7 +399,8 @@ def template_texts():
     known.update(line(*REFERENCE_CURRENCY[:2], language) for language in LANGUAGES)
     for row in currencies().values():
         if rule := currency_summary_rule(row):
-            known.update(line(*rule, language) for language in LANGUAGES)
+            known.update(template_line(rule, language) for language in LANGUAGES)
+            known.add(line(*rule[:2], "hybrid"))  # derived from the German one, as it was until 01.01.2027
         if tip := currency_template(row):
             known.update(template_line(tip, language) for language in LANGUAGES)
     return frozenset(known)
@@ -382,13 +413,19 @@ def authored_currency_practice(row, language):
     return tuple(filter(None, (localized_copy(p, language) for p in note.get("article", ()))))
 
 
+def _written(text, language):
+    """A text of the shared currency.v1.json with the articles of localized_copy, "" for a copy of a standard text: a copy
+    written before those articles is one as well."""
+    right = _masculine(text) if language == "hybrid" else text
+    return "" if {text, right} & template_texts() else right
+
+
 def shared_currency_practice(row, language):
     """A practice text the website wrote itself, or () when currency.v1.json only holds a standard text."""
     value = (row.get("practice") or {}).get(language)
     value = [text for text in value if isinstance(text, str) and text.strip()] if isinstance(value, list) else []
-    if not value or any(text in template_texts() for text in value):
-        return ()
-    return tuple(value)
+    value = tuple(_written(text, language) for text in value)
+    return value if all(value) else ()
 
 
 def currency_effect(row, language):
@@ -401,11 +438,10 @@ def currency_effect(row, language):
         return f"{notice}\n{description}" if notice else description
     if authored := localized_copy(note.get("summary"), language):
         return authored
-    shared = lexicon_prose(row.get("summary"), language)
-    if shared and shared not in template_texts():
+    if shared := _written(lexicon_prose(row.get("summary"), language), language):
         return shared
     rule = currency_summary_rule(row)
-    return line(*rule, language) if rule else ""
+    return template_line(rule, language)
 
 
 def currency_practice(row, language, notes=()):

@@ -12,6 +12,7 @@ DetailMixin lays that out on the search state of TradeDialog; DetailView is "Aus
 puts the listings beside the modifiers, VerdictView the price between the chips and the rows.
 """
 
+from copy import copy
 from decimal import Decimal
 import re
 from time import monotonic
@@ -24,8 +25,8 @@ from poe2_build_import_interface_controls import PlanMenu, RoundCard, Switch, gr
 from poe2_build_import_interface_workspace import plan_palette
 from poe2_build_items import RANGE, display_lines
 from poe2_hud_icons import hud_icon
-from poe2_item_actions import (DEFAULT_WAY, _market_roll_text, less_is_better, listing_age, market_affix_choices,
-                               market_sockets, market_summed_parts, market_tier_ladder, market_trade_bounds,
+from poe2_item_actions import (DEFAULT_WAY, _market_roll_text, less_is_better, listing_age, market_affix_choices, market_exact,
+                               market_sockets, market_summed_parts, market_tier_ladder, market_own_value,
                                market_unmatched_lines)
 from poe2_item_actions_ui import TradeDialog, _plan_theme
 from poe2_item_finder_mini import WeightedFormMixin
@@ -48,6 +49,8 @@ CHIP_TALL, CHIP_PAD, CHIP_ROUND = 26, 10, 9
 # A row: its height, its box, its column of tags and the gap between its parts in logical pixels, and the sizes of its
 # writing (Fabi, 28.12.2026: "immer noch zu unruhig", "bei 100 % zu groß"; draft A, one line for each modifier).
 ROW_TALL, BOX, TAG_ROOM, TAG_GAP, GAP = 33, 14, 46, 4, 9
+# How low the rows may get in a list that also shows what its ticks would bring in (close_rows, 01.01.2027).
+ROW_LEAST = 26
 ROW_POINTS, TAG_POINTS, FIELD_POINTS = 11, 9, 10
 LEAST_TEXT = 130  # the least room of a row's text beside its fields
 # The room of a listing's price in its line.
@@ -57,13 +60,24 @@ ROWS_AHEAD, STOCK_PAUSE = 15, 15
 ROLLED = re.compile(r"(\d+(?:[.,]\d+)?)" + RANGE.pattern.replace(r"\.\d", r"[.,]\d"))
 
 
+def close_rows(rows, more, tall, least):
+    """The height of each row, so that a list of `rows` and `more` takes no more room than `rows` alone would at `tall`:
+    the window does not grow for what stands there ahead of a tick (01.01.2027). Never below `least`. A row is (the
+    height of a text that breaks or 0, what stands below it), as such a row does not get lower."""
+    def room(every, height):
+        return sum(max(height, fixed) + below for fixed, below in every)
+
+    most = room(rows, tall)
+    return next((height for height in range(tall, least, -1) if room([*rows, *more], height) <= most), min(tall, least))
+
+
 def row_range(row):
     """The Roll of a line whose copy names its range, "104(90-125)% increased Armour": the item's own value and both ends
     as GGG's Trade counts them, a line of two numbers by its mean. None without a range."""
     found = [tuple(Decimal(part.replace(",", ".")) for part in match) for match in ROLLED.findall(row.text)]
     if not found or "|" in row.id:
         return None
-    own = market_trade_bounds(row, 0)[0]
+    own = market_own_value(row)
     value, low, high = (sum(numbers) / len(found) for numbers in zip(*found))
     low, high = min(low, high), max(low, high)
     if own is None or low == high:
@@ -202,7 +216,7 @@ class Chip(LookCanvas):
 
 class Tabs(LookCanvas):
     """Pseudo | Base Item | Crafting on one bar, so that they read as buttons (Fabi, 28.12.2026), the open one blue."""
-    TALL, POINTS, PAD, EDGE = 30, 10, 12, 2
+    TALL, POINTS, PAD, EDGE = 36, 12, 16, 2  # larger since 31.12.2026 (Fabi)
 
     def __init__(self, dialog, parent, pick):
         super().__init__(parent, ground=ground_of(parent), px=dialog.px, height=dialog.px(self.TALL),
@@ -484,11 +498,13 @@ class DetailRow:
         holder = self.holder = tk.Frame(rows.box, bg=ground)
         holder.detail_row = self
         holder.columnconfigure(5, weight=1)
-        holder.rowconfigure(0, minsize=px(ROW_TALL))
+        # Its caption is empty and as small as can be: the row's height goes by its text and its fields.
         self.toggle = ttk.Checkbutton(holder, cursor="hand2", takefocus=False, variable="",
-                                      style=dialog._check(ground, gap=False, tinted=True, box=BOX),
+                                      style=dialog._check(ground, gap=False, tinted=True, box=BOX, points=1),
                                       command=lambda: rows.clicked(self.controls))
-        self.toggle.grid(row=0, column=0, padx=(0, px(GAP)))
+        self.toggle.grid(row=0, column=0, sticky="ns", padx=(0, px(GAP)))
+        self._explains(self.toggle)
+        self.toggle.bind("<Button-1>", lambda _event: dialog._hide_tip(), add="+")  # what it says changes with the click
         tag = self.tag = RowTag(holder, font=rows.tag_font, bg=ground, width=rows.tag_room(),
                                 height=linespace(holder, rows.tag_font))
         tag.grid(row=0, column=1, padx=(0, px(GAP)))
@@ -497,9 +513,33 @@ class DetailRow:
         # The text as {coloured stat word or not: widget}, made when first asked for.
         self.captions, self.caption, self.lock, self.pair, self.sign = {}, None, None, (), None
         self.omen_sign = self.bar = self.remove = None
-        self.fields, self.art, self.extras, self.words, self.covered = (), 0, [], "", False
+        self.fields, self.art, self.extras, self.words, self.covered, self.rests = (), 0, [], "", False, False
         # The room of the text, and the line below it that holds the fields in a narrow column (_place_fields).
         self.wrap, self.below, self.under = None, False, None
+        self.tall, self.air = None, None
+        self.stand(px(ROW_TALL))
+
+    def breaks(self):
+        """Whether the text takes more than one line."""
+        return self.caption.winfo_reqheight() > 1.5 * self.rows.line
+
+    def needs(self):
+        """(the height of a text that breaks or 0, the fields below it), for close_rows."""
+        px = self.dialog.px
+        return (self.caption.winfo_reqheight() + 2 * px(3) if self.breaks() else 0,
+                self.rows.field_most + px(5) if self.below and self.fields else 0)
+
+    def stand(self, tall):
+        """As high as `tall` pixels, its one line of text with less air where that is little."""
+        if tall != self.tall:
+            self.tall = tall
+            self.holder.rowconfigure(0, minsize=tall)
+        if self.caption is not None:
+            most = self.dialog.px(3)
+            air = most if self.breaks() else min(most, max(0, tall - self.caption.winfo_reqheight()) // 2)
+            if (self.caption, air) != self.air:
+                self.air = self.caption, air
+                self.caption.grid_configure(pady=air)
 
     def _explains(self, widget):
         widget.bind("<Enter>", lambda _event: self.controls is not None and self.dialog._tip_later(
@@ -568,6 +608,8 @@ class DetailRow:
         for extra in self.extras:
             extra.destroy()
         self.tag.show((), 0)
+        self.rests = False
+        self.toggle.state(["!invalid"])
         self.extras, self.fields, self.art, self.words = [], (), 0, ""
         self.roll = self.bar = self.sign = self.omen_sign = self.remove = None
 
@@ -617,12 +659,21 @@ class DetailRow:
         dialog, controls, px = self.dialog, self.controls, self.dialog.px
         words = [word for word, stands in (("TOP", controls.modifier.id in dialog.key_rows),
                                            (dialog.text("neu", "new"), dialog._whatif_new(controls))) if stands]
-        self.words = "  ".join(words)
-        if words:
-            sign = self.sign = tk.Label(self.holder, text=self.words, bg=self.rows.ground, fg=dialog.theme.accent, bd=0,
-                                        padx=0, pady=0, font=self.rows.tag_font, cursor="hand2")
-            sign.bind("<Button-1>", lambda _event: self.toggle.invoke())
-            self._explains(sign)
+        shown = [("  ".join(words), dialog.theme.accent)] if words else []
+        if dialog.hybrids_of(controls):
+            shown.append(("Hybrid", dialog.colors.muted))  # the tooltip names its other line (Dom, 31.12.2026)
+        self.words = "  ".join(word for word, _color in shown)
+        if shown:
+            sign = self.sign = tk.Frame(self.holder, bg=self.rows.ground)
+            sign.wide = 0  # a new frame does not know its width yet
+            for word, color in shown:
+                part = tk.Label(sign, text=word, bg=self.rows.ground, fg=color, bd=0, padx=0, pady=0,
+                                font=self.rows.tag_font, cursor="hand2")
+                gap = px(6) if sign.wide else 0
+                part.pack(side="left", padx=(gap, 0))
+                sign.wide += gap + part.winfo_reqwidth()
+                part.bind("<Button-1>", lambda _event: self.toggle.invoke())
+                self._explains(part)
             self.extras.append(sign)
         if not controls.added and controls.side not in dialog.COMPUTED and (
                 omen := dialog.omen_rows.get(controls.modifier.id)):
@@ -648,7 +699,7 @@ class DetailRow:
                 room -= part.winfo_reqwidth() + px(gap)
         if self.words:
             # No word behind the text breaks it: then the tooltip says it alone.
-            font, beside = caption.cget("font"), px(6) + self.sign.winfo_reqwidth()
+            font, beside = caption.cget("font"), px(6) + self.sign.wide
             needs = max(measure(caption, font, line) for line in self.text.split("\n")) + px(4)
             if needs + beside <= room or needs > room:
                 room -= beside
@@ -696,6 +747,7 @@ class DetailRow:
             lines.append(f"{rune.count}× {name}" if rune.count > 1 else name)
         elif (source := dialog._row_source(row, controls.side)) is not None and controls.side != "rune":
             lines.append(source[0][:1].upper() + source[0][1:])
+        lines += dialog.hybrid_lines(controls)
         if spans := rows.spans(row, self.roll):
             lines.append(dialog.text("Rollt ", "Rolls ") + dialog.text(" und ", " and ").join(spans))
         if row.id in dialog.key_rows:
@@ -707,6 +759,9 @@ class DetailRow:
                                   ("Explizit", "Explicit", "Explicit")))
             lines.append(dialog.text(f"Findet auch Items, die ihn als {word} haben",
                                      f"Also finds items that have it as an {word.lower()}"))
+        if self.rests:
+            lines.append(dialog.text("Ruht, weil ihre Zeilen einzeln zählen. Ein Klick nimmt wieder die Summe.",
+                                     "Resting, as its lines count one by one. A click takes the sum again."))
         if self.covered:
             lines.append(dialog.text("Eine angehakte Summe zählt ihn schon mit", "A checked total already counts it"))
         # Only what the panel has (_bounds_panel): most rows know no tiers, one without a number has no tolerance.
@@ -772,6 +827,11 @@ class DetailRow:
             return (dialog.text("Fester Wert", "Fixed value"),
                     dialog.text("Die Toleranz ändert ihn nicht. Ein Klick löst ihn.",
                                 "The tolerance leaves it alone. A click frees it."))
+        if dialog._top_span(self.controls):
+            return (dialog.text("Sucht ganz T1", "Searches all of T1"),
+                    dialog.text("Der kleinste Wert von T1 genügt, die Toleranz ändert nichts. Ein Klick hält den Wert des "
+                                "Items fest.", "The lowest value of T1 is enough, the tolerance changes nothing. A click "
+                                "fixes the item's own value."))
         return (dialog.text("Folgt der Toleranz", "Follows the tolerance"),
                 dialog.text("Ein Klick hält den Wert des Items fest.", "A click fixes the item's own value."))
 
@@ -804,7 +864,7 @@ class DetailRow:
             if field.winfo_exists():
                 field.focus_set()
 
-        field.word, field.hint, field.begin, field.lit = word, None, begin, False
+        field.word, field.hint, field.begin, field.lit = word, None, begin, (False, self.rows.field_most)
         field.bind("<Button-1>", begin, add="+")
         return field
 
@@ -818,8 +878,11 @@ class DetailRow:
 
     # ---- after every change
 
-    def refresh(self, covered):
+    def refresh(self, covered, rests=False):
         dialog, controls = self.dialog, self.controls
+        if rests != self.rests:
+            self.rests = rests
+            self.toggle.state(["invalid" if rests else "!invalid"])
         checked, locked = bool(controls.checked.get()), controls.saved_bounds is not None
         color = dialog.colors.text if checked else dialog.colors.muted
         if self.caption.cget("fg") != color:
@@ -828,9 +891,9 @@ class DetailRow:
             self.bar.draw()
         for field in self.fields:
             # A fixed value stays as bright as any; a click into it frees it (_field), the Tab key leaves it out.
-            if field.lit != checked:
-                field.lit = checked
-                field.configure(style=self.rows.field_style(checked))
+            if field.lit != (look := (checked, self.rows.field_tall)):
+                field.lit = look
+                field.configure(style=self.rows.field_style(*look))
             field.configure(takefocus=not locked)
             if not field.get():
                 self._hint(field)
@@ -848,7 +911,11 @@ class DetailRow:
 
 class DetailRows(PseudoList):
     """The rows of the open list, "Pseudo" or "Base Item". A row is drawn once and stays: both lists draw from the same.
-    What the switch below them holds back comes last; a checked row always shows."""
+    What the switch below them holds back comes last; a checked row always shows, and what a tick would bring in stands
+    there from the start (DetailMixin._due_rows)."""
+    # The list whose rows were chosen last, {list: (what it shows ahead, what it opened with the first time)} and, of the
+    # open one, the rows it has beyond that (ids).
+    opened, ahead, late = None, {}, frozenset()
 
     def __init__(self, dialog, parent):
         ground = dialog.panel
@@ -859,6 +926,10 @@ class DetailRows(PseudoList):
         self.tag_font = dialog.family, dialog.pt(TAG_POINTS), "bold"
         self.styles, self.locks, self.room, self.digits, self.shorts = {}, {}, None, None, {}
         self.lock_room, self.wide = dialog.px(11), 0
+        # The height of a line of text and of a number in its field, and that of a field: at most, and in the open list.
+        self.line, self.number = (linespace(self, (dialog.family, dialog.pt(points))) for points in (ROW_POINTS, FIELD_POINTS))
+        self.field_most = self.field_tall = max(2 * (dialog.looks.radius + 1), self.number + 2 * dialog.px(3))
+        self.stands = None, ()  # the height of its rows, and the rows that height goes by
         self.spare, self.lines, self.listed, self.hidden = [], (), [], 0
         self.box = tk.Frame(self, bg=ground)
         self.box.pack(fill="x")
@@ -884,6 +955,7 @@ class DetailRows(PseudoList):
         for row in self.spare:
             row.release()
         self.known, self.order, self.digits, self.room, self.lines = {}, None, None, None, ()
+        self.opened, self.ahead, self.stands = None, {}, (None, ())
         self.shorts = {}
         for box in (self.others, self.ghosts):
             box.pack_forget()
@@ -892,6 +964,7 @@ class DetailRows(PseudoList):
 
     def fill(self):
         """The rows of the dialog's item."""
+        self.opened, self.ahead, self.stands = None, {}, (None, ())
         self.lines = [line for line in market_unmatched_lines(self.dialog.listing) if not veiled_side(line)]
         self._ghosts()
         self.sync()
@@ -900,7 +973,39 @@ class DetailRows(PseudoList):
 
     def _wanted(self):
         """(the rows that show, those behind the switch). No row leaves while its list is open: unchecking a box must not
-        take the row from under the pointer (`pseudo_seen`)."""
+        take the row from under the pointer (`pseudo_seen`). None comes in either: what a tick or "Alle Mods" would
+        bring stands there unchecked from the start, and the search button stays where it is (01.01.2027)."""
+        dialog = self.dialog
+        if self.opened != dialog.mod_list:
+            self.opened = dialog.mod_list
+            shown = self._ahead()
+        else:
+            shown = self._shown()
+        dialog.pseudo_seen.update(controls.modifier.id for controls in shown)
+        return shown, [controls for controls in dialog.filter_rows if not controls.modifier.well
+                       and controls.total is None and controls not in shown]
+
+    def _ahead(self):
+        """The rows of the list as it opens, with what a tick would bring in. Opened again it has the same ones, whatever
+        was chosen meanwhile."""
+        dialog, first = self.dialog, self.dialog.first_checks
+        plain = {controls.modifier.id for controls in self._shown()}
+        known, opening = self.ahead.get(dialog.mod_list, (frozenset(), None))
+        due = known | dialog._due_rows(plain)
+        # Each row it has without them stays: a total of one line, too, beside that line (_shown).
+        dialog.pseudo_seen.update(plain, due)
+        shown = self._shown()
+        if opening is None:
+            # In "Base Item" an item copied again goes by what it opened with the first time, not by what is searched now.
+            opening = plain if dialog.mod_list != "base" else {controls.modifier.id for controls in shown if not (
+                not first.get(controls.modifier.id)
+                and (controls.total is not None or controls.side in ("weapon", "defence", "rune")))} or plain
+        self.ahead = {**self.ahead, dialog.mod_list: (due, opening)}
+        self.late = frozenset(controls.modifier.id for controls in shown) - opening
+        self.stands = None, ()
+        return shown
+
+    def _shown(self):
         dialog = self.dialog
         every = [controls for controls in dialog.filter_rows if not controls.modifier.well]
         seen = dialog.pseudo_seen
@@ -912,7 +1017,7 @@ class DetailRows(PseudoList):
             # The total of a single line does not come in beside that line once it is unchecked.
             listed = [controls for controls in pseudo_rows(dialog.filter_rows, seen) if controls.total is None
                       or stays(controls) or len(controls.total.sources) > 1 or not seen.intersection(controls.covers)]
-            shown = [controls for controls in listed if controls.side != "rune" or stays(controls)]
+            return [controls for controls in listed if controls.side != "rune" or stays(controls)]
         else:
             # A searched total stands first: the resistances', and what another view searched by one.
             order = ("pseudo", "map", "enchant", "implicit", "Prefix", "Suffix", "other", "corrupted", "weapon", "defence", "rune")
@@ -924,11 +1029,15 @@ class DetailRows(PseudoList):
                     side = "corrupted"
                 return order.index(side) if side in order else order.index("other")
 
-            shown = sorted((controls for controls in every if stays(controls) or controls.total is None
-                            and controls.side not in ("weapon", "defence", "rune")), key=place)
-        seen.update(controls.modifier.id for controls in shown)
-        rest = [controls for controls in every if controls.total is None and controls not in shown]
-        return shown, rest
+            return sorted((controls for controls in every if stays(controls) or controls.total is None
+                           and controls.side not in ("weapon", "defence", "rune")), key=place)
+
+    def rests(self, controls):
+        """Whether a total gave way to lines checked one by one: its box holds a dash. Not one the player switched off
+        himself."""
+        return bool(controls.counts) and not controls.checked.get() and not controls.dropped and any(
+            line.checked.get() and not line.counts and controls.takes(line.modifier.id)
+            for line in self.dialog.filter_rows)
 
     def sync(self):
         dialog = self.dialog
@@ -976,6 +1085,7 @@ class DetailRows(PseudoList):
             if not rows:
                 self.box.configure(height=1)  # an empty frame keeps the height it had
         self.rows = rows
+        self._stand()
         self._unmatched(every or not waiting)
         self.refresh()
 
@@ -988,7 +1098,26 @@ class DetailRows(PseudoList):
                 row.fit(self.wide)
         covered = {id(controls) for controls in self.dialog._covered_rows()}
         for row in self.rows:
-            row.refresh(id(row.controls) in covered)
+            row.refresh(id(row.controls) in covered, self.rests(row.controls))
+
+    def _stand(self, anew=False):
+        """Each row as high as the list leaves it: closer where it shows more than it opened with (close_rows). That
+        height stays while the list is open, `anew` once its width changed."""
+        dialog, px = self.dialog, self.dialog.px
+        tall, counted = self.stands
+        if not counted:
+            counted, anew = [row for row in self.rows if row.controls in self.listed], True
+        if anew:
+            tall = px(ROW_TALL)
+            if self.late:
+                plain, late = ([row.needs() for row in counted if row.controls is not None
+                                and (row.controls.modifier.id in self.late) == more] for more in (False, True))
+                tall = close_rows(plain, late, tall, max(px(ROW_LEAST), self.line, self.number + px(3)))
+            # A gap stays between the fields of two rows.
+            self.field_tall = min(self.field_most, tall - px(3)) if self.late else self.field_most
+            self.stands = tall, counted
+        for row in self.rows:
+            row.stand(tall)
 
     def draw(self, wanted=None):
         self.sync()
@@ -1136,6 +1265,11 @@ class DetailRows(PseudoList):
             self.wide = event.width
             for row in self.known.values():
                 row.fit(event.width)
+            if self.rows:
+                tall = self.field_tall
+                self._stand(anew=True)
+                if tall != self.field_tall:
+                    self.refresh()
 
     def spans(self, row, roll):
         """What the modifier can roll in words, "6–15", "12–19" and "22–32" of a line with two numbers."""
@@ -1164,13 +1298,15 @@ class DetailRows(PseudoList):
             self.digits = self.longest_value()
         return max(5, self.digits)
 
-    def field_style(self, checked):
-        """A small field; its number as quiet as its row while that is not searched."""
-        dialog, name = self.dialog, self.styles.get(checked)
+    def field_style(self, checked, tall=None):
+        """A small field, `tall` pixels high; its number as quiet as its row while that is not searched."""
+        dialog, tall = self.dialog, tall or self.field_most
+        name = self.styles.get((checked, tall))
         if name is None:
-            style, colors = dialog.looks.entry(self.ground, faint=not checked), dialog.colors
-            name = self.styles[checked] = dialog._alias(f"{'Row' if checked else 'Rest'}{style}", style)
-            dialog.looks.style.configure(name, padding=(dialog.px(6), dialog.px(3)))
+            radius = None if tall == self.field_most else min(dialog.looks.radius, tall // 2 - 1)
+            style, colors = dialog.looks.entry(self.ground, faint=not checked, radius=radius), dialog.colors
+            name = self.styles[checked, tall] = dialog._alias(f"{'Row' if checked else 'Rest'}{tall}{style}", style)
+            dialog.looks.style.configure(name, padding=(dialog.px(6), min(dialog.px(3), max(0, tall - self.number) // 2)))
             if not checked:
                 dialog.looks.style.map(name, foreground=[("focus", colors.text), ("!focus", colors.muted)])
         return name
@@ -1189,6 +1325,7 @@ class DetailRows(PseudoList):
         if self.dialog.mod_list == "pseudo":
             self._clicked(controls)
         elif controls.total and not controls.checked.get():
+            controls.dropped = True
             self.dialog._give_back(controls, every=True)
             self.dialog._query_changed()
         else:
@@ -1290,33 +1427,12 @@ class LevelScrollbar(MarginScrollbar):
         super().lower(belowThis)
 
 
-class DetailMixin(OwnLines, OrderMixin, WeightedFormMixin):
-    """The layout on a TradeDialog's search state."""
-    WIDTH = TradeDialog.BASE_WIDTH
-    BODY_PAD = 12, 8
+class PageHead:
+    """What stands at the top of a TradeDialog's page, and its colours: the brand line in one row (function, league and
+    view, the switch to another item, the X) and the item's place below it."""
     HEAD_GROUND = "shell"
-    # Whether the listings lie on a floor of their own (Floor) instead of on a card, and where that begins.
-    FLOOR, floor = False, None
+    BODY_PAD = 12, 8
     ITEM_ICON, ITEM_POINTS = 44, 13
-    # Count and buttons of the foot, and the sign and the field of the tolerance.
-    FOOT_POINTS, WAY_WIDTH = 10, 38
-    BOUNDS_IN_ROW = True
-    # The listings' own line says how old they are (_found_ago).
-    AGE_AS_STATUS = False
-    # Whether the listings' card waits for the first search; beside the modifiers it is there from the start.
-    OFFERS_WAIT = True
-    # The room kept free below the window as it opens, so that the listings find some without anything moving.
-    LISTINGS_ROOM = 350
-    chip_row = more_card = offers_box = price_cell = mods_tabs = craft_tabs = foot_button = say = None
-    listings_folded = False
-    # The window's top stays where it is once it is shown.
-    pinned = False
-    foot_job = stock_job = None
-    # The modifiers' card and its rows, which stay from item to item (_make_mods).
-    mods_page = mods_list = None
-    KEEPS_MODS = True
-
-    # ---- the two levels
 
     def _page_colors(self, theme):
         """The page and its cards a step lighter than in the other windows, the foot a step darker: what one sets stands
@@ -1332,39 +1448,13 @@ class DetailMixin(OwnLines, OrderMixin, WeightedFormMixin):
         return colors._replace(bar=mix_color(plain.shell, "#000000", .4),
                                tones={**colors.tones, "manage": plain.tones["manage"]})
 
-    @property
-    def page_chip(self):
-        """A chip on the page: between the page and a card."""
-        return mix_color(self.shell, self.panel, .55)
-
-    def _make_scrollbar(self, viewport, **options):
-        return LevelScrollbar(self, viewport, **options) if self.FLOOR else MarginScrollbar(viewport, **options)
-
-    def _show_mode(self):
-        super()._show_mode()
-        self._paint_floor()
-
-    def _paint_floor(self):
-        """Below a page shorter than the window the floor goes on; under the crafting card and the Weighted Sum form,
-        which leave the page's margins free, there is none."""
-        if not self.FLOOR:
-            return
-        ground = self.colors.bar if self.mode == "price" and self.weighted_form is None else self.shell
-        for part in (self.canvas, self.viewport, *(box.edges for box in (self.floor, self.offers_box)
-                                                   if box is not None and box.winfo_exists())):
-            part.configure(bg=ground)
-
-    def show_weighted_form(self, answers=None):
-        super().show_weighted_form(answers)
-        self._paint_floor()
-
-    def _drop_weighted_form(self):
-        dropped = super()._drop_weighted_form()
-        if dropped and self.canvas.winfo_exists():
-            self._paint_floor()
-        return dropped
-
-    # ---- the brand line
+    def _head_strip(self, parent):
+        """The place of the item: on the page itself, no card behind it (Fabi's draft of 28.12.2026)."""
+        px = self.px
+        strip = tk.Frame(parent, bg=self.shell)
+        strip.body = strip
+        strip.pack(fill="x", padx=px(3), pady=(0, px(9)))
+        return strip
 
     def _build_header(self, header):
         window, colors, px = self.window, self.colors, self.px
@@ -1443,15 +1533,78 @@ class DetailMixin(OwnLines, OrderMixin, WeightedFormMixin):
             elif side:
                 link.pack(side="left", padx=(gap, 0))
 
-    # ---- how the page opens
 
-    def _head_strip(self, parent):
-        """The place of the item: on the page itself, no card behind it (Fabi's draft of 28.12.2026)."""
-        px = self.px
-        strip = tk.Frame(parent, bg=self.shell)
-        strip.body = strip
-        strip.pack(fill="x", padx=px(3), pady=(0, px(9)))
-        return strip
+class _Flag:
+    """What a BooleanVar says, without one."""
+
+    def __init__(self, value):
+        self.value = value
+
+    def get(self):
+        return self.value
+
+    def set(self, value):
+        self.value = value
+
+
+class DetailMixin(PageHead, OwnLines, OrderMixin, WeightedFormMixin):
+    """The layout on a TradeDialog's search state."""
+    WIDTH = TradeDialog.BASE_WIDTH
+    # Whether the listings lie on a floor of their own (Floor) instead of on a card, and where that begins.
+    FLOOR, floor = False, None
+    # Count and buttons of the foot, and the sign and the field of the tolerance.
+    FOOT_POINTS, WAY_WIDTH = 10, 38
+    BOUNDS_IN_ROW = True
+    # The listings' own line says how old they are (_found_ago).
+    AGE_AS_STATUS = False
+    # Whether the listings' card waits for the first search; beside the modifiers it is there from the start.
+    OFFERS_WAIT = True
+    # The room kept free below the window as it opens, so that the listings find some without anything moving.
+    LISTINGS_ROOM = 350
+    chip_row = more_card = offers_box = price_cell = mods_tabs = craft_tabs = foot_button = say = None
+    listings_folded = False
+    # The window's top stays where it is once it is shown.
+    pinned = False
+    foot_job = stock_job = None
+    # The modifiers' card and its rows, which stay from item to item (_make_mods).
+    mods_page = mods_list = None
+    KEEPS_MODS = True
+
+    # ---- the two levels
+
+    @property
+    def page_chip(self):
+        """A chip on the page: between the page and a card."""
+        return mix_color(self.shell, self.panel, .55)
+
+    def _make_scrollbar(self, viewport, **options):
+        return LevelScrollbar(self, viewport, **options) if self.FLOOR else MarginScrollbar(viewport, **options)
+
+    def _show_mode(self):
+        super()._show_mode()
+        self._paint_floor()
+
+    def _paint_floor(self):
+        """Below a page shorter than the window the floor goes on; under the crafting card and the Weighted Sum form,
+        which leave the page's margins free, there is none."""
+        if not self.FLOOR:
+            return
+        ground = self.colors.bar if self.mode == "price" and self.weighted_form is None else self.shell
+        for part in (self.canvas, self.viewport, *(box.edges for box in (self.floor, self.offers_box)
+                                                   if box is not None and box.winfo_exists())):
+            part.configure(bg=ground)
+
+    def show_weighted_form(self, answers=None):
+        super().show_weighted_form(answers)
+        self._paint_floor()
+
+    def _drop_weighted_form(self):
+        dropped = super()._drop_weighted_form()
+        if dropped and self.canvas.winfo_exists():
+            self._paint_floor()
+        return dropped
+
+    # ---- how the page opens
 
     def _strip_card(self, parent):
         card = RoundCard(parent, self.looks, fill=self.panel, ground=self.shell, padx=12, pady=8)
@@ -1749,6 +1902,9 @@ class DetailMixin(OwnLines, OrderMixin, WeightedFormMixin):
             if index:
                 strip.last.configure(text=strip.last.cget("text") + " ·")
             strip.last = text
+        if parts and (text := self._other_unique(strip)) is not None:
+            strip.last.configure(text=strip.last.cget("text") + " ·")
+            strip.last = text
         if (source := self._source_chip(strip)) is not None and parts:
             strip.last.configure(text=strip.last.cget("text") + " ·")
         if not parts and not sockets and source is None:
@@ -1769,6 +1925,33 @@ class DetailMixin(OwnLines, OrderMixin, WeightedFormMixin):
             self.socket_images.append(picture)
         if not self.socket_images:
             runes.destroy()
+
+    def _other_unique(self, parent):
+        """The way back to the choice for an unidentified unique (poe2_price_unknown), or, where its base has only one,
+        to a search of the base: a patch may have added another. None for any other item."""
+        if not self.listing.unique or self.whatif is not None:
+            return None
+        from poe2_price_unknown import possible_uniques, unnamed_text
+
+        if not (raw := unnamed_text(self.listing, self.raw)):
+            return None
+        only = len(possible_uniques(self.listing.base)) < 2
+        words = self._label(parent, self.text("Nicht dieses Unique?", "Not this unique?") if only else
+                            self.text("Anderes Unique wählen", "Choose another unique"),
+                            color=self.colors.text, points=10)
+        words.configure(cursor="hand2", takefocus=True)
+        for sequence in ("<ButtonRelease-1>", "<Return>", "<space>"):
+            words.bind(sequence, lambda _event: self._ask_again(raw, asked=only))
+        return words
+
+    def _ask_again(self, raw, *, asked=False):
+        from poe2_item_actions_ui import open_trade_dialog
+
+        parent, theme, language, px, app = self.parent, self.theme, self.language, self.plain_px, self.app
+        home = self._spot()
+        self.window.destroy()
+        open_trade_dialog(parent, theme, language, px, app, item_text=raw, asked=asked, home=home)
+        return "break"
 
     def _source_chip(self, parent):
         """Where it drops, as the last words of the quiet line, with an i for the tooltip."""
@@ -1864,6 +2047,12 @@ class DetailMixin(OwnLines, OrderMixin, WeightedFormMixin):
                 specs.append((key, self.terms(german, english, english) + ("  ✕" if narrow else ""), flag.get(),
                               self.theme.accent if key == "sanctified" else None,
                               lambda flag=flag: self._toggle_flag(flag), removes if narrow else None))
+        for side, flag in self.open_filters.items():
+            # A magic base always shows it, a rare once "+ Filter" asks for it.
+            if (exact := market_exact(listing)) or flag.get():
+                specs.append((f"open-{side}", self._open_word(side) + ("" if exact else "  ✕"),
+                              side in self._open_sides(), None, lambda flag=flag: self._toggle_flag(flag),
+                              self._open_tip(flag) if exact else removes))
         # Whatever else narrows the search is a chip as well, and goes with a click.
         if not listing.unique and self.rarity.get() != self.initial_rarity:
             specs.append(("rarity", self.rarity.get() + "  ✕", True, None,
@@ -1882,6 +2071,13 @@ class DetailMixin(OwnLines, OrderMixin, WeightedFormMixin):
         specs.append(("more", self.text("+ Filter", "+ Filter"), self.more_shown, None, self._toggle_more_filters,
                       None))
         return specs
+
+    def _open_tip(self, flag):
+        if flag.get():
+            return self.text("Sucht nur Items, bei denen dieser Platz wie bei deinem noch frei ist. Ein Klick sucht alle.",
+                             "Searches only items with this slot still open, like yours. A click searches all.")
+        return self.text("Sucht auch Items, bei denen dieser Platz belegt ist. Ein Klick sucht nur freie.",
+                         "Also searches items with this slot taken. A click searches only open ones.")
 
     def _corruption_words(self):
         """What the chip says while only items like the own one are searched, and while both are."""
@@ -1944,15 +2140,21 @@ class DetailMixin(OwnLines, OrderMixin, WeightedFormMixin):
         menu.tk_popup(chip.winfo_rootx(), chip.winfo_rooty() + chip.winfo_height() + self.px(4))
 
     def _item_states(self, parent):
-        """Corruption and sanctified are chips; whether only fractured items count is asked here."""
-        flag = self.state_filters.get("fractured_item")
-        if flag is None:
+        """Corruption, sanctified and a magic base's open sides are chips; whether only fractured items count, or those
+        with room for a modifier, is asked here."""
+        choices = []
+        if (flag := self.state_filters.get("fractured_item")) is not None:
+            choices.append((self.terms("Nur brüchige", "Nur Fractured", "Only fractured"), flag))
+        if not market_exact(self.listing):
+            choices.extend((self._open_word(side), flag) for side, flag in self.open_filters.items())
+        if not choices:
             return
         box = tk.Frame(parent, bg=self.panel)
         box.pack(fill="x", pady=(self.px(8), 0))
-        ttk.Checkbutton(box, text=self.terms("Nur brüchige", "Nur Fractured", "Only fractured"), variable=flag,
-                        command=self._query_changed, style=self._check(self.panel, points=10), cursor="hand2",
-                        takefocus=False).pack(side="left")
+        for words, flag in choices:
+            ttk.Checkbutton(box, text=words, variable=flag, command=self._query_changed,
+                            style=self._check(self.panel, points=10), cursor="hand2",
+                            takefocus=False).pack(side="left", padx=(0, self.px(14)))
 
     def _scope(self, parent):
         """Rarity, status and age beside each other, in a narrow window below each other instead of cut."""
@@ -2205,26 +2407,57 @@ class DetailMixin(OwnLines, OrderMixin, WeightedFormMixin):
         return self.listing.category != "map.waystone" and any(
             controls.side not in self.COMPUTED for controls in self.filter_rows)
 
+    def _due_rows(self, shown):
+        """The ids of the rows a tick in the open list may bring in beside those `shown`: the lines a total took the place
+        of, which come back once it goes, and what "Alle Mods" checks. In "Pseudo" a total that goes keeps them, unless
+        one of its lines takes its place."""
+        rows = [self.filter_rows]
+        if self._has_every():
+            rows.append(self._tried(DetailMixin._take_every))
+        if self.every_saved is not None and self.every_seen[0] != self.mod_list:
+            rows.append(self._tried(DetailMixin._take_back))  # its second click, after the list was changed
+        due = {controls.modifier.id for tried in rows[1:] for controls in tried if controls.checked.get()}
+        while True:  # a line that comes back may itself send a further total away
+            more = due.union(line.modifier.id for tried in rows for total in tried for line in total.replaced
+                             if self.mod_list == "base" or any(map(total.takes, due.union(shown))))
+            if more == due:
+                return due
+            due = more
+
+    def _tried(self, change):
+        """Copies of the rows as `change` would leave them."""
+        trial = copy(self)
+        trial.filter_rows = [copy(controls) for controls in self.filter_rows]
+        for controls in trial.filter_rows:
+            controls.checked = _Flag(bool(controls.checked.get()))
+        change(trial)
+        return trial.filter_rows
+
+    def _take_every(self):
+        # No line beside an unchecked defence or resistance total that counts it (Fabi, 27.12.2026), in either list.
+        self._take_every_modifier("pseudo" in self._mod_lists() and not self.listing.unique)
+        self._go_by(self.mod_list, every=True)
+
+    def _take_back(self):
+        """The choice from before "Alle Mods"."""
+        self._set_checks(self.every_saved)
+        listed, _seen, self.turned = self.every_seen
+        if self.mod_list != listed:  # the other list was opened since
+            self._turn_list(listed, self.mod_list)
+
     def _toggle_every(self):
         """Every modifier checked, a second click brings the choice back. One then takes out what does not matter: no
         search starts by itself, whatever the view (Fabi, 24.12.2026)."""
         if self.every_saved is None:
             self.every_saved = self._checks()
             self.every_seen, self.turned = (self.mod_list, set(self.pseudo_seen), self.turned), None
-            # No line beside an unchecked defence or resistance total that counts it (Fabi, 27.12.2026), in either list.
-            self._take_every_modifier("pseudo" in self._mod_lists() and not self.listing.unique)
-            self._go_by(self.mod_list, every=True)
+            self._take_every()
+            self._drop_beyond_limit()
             self._query_changed()
             return
-        self._set_checks(self.every_saved)
-        # The rows it brought into the list go again, such as a Chaos Resistance total beside its checked line.
-        listed, seen, self.turned = self.every_seen
-        if self.mod_list == listed:
-            self.pseudo_seen = set(seen)
-            self._go_by(listed)
-        else:  # the other list was opened since: as if it were only now
-            self.pseudo_seen = set()
-            self._turn_list(listed, self.mod_list)
+        listed, seen, _turned = self.every_seen
+        self.pseudo_seen.update(seen if self.mod_list == listed else ())  # no row leaves, whatever was chosen since
+        self._take_back()
         self._query_changed()
         self.every_saved = None
         self._detail_refreshed()

@@ -97,7 +97,7 @@ SPEAR_TURN_IN = step(
 )
 HAMMER_TURN_IN = step(
     "Gib den Hammer von Kamasa bei Oswald ab, um die Schmiedemeister-Werkbank freizuschalten. Du bekommst auch eine ungeschnittene Fertigkeitengemme (Stufe 11), eine Handwerkersphäre und 1000 Gold.",
-    "Gib den Hammer of Kamasa bei Oswald ab, um die Forgemaster's Bench freizuschalten. Du bekommst auch eine Uncut Skill Gem (Stufe 11), eine Artificer's Orb und 1000 Gold.",
+    "Gib den Hammer of Kamasa bei Oswald ab, um die Forgemaster's Bench freizuschalten. Du bekommst auch eine Uncut Skill Gem (Stufe 11), einen Artificer's Orb und 1000 Gold.",
     "Give the Hammer of Kamasa to Oswald to unlock the Forgemaster's Bench. You also get an Uncut Skill Gem (level 11), an Artificer's Orb and 1000 gold.", check=VAULT_REWARD,
 )
 TOWN_FINALE = step(
